@@ -4,13 +4,14 @@
              IsHitTestVisible="False">
 
   <!--
-    Pozadina desktopa: oklopljeni medved na steni u magli (Assets/wallpaper-bear.jpg, 1920x1088).
-    Slika je napravljena Flux modelom (opis i seed su u assets/wallpaper-bear-prompt.txt).
-    UniformToFill: popuni celu povrsinu, na drugim razmerama se seku ivice.
-    Tamni sloj preko slike drzi prozore i traku citljivim. Vektorska rezerva: WallpaperVectorView.
+    Pozadina desktopa: animirana petlja (scenario "Cuvar oblaka": magla, oklopljeni medved, crvene munje).
+    Video je pretvoren u niz sličica (Assets/wallpaper/f000.jpg ...), a kod ih smenjuje 12 puta u sekundi.
+    Dok se sličice ne učitaju, i kad je animacija isključena, vidi se statična slika medveda (Assets/wallpaper-bear.jpg).
+    UniformToFill: popuni celu površinu, na drugim razmerama se seku ivice.
+    Tamni sloj preko slike drži prozore i traku čitljivim. Vektorska rezerva: WallpaperVectorView.
   -->
   <Grid>
-    <Image Source="avares://CloudAndBear.Ui/Assets/wallpaper-bear.jpg" Stretch="UniformToFill" />
+    <Image x:Name="Frame" Source="avares://CloudAndBear.Ui/Assets/wallpaper-bear.jpg" Stretch="UniformToFill" />
     <Rectangle Fill="{DynamicResource WallpaperDimBrush}" />
   </Grid>
 </UserControl>
