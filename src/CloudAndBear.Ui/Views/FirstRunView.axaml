@@ -1,0 +1,92 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             x:Class="CloudAndBear.Ui.Views.FirstRunView"
+             x:DataType="vm:DesktopViewModel"
+             IsVisible="{Binding FirstRun.IsActive}">
+
+  <!-- ekran prvog pokretanja: preko svega, pozadina ostaje; Tab ostaje na kartici -->
+  <Grid Background="{DynamicResource LockDimBrush}" KeyboardNavigation.TabNavigation="Cycle">
+
+    <Border Classes="lockcard setupcard" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <!-- tri reda: zaglavlje, korak (isti prostor za sve korake, da dugmad ostanu na istom mestu) i dugmad -->
+      <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16" MinHeight="400">
+
+        <!-- zaglavlje: logo i broj koraka -->
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Viewbox Width="40" Height="40">
+            <Path Classes="logo" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.4"
+                  Data="M6.19,19.44 A5.19,5.19 0 0 1 5.91,9.07 A6.23,6.23 0 0 1 18.06,11.68 A3.94,3.94 0 1 1 19.06,19.44 Z" />
+          </Viewbox>
+          <TextBlock Grid.Column="1" Margin="14,0" VerticalAlignment="Center" Classes="title" Text="Cloud&amp;Bear" />
+          <TextBlock Grid.Column="2" Classes="caption muted" VerticalAlignment="Center" Text="{Binding FirstRun.StepText}" />
+        </Grid>
+
+        <Grid Grid.Row="1">
+
+        <!-- 1. dobrodošlica -->
+        <StackPanel Spacing="10" IsVisible="{Binding FirstRun.IsWelcome}">
+          <TextBlock Classes="headline" Text="Dobro došli" />
+          <TextBlock TextWrapping="Wrap"
+                     Text="Desktop za DevOps i cloud posao: terminal, kontejneri, Kubernetes i mreža na jednom mestu. Ovo je prvo pokretanje. Podesićemo tastaturu i nalog, a sve ostalo možeš kasnije u Podešavanjima." />
+        </StackPanel>
+
+        <!-- 2. raspored tastature -->
+        <StackPanel Spacing="10" IsVisible="{Binding FirstRun.IsKeyboard}">
+          <TextBlock Classes="title" Text="Raspored tastature" />
+          <ListBox x:Name="LayoutList" ItemsSource="{Binding FirstRun.LayoutChoices}"
+                   SelectedItem="{Binding FirstRun.SelectedLayout}" Background="Transparent">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:SettingsViewModel+LayoutChoice">
+                <TextBlock Text="{Binding Title}" Margin="4,6" />
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBox PlaceholderText="Ukucaj ovde da isprobaš: č ć š đ ž" />
+          <TextBlock Classes="caption muted" Text="Alt+Shift menja raspored bilo gde, a oznaka je u traci." />
+        </StackPanel>
+
+        <!-- 3. lozinka naloga -->
+        <StackPanel Spacing="10" IsVisible="{Binding FirstRun.IsPassword}">
+          <TextBlock Classes="title" Text="Lozinka naloga" />
+          <TextBlock TextWrapping="Wrap" Classes="muted"
+                     Text="Lozinka služi za zaključani ekran (Ctrl+Alt+L). Bez nje se ekran ne zaključava." />
+          <TextBox x:Name="NewPasswordBox" Classes="revealPasswordButton" PasswordChar="●"
+                   PlaceholderText="Nova lozinka (bar 6 znakova)" Text="{Binding FirstRun.NewPassword}"
+                   KeyDown="OnPasswordKeyDown" />
+          <TextBox Classes="revealPasswordButton" PasswordChar="●"
+                   PlaceholderText="Ponovi lozinku" Text="{Binding FirstRun.RepeatPassword}"
+                   KeyDown="OnPasswordKeyDown" />
+          <TextBlock Text="{Binding FirstRun.Message}" IsVisible="{Binding FirstRun.HasMessage}"
+                     Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <!-- 4. gotovo -->
+        <StackPanel Spacing="10" IsVisible="{Binding FirstRun.IsDone}">
+          <TextBlock Classes="headline" Text="Sve je spremno" />
+          <TextBlock Text="{Binding FirstRun.DoneText}" TextWrapping="Wrap" />
+          <StackPanel Spacing="4" Margin="0,4,0,0">
+            <TextBlock Classes="muted" Text="Alt+F1: pokretač i napajanje" />
+            <TextBlock Classes="muted" Text="Ctrl+Alt+L: zaključaj ekran" />
+            <TextBlock Classes="muted" Text="Alt+Tab: prebacivanje prozora" />
+          </StackPanel>
+        </StackPanel>
+
+        </Grid>
+
+        <!-- dugmad -->
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+          <Button Content="Nazad" Command="{Binding FirstRun.BackCommand}" IsVisible="{Binding FirstRun.CanGoBack}" />
+          <Button Grid.Column="2" Content="Preskoči" Command="{Binding FirstRun.SkipPasswordCommand}"
+                  IsVisible="{Binding FirstRun.IsPassword}" />
+          <Button Grid.Column="2" Content="Otvori mrežu" Command="{Binding FirstRun.OpenNetworkCommand}"
+                  IsVisible="{Binding FirstRun.IsDone}" />
+          <Button x:Name="NextButton" Grid.Column="3" Classes="accent" MinWidth="120" HorizontalContentAlignment="Center"
+                  Content="{Binding FirstRun.NextText}" Command="{Binding FirstRun.NextCommand}" />
+        </Grid>
+
+      </Grid>
+    </Border>
+
+  </Grid>
+</UserControl>

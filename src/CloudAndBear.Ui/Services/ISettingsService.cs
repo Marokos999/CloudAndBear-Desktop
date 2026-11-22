@@ -10,6 +10,15 @@ public interface ISettingsService
 {
     DesktopSettings Current { get; }
 
+    /// <summary>
+    /// Desktop se pokreće prvi put (nema fajla sa podešavanjima), pa se prikazuje ekran prvog pokretanja.
+    /// U pregledu na PC-u (bez fajla) to nije slučaj, osim kad je zadato CLOUDANDBEAR_FIRSTRUN=1.
+    /// </summary>
+    bool IsFirstRun { get; }
+
+    /// <summary>Prvo pokretanje je gotovo: upisuje fajl, pa se ekran više ne prikazuje.</summary>
+    void CompleteFirstRun();
+
     /// <summary>Podešavanja su se promenila (poziva se na niti koja ih je promenila).</summary>
     event Action? Changed;
 

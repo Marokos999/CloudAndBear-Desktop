@@ -12,8 +12,9 @@ public readonly record struct CommandResult(int ExitCode, string Output, string 
 /// <summary>Pokreće spoljni program bez ljuske: argumenti se ne tumače, pa lozinke i imena sa razmacima prolaze bez navodnika.</summary>
 public static class ProcessRunner
 {
+    /// <param name="input">Tekst koji se šalje programu na standardni ulaz (lozinka ne sme u argumente: vide se u spisku procesa).</param>
     public static async Task<CommandResult> RunAsync(string file, IEnumerable<string> args, int timeoutSeconds = 20,
-        IDictionary<string, string>? env = null)
+        IDictionary<string, string>? env = null, string? input = null)
     {
         var psi = new ProcessStartInfo(file)
         {
@@ -33,7 +34,15 @@ public static class ProcessRunner
         try
         {
             p = Process.Start(psi) ?? throw new InvalidOperationException("program se nije pokrenuo");
-            p.StandardInput.Close();   // program nikad ne čeka unos
+            try
+            {
+                if (input is not null) await p.StandardInput.WriteAsync(input);
+                p.StandardInput.Close();   // bez ulaza program nikad ne čeka unos
+            }
+            catch (IOException)
+            {
+                // program je završio pre nego što je pročitao ulaz (na primer odbio je zahtev): važi njegov izlaz
+            }
             var output = p.StandardOutput.ReadToEndAsync(cts.Token);
             var error = p.StandardError.ReadToEndAsync(cts.Token);
             await p.WaitForExitAsync(cts.Token);

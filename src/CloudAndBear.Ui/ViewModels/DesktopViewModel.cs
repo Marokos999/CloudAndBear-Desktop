@@ -40,6 +40,19 @@ public sealed class DesktopViewModel : ViewModelBase
         Lock.Unlocked += () => ActiveWindow?.RequestFocus();
         LockCommand = new AsyncRelayCommand(LockAsync);
 
+        FirstRun = new FirstRunViewModel(services.Account, services.Keyboard, services.Settings, () => OpenApp("Mreža"));
+        FirstRun.Finished += () => ActiveWindow?.RequestFocus();
+
+        // prozori i traka se sakrivaju dok je ekran zaključan ili traje prvo pokretanje
+        Lock.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(LockViewModel.IsLocked)) RaiseCovered();
+        };
+        FirstRun.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(FirstRunViewModel.IsActive)) RaiseCovered();
+        };
+
         _noticeTimer.Tick += (_, _) => DismissNotice();
         RestartCommand = new RelayCommand(() => PowerPending = "restart");
         ShutdownCommand = new RelayCommand(() => PowerPending = "shutdown");
@@ -83,8 +96,10 @@ public sealed class DesktopViewModel : ViewModelBase
         };
         timer.Start();
 
-        // "zaključan pri pokretanju": ista provera kao pri ručnom zaključavanju (nalog mora imati lozinku)
-        if (services.Settings.Current.LockOnStart)
+        // prvo pokretanje ima prednost; inače "zaključan pri pokretanju" (ista provera kao pri ručnom zaključavanju)
+        if (services.Settings.IsFirstRun)
+            _ = FirstRun.StartAsync();
+        else if (services.Settings.Current.LockOnStart)
             _ = LockAsync();
     }
 
@@ -96,6 +111,20 @@ public sealed class DesktopViewModel : ViewModelBase
     public bool AnimatedWallpaper => Services.Settings.Current.AnimatedWallpaper;
 
     public LockViewModel Lock { get; }
+
+    public FirstRunViewModel FirstRun { get; }
+
+    /// <summary>Preko desktopa je zaključani ekran ili ekran prvog pokretanja: prečice ne rade, prozori se ne vide.</summary>
+    public bool IsCovered => Lock.IsLocked || FirstRun.IsActive;
+
+    /// <summary>Prozori i traka se ne vide dok je desktop prekriven (sadržaj ne sme da se čita kroz ekran preko njega).</summary>
+    public double ShellOpacity => IsCovered ? 0 : 1;
+
+    private void RaiseCovered()
+    {
+        Raise(nameof(IsCovered));
+        Raise(nameof(ShellOpacity));
+    }
 
     public AsyncRelayCommand LockCommand { get; }
 
@@ -401,7 +430,7 @@ public sealed class DesktopViewModel : ViewModelBase
     /// <summary>Zaključava ekran, ali samo ako nalog ima lozinku (inače bi ostao zaključan zauvek).</summary>
     public async Task LockAsync()
     {
-        if (Lock.IsLocked) return;
+        if (IsCovered) return;
 
         var check = await Services.Auth.CheckAsync();
         if (!check.Allowed)
@@ -425,7 +454,7 @@ public sealed class DesktopViewModel : ViewModelBase
     public void CheckIdle(DateTime nowUtc)
     {
         var minutes = Services.Settings.Current.AutoLockMinutes;
-        if (minutes <= 0 || Lock.IsLocked || nowUtc - _lastActivity < TimeSpan.FromMinutes(minutes)) return;
+        if (minutes <= 0 || IsCovered || nowUtc - _lastActivity < TimeSpan.FromMinutes(minutes)) return;
 
         _lastActivity = nowUtc;
         _ = LockAsync();

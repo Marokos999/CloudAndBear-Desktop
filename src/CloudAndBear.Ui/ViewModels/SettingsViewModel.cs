@@ -34,12 +34,15 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
         new("Posle 30 minuta", 30),
     ];
 
-    public IReadOnlyList<LayoutChoice> LayoutChoices { get; } =
+    /// <summary>Rasporedi tastature sa nazivima (isti spisak koristi i ekran prvog pokretanja).</summary>
+    public static IReadOnlyList<LayoutChoice> AllLayoutChoices { get; } =
     [
         new("Američka (US)", KeyboardLayout.Us),
         new("Srpska latinica (SR)", KeyboardLayout.Serbian),
         new("Američka sa srpskim slovima (SR-US)", KeyboardLayout.SerbianUs),
     ];
+
+    public IReadOnlyList<LayoutChoice> LayoutChoices => AllLayoutChoices;
 
     public ICommand LockNowCommand { get; }
 

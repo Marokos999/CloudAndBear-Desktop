@@ -48,6 +48,7 @@ Aplikacija = ViewModel + View + servis. Servis je interfejs u `Services/` sa dve
 | Kubernetes | `IKubeService` | gotovo, samo čitanje: konteksti, čvorovi, podovi svih namespace-ova (stanje u boji), greška klastera se prikazuje |
 | Podešavanja | `ISettingsService`, `IKeyboardLayoutService` | gotovo: animirana ili statična pozadina, raspored tastature, automatsko zaključavanje (nikad, 5, 10, 15, 30 min), zaključan pri pokretanju, "Zaključaj sada" |
 | Zaključani ekran | `IAuthService` | gotovo: lozinka naloga preko PAM-a (Linux) ili izmišljena "bear" (PC) |
+| Prvo pokretanje | `IAccountService`, `ISettingsService` | gotovo: dobrodošlica, tastatura, lozinka naloga (`pkexec` + skripta), kraj |
 
 Linux izvedbe Sistema i Mreže su prenete iz starog `gui/` (koji je radio na laptopu i u VM-u), ali u ovom projektu još nisu pokrenute na Debianu; to se proverava kad bude `CloudAndBear.Device`. Terminal je proveren na pravom Linuxu (vidi niže). Kontejneri i Kubernetes su preneti iz istog starog koda i provereni bez Debiana: `DockerEngineService` protiv lažnog Docker Engine API-ja na unix soketu (isti HTTP kod kao pravi: okviri ispisa, 304, 404/409 sa porukom Dockera, nema soketa), `KubectlService` protiv lažnog kubectl-a sa JSON-om kakav kubectl vraća (CrashLoopBackOff, Terminating, Completed, SchedulingDisabled...) i protiv pravog `kubectl.exe` (konteksti iz kubeconfig-a, poruka kad klaster ne odgovara). Nije proveren protiv pravog Docker-a i klastera.
 
@@ -57,9 +58,17 @@ Ctrl+Alt+L, katanac u traci, "Zaključaj" u pokretaču, "Zaključaj sada" u Pode
 
 - **Ko se prijavljuje:** nalog pod kojim radi desktop (na uređaju `cloudandbear`). Nema više korisnika: desktop je jedan proces jednog naloga, pa ovo je zaključavanje, ne prijava sa izborom korisnika.
 - **Provera lozinke:** `PamAuthService` preko `libpam` (servis `cloudandbear-lock`, `deploy/cloudandbear-lock.pam`). Radi bez root prava jer `pam_unix` za sopstveni nalog zove `unix_chkpwd`. Servis ne sme da dobije `NoNewPrivileges`.
-- **Bez izlaza nema zaključavanja:** zaključava se samo ako nalog ima lozinku (`passwd -S` kaže P). Inače obaveštenje kaže "postavi je komandom passwd". Servisni nalog je u `cloudandbear.sysusers` bez lozinke, pa se zaključavanje uključuje tek kad se lozinka postavi (`sudo passwd cloudandbear`).
+- **Bez izlaza nema zaključavanja:** zaključava se samo ako nalog ima lozinku (`passwd -S` kaže P). Inače obaveštenje kaže "postavi je komandom passwd". Servisni nalog je u `cloudandbear.sysusers` bez lozinke, pa se zaključavanje uključuje tek kad se lozinka postavi: u ekranu prvog pokretanja (vidi niže) ili rukom (`sudo passwd cloudandbear`).
 - **Provereno:** 17 headless provera (zaključavanje, prečice dok je zaključano, pogrešna i tačna lozinka, nalog bez lozinke), a `PamAuthService` na pravom Linuxu (Ubuntu u WSL-u): nalog sa lozinkom, pokrenut bez root prava, prihvata tačnu a odbija pogrešnu i praznu, nalog bez lozinke se ne zaključava. **Nije probano** na Debianu u VM-u ni na laptopu.
 - **Ograničenja:** nema odloženog pokušaja na strani desktopa (PAM sam usporava pogrešne pokušaje); lozinka kratko živi kao .NET string u memoriji; ako neko ima root na konzoli, Ctrl+Alt+Q i dalje izlazi iz desktopa (zaključavanje štiti od prolaznika, ne od vlasnika računara).
+
+## Prvo pokretanje
+
+Prikazuje se jednom: dok ne postoji `/var/lib/cloudandbear/settings.json` (u pregledu na PC-u samo uz `CLOUDANDBEAR_FIRSTRUN=1`; obriši fajl da se prikaže ponovo). Preko celog ekrana, kao zaključani ekran (prozori i traka se sakrivaju, prečice ne rade osim Ctrl+Alt+Q). Koraci: dobrodošlica, raspored tastature (spisak sa probnim poljem za č ć š đ ž, primenjuje se odmah), lozinka naloga (samo ako je nalog nema; bar 6 znakova, "Preskoči" je dozvoljeno), kraj (saveti, "Otvori mrežu", "Počni"). Pri kraju se upisuje fajl sa podešavanjima. Ima prednost nad "zaključan pri pokretanju".
+
+- **Kako se postavlja lozinka bez root prava:** desktop zove `pkexec /usr/lib/cloudandbear/set-password` (`LinuxAccountService`), lozinka ide preko standardnog ulaza. Polkit pravilo (`org.cloudandbear.setpassword` u `cloudandbear-desktop.rules`) dozvoljava to samo nalogu `cloudandbear`, a skripta (`deploy/cloudandbear-set-password`, root, 755) proverava pozivaoca (`PKEXEC_UID`), odbija kad nalog već ima lozinku (kod 3) i kad je lozinka prekratka (kod 4). Zato ovo ne može da posluži za promenu postojeće lozinke (to je `passwd`, sa starom lozinkom).
+- **Ako ne uspe** (nema `pkexec`, polkit odbije): ekran pokazuje poruku sa komandom `sudo passwd cloudandbear` (izlaz u konzolu Ctrl+Alt+Q), a "Preskoči" ostavlja nalog bez lozinke i zaključavanje isključeno.
+- **Provereno:** 27 headless provera (koraci, prečice blokirane, provera lozinke, greška servisa, fajl se upisuje, nova lozinka važi na zaključanom ekranu, preskakanje, nalog koji već ima lozinku), a skripta i `LinuxAccountService` na pravom Linuxu (Ubuntu u WSL-u, nalog `cloudandbear` napravljen pa obrisan): pozivalac bez `PKEXEC_UID` ili root se odbija, prekratka lozinka, ispravna lozinka postaje P i PAM je prihvata kao običan korisnik, druga lozinka se odbija, dvotačka i razmak u lozinci rade. **Nije probano:** sam `pkexec` i polkit pravilo (WSL nema polkit), ni ceo tok na Debianu u VM-u.
 
 ## Podešavanja
 
@@ -86,4 +95,5 @@ Odluka (2026-11-21): **svoj emulator**, bez biblioteke. Razlog: nema spoljnih za
 5. ~~Kontejneri i Kubernetes~~ (gotovo).
 6. ~~`CloudAndBear.Device`: DRM domaćin (ulaz, kursor, servisi) i provera na Debianu u VM-u~~ (gotovo, vidi `docs/DEVICE.md`).
 7. ~~Izgled "Čuvar oblaka", zaključani ekran, Podešavanja, napajanje u pokretaču, obaveštenja, baterija u traci~~ (gotovo 2026-11-22; sve provereno headless, PAM na pravom Linuxu u WSL-u, **nije probano na Debianu u VM-u ni na laptopu**).
-8. Instalacija (ekran za prvo pokretanje: lozinka naloga, mreža); paket `.deb` za ovaj projekat; provera na laptopu. Još otvoreno: miš za programe u terminalu, zvuk, više korisnika.
+8. ~~Ekran prvog pokretanja (tastatura, lozinka naloga)~~ (gotovo 2026-11-22; `pkexec` i polkit nisu probani).
+9. Provere u repozitorijum (sada su u scratch folderu); paket `.deb` za ovaj projekat; provera u VM-u i na laptopu. Još otvoreno: miš za programe u terminalu, zvuk, više korisnika, stanje veze u ikoni mreže.

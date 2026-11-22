@@ -3,7 +3,9 @@
 #   sudo bash ~/deploy/install.sh            # program je u ~/cab-device (scp -r publish ...:cab-device)
 #   sudo bash ~/deploy/install.sh /putanja   # program je negde drugde
 # Postavlja: program u /opt/cloudandbear-desktop, servis, nalog cloudandbear (sysusers), PAM (servis i zakljucani ekran), polkit pravila; pa pokrece servis.
-# Zakljucani ekran (Ctrl+Alt+L) radi tek kad nalog ima lozinku: sudo passwd cloudandbear
+# Zakljucani ekran (Ctrl+Alt+L) radi tek kad nalog ima lozinku: ekran prvog pokretanja je postavlja (pkexec + skripta),
+# a rucno: sudo passwd cloudandbear
+# Ekran prvog pokretanja se prikazuje dok ne postoji /var/lib/cloudandbear/settings.json (obrisi ga da se prikaze ponovo).
 # Stari servis cloudandbear-gui (raniji GUI) se gasi, jer deli nalog i tty1.
 set -euo pipefail
 
@@ -13,7 +15,8 @@ app=${app:-$here/../cab-device}
 
 [ "$(id -u)" = 0 ] || { echo "pokreni sa sudo"; exit 1; }
 [ -f "$app/CloudAndBear.Device" ] || { echo "nema $app/CloudAndBear.Device (prvo scp -r publish ...:cab-device)"; exit 1; }
-for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam cloudandbear-desktop.rules; do
+for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam cloudandbear-desktop.rules \
+  cloudandbear-set-password org.cloudandbear.setpassword.policy; do
   [ -f "$here/$f" ] || { echo "nema $here/$f"; exit 1; }
 done
 
@@ -36,6 +39,10 @@ install -D -m 644 "$here/cloudandbear.sysusers" /usr/lib/sysusers.d/cloudandbear
 install -D -m 644 "$here/cloudandbear-desktop.pam" /etc/pam.d/cloudandbear-desktop
 install -D -m 644 "$here/cloudandbear-lock.pam" /etc/pam.d/cloudandbear-lock
 install -D -m 644 "$here/cloudandbear-desktop.rules" /etc/polkit-1/rules.d/49-cloudandbear-desktop.rules
+# postavljanje lozinke naloga iz ekrana prvog pokretanja: skripta (root, 755) + polkit akcija; zove se preko pkexec
+install -D -m 755 -o root -g root "$here/cloudandbear-set-password" /usr/lib/cloudandbear/set-password
+install -D -m 644 "$here/org.cloudandbear.setpassword.policy" /usr/share/polkit-1/actions/org.cloudandbear.setpassword.policy
+command -v pkexec > /dev/null || echo "UPOZORENJE: nema pkexec (apt install pkexec): ekran prvog pokretanja nece moci da postavi lozinku"
 systemd-sysusers /usr/lib/sysusers.d/cloudandbear.conf
 mkdir -p /var/lib/cloudandbear
 chown -R cloudandbear:cloudandbear /var/lib/cloudandbear

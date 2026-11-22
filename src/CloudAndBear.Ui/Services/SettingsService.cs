@@ -16,7 +16,17 @@ public sealed class SettingsService : ISettingsService
     public SettingsService(string? file = null)
     {
         _file = file;
+        IsFirstRun = Environment.GetEnvironmentVariable("CLOUDANDBEAR_FIRSTRUN") == "1"
+                     || (file is not null && !File.Exists(file));
         _current = Load();
+    }
+
+    public bool IsFirstRun { get; private set; }
+
+    public void CompleteFirstRun()
+    {
+        IsFirstRun = false;
+        Save();   // fajl postoji pa se ekran više ne prikazuje
     }
 
     /// <summary>Gde uređaj pamti podešavanja: systemd (StateDirectory=) javlja folder u STATE_DIRECTORY, inače /var/lib/cloudandbear.</summary>

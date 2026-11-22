@@ -17,6 +17,11 @@
     <Setter Property="CornerRadius" Value="{DynamicResource RadiusL}" />
   </Style>
 
+  <!-- Ekran prvog pokretanja koristi istu karticu, malo širu -->
+  <Style Selector="Border.lockcard.setupcard">
+    <Setter Property="Width" Value="560" />
+  </Style>
+
   <!-- Oznaka rasporeda tastature na kartici -->
   <Style Selector="Button.chip">
     <Setter Property="Padding" Value="10,4" />

@@ -32,15 +32,8 @@ public sealed class LockViewModel : ViewModelBase
     public bool IsLocked
     {
         get => _isLocked;
-        private set
-        {
-            if (!Set(ref _isLocked, value)) return;
-            Raise(nameof(ShellOpacity));
-        }
+        private set => Set(ref _isLocked, value);
     }
-
-    /// <summary>Prozori i traka se ne vide dok je zaključano (sadržaj ne sme da se čita kroz zaključan ekran).</summary>
-    public double ShellOpacity => _isLocked ? 0 : 1;
 
     public string Password
     {

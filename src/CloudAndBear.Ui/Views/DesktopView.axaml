@@ -49,7 +49,7 @@
 
     <!-- radna površina: prozori -->
     <Grid x:Name="Workspace" ClipToBounds="True">
-      <ItemsControl x:Name="WindowHost" ItemsSource="{Binding Windows}" Opacity="{Binding Lock.ShellOpacity}">
+      <ItemsControl x:Name="WindowHost" ItemsSource="{Binding Windows}" Opacity="{Binding ShellOpacity}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <Canvas />
@@ -136,9 +136,10 @@
     </Border>
 
     <!-- traka -->
-    <views:PanelView Grid.Row="1" Opacity="{Binding Lock.ShellOpacity}" />
+    <views:PanelView Grid.Row="1" Opacity="{Binding ShellOpacity}" />
 
-    <!-- zaključani ekran: iznad svega osim kursora miša -->
+    <!-- ekran prvog pokretanja i zaključani ekran: iznad svega osim kursora miša -->
+    <views:FirstRunView Grid.RowSpan="2" />
     <views:LockView Grid.RowSpan="2" />
 
     <!-- kursor miša: na uređaju ga Avalonia ne crta, pa ga crtamo sami (u prozoru na PC-u ostaje skriven) -->

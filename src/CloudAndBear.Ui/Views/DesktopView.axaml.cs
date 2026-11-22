@@ -49,10 +49,10 @@ public partial class DesktopView : UserControl
             top.KeyBindings.Add(new KeyBinding
             {
                 Gesture = new KeyGesture(shortcut.Key, shortcut.Modifiers),
-                // zaključan ekran ne sme da otvara pokretač ni da menja prozore
+                // zaključan ekran i prvo pokretanje ne smeju da otvaraju pokretač ni da menjaju prozore
                 Command = new RelayCommand(() =>
                 {
-                    if (!_desktop.Lock.IsLocked || whenLocked) run(_desktop);
+                    if (!_desktop.IsCovered || whenLocked) run(_desktop);
                 }),
             });
         }

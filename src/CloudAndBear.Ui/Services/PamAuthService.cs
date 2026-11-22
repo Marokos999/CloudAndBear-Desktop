@@ -30,13 +30,11 @@ public sealed class PamAuthService : IAuthService
 
     public async Task<LockCheck> CheckAsync()
     {
-        // "passwd -S": "cloudandbear P 2026-11-22 0 99999 7 -1" (P = ima lozinku, L = zaključan, NP = bez lozinke)
-        var result = await ProcessRunner.RunAsync(_passwd, ["-S"], timeoutSeconds: 5);
-        if (!result.Ok)
-            return new LockCheck(false, $"Ne mogu da proverim lozinku naloga {UserName}: {ProcessRunner.FirstLine(result)}");
+        var (has, error) = await AccountStatus.ReadAsync(_passwd);
+        if (error is not null)
+            return new LockCheck(false, $"Ne mogu da proverim lozinku naloga {UserName}: {error}");
 
-        var fields = result.Output.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return fields.Length >= 2 && fields[1] == "P"
+        return has
             ? new LockCheck(true)
             : new LockCheck(false, $"Nalog {UserName} nema lozinku (postavi je komandom: passwd), pa se ekran ne zaključava.");
     }

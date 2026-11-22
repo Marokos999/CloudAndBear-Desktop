@@ -21,7 +21,7 @@ Ctrl+Alt+L zaključava ekran (vidi niže), Ctrl+Alt+Q izlazi u konzolu (servis v
 
 ## Paketi na Debianu
 
-Biblioteke koje DRM stek traži: `libgl1 libfontconfig1 libdrm2 libegl1 libgbm1 libinput10 libevdev2 libgl1-mesa-dri libegl-mesa0 libpam0g` (PAM za zaključani ekran), **font `fonts-dejavu-core`** (terminal i Kontejneri koriste monospace), `kbd` (`kbd_mode` pri izlasku), `polkitd`, `systemd`. Po želji `network-manager` (Mreža), `docker.io` (Kontejneri), `kubectl` (Kubernetes). Ovo treba da bude `Depends` paketa `cloudandbear-desktop` (paket još nije napravljen za ovaj projekat; stari je u repozitorijumu `CloudAndBearLinux`, `gui/package`).
+Biblioteke koje DRM stek traži: `libgl1 libfontconfig1 libdrm2 libegl1 libgbm1 libinput10 libevdev2 libgl1-mesa-dri libegl-mesa0 libpam0g` (PAM za zaključani ekran), **font `fonts-dejavu-core`** (terminal i Kontejneri koriste monospace), `kbd` (`kbd_mode` pri izlasku), `polkitd`, `pkexec`, `systemd`. Po želji `network-manager` (Mreža), `docker.io` (Kontejneri), `kubectl` (Kubernetes). Ovo treba da bude `Depends` paketa `cloudandbear-desktop` (paket još nije napravljen za ovaj projekat; stari je u repozitorijumu `CloudAndBearLinux`, `gui/package`).
 
 ## Postavljanje na uređaj
 
@@ -37,7 +37,9 @@ sudo bash ~/deploy/install.sh        # program u /opt/cloudandbear-desktop, serv
 
 `deploy/`: `cloudandbear-desktop.service` (tty1, nalog `cloudandbear`, vraća getty pri izlazu), `cloudandbear.sysusers` (grupe video, input, render, docker), PAM za logind sesiju (`cloudandbear-desktop.pam`) i PAM za zaključani ekran (`cloudandbear-lock.pam`), polkit pravila (restart, isključenje, NetworkManager bez lozinke). Stari servis `cloudandbear-gui` install.sh gasi, jer deli nalog i tty1.
 
-**Zaključani ekran na uređaju:** servisni nalog nema lozinku, pa se ekran ne zaključava dok se ona ne postavi: `sudo passwd cloudandbear`. Posle toga Ctrl+Alt+L traži tu lozinku. Servis ne sme da dobije `NoNewPrivileges` (PAM zove `unix_chkpwd`). Proveri u VM-u: bez lozinke Ctrl+Alt+L daje obaveštenje; sa lozinkom zaključava, pogrešna lozinka ostaje zaključano, tačna otključava.
+**Prvo pokretanje na uređaju:** dok ne postoji `/var/lib/cloudandbear/settings.json`, desktop prikazuje ekran prvog pokretanja (tastatura, lozinka naloga). Lozinku postavlja `pkexec /usr/lib/cloudandbear/set-password` (skripta i polkit akcija dolaze iz `deploy/`, paket `pkexec` mora biti instaliran: `apt install pkexec`). Za ponovni prikaz obriši fajl: `sudo rm /var/lib/cloudandbear/settings.json` pa `systemctl stop`, pauza, `start`.
+
+**Zaključani ekran na uređaju:** servisni nalog nema lozinku dok je ne postavi ekran prvog pokretanja (ili rukom `sudo passwd cloudandbear`), pa se do tada ekran ne zaključava. Posle toga Ctrl+Alt+L traži tu lozinku. Servis ne sme da dobije `NoNewPrivileges` (PAM zove `unix_chkpwd`). Proveri u VM-u: bez lozinke Ctrl+Alt+L daje obaveštenje; sa lozinkom zaključava, pogrešna lozinka ostaje zaključano, tačna otključava.
 
 **Pazi:** `systemctl restart cloudandbear-desktop` zaglavi servis pre pokretanja programa (trka sa `OnSuccess=getty`). Koristi `stop`, pauzu od par sekundi, pa `start`.
 
