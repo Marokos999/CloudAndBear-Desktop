@@ -1,0 +1,179 @@
+using Avalonia.Input;
+using Avalonia.Input.Raw;
+using CloudAndBear.Device;
+using CloudAndBear.Ui.Input;
+
+var failures = 0;
+
+void Check(bool ok, string what)
+{
+    Console.WriteLine((ok ? "OK    " : "FAIL  ") + what);
+    if (!ok) failures++;
+}
+
+const int A = 30, B = 48, C = 46, Q = 16, Y_US = 21, Z_US = 44, One = 2, LBracket = 26, Tab = 15, Left = 105,
+    LShift = 42, RShift = 54, LCtrl = 29, LAlt = 56, RAlt = 100, Caps = 58, Enter = 28, F1 = 59;
+
+KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.Value;
+
+(KeyTranslator T, KeyboardLayoutService L, Func<int> Toggles) Make(string? file = null)
+{
+    var layouts = new KeyboardLayoutService(file);
+    var toggles = 0;
+    var t = new KeyTranslator(layouts, () => { toggles++; layouts.Next(); });
+    return (t, layouts, () => toggles);
+}
+
+// ---- US ----
+{
+    var (t, _, _) = Make();
+    var r = K(t, A);
+    Check(r.Key == Key.A && r.Physical == PhysicalKey.A && r.Text == "a" && r.KeySymbol == "a" && r.Modifiers == RawInputModifiers.None && r.Down, "US: a");
+    var up = K(t, A, 0);
+    Check(!up.Down && up.Text is null && up.KeySymbol is null, "US: otpuštanje nema teksta");
+    Check(K(t, A, 2).Text == "a", "US: ponavljanje daje isti tekst");
+
+    K(t, LShift);
+    Check(K(t, A).Text == "A" && K(t, One).Text == "!" && K(t, A).Modifiers == RawInputModifiers.Shift, "US: Shift daje velika slova i znakove");
+    K(t, LShift, 0);
+    Check(K(t, A).Text == "a", "US: posle Shift-a opet mala slova");
+
+    K(t, Caps);
+    K(t, Caps, 0);
+    Check(K(t, A).Text == "A" && K(t, One).Text == "1", "US: Caps Lock menja samo slova");
+    K(t, LShift);
+    Check(K(t, A).Text == "a", "US: Caps Lock + Shift = mala slova");
+    K(t, LShift, 0);
+    K(t, Caps);
+    K(t, Caps, 0);
+    Check(K(t, A).Text == "a", "US: drugi Caps Lock isključuje");
+
+    K(t, LCtrl);
+    var ctrlC = K(t, C);
+    Check(ctrlC.Key == Key.C && ctrlC.Modifiers == RawInputModifiers.Control && ctrlC.Text is null && ctrlC.KeySymbol is null, "US: Ctrl+C nema teksta ni znaka");
+    K(t, LCtrl, 0);
+
+    K(t, LAlt);
+    var altB = K(t, B);
+    Check(altB.Key == Key.B && altB.Modifiers == RawInputModifiers.Alt && altB.Text is null && altB.KeySymbol == "b", "US: Alt+B daje znak za prečice, ali ne i tekst (terminal šalje ESC b)");
+    K(t, LAlt, 0);
+
+    K(t, RAlt);
+    var rAltB = K(t, B);
+    Check(rAltB.Modifiers == RawInputModifiers.Alt && rAltB.Text is null && rAltB.KeySymbol == "b", "US: desni Alt je običan Alt");
+    K(t, RAlt, 0);
+
+    Check(t.OnKey(999, 1) is null, "nepoznat kod tastera se ignoriše");
+    Check(K(t, Enter).Key == Key.Enter && K(t, Enter).Text is null && K(t, F1).Key == Key.F1, "US: Enter i F1 su tasteri bez teksta");
+
+    K(t, LShift);
+    t.ReleaseAll();
+    Check(K(t, A).Text == "a" && K(t, A).Modifiers == RawInputModifiers.None, "ReleaseAll: Shift ne ostaje zaglavljen");
+}
+
+// ---- srpski rasporedi ----
+{
+    var (t, layouts, _) = Make();
+    layouts.Next();   // SR
+    Check(layouts.Current == KeyboardLayout.Serbian, "raspored: US -> SR");
+    var z = K(t, Y_US);
+    var y = K(t, Z_US);
+    Check(z.Text == "z" && z.Key == Key.Z && y.Text == "y" && y.Key == Key.Y, "SR: z i y su zamenili mesta (QWERTZ), Key prati slovo");
+    Check(K(t, LBracket).Text == "š" && K(t, 27).Text == "đ" && K(t, 39).Text == "č" && K(t, 40).Text == "ć" && K(t, 43).Text == "ž", "SR: š đ č ć ž");
+    K(t, LShift);
+    Check(K(t, LBracket).Text == "Š" && K(t, One).Text == "!" && K(t, 3).Text == "\"", "SR: Shift daje Š, !, \"");
+    K(t, LShift, 0);
+    K(t, RAlt);
+    var altGrQ = K(t, Q);
+    Check(altGrQ.Text == "\\" && altGrQ.Modifiers == RawInputModifiers.None, $"SR: AltGr+Q = \\ bez Alt modifikatora ('{altGrQ.Text}')");
+    Check(K(t, 47).Text == "@" && K(t, 18).Text == "€", "SR: AltGr+V = @, AltGr+E = €");
+    Check(K(t, A).Text is null, "SR: AltGr na tasteru bez trećeg nivoa ne daje ništa");
+    K(t, RAlt, 0);
+    Check(K(t, A).Text == "a", "SR: posle AltGr-a opet obična slova");
+
+    layouts.Next();   // SR-US
+    Check(layouts.Current == KeyboardLayout.SerbianUs, "raspored: SR -> SR-US");
+    Check(K(t, LBracket).Text == "š" && K(t, Y_US).Text == "y" && K(t, 12).Text == "-", "SR-US: š na [, y i z kao na US");
+    K(t, RAlt);
+    Check(K(t, LBracket).Text == "[" && K(t, 27).Text == "]", "SR-US: AltGr vraća [ ]");
+    K(t, LShift);
+    Check(K(t, LBracket).Text == "{", "SR-US: AltGr+Shift vraća {");
+    K(t, LShift, 0);
+    K(t, RAlt, 0);
+
+    layouts.Next();
+    Check(layouts.Current == KeyboardLayout.Us && K(t, Y_US).Text == "y" || K(t, Y_US).Text == "y", "raspored: SR-US -> US (krug)");
+    Check(layouts.Current == KeyboardLayout.Us, "raspored: posle tri promene opet US");
+}
+
+// ---- promena rasporeda sa Alt+Shift ----
+{
+    var (t, layouts, toggles) = Make();
+    K(t, LAlt);
+    K(t, LShift);
+    Check(toggles() == 0, "Alt+Shift: ništa dok su pritisnuti");
+    K(t, LShift, 0);
+    Check(toggles() == 1 && layouts.Current == KeyboardLayout.Serbian, "Alt+Shift: raspored se menja kad se Shift pusti");
+    K(t, LAlt, 0);
+    Check(toggles() == 1, "Alt+Shift: puštanje Alt-a posle ne menja ponovo");
+
+    K(t, LShift);
+    K(t, LAlt);
+    K(t, LAlt, 0);
+    Check(toggles() == 2, "Shift pa Alt: takođe menja");
+    K(t, LShift, 0);
+    Check(toggles() == 2, "Shift pa Alt: jedna promena");
+
+    K(t, LAlt);
+    K(t, LShift);
+    K(t, Left);
+    K(t, Left, 0);
+    K(t, LShift, 0);
+    K(t, LAlt, 0);
+    Check(toggles() == 2, "Alt+Shift+strelica (pomeranje prozora) ne menja raspored");
+
+    K(t, LAlt);
+    K(t, LShift);
+    K(t, Tab);
+    K(t, Tab, 0);
+    K(t, LShift, 0);
+    K(t, LAlt, 0);
+    Check(toggles() == 2, "Alt+Shift+Tab (prethodni prozor) ne menja raspored");
+
+    K(t, LAlt);
+    K(t, LAlt, 0);
+    Check(toggles() == 2, "sam Alt ne menja raspored");
+
+    K(t, LAlt);
+    K(t, RShift);
+    K(t, RShift, 0);
+    K(t, LAlt, 0);
+    Check(toggles() == 3, "Alt + desni Shift takođe menja");
+}
+
+// ---- pamćenje rasporeda ----
+{
+    var dir = Path.Combine(Path.GetTempPath(), "cab-layout-test-" + Environment.ProcessId);
+    var file = Path.Combine(dir, "stanje", "layout");   // folder ne postoji: servis ga pravi
+    if (Directory.Exists(dir)) Directory.Delete(dir, true);
+
+    var a = new KeyboardLayoutService(file);
+    var changed = 0;
+    a.Changed += () => changed++;
+    Check(a.Current == KeyboardLayout.Us, "pamćenje: bez fajla je US");
+    a.Next();
+    Check(changed == 1 && File.ReadAllText(file) == "SR", $"pamćenje: izbor se upisuje i javlja se promena ('{File.ReadAllText(file)}')");
+    var b = new KeyboardLayoutService(file);
+    Check(b.Current == KeyboardLayout.Serbian, "pamćenje: novi servis čita sačuvani raspored");
+    File.WriteAllText(file, "nepoznato");
+    Check(new KeyboardLayoutService(file).Current == KeyboardLayout.Us, "pamćenje: nepoznato ime daje US");
+    Check(new KeyboardLayoutService(Path.Combine(dir, "nema", "layout")).Current == KeyboardLayout.Us, "pamćenje: fajl koji ne postoji daje US");
+
+    var noFile = new KeyboardLayoutService();
+    noFile.Next();
+    Check(noFile.Current == KeyboardLayout.Serbian, "bez fajla raspored važi do izlaska (pregled na PC-u)");
+    Directory.Delete(dir, true);
+}
+
+Console.WriteLine(failures == 0 ? "SVE U REDU" : $"GRESAKA: {failures}");
+return failures;

@@ -1,0 +1,1059 @@
+using Avalonia;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using CloudAndBear.Ui;
+using CloudAndBear.Ui.Hosting;
+using CloudAndBear.Ui.Services;
+using Avalonia.Controls;
+using CloudAndBear.Ui.ViewModels;
+using CloudAndBear.Ui.Views;
+
+var outDir = args.Length > 0 ? args[0] : Path.Combine("snapshots", "checks");
+Directory.CreateDirectory(outDir);
+var failures = 0;
+
+void Check(bool ok, string what)
+{
+    Console.WriteLine((ok ? "OK    " : "FAIL  ") + what);
+    if (!ok) failures++;
+}
+
+AppBuilder.Configure<App>().UseSkia().UseHarfBuzz().WithInterFont()
+    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+    .SetupWithoutStarting();
+
+var window = new PreviewWindow(new PixelSize(1280, 720));
+window.Show();
+
+void Pump()
+{
+    Dispatcher.UIThread.RunJobs();
+    AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+}
+
+void Shot(string name)
+{
+    Pump();
+    window.CaptureRenderedFrame()?.Save(Path.Combine(outDir, name + ".png"), new PngBitmapEncoderOptions());
+}
+
+Pump();
+var desktop = (DesktopViewModel)((DesktopView)window.Content!).DataContext!;
+Check(desktop.Windows.Count == 0, "desktop počinje prazan");
+
+// pokretač: Alt+F1 ga otvara, pretraga, Enter otvara prvi rezultat
+window.KeyPress(Key.F1, RawInputModifiers.Alt, PhysicalKey.F1, null);
+Pump();
+Check(desktop.IsLauncherOpen, "Alt+F1 otvara pokretač");
+Shot("0-pokretac");
+window.KeyTextInput("st");
+Pump();
+Check(desktop.LauncherQuery == "st", $"kucanje u pretragu: '{desktop.LauncherQuery}'");
+Check(desktop.FilteredApps.Select(a => a.Title).SequenceEqual(new[] { "Sistem", "Stil" }), "'st' -> Sistem, Stil");
+window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+Pump();
+Check(!desktop.IsLauncherOpen, "Escape zatvara pokretač");
+window.KeyPress(Key.F1, RawInputModifiers.Alt, PhysicalKey.F1, null);
+Pump();
+Check(desktop.IsLauncherOpen && desktop.LauncherQuery == "", "ponovo otvoren, pretraga prazna");
+window.KeyPress(Key.F1, RawInputModifiers.Alt, PhysicalKey.F1, null);
+Pump();
+Check(!desktop.IsLauncherOpen, "Alt+F1 zatvara pokretač");
+
+// klik na dugme pokretača u traci (levo dole), pa klik na stavku
+window.MouseDown(new Point(30, 700), MouseButton.Left);
+window.MouseUp(new Point(30, 700), MouseButton.Left);
+Pump();
+Check(desktop.IsLauncherOpen, "klik na dugme otvara pokretač");
+// klik van pokretača (desno gore) ga zatvara
+window.MouseDown(new Point(1000, 100), MouseButton.Left);
+window.MouseUp(new Point(1000, 100), MouseButton.Left);
+Pump();
+Check(!desktop.IsLauncherOpen, "klik van pokretača ga zatvara");
+
+foreach (var title in new[] { "Terminal", "Stil" })
+{
+    desktop.Open(desktop.FilteredApps.Single(a => a.Title == title).App);
+}
+
+var terminal = desktop.Windows.Single(w => w.Title == "Terminal");
+var style = desktop.Windows.Single(w => w.Title == "Stil");
+
+Check(desktop.Windows.Count == 2, "dva prozora posle otvaranja");
+Check(style.IsActive && !terminal.IsActive, "Stil je aktivan");
+Check(style.ZIndex > terminal.ZIndex, "Stil je iznad Terminala");
+Check(Math.Abs(desktop.WorkWidth - 1280) < 1 && Math.Abs(desktop.WorkHeight - 672) < 1, $"radna površina {desktop.WorkWidth}x{desktop.WorkHeight} (720 minus traka 48)");
+
+// klik u vidljivi deo Terminala (levo od Stila) ga dovodi u prvi plan
+window.MouseDown(new Point(75, 300), MouseButton.Left);
+window.MouseUp(new Point(75, 300), MouseButton.Left);
+Pump();
+Check(terminal.IsActive && !style.IsActive, "klik aktivira Terminal");
+Check(terminal.ZIndex > style.ZIndex, "Terminal je sada iznad");
+
+// prevlačenje naslovne trake (60,40)-(700,76)
+double l0 = terminal.Left, t0 = terminal.Top;
+window.MouseDown(new Point(300, 55), MouseButton.Left);
+window.MouseMove(new Point(350, 80));
+window.MouseMove(new Point(400, 105));
+window.MouseUp(new Point(400, 105), MouseButton.Left);
+Pump();
+Check(Math.Abs(terminal.Left - (l0 + 100)) < 0.5 && Math.Abs(terminal.Top - (t0 + 50)) < 0.5, $"prevlačenje: {l0},{t0} -> {terminal.Left},{terminal.Top}");
+Shot("1-posle-prevlacenja");
+
+// promena veličine sa donjeg desnog ugla
+double r = terminal.Left + terminal.Width, b = terminal.Top + terminal.Height, w0 = terminal.Width, h0 = terminal.Height;
+window.MouseDown(new Point(r - 4, b - 4), MouseButton.Left);
+window.MouseMove(new Point(r + 46, b + 26));
+window.MouseUp(new Point(r + 46, b + 26), MouseButton.Left);
+Pump();
+Check(Math.Abs(terminal.Width - (w0 + 50)) < 0.5 && Math.Abs(terminal.Height - (h0 + 30)) < 0.5, $"SE promena veličine: {w0}x{h0} -> {terminal.Width}x{terminal.Height}");
+
+// promena sa gornje leve (NW): prozor se pomera, desni donji ugao stoji
+double right0 = terminal.Left + terminal.Width, bottom0 = terminal.Top + terminal.Height;
+window.MouseDown(new Point(terminal.Left + 3, terminal.Top + 3), MouseButton.Left);
+window.MouseMove(new Point(terminal.Left + 3 + 20, terminal.Top + 3 + 10));
+window.MouseUp(new Point(terminal.Left + 23, terminal.Top + 13), MouseButton.Left);
+Pump();
+Check(Math.Abs(terminal.Left + terminal.Width - right0) < 0.5 && Math.Abs(terminal.Top + terminal.Height - bottom0) < 0.5, "NW promena: donji desni ugao ostaje");
+
+// najmanja veličina
+terminal.Resize("SE", terminal.Left, terminal.Top, terminal.Width, terminal.Height, -5000, -5000);
+Check(terminal.Width == WindowViewModel.MinWidth && terminal.Height == WindowViewModel.MinHeight, "najmanja veličina se poštuje");
+terminal.Resize("SE", terminal.Left, terminal.Top, terminal.Width, terminal.Height, 320, 240);
+
+// maksimizuj
+terminal.ToggleMaximizeCommand.Execute(null);
+Pump();
+Check(terminal.Left == 0 && terminal.Top == 0 && terminal.Width == desktop.WorkWidth && terminal.Height == desktop.WorkHeight, "maksimizovan popunjava radnu površinu");
+Shot("2-maksimizovan");
+terminal.ToggleMaximizeCommand.Execute(null);
+
+// minimizuj: Stil preuzima fokus
+terminal.MinimizeCommand.Execute(null);
+Pump();
+Check(terminal.IsMinimized && style.IsActive, "minimizovan Terminal, Stil aktivan");
+Shot("3-minimizovan");
+
+// dugme sa trake: vraća Terminal, drugi klik ga minimizuje
+terminal.PanelCommand.Execute(null);
+Check(!terminal.IsMinimized && terminal.IsActive, "panel vraća Terminal");
+terminal.PanelCommand.Execute(null);
+Check(terminal.IsMinimized, "panel minimizuje aktivan prozor");
+
+// pokretač
+desktop.IsLauncherOpen = true;
+desktop.LauncherQuery = "ku";
+Check(desktop.FilteredApps.Select(a => a.Title).SequenceEqual(new[] { "Kubernetes" }), "pretraga 'ku' -> Kubernetes");
+desktop.LauncherQuery = "k";
+Check(desktop.FilteredApps.Select(a => a.Title).OrderBy(x => x).SequenceEqual(new[] { "Kontejneri", "Kubernetes" }), "pretraga 'k'");
+desktop.OpenSelected();
+Check(!desktop.IsLauncherOpen && desktop.Windows.Any(w => w.Title == "Kontejneri" && w.IsActive), "Enter otvara prvi rezultat i zatvara pokretač");
+desktop.LauncherQuery = "";
+desktop.Open(desktop.FilteredApps.First(a => a.Title == "Kontejneri").App);
+Check(desktop.Windows.Count(w => w.Title == "Kontejneri") == 1, "Kontejneri se ne otvaraju dvaput");
+var term = desktop.FilteredApps.First(a => a.Title == "Terminal").App;
+desktop.Open(term);
+Check(desktop.Windows.Count(w => w.Title == "Terminal") == 2, "Terminal može više puta");
+
+// zatvaranje aktivnog prozora aktivira sledeći
+var active = desktop.Windows.Single(w => w.IsActive);
+active.CloseCommand.Execute(null);
+Check(desktop.Windows.Count(w => w.IsActive) == 1, "posle zatvaranja tačno jedan aktivan prozor");
+Shot("4-kraj");
+
+// ================= tastatura (korak 4) =================
+foreach (var w in desktop.Windows.ToList()) w.CloseCommand.Execute(null);
+Check(desktop.Windows.Count == 0, "počinjem od praznog desktopa");
+
+PhysicalKey Phys(Key k) => k switch
+{
+    Key.F1 => PhysicalKey.F1, Key.F4 => PhysicalKey.F4, Key.F6 => PhysicalKey.F6, Key.Tab => PhysicalKey.Tab,
+    Key.W => PhysicalKey.W, Key.Up => PhysicalKey.ArrowUp, Key.Down => PhysicalKey.ArrowDown,
+    Key.Left => PhysicalKey.ArrowLeft, Key.Right => PhysicalKey.ArrowRight, Key.Enter => PhysicalKey.Enter,
+    Key.Escape => PhysicalKey.Escape, _ => PhysicalKey.None,
+};
+
+void Press(Key k, RawInputModifiers m = RawInputModifiers.None)
+{
+    window.KeyPress(k, m, Phys(k), null);
+    Pump();
+}
+
+bool FocusInside(WindowViewModel vm)
+{
+    var f = window.FocusManager?.GetFocusedElement() as Visual;
+    var frame = f?.FindAncestorOfType<WindowFrame>(includeSelf: true);
+    return frame is not null && ReferenceEquals(frame.DataContext, vm);
+}
+
+AppInfo App(string title)
+{
+    desktop.LauncherQuery = "";
+    return desktop.FilteredApps.Single(a => a.Title == title).App;
+}
+
+desktop.Open(App("Terminal"));
+desktop.Open(App("Stil"));
+desktop.Open(App("Mreža"));
+Pump();
+var win = desktop.Windows.ToList();   // Terminal, Stil, Mreža
+Check(win[2].IsActive && FocusInside(win[2]), "novi prozor dobija tastaturu");
+
+Press(Key.Tab, RawInputModifiers.Alt);
+Check(win[0].IsActive && FocusInside(win[0]), "Alt+Tab: sledeći (kruži na prvi)");
+Press(Key.Tab, RawInputModifiers.Alt | RawInputModifiers.Shift);
+Check(win[2].IsActive && FocusInside(win[2]), "Alt+Shift+Tab: prethodni");
+Press(Key.F6, RawInputModifiers.Alt);
+Check(win[0].IsActive, "Alt+F6 isto što i Alt+Tab");
+
+win[1].MinimizeCommand.Execute(null);   // Stil minimizovan, Terminal ostaje aktivan
+Check(win[1].IsMinimized && win[0].IsActive, "priprema: Stil minimizovan");
+Press(Key.Tab, RawInputModifiers.Alt);
+Check(win[1].IsActive && !win[1].IsMinimized && FocusInside(win[1]), "Alt+Tab vraća minimizovan prozor");
+
+double l = win[1].Left, t = win[1].Top, w1 = win[1].Width, h1 = win[1].Height;
+Press(Key.Right, RawInputModifiers.Alt | RawInputModifiers.Shift);
+Press(Key.Down, RawInputModifiers.Alt | RawInputModifiers.Shift);
+Check(win[1].Left == l + 32 && win[1].Top == t + 32, $"Alt+Shift+strelice pomeraju: {l},{t} -> {win[1].Left},{win[1].Top}");
+Press(Key.Right, RawInputModifiers.Alt | RawInputModifiers.Control);
+Press(Key.Down, RawInputModifiers.Alt | RawInputModifiers.Control);
+Check(win[1].Width == w1 + 32 && win[1].Height == h1 + 32, "Alt+Ctrl+strelice menjaju veličinu");
+Press(Key.Left, RawInputModifiers.Alt | RawInputModifiers.Control);
+Check(win[1].Width == w1, "Alt+Ctrl+Levo smanjuje");
+
+Press(Key.Up, RawInputModifiers.Alt);
+Check(win[1].IsMaximized && win[1].Width == desktop.WorkWidth, "Alt+Gore maksimizuje");
+Press(Key.Down, RawInputModifiers.Alt);
+Check(!win[1].IsMaximized && !win[1].IsMinimized, "Alt+Dole vraća maksimizovan");
+Press(Key.Down, RawInputModifiers.Alt);
+Check(win[1].IsMinimized && desktop.ActiveWindow is not null && desktop.ActiveWindow != win[1], "Alt+Dole minimizuje običan, fokus ide na sledeći");
+Shot("5-tastatura-prozori");
+
+// pokretač strelicama
+Press(Key.F1, RawInputModifiers.Alt);
+Check(desktop.IsLauncherOpen && desktop.FilteredApps.First().IsSelected, "pokretač: prva stavka izabrana");
+Press(Key.Up);
+Check(desktop.FilteredApps.Last().IsSelected && desktop.FilteredApps.Last().Title == "Stil", "strelica gore sa prve kruži na poslednju");
+Press(Key.Down);
+Press(Key.Down);
+Check(desktop.FilteredApps.ElementAt(1).IsSelected, "strelica dole: druga stavka");
+Shot("6-pokretac-izbor");
+Press(Key.Enter);
+var mreza = desktop.Windows.Single(x => x.Title == "Mreža");
+Check(!desktop.IsLauncherOpen && mreza.IsActive && FocusInside(mreza), "Enter otvara izabranu (Mreža) i daje joj tastaturu");
+
+Press(Key.F1, RawInputModifiers.Alt);
+window.KeyTextInput("k");
+Pump();
+Press(Key.Down);
+Check(desktop.FilteredApps.Select(a => a.Title).SequenceEqual(new[] { "Kontejneri", "Kubernetes" }) && desktop.FilteredApps.ElementAt(1).IsSelected, "pretraga 'k' + dole -> Kubernetes");
+Press(Key.Enter);
+Check(desktop.Windows.Any(x => x.Title == "Kubernetes" && x.IsActive), "Enter otvara Kubernetes");
+
+Press(Key.F1, RawInputModifiers.Alt);
+Press(Key.Escape);
+var current = desktop.ActiveWindow!;
+Check(!desktop.IsLauncherOpen && FocusInside(current), "Escape zatvara pokretač i vraća tastaturu prozoru");
+
+// zatvaranje
+var before = desktop.Windows.Count;
+Press(Key.W, RawInputModifiers.Alt);
+Check(desktop.Windows.Count == before - 1 && desktop.Windows.Count(x => x.IsActive) == 1, "Alt+W zatvara aktivan, drugi preuzima");
+Press(Key.F4, RawInputModifiers.Alt);
+Check(desktop.Windows.Count == before - 2, "Alt+F4 zatvara aktivan");
+for (var i = 0; i < 12 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputModifiers.Alt);
+Press(Key.Tab, RawInputModifiers.Alt);
+Press(Key.F4, RawInputModifiers.Alt);
+Check(desktop.Windows.Count == 0, "prečice na praznom desktopu ne ruše ništa");
+
+// ================= Sistem i Mreža (korak 5) =================
+var fakeSys = (FakeSystemService)desktop.Services.System;
+var fakeNet = (FakeNetworkService)desktop.Services.Network;
+fakeNet.Delay = TimeSpan.Zero;
+
+desktop.Open(App("Sistem"));
+Pump();
+var sysWin = desktop.Windows.Single(w => w.Title == "Sistem");
+var sys = (SystemViewModel)sysWin.Content;
+Check(sys.OsName.StartsWith("Debian") && sys.Hostname == "cloudandbear" && sys.TimeZone == "Europe/Belgrade", "Sistem: podaci o računaru");
+sys.Refresh();
+sys.Refresh();
+Check(sys.CpuPercent is > 0 and < 100 && sys.CpuText.EndsWith(" %"), $"Sistem: procesor '{sys.CpuText}'");
+Check(sys.MemoryText == "6.4 GB / 15.4 GB" && Math.Abs(sys.MemoryPercent - 41.6) < 0.5, $"Sistem: memorija '{sys.MemoryText}'");
+Check(sys.DiskText == "187.0 GB / 476.0 GB", $"Sistem: disk '{sys.DiskText}'");
+Check(sys.BatteryText == "78 %  ·  prazni se", $"Sistem: baterija '{sys.BatteryText}'");
+Check(sys.UptimeText.StartsWith("3 h"), $"Sistem: radi '{sys.UptimeText}'");
+Shot("7-sistem");
+
+sys.Restart.Execute(null);
+Check(sys.IsPending && sys.Question == "Restartovati računar?", "Sistem: restart traži potvrdu");
+sys.Cancel.Execute(null);
+Check(!sys.IsPending && fakeSys.LastAction is null, "Sistem: Ne ne radi ništa");
+sys.Shutdown.Execute(null);
+Check(sys.Question == "Isključiti računar?", "Sistem: isključenje traži potvrdu");
+Shot("8-sistem-potvrda");
+await sys.Confirm.ExecuteAsync();
+Check(fakeSys.LastAction == "shutdown" && !sys.IsPending && sys.Message == "", "Sistem: Da izvršava isključenje");
+sys.Restart.Execute(null);
+await sys.Confirm.ExecuteAsync();
+Check(fakeSys.LastAction == "restart", "Sistem: Da izvršava restart");
+sys.ExitToConsole.Execute(null);
+Check(fakeSys.LastAction == "console", "Sistem: izlaz u konzolu");
+sysWin.CloseCommand.Execute(null);
+
+desktop.Open(App("Mreža"));
+Pump();
+var netWin = desktop.Windows.Single(w => w.Title == "Mreža");
+var net = (NetworkViewModel)netWin.Content;
+await net.Ready;
+Pump();
+Check(net.Devices.Count == 2, "Mreža: dva adaptera");
+var wlan = net.Devices.Single(d => d.Name == "wlan0");
+Check(wlan.StateText == "povezan" && wlan.Connection == "Kuca-5G" && wlan.Address == "192.168.1.5", $"Mreža: wlan0 {wlan.StateText} {wlan.Connection} {wlan.Address}");
+Check(net.Devices.Single(d => d.Name == "eth0").StateText == "nedostupan", "Mreža: eth0 nedostupan");
+Check(net.Networks.Count == 5 && net.Networks[0].Ssid == "Kuca-5G" && net.Networks[0].Active, "Mreža: pet mreža, povezana prva");
+Check(net.Status == "Nađeno mreža: 5.", $"Mreža: status '{net.Status}'");
+Check(net.HasWifi && net.Scan.CanExecute(null) && !net.Connect.CanExecute(null), "Mreža: Skeniraj može, Poveži čeka izbor");
+
+net.Selected = net.Networks.Single(n => n.Ssid == "Komsija");
+Check(net.NeedsPassword && net.Connect.CanExecute(null) && !net.CanDisconnect, "Mreža: izabrana zaštićena mreža traži lozinku");
+await net.Connect.ExecuteAsync();
+Check(net.Status == "Lozinka nedostaje ili nije tačna.", $"Mreža: bez lozinke -> '{net.Status}'");
+net.Password = "pogresna";
+await net.Connect.ExecuteAsync();
+Check(net.Status == "Lozinka nedostaje ili nije tačna." && net.Networks[0].Ssid == "Kuca-5G", "Mreža: pogrešna lozinka ne menja vezu");
+net.Password = "tacna";
+net.ShowPassword = true;
+Shot("9-mreza-lozinka");
+await net.Connect.ExecuteAsync();
+Check(net.Status == "Povezano na Komsija." && net.Networks[0].Ssid == "Komsija" && net.Networks[0].Active, $"Mreža: povezano '{net.Status}'");
+Check(net.Devices.Single(d => d.Name == "wlan0").Connection == "Komsija", "Mreža: adapter pokazuje novu vezu");
+Check(net.Selected?.Ssid == "Komsija" && net.CanDisconnect && net.Password == "", "Mreža: izbor ostaje po imenu, lozinka očišćena");
+
+await net.Disconnect.ExecuteAsync();
+Check(net.Status == "Veza je prekinuta." && net.Devices.Single(d => d.Name == "wlan0").StateText == "nije povezan"
+      && net.Devices.Single(d => d.Name == "wlan0").Address == "—", "Mreža: prekid veze");
+
+net.Selected = net.Networks.Single(n => n.Ssid == "Kafic Free WiFi");
+Check(!net.NeedsPassword, "Mreža: otvorena mreža ne traži lozinku");
+await net.Connect.ExecuteAsync();
+Check(net.Status == "Povezano na Kafic Free WiFi." && net.Networks[0].Ssid == "Kafic Free WiFi", "Mreža: otvorena mreža se povezuje");
+await net.Scan.ExecuteAsync();
+Check(net.Status == "Nađeno mreža: 5." && net.Selected?.Ssid == "Kafic Free WiFi", "Mreža: skeniranje čuva izbor");
+Shot("10-mreza");
+netWin.CloseCommand.Execute(null);
+Check(desktop.Windows.Count == 0, "Sistem i Mreža se zatvaraju bez greške");
+
+// ================= Terminal (korak 6) =================
+void ShotOf(Window w, string name)
+{
+    Pump();
+    w.CaptureRenderedFrame()?.Save(Path.Combine(outDir, name + ".png"), new PngBitmapEncoderOptions());
+}
+
+// 1) kontrola u svom prozoru, sa sesijom koja beleži šta dobija
+var rec = new RecordingService();
+var tvm = new TerminalViewModel(rec, 40, 10);
+var tcontrol = new TerminalControl { DataContext = tvm };
+var twin = new Window { Width = Math.Ceiling(40 * tcontrol.CellWidth), Height = 10 * tcontrol.CellHeight, Content = tcontrol };
+twin.Show();
+Pump();
+var sess = rec.Last!;
+var cw = tcontrol.CellWidth;
+var ch = tcontrol.CellHeight;
+tcontrol.Focus();
+Pump();
+Check(tvm.Emulator.Screen.Cols == 40 && tvm.Emulator.Screen.Rows == 10, $"Terminal: veličina prozora daje {tvm.Emulator.Screen.Cols}x{tvm.Emulator.Screen.Rows} ćelija");
+
+twin.Width = 100 * cw + 1;
+twin.Height = 30 * ch;
+Pump();
+Check(tvm.Emulator.Screen.Cols == 100 && tvm.Emulator.Screen.Rows == 30 && sess.Cols == 100 && sess.Rows == 30, $"Terminal: promena prozora stiže do emulatora i sesije ({sess.Cols}x{sess.Rows})");
+twin.Width = Math.Ceiling(40 * cw);
+twin.Height = 10 * ch;
+Pump();
+Check(tvm.Emulator.Screen.Cols == 40 && tvm.Emulator.Screen.Rows == 10, "Terminal: vraćeno na 40x10");
+
+sess.Emit("hello\r\n\x1b[1;31mcrveno\x1b[0m");
+Pump();
+Check(tvm.Emulator.Screen.ScreenText() == "hello\ncrveno", "Terminal: izlaz sesije stiže na ekran");
+Check(tvm.Emulator.Screen.At(0, 1).Fg == 1, "Terminal: boja iz sesije");
+
+PhysicalKey TP(Key k) => k switch
+{
+    Key.Enter => PhysicalKey.Enter, Key.Up => PhysicalKey.ArrowUp, Key.C => PhysicalKey.C, Key.B => PhysicalKey.B,
+    Key.Tab => PhysicalKey.Tab, Key.F1 => PhysicalKey.F1, Key.F5 => PhysicalKey.F5, Key.Left => PhysicalKey.ArrowLeft,
+    Key.Back => PhysicalKey.Backspace, Key.Escape => PhysicalKey.Escape, Key.V => PhysicalKey.V, Key.Insert => PhysicalKey.Insert,
+    _ => PhysicalKey.None,
+};
+
+void TPress(Key k, RawInputModifiers m = RawInputModifiers.None, string? symbol = null)
+{
+    twin.KeyPress(k, m, TP(k), symbol);
+    Pump();
+}
+
+twin.KeyTextInput("ls -la");
+Pump();
+Check(sess.Take() == "ls -la", "Terminal: kucanje stiže kao tekst");
+twin.KeyTextInput("Čćšđž");
+Pump();
+Check(sess.Take() == "Čćšđž", "Terminal: srpska slova kroz UTF-8");
+TPress(Key.Enter);
+Check(sess.Take() == "\r", "Terminal: Enter = CR");
+TPress(Key.Up);
+Check(sess.Take() == "^[[A", "Terminal: strelica gore");
+sess.Emit("\x1b[?1h");
+Pump();
+TPress(Key.Up);
+Check(sess.Take() == "^[OA", "Terminal: strelica gore u aplikacijskom režimu (DECCKM)");
+TPress(Key.C, RawInputModifiers.Control);
+Check(sess.Take() == "\u0003", "Terminal: Ctrl+C");
+TPress(Key.B, RawInputModifiers.Alt, "b");
+twin.KeyTextInput("b");   // isti znak koji stigne i kao tekst ne sme da se udvostruči
+Pump();
+Check(sess.Take() == "^[b", "Terminal: Alt+B = ESC b (bez udvostručenja)");
+TPress(Key.F5);
+Check(sess.Take() == "^[[15~", "Terminal: F5");
+TPress(Key.Tab, RawInputModifiers.Shift);
+Check(sess.Take() == "^[[Z", "Terminal: Shift+Tab");
+TPress(Key.Back);
+TPress(Key.Escape);
+TPress(Key.Tab);
+Check(sess.Take() == "\x7f^[\t", "Terminal: Backspace, Escape, Tab");
+TPress(Key.Tab, RawInputModifiers.Alt);
+TPress(Key.F1, RawInputModifiers.Alt);
+Check(sess.Take() == "", "Terminal: Alt+Tab i Alt+F1 pripadaju desktopu, terminal ih ne guta");
+TPress(Key.Left, RawInputModifiers.Alt);
+Check(sess.Take() == "^[[1;3D", "Terminal: Alt+Levo nije prečica desktopa, ide programu");
+Check(DesktopShortcuts.IsReserved(Key.Tab, KeyModifiers.Alt) && !DesktopShortcuts.IsReserved(Key.Tab, KeyModifiers.None), "Terminal: spisak rezervisanih prečica");
+
+// nalepi
+tvm.Paste("a\r\nb\nc");
+Check(sess.Take() == "a\rb\rc", "Terminal: lepljenje pretvara nove redove u Enter");
+sess.Emit("\x1b[?2004h");
+Pump();
+tvm.Paste("x\x1b[31my");
+Check(sess.Take() == "^[[200~x[31my^[[201~", "Terminal: bracketed paste uokviruje tekst i izbacuje ESC");
+
+// izbor mišem, kopiranje, srednji klik
+sess.Emit("\x1b[2J\x1b[Hhello world\r\nsecond line");
+Pump();
+twin.MouseDown(new Point(2, 2), MouseButton.Left);
+twin.MouseMove(new Point(4.5 * cw, 2));
+twin.MouseUp(new Point(4.5 * cw, 2), MouseButton.Left);
+Pump();
+Check(tcontrol.SelectedText() == "hello", $"Terminal: izbor mišem '{tcontrol.SelectedText()}'");
+twin.MouseDown(new Point(2, ch + 2), MouseButton.Left);
+twin.MouseMove(new Point(5.5 * cw, ch + 2));
+twin.MouseUp(new Point(5.5 * cw, ch + 2), MouseButton.Left);
+Pump();
+twin.MouseDown(new Point(2, 2), MouseButton.Left);
+twin.MouseMove(new Point(2.5 * cw, ch + 2));
+twin.MouseUp(new Point(2.5 * cw, ch + 2), MouseButton.Left);
+Pump();
+Check(tcontrol.SelectedText() == "hello world\nsec", $"Terminal: izbor kroz dva reda '{tcontrol.SelectedText().Replace("\n", "|")}'");
+TPress(Key.C, RawInputModifiers.Control | RawInputModifiers.Shift);
+await tcontrol.PasteAsync();
+var pasted = sess.Take();
+Check(pasted == "^[[200~hello world\rsec^[[201~", $"Terminal: Ctrl+Shift+C pa lepljenje vraća izabrano ('{pasted.Replace("\r", "<CR>")}')");
+ShotOf(twin, "11-terminal-izbor");
+twin.MouseDown(new Point(2, 2 * ch), MouseButton.Middle);
+twin.MouseUp(new Point(2, 2 * ch), MouseButton.Middle);
+Pump();
+var middle = sess.Take();
+Check(middle == "^[[200~hello world\rsec^[[201~", $"Terminal: srednji klik lepi poslednji izbor ('{middle.Replace("\r", "<CR>")}')");
+
+// istorija
+sess.Emit("\x1b[2J\x1b[H" + string.Concat(Enumerable.Range(0, 60).Select(i => $"red {i}\r\n")));
+Pump();
+Check(tvm.Emulator.Screen.ScrollbackCount >= 50 && tcontrol.ScrollOffset == 0, $"Terminal: istorija ima {tvm.Emulator.Screen.ScrollbackCount} redova");
+twin.MouseWheel(new Point(10, 10), new Vector(0, 5));
+Pump();
+Check(tcontrol.ScrollOffset == 15, $"Terminal: točkić gore skroluje istoriju ({tcontrol.ScrollOffset})");
+sess.Emit("novo\r\n");
+Pump();
+Check(tcontrol.ScrollOffset == 16, "Terminal: novi ispis ne pomera prikaz dok se čita istorija");
+ShotOf(twin, "12-terminal-istorija");
+twin.KeyTextInput("x");
+Pump();
+var typedAtBottom = sess.Take();
+Check(tcontrol.ScrollOffset == 0 && typedAtBottom == "x", $"Terminal: kucanje vraća na dno (pomak {tcontrol.ScrollOffset}, poslato '{typedAtBottom}')");
+twin.MouseWheel(new Point(10, 10), new Vector(0, -5));
+Pump();
+Check(tcontrol.ScrollOffset == 0, $"Terminal: točkić dole ne ide ispod dna ({tcontrol.ScrollOffset})");
+
+// kraj sesije: Enter zatvara
+var closed = false;
+tvm.CloseRequested += () => closed = true;
+sess.Exit(3);
+Pump();
+Check(tvm.IsExited && tvm.Emulator.Screen.ScreenText().Contains("proces je završen, kod 3"), "Terminal: kraj sesije se prikazuje");
+twin.KeyTextInput("zzz");
+Pump();
+Check(sess.Take() == "", "Terminal: posle kraja sesije unos se ne šalje");
+TPress(Key.Enter);
+Check(closed, "Terminal: Enter posle kraja traži zatvaranje prozora");
+tvm.Dispose();
+Check(sess.Disposed, "Terminal: Dispose zatvara sesiju");
+twin.Close();
+
+// 2) u desktopu, sa izmišljenom ljuskom
+desktop.Open(App("Terminal"));
+Pump();
+var tw = desktop.Windows.Single(w => w.Title == "Terminal");
+var tterm = (TerminalViewModel)tw.Content;
+Check(window.FocusManager?.GetFocusedElement() is TerminalControl, "Terminal u desktopu: tastatura je odmah u terminalu");
+Check(tterm.Emulator.Screen.ScreenText().Contains("CloudAndBear") && tterm.Emulator.Screen.ScreenText().Contains("marko@cloudandbear:~$"), "Terminal u desktopu: izmišljena ljuska ispisuje prompt");
+window.KeyTextInput("echo cao");
+Press(Key.Enter);
+Pump();
+Check(tterm.Emulator.Screen.ScreenText().Contains("echo cao") && tterm.Emulator.Screen.ScreenText().Contains("\ncao\n"), "Terminal u desktopu: komanda se izvršava");
+window.KeyTextInput("kubectl get pods");
+Press(Key.Enter);
+Pump();
+Check(tterm.Emulator.Screen.ScreenText().Contains("CrashLoopBackOff"), "Terminal u desktopu: kubectl get pods");
+Shot("13-terminal-desktop");
+
+desktop.Open(App("Sistem"));
+Pump();
+Check(desktop.ActiveWindow!.Title == "Sistem", "Terminal u desktopu: priprema (Sistem otvoren)");
+Press(Key.Tab, RawInputModifiers.Alt);
+Check(desktop.ActiveWindow!.Title == "Terminal" && window.FocusManager?.GetFocusedElement() is TerminalControl, "Terminal u desktopu: Alt+Tab vraća fokus u terminal");
+Press(Key.Tab, RawInputModifiers.Alt);
+Press(Key.Tab, RawInputModifiers.Alt);
+Check(desktop.ActiveWindow!.Title == "Terminal", "Terminal u desktopu: prečice rade i dok je terminal u fokusu");
+
+window.KeyTextInput("exit");
+Press(Key.Enter);
+Pump();
+Check(tterm.IsExited, "Terminal u desktopu: exit završava sesiju");
+var beforeClose = desktop.Windows.Count;
+Press(Key.Enter);
+Pump();
+Check(desktop.Windows.Count == beforeClose - 1 && desktop.Windows.All(w => w.Title != "Terminal"), "Terminal u desktopu: Enter posle exit zatvara prozor");
+for (var i = 0; i < 6 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputModifiers.Alt);
+
+// ================= Kontejneri i Kubernetes (korak 7) =================
+var fakeDocker = (FakeContainerService)desktop.Services.Containers;
+var fakeKube = (FakeKubeService)desktop.Services.Kube;
+fakeDocker.Delay = TimeSpan.Zero;
+fakeKube.Delay = TimeSpan.Zero;
+
+desktop.Open(App("Kontejneri"));
+Pump();
+var cWin = desktop.Windows.Single(w => w.Title == "Kontejneri");
+var cvm = (ContainersViewModel)cWin.Content;
+await cvm.Ready;
+Pump();
+Check(cvm.Containers.Select(c => c.Info.Name).SequenceEqual(["nginx", "postgres", "redis", "registry", "worker"]), $"Kontejneri: spisak sortiran ({string.Join(",", cvm.Containers.Select(c => c.Info.Name))})");
+Check(cvm.Summary == "Pokrenuto 2 od 5" && !cvm.HasProblem, $"Kontejneri: '{cvm.Summary}'");
+ContainerRow Row(string name) => cvm.Containers.Single(c => c.Info.Name == name);
+Check(Row("nginx").IsGood && !Row("redis").IsGood && !Row("redis").IsBad && !Row("redis").IsWarn && Row("worker").IsWarn && Row("registry").Kind == StatusKind.Off, "Kontejneri: boje stanja (radi, zaustavljen, restartuje se, napravljen)");
+Check(!cvm.Start.CanExecute(null) && !cvm.Stop.CanExecute(null) && !cvm.Remove.CanExecute(null), "Kontejneri: bez izbora ništa nije dozvoljeno");
+
+cvm.Selected = Row("redis");
+Check(cvm.Start.CanExecute(null) && !cvm.Stop.CanExecute(null) && cvm.Remove.CanExecute(null) && cvm.HasSelection, "Kontejneri: zaustavljenom se dozvoljava Pokreni, ne Zaustavi");
+Check(cvm.Logs == "(nema ispisa)" && cvm.LogsTitle == "Ispis: redis", $"Kontejneri: zaustavljen nema ispisa ('{cvm.Logs}')");
+var redisRow = cvm.Selected;
+await cvm.Start.ExecuteAsync();
+Check(cvm.Message == "Pokrenut: redis." && Row("redis").Running && cvm.Summary == "Pokrenuto 3 od 5", $"Kontejneri: Pokreni ('{cvm.Message}', '{cvm.Summary}')");
+Check(ReferenceEquals(cvm.Selected, redisRow) && ReferenceEquals(Row("redis"), redisRow) && Row("redis").IsGood, "Kontejneri: izabrani red ostaje isti objekat posle osvežavanja");
+Check(cvm.Logs.Contains("redis started") && cvm.Stop.CanExecute(null) && !cvm.Start.CanExecute(null), "Kontejneri: pokrenut ima ispis i dozvoljava Zaustavi");
+Shot("14-kontejneri");
+await cvm.Restart.ExecuteAsync();
+Check(cvm.Message == "Restartovan: redis.", "Kontejneri: Restartuj");
+await cvm.Stop.ExecuteAsync();
+Check(cvm.Message == "Zaustavljen: redis." && !Row("redis").Running && cvm.Summary == "Pokrenuto 2 od 5", "Kontejneri: Zaustavi");
+
+cvm.Remove.Execute(null);
+Check(cvm.ConfirmRemove && !cvm.NotConfirming && cvm.RemoveQuestion == "Obrisati kontejner redis?", "Kontejneri: brisanje traži potvrdu");
+cvm.ConfirmNo.Execute(null);
+Check(!cvm.ConfirmRemove && cvm.Containers.Count == 5, "Kontejneri: Ne ne briše");
+cvm.Remove.Execute(null);
+await cvm.ConfirmYes.ExecuteAsync();
+Check(cvm.Message == "Obrisan: redis." && cvm.Containers.Count == 4 && cvm.Containers.All(c => c.Info.Name != "redis") && cvm.Selected is null && !cvm.HasSelection, "Kontejneri: Da briše i poništava izbor");
+
+cvm.Selected = Row("nginx");
+cvm.Remove.Execute(null);
+await cvm.ConfirmYes.ExecuteAsync();
+Check(cvm.Message.Contains("cannot remove a running container") && cvm.Containers.Count == 4, $"Kontejneri: pokrenut se ne briše, poruka Dockera ('{cvm.Message}')");
+
+fakeDocker.Available = false;
+await cvm.RefreshAsync();
+Check(cvm.HasProblem && cvm.Problem.Contains("Docker nije pokrenut") && cvm.Containers.Count == 0 && cvm.Summary == "", $"Kontejneri: Docker ne radi ('{cvm.Problem}')");
+fakeDocker.Available = true;
+await cvm.RefreshAsync();
+Check(!cvm.HasProblem && cvm.Containers.Count == 4, "Kontejneri: oporavak kad Docker opet radi");
+cWin.CloseCommand.Execute(null);
+
+desktop.Open(App("Kubernetes"));
+Pump();
+var kWin = desktop.Windows.Single(w => w.Title == "Kubernetes");
+var kvm = (KubernetesViewModel)kWin.Content;
+await kvm.Ready;
+Pump();
+Check(kvm.Contexts.SequenceEqual(["kind-dev", "prod-eks", "staging-aks"]) && kvm.SelectedContext == "kind-dev", $"Kubernetes: konteksti, izabran tekući ('{kvm.SelectedContext}')");
+Check(kvm.Nodes.Count == 1 && kvm.Pods.Count == 10 && kvm.Summary == "Čvorova: 1  ·  podova: 10 (radi: 6)", $"Kubernetes: '{kvm.Summary}'");
+PodRow Pod(string name) => kvm.Pods.Single(p => p.Pod.Name.StartsWith(name));
+Check(Pod("api").IsGood && Pod("worker").IsBad && Pod("cache").IsWarn && Pod("migrate").Kind == StatusKind.Off && Pod("grafana").IsBad, "Kubernetes: boje podova (Running, CrashLoopBackOff, Pending, Completed, ImagePullBackOff)");
+Check(kvm.KubeconfigText.Contains("izmišljeno") && !kvm.HasProblem, "Kubernetes: kubeconfig tekst");
+Shot("15-kubernetes");
+
+kvm.SelectedContext = "prod-eks";
+Check(kvm.HasProblem && kvm.Problem.Contains("Unable to connect") && kvm.Nodes.Count == 0 && kvm.Pods.Count == 0 && kvm.Summary == "", $"Kubernetes: klaster ne odgovara ('{kvm.Problem}')");
+kvm.SelectedContext = "staging-aks";
+Check(!kvm.HasProblem && kvm.Nodes.Count == 3 && kvm.Pods.Count == 3, "Kubernetes: drugi klaster, greška nestaje");
+Check(kvm.Nodes[0].IsGood && kvm.Nodes[1].IsGood && kvm.Nodes[1].Node.Status == "Ready,SchedulingDisabled" && kvm.Nodes[2].IsBad, "Kubernetes: čvorovi (Ready, SchedulingDisabled, NotReady)");
+await kvm.Refresh.ExecuteAsync();
+Check(kvm.SelectedContext == "staging-aks" && kvm.Pods.Count == 3, "Kubernetes: osvežavanje čuva izabrani kontekst");
+kvm.SelectedContext = "kind-dev";
+Check(kvm.Pods.Count == 10 && kvm.Summary.Contains("podova: 10"), "Kubernetes: povratak na prvi klaster");
+kWin.CloseCommand.Execute(null);
+Check(desktop.Windows.Count == 0, "Kontejneri i Kubernetes se zatvaraju bez greške");
+
+// ================= Device: raspored tastature u traci i izlaz (korak 8) =================
+var layoutChanges = 0;
+desktop.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(DesktopViewModel.LayoutName)) layoutChanges++; };
+Check(desktop.LayoutName == "US", $"Raspored: počinje sa '{desktop.LayoutName}'");
+desktop.NextLayoutCommand.Execute(null);
+Pump();
+Check(desktop.LayoutName == "SR" && layoutChanges == 1, $"Raspored: klik na oznaku daje '{desktop.LayoutName}' i javlja promenu");
+desktop.Services.Keyboard.Next();
+Pump();
+Check(desktop.LayoutName == "SR-US" && layoutChanges == 2, "Raspored: promena sa strane (ulaz uređaja) osvežava oznaku");
+desktop.NextLayoutCommand.Execute(null);
+Pump();
+Check(desktop.LayoutName == "US", "Raspored: krug se zatvara");
+
+var fakeSystem = (FakeSystemService)desktop.Services.System;
+await fakeSystem.RestartAsync();
+Press(Key.Q, RawInputModifiers.Control | RawInputModifiers.Alt);
+Check(fakeSystem.LastAction == "console", "Ctrl+Alt+Q izlazi u konzolu");
+await fakeSystem.ShutdownAsync();
+desktop.Open(App("Terminal"));
+Pump();
+Check(window.FocusManager?.GetFocusedElement() is TerminalControl, "Izlaz: terminal ima fokus");
+Press(Key.Q, RawInputModifiers.Control | RawInputModifiers.Alt);
+Check(fakeSystem.LastAction == "console", "Ctrl+Alt+Q radi i kad je terminal u fokusu");
+Check(DesktopShortcuts.IsReserved(Key.Q, KeyModifiers.Control | KeyModifiers.Alt), "Ctrl+Alt+Q je rezervisan za desktop");
+for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputModifiers.Alt);
+
+// ================= Zaključani ekran =================
+{
+    var lockAuth = new FakeAuthService(delay: TimeSpan.Zero);
+    var lockView = new DesktopView(DesktopServices.Create() with { Auth = lockAuth });
+    var lockWindow = new Window { Width = 1280, Height = 720, Content = lockView };
+    lockWindow.Show();
+    Pump();
+    var ld = (DesktopViewModel)lockView.DataContext!;
+    void LockKey(Key key, RawInputModifiers mods = RawInputModifiers.None)
+    {
+        var physical = key == Key.Enter ? PhysicalKey.Enter : key == Key.Escape ? PhysicalKey.Escape
+            : (PhysicalKey)Enum.Parse(typeof(PhysicalKey), key.ToString());
+        lockWindow.KeyPress(key, mods, physical, null);
+        Pump();
+    }
+
+    Check(!ld.Lock.IsLocked && ld.ShellOpacity == 1, "Zaključavanje: na početku je otključano");
+    Check(System.Text.RegularExpressions.Regex.IsMatch(ld.DateText, @"^[a-zčćšđž]+, \d{1,2}\. [a-z]+$"), $"Zaključavanje: datum '{ld.DateText}'");
+
+    ld.FilteredApps.First(a => a.Title == "Sistem").OpenCommand.Execute(null);
+    Pump();
+    Check(ld.Windows.Count == 1, "Zaključavanje: otvoren prozor Sistem");
+
+    // nalog bez lozinke: ekran se ne zaključava, korisnik dobija razlog
+    lockAuth.HasPassword = false;
+    LockKey(Key.L, RawInputModifiers.Control | RawInputModifiers.Alt);
+    Check(!ld.Lock.IsLocked && ld.Notice.Contains("nema lozinku"), $"Zaključavanje: bez lozinke se ne zaključava ('{ld.Notice}')");
+    lockAuth.HasPassword = true;
+
+    LockKey(Key.L, RawInputModifiers.Control | RawInputModifiers.Alt);
+    Check(ld.Lock.IsLocked && ld.ShellOpacity == 0, "Zaključavanje: Ctrl+Alt+L zaključava, prozori se skrivaju");
+    var lockLayer = ((Visual)lockWindow).GetVisualDescendants().OfType<LockView>().First();
+    Check(lockLayer.IsVisible, "Zaključavanje: sloj je vidljiv");
+    var lockBox = ((Visual)lockWindow).GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "PasswordBox");
+    Check(ReferenceEquals(lockWindow.FocusManager?.GetFocusedElement(), lockBox), "Zaključavanje: tastatura je u polju za lozinku");
+
+    // dok je zaključano, prečice desktopa ne rade
+    LockKey(Key.F1, RawInputModifiers.Alt);
+    Check(!ld.IsLauncherOpen, "Zaključavanje: Alt+F1 ne otvara pokretač");
+    LockKey(Key.F4, RawInputModifiers.Alt);
+    Check(ld.Windows.Count == 1, "Zaključavanje: Alt+F4 ne zatvara prozor");
+
+    // pogrešna lozinka
+    lockWindow.KeyTextInput("pogresno");
+    Pump();
+    Check(ld.Lock.Password == "pogresno", "Zaključavanje: kucanje ide u polje");
+    LockKey(Key.Enter);
+    Check(ld.Lock.IsLocked && ld.Lock.Message == "Pogrešna lozinka." && ld.Lock.Password == "", $"Zaključavanje: pogrešna lozinka ostaje zaključano ('{ld.Lock.Message}')");
+    Check(lockAuth.Attempts == 1, "Zaključavanje: jedan pokušaj provere");
+    lockWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "17-zakljuceno.png"), new PngBitmapEncoderOptions());
+
+    // prazno polje ne zove proveru
+    LockKey(Key.Enter);
+    Check(lockAuth.Attempts == 1, "Zaključavanje: prazno polje se ne proverava");
+
+    // Ctrl+Alt+Q radi i zaključano
+    var lockSystem = (FakeSystemService)ld.Services.System;
+    LockKey(Key.Q, RawInputModifiers.Control | RawInputModifiers.Alt);
+    Check(lockSystem.LastAction == "console", "Zaključavanje: Ctrl+Alt+Q izlazi u konzolu i zaključano");
+
+    // tačna lozinka
+    lockWindow.KeyTextInput("bear");
+    Pump();
+    LockKey(Key.Enter);
+    Check(!ld.Lock.IsLocked && ld.ShellOpacity == 1 && ld.Lock.Message == "", "Zaključavanje: tačna lozinka otključava");
+    Check(lockAuth.Attempts == 2, "Zaključavanje: dva pokušaja ukupno");
+
+    LockKey(Key.F1, RawInputModifiers.Alt);
+    Check(ld.IsLauncherOpen, "Zaključavanje: posle otključavanja prečice opet rade");
+    LockKey(Key.Escape);
+    lockWindow.Close();
+}
+
+// ================= Prvo pokretanje =================
+{
+    var frFile = Path.Combine(Path.GetTempPath(), "cab-firstrun-" + Guid.NewGuid().ToString("N") + ".json");
+    var frSettings = new SettingsService(frFile);
+    Check(frSettings.IsFirstRun, "Prvo pokretanje: bez fajla sa podešavanjima je prvo pokretanje");
+    Check(!new SettingsService().IsFirstRun, "Prvo pokretanje: pregled na PC-u (bez fajla) ga ne prikazuje");
+
+    var frAcct = new FakeAuthService(delay: TimeSpan.Zero) { HasPassword = false };
+    var frView = new DesktopView(DesktopServices.Create(settings: frSettings) with { Auth = frAcct, Account = frAcct });
+    var frWindow = new Window { Width = 1280, Height = 720, Content = frView };
+    frWindow.Show();
+    Pump();
+    var fd = (DesktopViewModel)frView.DataContext!;
+    void FrKey(Key key, RawInputModifiers mods = RawInputModifiers.None)
+    {
+        var physical = key == Key.Enter ? PhysicalKey.Enter : key == Key.Escape ? PhysicalKey.Escape : key == Key.Tab ? PhysicalKey.Tab
+            : (PhysicalKey)Enum.Parse(typeof(PhysicalKey), key.ToString());
+        frWindow.KeyPress(key, mods, physical, null);
+        Pump();
+    }
+    void FrShot(string name) => frWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, name + ".png"), new PngBitmapEncoderOptions());
+
+    var frLayer = ((Visual)frWindow).GetVisualDescendants().OfType<FirstRunView>().First();
+    var frNext = ((Visual)frWindow).GetVisualDescendants().OfType<Button>().First(b => b.Name == "NextButton");
+    Check(fd.FirstRun.IsActive && fd.IsCovered && fd.ShellOpacity == 0 && fd.FirstRun.Step == FirstRunStep.Welcome, "Prvo pokretanje: počinje dobrodošlicom i prekriva desktop");
+    Check(frLayer.IsVisible && ReferenceEquals(frWindow.FocusManager?.GetFocusedElement(), frNext), "Prvo pokretanje: sloj je vidljiv, tastatura je na dugmetu 'Dalje'");
+    Check(fd.FirstRun.StepText == "Korak 1 od 4", $"Prvo pokretanje: '{fd.FirstRun.StepText}'");
+    FrShot("22-prvo-dobrodoslica");
+
+    // dok traje, prečice desktopa ne rade
+    FrKey(Key.F1, RawInputModifiers.Alt);
+    FrKey(Key.L, RawInputModifiers.Control | RawInputModifiers.Alt);
+    Check(!fd.IsLauncherOpen && !fd.Lock.IsLocked, "Prvo pokretanje: Alt+F1 i Ctrl+Alt+L ne rade");
+
+    // tastatura: Enter na dugmetu ide dalje
+    FrKey(Key.Enter);
+    Check(fd.FirstRun.Step == FirstRunStep.Keyboard, "Prvo pokretanje: Enter na 'Dalje' vodi na tastaturu");
+    var frList = ((Visual)frWindow).GetVisualDescendants().OfType<ListBox>().First(l => l.Name == "LayoutList");
+    Check(frList.IsVisible && frWindow.FocusManager?.GetFocusedElement() is { } fe && (ReferenceEquals(fe, frList) || ((Visual)fe).GetVisualAncestors().Contains(frList)), $"Prvo pokretanje: fokus je na spisku rasporeda (fokus: {frWindow.FocusManager?.GetFocusedElement()?.GetType().Name}, vidljiv: {frList.IsVisible})");
+    fd.FirstRun.SelectedLayout = fd.FirstRun.LayoutChoices[1];
+    Check(fd.Services.Keyboard.Current.Name == "SR" && fd.LayoutName == "SR", "Prvo pokretanje: izbor rasporeda SR se odmah primenjuje");
+    FrShot("22-prvo-tastatura");
+    fd.FirstRun.SelectedLayout = fd.FirstRun.LayoutChoices[0];
+
+    // nazad i opet napred, do lozinke
+    fd.FirstRun.BackCommand.Execute(null);
+    Check(fd.FirstRun.IsWelcome && !fd.FirstRun.CanGoBack, "Prvo pokretanje: 'Nazad' vraća na dobrodošlicu");
+    await fd.FirstRun.NextCommand.ExecuteAsync();
+    await fd.FirstRun.NextCommand.ExecuteAsync();
+    Pump();
+    var frPass = ((Visual)frWindow).GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "NewPasswordBox");
+    Check(fd.FirstRun.IsPassword && fd.FirstRun.StepText == "Korak 3 od 4" && ReferenceEquals(frWindow.FocusManager?.GetFocusedElement(), frPass), "Prvo pokretanje: korak sa lozinkom, tastatura u polju");
+
+    // provera lozinke
+    frWindow.KeyTextInput("abc");
+    Pump();
+    FrKey(Key.Enter);
+    Check(fd.FirstRun.IsPassword && fd.FirstRun.Message.Contains("bar 6"), $"Prvo pokretanje: prekratka lozinka ('{fd.FirstRun.Message}')");
+    fd.FirstRun.NewPassword = "Nova-Lozinka1";
+    fd.FirstRun.RepeatPassword = "Nova-Lozinka2";
+    await fd.FirstRun.NextCommand.ExecuteAsync();
+    Check(fd.FirstRun.IsPassword && fd.FirstRun.Message == "Lozinke se ne poklapaju.", $"Prvo pokretanje: lozinke se ne poklapaju ('{fd.FirstRun.Message}')");
+    fd.FirstRun.RepeatPassword = "Nova-Lozinka1";
+    frAcct.SetPasswordError = "Nemam dozvolu.";
+    await fd.FirstRun.NextCommand.ExecuteAsync();
+    Check(fd.FirstRun.IsPassword && fd.FirstRun.Message == "Nemam dozvolu." && !frAcct.HasPassword, "Prvo pokretanje: greška servisa se vidi i ostaje se na koraku");
+    FrShot("22-prvo-lozinka-greska");
+    frAcct.SetPasswordError = null;
+    await fd.FirstRun.NextCommand.ExecuteAsync();
+    Pump();
+    Check(fd.FirstRun.IsDone && frAcct.HasPassword && fd.FirstRun.DoneText.Contains("postavljena") && fd.FirstRun.NewPassword == "", "Prvo pokretanje: lozinka postavljena, polja očišćena");
+    Check(fd.FirstRun.StepText == "Korak 4 od 4" && fd.FirstRun.NextText == "Počni", "Prvo pokretanje: poslednji korak");
+    FrShot("22-prvo-gotovo");
+
+    // kraj: otvara se desktop, fajl se upisuje, više se ne prikazuje
+    Check(!File.Exists(frFile), "Prvo pokretanje: fajl sa podešavanjima još ne postoji");
+    await fd.FirstRun.NextCommand.ExecuteAsync();
+    Pump();
+    Check(!fd.FirstRun.IsActive && !fd.IsCovered && fd.ShellOpacity == 1 && !frLayer.IsVisible, "Prvo pokretanje: 'Počni' otkriva desktop");
+    Check(File.Exists(frFile) && !new SettingsService(frFile).IsFirstRun, "Prvo pokretanje: fajl je upisan, sledeći put se ne prikazuje");
+
+    // lozinka iz čarobnjaka važi na zaključanom ekranu
+    FrKey(Key.L, RawInputModifiers.Control | RawInputModifiers.Alt);
+    Check(fd.Lock.IsLocked, "Prvo pokretanje: posle kraja zaključavanje radi");
+    fd.Lock.Password = "bear";
+    await fd.Lock.UnlockCommand.ExecuteAsync();
+    Check(fd.Lock.IsLocked, "Prvo pokretanje: stara lozinka više ne važi");
+    fd.Lock.Password = "Nova-Lozinka1";
+    await fd.Lock.UnlockCommand.ExecuteAsync();
+    Check(!fd.Lock.IsLocked, "Prvo pokretanje: nova lozinka otključava");
+    frWindow.Close();
+    File.Delete(frFile);
+
+    // preskakanje lozinke i "Otvori mrežu"
+    var skipFile = Path.Combine(Path.GetTempPath(), "cab-firstrun-" + Guid.NewGuid().ToString("N") + ".json");
+    var skipSettings = new SettingsService(skipFile);
+    skipSettings.Update(s => s with { LockOnStart = true });   // prvo pokretanje ima prednost nad "zaključan pri pokretanju"
+    var skipAcct = new FakeAuthService(delay: TimeSpan.Zero) { HasPassword = false };
+    var skipView = new DesktopView(DesktopServices.Create(settings: skipSettings) with { Auth = skipAcct, Account = skipAcct });
+    var skipWindow = new Window { Width = 1280, Height = 720, Content = skipView };
+    skipWindow.Show();
+    Pump();
+    var sk = (DesktopViewModel)skipView.DataContext!;
+    Check(sk.FirstRun.IsActive && !sk.Lock.IsLocked, "Prvo pokretanje: ima prednost nad 'zaključan pri pokretanju'");
+    await sk.FirstRun.NextCommand.ExecuteAsync();
+    await sk.FirstRun.NextCommand.ExecuteAsync();
+    sk.FirstRun.SkipPasswordCommand.Execute(null);
+    Pump();
+    Check(sk.FirstRun.IsDone && !skipAcct.HasPassword && sk.FirstRun.DoneText.Contains("Lozinka nije postavljena") && sk.FirstRun.DoneText.Contains("sudo passwd"), "Prvo pokretanje: preskočena lozinka, kraj kaže šta da se uradi");
+    sk.FirstRun.OpenNetworkCommand.Execute(null);
+    Pump();
+    Check(!sk.FirstRun.IsActive && sk.Windows.Any(w => w.Title == "Mreža"), "Prvo pokretanje: 'Otvori mrežu' završava i otvara Mrežu");
+    skipWindow.Close();
+    File.Delete(skipFile);
+
+    // nalog koji već ima lozinku: korak sa lozinkom se preskače
+    var haveAcct = new FakeAuthService(delay: TimeSpan.Zero) { HasPassword = true };
+    var haveView = new DesktopView(DesktopServices.Create(settings: new SettingsService(Path.Combine(Path.GetTempPath(), "cab-nofile-" + Guid.NewGuid().ToString("N") + ".json"))) with { Auth = haveAcct, Account = haveAcct });
+    var haveWindow = new Window { Width = 1280, Height = 720, Content = haveView };
+    haveWindow.Show();
+    Pump();
+    var hv = (DesktopViewModel)haveView.DataContext!;
+    await hv.FirstRun.NextCommand.ExecuteAsync();
+    Check(hv.FirstRun.StepText == "Korak 2 od 3", $"Prvo pokretanje: bez koraka sa lozinkom ima 3 koraka ('{hv.FirstRun.StepText}')");
+    await hv.FirstRun.NextCommand.ExecuteAsync();
+    Check(hv.FirstRun.IsDone && hv.FirstRun.StepText == "Korak 3 od 3" && hv.FirstRun.DoneText.Contains("već ima lozinku"), "Prvo pokretanje: nalog sa lozinkom odmah ide na kraj");
+    haveWindow.Close();
+}
+
+// ================= Podešavanja =================
+{
+    // pamćenje u fajl
+    var settingsFile = Path.Combine(Path.GetTempPath(), "cab-settings-" + Guid.NewGuid().ToString("N") + ".json");
+    var s1 = new SettingsService(settingsFile);
+    Check(s1.Current == new DesktopSettings(), "Podešavanja: bez fajla važe podrazumevana");
+    s1.Update(s => s with { AnimatedWallpaper = false, AutoLockMinutes = 10, LockOnStart = true });
+    var s2 = new SettingsService(settingsFile);
+    Check(s2.Current == new DesktopSettings(false, 10, true), "Podešavanja: pamte se u fajl i čitaju ponovo");
+    s2.Update(s => s with { AutoLockMinutes = -5 });
+    Check(s2.Current.AutoLockMinutes == 0, "Podešavanja: negativno vreme postaje 0 (nikad)");
+    File.WriteAllText(settingsFile, "{ ovo nije json");
+    Check(new SettingsService(settingsFile).Current == new DesktopSettings(), "Podešavanja: pokvaren fajl daje podrazumevana");
+    var changed = 0;
+    var s3 = new SettingsService();
+    s3.Changed += () => changed++;
+    s3.Update(s => s with { LockOnStart = true });
+    s3.Update(s => s with { LockOnStart = true });
+    Check(changed == 1, "Podešavanja: isto podešavanje ne javlja promenu");
+    File.Delete(settingsFile);
+
+    // aplikacija
+    var setAuth = new FakeAuthService(delay: TimeSpan.Zero);
+    var setView = new DesktopView(DesktopServices.Create() with { Auth = setAuth });
+    var setWindow = new Window { Width = 1280, Height = 720, Content = setView };
+    setWindow.Show();
+    Pump();
+    var sd = (DesktopViewModel)setView.DataContext!;
+    Check(sd.FilteredApps.Select(a => a.Title).Contains("Podešavanja"), "Podešavanja: ima ih u pokretaču");
+    sd.FilteredApps.First(a => a.Title == "Podešavanja").OpenCommand.Execute(null);
+    Pump();
+    var svm = sd.Windows.Select(w => w.Content).OfType<SettingsViewModel>().FirstOrDefault();
+    Check(svm is not null && ((Visual)setWindow).GetVisualDescendants().OfType<SettingsView>().Any(), "Podešavanja: prozor se otvara");
+    if (svm is not null)
+    {
+        // pozadina: animirana <-> statična
+        var wp = ((Visual)setWindow).GetVisualDescendants().OfType<WallpaperView>().First();
+        var wpImage = wp.GetVisualDescendants().OfType<Avalonia.Controls.Image>().First();
+        Check(wp.IsRunning && ((Bitmap)wpImage.Source!).PixelSize.Width == 768, "Podešavanja: pozadina je prvo animirana");
+        svm.AnimatedWallpaper = false;
+        Pump();
+        Check(sd.AnimatedWallpaper == false && !wp.IsRunning && ((Bitmap)wpImage.Source!).PixelSize.Width == 1920, "Podešavanja: isključena animacija = statična slika");
+        svm.AnimatedWallpaper = true;
+        Pump();
+        Check(wp.IsRunning && ((Bitmap)wpImage.Source!).PixelSize.Width == 768, "Podešavanja: uključena animacija ponovo teče");
+
+        // raspored tastature
+        svm.SelectedLayout = svm.LayoutChoices[1];
+        Pump();
+        Check(sd.Services.Keyboard.Current.Name == "SR" && sd.LayoutName == "SR", "Podešavanja: izbor rasporeda SR");
+        sd.Services.Keyboard.Next();
+        Pump();
+        Check(svm.SelectedLayout.Layout.Name == "SR-US", "Podešavanja: raspored promenjen tastaturom se vidi u prozoru");
+        svm.SelectedLayout = svm.LayoutChoices[0];
+
+        Shot("18-podesavanja-pre");
+        setWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "18-podesavanja.png"), new PngBitmapEncoderOptions());
+
+        // automatsko zaključavanje
+        svm.SelectedLock = svm.LockChoices.First(c => c.Minutes == 5);
+        Check(sd.Services.Settings.Current.AutoLockMinutes == 5, "Podešavanja: automatsko zaključavanje 5 minuta");
+        sd.CheckIdle(DateTime.UtcNow.AddMinutes(4));
+        Check(!sd.Lock.IsLocked, "Podešavanja: posle 4 minuta još nije zaključano");
+        sd.CheckIdle(DateTime.UtcNow.AddMinutes(6));
+        Check(sd.Lock.IsLocked, "Podešavanja: posle 6 minuta se zaključava");
+        setAuth.HasPassword = true;
+        setWindow.KeyTextInput("bear");
+        Pump();
+        setWindow.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Pump();
+        Check(!sd.Lock.IsLocked, "Podešavanja: otključavanje posle automatskog zaključavanja");
+        sd.NotifyActivity();
+        sd.CheckIdle(DateTime.UtcNow.AddMinutes(4));
+        Check(!sd.Lock.IsLocked, "Podešavanja: unos odlaže zaključavanje");
+        svm.SelectedLock = svm.LockChoices[0];
+        sd.CheckIdle(DateTime.UtcNow.AddHours(5));
+        Check(!sd.Lock.IsLocked, "Podešavanja: 'Nikad' ne zaključava");
+
+        // zaključaj sada
+        svm.LockNowCommand.Execute(null);
+        Check(sd.Lock.IsLocked, "Podešavanja: 'Zaključaj sada'");
+        setWindow.KeyTextInput("bear");
+        Pump();
+        setWindow.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Pump();
+    }
+    setWindow.Close();
+
+    // zaključan pri pokretanju
+    var startSettings = new SettingsService();
+    startSettings.Update(s => s with { LockOnStart = true });
+    var startView = new DesktopView(DesktopServices.Create(settings: startSettings) with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var startWindow = new Window { Width = 800, Height = 480, Content = startView };
+    startWindow.Show();
+    Pump();
+    var startDesktop = (DesktopViewModel)startView.DataContext!;
+    var startBox = ((Visual)startWindow).GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "PasswordBox");
+    Check(startDesktop.Lock.IsLocked, "Podešavanja: 'zaključan pri pokretanju' počinje zaključan");
+    Check(ReferenceEquals(startWindow.FocusManager?.GetFocusedElement(), startBox), "Podešavanja: pri pokretanju tastatura je u polju za lozinku");
+    startWindow.Close();
+}
+
+// ================= Traka i pokretač =================
+{
+    var tView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var tWindow = new Window { Width = 1280, Height = 720, Content = tView };
+    tWindow.Show();
+    Pump();
+    var td = (DesktopViewModel)tView.DataContext!;
+    var tSystem = (FakeSystemService)td.Services.System;
+
+    // baterija u traci
+    Check(td.HasBattery && td.BatteryText == "78 %" && !td.IsBatteryLow, $"Traka: baterija '{td.BatteryText}'");
+
+    // mreža i baterija otvaraju svoje aplikacije
+    td.OpenNetworkCommand.Execute(null);
+    td.OpenSystemCommand.Execute(null);
+    Pump();
+    Check(td.Windows.Select(w => w.Title).OrderBy(x => x).SequenceEqual(new[] { "Mreža", "Sistem" }), "Traka: mreža i baterija otvaraju Mrežu i Sistem");
+    td.OpenNetworkCommand.Execute(null);
+    Check(td.Windows.Count == 2, "Traka: mreža se ne otvara dvaput");
+    while (td.Windows.Count > 0) td.Close(td.Windows[0]);
+
+    // napajanje u pokretaču
+    tWindow.KeyPress(Key.F1, RawInputModifiers.Alt, PhysicalKey.F1, null);
+    Pump();
+    Check(td.IsLauncherOpen && !td.IsPowerPending, "Pokretač: napajanje je red dugmadi");
+    tWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "19-pokretac-napajanje.png"), new PngBitmapEncoderOptions());
+    td.RestartCommand.Execute(null);
+    Pump();
+    Check(td.IsPowerPending && td.PowerQuestion == "Restartovati računar?", "Pokretač: restart traži potvrdu");
+    tWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "19-pokretac-potvrda.png"), new PngBitmapEncoderOptions());
+    td.CancelPowerCommand.Execute(null);
+    Check(!td.IsPowerPending && tSystem.LastAction is null or "console", "Pokretač: 'Ne' ništa ne radi");
+    td.ShutdownCommand.Execute(null);
+    Check(td.PowerQuestion == "Isključiti računar?", "Pokretač: isključenje traži potvrdu");
+    td.CloseLauncher();
+    td.IsLauncherOpen = true;
+    Check(!td.IsPowerPending, "Pokretač: potvrda se poništava kad se pokretač ponovo otvori");
+    td.RestartCommand.Execute(null);
+    await td.ConfirmPowerCommand.ExecuteAsync();
+    Check(tSystem.LastAction == "restart" && !td.IsLauncherOpen && !td.IsPowerPending, "Pokretač: 'Da' radi restart i zatvara pokretač");
+
+    // obaveštenje
+    td.NoticeDuration = TimeSpan.FromMilliseconds(150);
+    td.Notify("Ekran se ne zaključava: nalog nema lozinku.");
+    Pump();
+    Check(td.IsNoticeVisible, "Obaveštenje: vidi se");
+    tWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "20-obavestenje.png"), new PngBitmapEncoderOptions());
+    using (var noticeLoop = new System.Threading.CancellationTokenSource())
+    {
+        DispatcherTimer.RunOnce(() => noticeLoop.Cancel(), TimeSpan.FromMilliseconds(500));
+        Dispatcher.UIThread.MainLoop(noticeLoop.Token);
+    }
+    Check(!td.IsNoticeVisible, "Obaveštenje: samo nestaje");
+    td.Notify("drugo");
+    td.DismissNotice();
+    Check(!td.IsNoticeVisible, "Obaveštenje: nestaje i kad se zatvori");
+
+    // vidljiv fokus: katanac u traci dobija okvir kad se do njega stigne tasterom Tab
+    var lockButton = ((Visual)tWindow).GetVisualDescendants().OfType<Button>().Last(b => ReferenceEquals(b.Command, td.LockCommand));
+    lockButton.Focus(Avalonia.Input.NavigationMethod.Tab);
+    Pump();
+    Check(lockButton.IsFocused, "Fokus: katanac u traci ima fokus");
+    tWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "21-fokus.png"), new PngBitmapEncoderOptions());
+    tWindow.Close();
+}
+
+// ================= Pozadina: animirane sličice =================
+var wall = ((Visual)window).GetVisualDescendants().OfType<WallpaperView>().FirstOrDefault();
+Check(wall is not null, "Pozadina: WallpaperView je u desktopu");
+if (wall is not null)
+{
+    Check(wall.FrameCount == 165, $"Pozadina: učitano {wall.FrameCount} sličica (očekujem 165)");
+    Check(wall.IsRunning, "Pozadina: tajmer radi");
+    var wallImage = wall.GetVisualDescendants().OfType<Avalonia.Controls.Image>().First();
+    var firstSource = wallImage.Source;
+    var wallBefore = wall.CurrentFrame;
+    // SetupWithoutStarting nema petlju koja bi okidala tajmere, pa je pokrećemo na pola sekunde
+    using (var wallLoop = new System.Threading.CancellationTokenSource())
+    {
+        DispatcherTimer.RunOnce(() => wallLoop.Cancel(), TimeSpan.FromMilliseconds(700));
+        Dispatcher.UIThread.MainLoop(wallLoop.Token);
+    }
+    Pump();
+    Check(wall.CurrentFrame != wallBefore, $"Pozadina: tajmer sam smenjuje sličice ({wallBefore} -> {wall.CurrentFrame})");
+    Check(!ReferenceEquals(wallImage.Source, firstSource), "Pozadina: prikazana slika se menja");
+    var wallHere = wall.CurrentFrame;
+    for (var i = 0; i < wall.FrameCount; i++) wall.Step();
+    Check(wall.CurrentFrame == wallHere, "Pozadina: posle svih sličica petlja se vraća na isto mesto");
+    Shot("16-pozadina-animacija");
+}
+
+Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER_FRAME", "100");
+var wallWindow = new Window { Width = 320, Height = 180, Content = new WallpaperView() };
+wallWindow.Show();
+Pump();
+var wallFixed = (WallpaperView)wallWindow.Content!;
+Check(wallFixed.CurrentFrame == 100 && !wallFixed.IsRunning, "Pozadina: CLOUDANDBEAR_WALLPAPER_FRAME zaustavlja na izabranoj sličici");
+wallWindow.Close();
+Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER_FRAME", null);
+
+Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", "static");
+var wallStaticWindow = new Window { Width = 320, Height = 180, Content = new WallpaperView() };
+wallStaticWindow.Show();
+Pump();
+var wallStatic = (WallpaperView)wallStaticWindow.Content!;
+Check(wallStatic.FrameCount == 0 && !wallStatic.IsRunning, "Pozadina: CLOUDANDBEAR_WALLPAPER=static ne učitava sličice i ne animira");
+wallStaticWindow.Close();
+Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
+Console.WriteLine(failures == 0 ? "SVE U REDU" : $"GRESAKA: {failures}");
+return failures;

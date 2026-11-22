@@ -6,3 +6,4 @@ obj/
 .packages/
 snapshots/
 publish/
+publish-probe/

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- provere servisa: Docker preko lažnog Docker Engine API-ja na soketu, kubectl preko lažnog programa (i pravog, ako postoji) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CloudAndBear.Ui\CloudAndBear.Ui.csproj" />
+  </ItemGroup>
+
+</Project>

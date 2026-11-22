@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- provere uređaja bez DRM-a: prevođenje tastera u slova za rasporede US, SR i SR-US, pamćenje rasporeda -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CloudAndBear.Device\CloudAndBear.Device.csproj" />
+  </ItemGroup>
+
+</Project>

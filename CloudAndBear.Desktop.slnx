@@ -4,6 +4,13 @@
     <Project Path="src/CloudAndBear.Preview/CloudAndBear.Preview.csproj" />
     <Project Path="src/CloudAndBear.Ui/CloudAndBear.Ui.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CloudAndBear.Checks.Desktop/CloudAndBear.Checks.Desktop.csproj" />
+    <Project Path="tests/CloudAndBear.Checks.Device/CloudAndBear.Checks.Device.csproj" />
+    <Project Path="tests/CloudAndBear.Checks.Services/CloudAndBear.Checks.Services.csproj" />
+    <Project Path="tests/CloudAndBear.Checks.Terminal/CloudAndBear.Checks.Terminal.csproj" />
+    <Project Path="tests/CloudAndBear.Probe.Linux/CloudAndBear.Probe.Linux.csproj" />
+  </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/CloudAndBear.Snapshot/CloudAndBear.Snapshot.csproj" />
   </Folder>

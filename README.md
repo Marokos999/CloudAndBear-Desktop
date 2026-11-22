@@ -10,6 +10,7 @@ Avalonia 12 / .NET 10 desktop za CloudAndBear (Debian, bez ikakvog drugog GUI-ja
 | `src/CloudAndBear.Preview` | prozor za pregled na PC-u (Windows/Linux) |
 | `tools/CloudAndBear.Snapshot` | iscrtava pogled u PNG bez prozora (za proveru i review) |
 | `src/CloudAndBear.Device` | DRM domaćin za Debian: ulaz (tastatura, miš), raspored tastature, pravi servisi (vidi `docs/DEVICE.md`) |
+| `tests/` | provere (vidi niže): `CloudAndBear.Checks.*` se pokreću na PC-u, `CloudAndBear.Probe.Linux` + `tests/linux/` na pravom Linuxu |
 | `deploy/` | servis, nalog, PAM (sesija i zaključani ekran) i polkit pravila, `install.sh` za uređaj |
 | `assets/` | logo: original (`logo-cloudandbear-original.png`) i oblak bez medveda i slova (`cloudandbear-cloud.svg` tamnoplav, `-light.svg` svetao za tamnu pozadinu); pozadina desktopa: opis i seed slike (`wallpaper-bear-prompt.txt`, sličice petlje su u `src/CloudAndBear.Ui/Assets/wallpaper`, statična slika u `Assets/wallpaper-bear.jpg`) |
 
@@ -20,6 +21,23 @@ dotnet run --project src/CloudAndBear.Preview
 dotnet run --project src/CloudAndBear.Preview -- --size=1920x1080    # veličina prozora, F11 = ceo ekran
 dotnet run --project tools/CloudAndBear.Snapshot -- snapshots 1920x1080 1366x768
 ```
+
+## Provere
+
+```powershell
+.\run-checks.ps1              # gradi i pokreće sve provere, ispisuje zbir (izlazni kod 0 = sve prošlo)
+.\run-checks.ps1 -NoBuild     # samo pokreće
+dotnet run --project tests/CloudAndBear.Checks.Desktop    # jedna provera; snimci ekrana idu u snapshots/checks
+```
+
+| Provera | Šta proverava |
+|---|---|
+| `Checks.Desktop` | desktop bez prozora (Avalonia.Headless): prozori, prečice, pokretač i napajanje, aplikacije, zaključani ekran, prvo pokretanje, podešavanja, obaveštenja, pozadina |
+| `Checks.Terminal` | emulator terminala (sintetičke i nasumične sekvence); sa `--pty`, `--render`, `--logo`, `--shapes` probe na Linuxu i iscrtavanje u PNG |
+| `Checks.Services` | Docker (lažni Docker Engine API na soketu) i kubectl (lažni program, a pravi ako je instaliran) |
+| `Checks.Device` | prevođenje tastera uređaja u slova za US, SR i SR-US, pamćenje rasporeda |
+
+Na pravom Linuxu (WSL ili VM, kao root) proveravaju se PAM i postavljanje lozinke: `dotnet publish tests/CloudAndBear.Probe.Linux -r linux-x64 --self-contained -c Release -o publish-probe`, pa `sudo bash tests/linux/probe-account.sh publish-probe`. Skripta pravi privremeni nalog `cloudandbear` (ako ga nema) i briše ga. Ne proverava `pkexec` i polkit: to se proverava na uređaju.
 
 ## Pravila dizajna
 

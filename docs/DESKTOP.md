@@ -96,4 +96,4 @@ Odluka (2026-11-21): **svoj emulator**, bez biblioteke. Razlog: nema spoljnih za
 6. ~~`CloudAndBear.Device`: DRM domaćin (ulaz, kursor, servisi) i provera na Debianu u VM-u~~ (gotovo, vidi `docs/DEVICE.md`).
 7. ~~Izgled "Čuvar oblaka", zaključani ekran, Podešavanja, napajanje u pokretaču, obaveštenja, baterija u traci~~ (gotovo 2026-11-22; sve provereno headless, PAM na pravom Linuxu u WSL-u, **nije probano na Debianu u VM-u ni na laptopu**).
 8. ~~Ekran prvog pokretanja (tastatura, lozinka naloga)~~ (gotovo 2026-11-22; `pkexec` i polkit nisu probani).
-9. Provere u repozitorijum (sada su u scratch folderu); paket `.deb` za ovaj projekat; provera u VM-u i na laptopu. Još otvoreno: miš za programe u terminalu, zvuk, više korisnika, stanje veze u ikoni mreže.
+9. ~~Provere u repozitorijum~~ (gotovo 2026-11-22: `tests/`, `run-checks.ps1`, 380 provera: Desktop 244, Terminal 57, Services 36, Device 43, plus probe na Linuxu). Još otvoreno: paket `.deb` za ovaj projekat; provera u VM-u i na laptopu. Još otvoreno: miš za programe u terminalu, zvuk, više korisnika, stanje veze u ikoni mreže.
