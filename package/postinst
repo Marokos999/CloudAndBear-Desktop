@@ -1,0 +1,78 @@
+#!/bin/sh
+# postinst paketa cloudandbear-desktop
+set -e
+
+case "$1" in
+configure)
+    # nalog bez prijave (grupe video, input, render, docker); sysusers se na pokrenutom sistemu ne izvršava sam.
+    # Nalog nema lozinku: postavlja je ekran prvog pokretanja (pkexec + /usr/lib/cloudandbear/set-password).
+    if command -v systemd-sysusers > /dev/null 2>&1; then
+        systemd-sysusers /usr/lib/sysusers.d/cloudandbear.conf
+    fi
+
+    reenable=
+
+    # PAM fajl ranijeg GUI-ja je bio conffile: dpkg ostavlja conffile koji novi paket više ne sadrži (do purge), pa se
+    # pri nadogradnji sa 0.1.x uklanja ovde
+    if [ -n "$2" ] && dpkg --compare-versions "$2" lt 0.2.0~; then
+        rm -f /etc/pam.d/cloudandbear-gui
+    fi
+
+    # Raniji GUI (ovaj paket do 0.1.x, servis cloudandbear-gui) deli nalog i tty1 sa ovim desktopom: gasi se, a ako je bio
+    # uključen, uključuje se novi servis. Paket ga je već uklonio, ostaje samo da se zaustavi proces i skloni veza.
+    if [ -d /run/systemd/system ]; then
+        systemctl stop cloudandbear-gui.service > /dev/null 2>&1 || true
+    fi
+    legacy_gui_wants=/etc/systemd/system/multi-user.target.wants/cloudandbear-gui.service
+    if [ -L "$legacy_gui_wants" ]; then
+        rm -f "$legacy_gui_wants"
+        reenable=1
+    fi
+    if [ -f /etc/systemd/system/cloudandbear-gui.service ] && [ ! -L /etc/systemd/system/cloudandbear-gui.service ]; then
+        rm -f /etc/systemd/system/cloudandbear-gui.service
+    fi
+    rm -f /etc/polkit-1/rules.d/49-cloudandbear-gui.rules
+
+    # Ako je desktop ranije postavljen rukom (deploy/install.sh), te kopije su u /etc i zasenčile bi paketne iz /usr.
+    # Uklanjaju se samo prave datoteke (ne veze), a uključenost servisa se prenosi na paketnu jedinicu.
+    legacy_unit=/etc/systemd/system/cloudandbear-desktop.service
+    legacy_wants=/etc/systemd/system/multi-user.target.wants/cloudandbear-desktop.service
+    if [ -f "$legacy_unit" ] && [ ! -L "$legacy_unit" ]; then
+        rm -f "$legacy_unit"
+        if [ -L "$legacy_wants" ]; then
+            rm -f "$legacy_wants"
+            reenable=1
+        fi
+    fi
+    if [ -f /etc/polkit-1/rules.d/49-cloudandbear-desktop.rules ] && [ ! -L /etc/polkit-1/rules.d/49-cloudandbear-desktop.rules ]; then
+        rm -f /etc/polkit-1/rules.d/49-cloudandbear-desktop.rules
+    fi
+
+    # uključuje se samo pri prvoj instalaciji (ili prenosom sa ranijeg GUI-ja ili ručnog postavljanja); ko je servis
+    # kasnije isključio, nadogradnja ga ne vraća
+    if [ -z "$2" ] || [ -n "$reenable" ]; then
+        systemctl enable cloudandbear-desktop.service > /dev/null 2>&1 || true
+    fi
+
+    # Atomski "systemctl restart" ostavlja desktop zaglavljen pre pokretanja (OnSuccess= vraća prijavu na tty1 baš kad se on
+    # pokreće, pa čeka terminal): zato stop, pauza, start.
+    restart_desktop() {
+        systemctl stop cloudandbear-desktop.service || true
+        sleep 1
+        systemctl reset-failed cloudandbear-desktop.service 2> /dev/null || true
+        systemctl start cloudandbear-desktop.service || true
+    }
+
+    # u chroot-u pri izgradnji slike systemd ne radi, pa se ništa ne pokreće
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        if [ -z "$2" ] || [ -n "$reenable" ]; then
+            restart_desktop   # prva instalacija ili prenos: pokreni (ili ponovo pokreni ručno postavljen)
+        elif systemctl is-active --quiet cloudandbear-desktop.service; then
+            restart_desktop   # nadogradnja: samo ako već radi
+        fi
+    fi
+    ;;
+esac
+
+exit 0

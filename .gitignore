@@ -7,3 +7,5 @@ obj/
 snapshots/
 publish/
 publish-probe/
+package/out/
+package/repo/

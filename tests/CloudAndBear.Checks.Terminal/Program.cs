@@ -228,5 +228,44 @@ string Line(TerminalEmulator t, int y) => t.Screen.GetLineText(t.Screen.Scrollba
     Check(K(Avalonia.Input.Key.A) == "null" && K(Avalonia.Input.Key.D1, Avalonia.Input.KeyModifiers.Shift) == "null", "slova i znakovi stižu kao tekst (null)");
 }
 
+// ---- miš: režimi u emulatoru i kodiranje ----
+{
+    var t = Term();
+    Check(t.MouseMode == 0 && !t.MouseSgr && !t.MouseUrxvt && !t.FocusReporting, "miš: na početku ništa nije uključeno");
+    t.Feed("\x1b[?1000h\x1b[?1002h");
+    Check(t.MouseMode == 1002, "miš: 1000 i 1002 zajedno važe kao 1002 (najjači)");
+    t.Feed("\x1b[?1002l");
+    Check(t.MouseMode == 1000, "miš: isključen 1002, ostaje 1000 (ranije bi pao na 0)");
+    t.Feed("\x1b[?1003h");
+    Check(t.MouseMode == 1003, "miš: 1003 je najjači");
+    t.Feed("\x1b[?1003l\x1b[?1000l");
+    Check(t.MouseMode == 0, "miš: sve isključeno daje 0");
+    t.Feed("\x1b[?1000;1006h");
+    Check(t.MouseMode == 1000 && t.MouseSgr, "miš: više režima u jednoj naredbi (?1000;1006h)");
+    t.Feed("\x1b[?1015h\x1b[?1004h");
+    Check(t.MouseUrxvt && t.FocusReporting, "miš: 1015 (urxvt) i 1004 (fokus)");
+    t.Feed("\u001bc");   // ESC c (\x1bc bi C# pročitao kao jedan znak U+01BC)
+    Check(t.MouseMode == 0 && !t.MouseSgr && !t.MouseUrxvt && !t.FocusReporting, "miš: potpuno resetovanje (ESC c) isključuje sve");
+
+    string S(byte[]? bytes) => bytes is null ? "null" : string.Concat(bytes.Select(b => b is >= 0x20 and < 0x7f ? ((char)b).ToString() : $"\\x{b:x2}"));
+    var none = Avalonia.Input.KeyModifiers.None;
+    string E(int mode, bool sgr, bool urxvt, MouseAction a, MouseButtonKind b, Avalonia.Input.KeyModifiers m, int c, int r) => S(MouseEncoder.Encode(mode, sgr, urxvt, a, b, m, c, r));
+
+    Check(E(1000, true, false, MouseAction.Press, MouseButtonKind.Left, none, 4, 2) == "\\x1b[<0;5;3M", "kodiranje SGR: levi pritisak");
+    Check(E(1000, true, false, MouseAction.Release, MouseButtonKind.Left, none, 4, 2) == "\\x1b[<0;5;3m", "kodiranje SGR: otpuštanje je malo m");
+    Check(E(1000, true, false, MouseAction.Press, MouseButtonKind.Right, none, 0, 0) == "\\x1b[<2;1;1M" && E(1000, true, false, MouseAction.Release, MouseButtonKind.Middle, none, 9, 9) == "\\x1b[<1;10;10m", "kodiranje SGR: desni i srednji taster");
+    var mods = Avalonia.Input.KeyModifiers.Shift | Avalonia.Input.KeyModifiers.Alt | Avalonia.Input.KeyModifiers.Control;
+    Check(E(1000, true, false, MouseAction.Press, MouseButtonKind.Left, mods, 0, 0) == "\\x1b[<28;1;1M", "kodiranje SGR: Shift 4, Alt 8, Ctrl 16");
+    Check(E(1000, true, false, MouseAction.Wheel, MouseButtonKind.WheelUp, none, 0, 0) == "\\x1b[<64;1;1M" && E(1000, true, false, MouseAction.Wheel, MouseButtonKind.WheelDown, none, 0, 0) == "\\x1b[<65;1;1M", "kodiranje SGR: točkić 64 i 65");
+    Check(E(1002, true, false, MouseAction.Move, MouseButtonKind.Left, none, 3, 1) == "\\x1b[<32;4;2M", "kodiranje SGR: prevlačenje levim tasterom = 32");
+    Check(E(1003, true, false, MouseAction.Move, MouseButtonKind.None, none, 3, 1) == "\\x1b[<35;4;2M", "kodiranje SGR: pomeranje bez tastera = 35");
+    Check(E(1000, true, false, MouseAction.Move, MouseButtonKind.Left, none, 3, 1) == "null" && E(1002, true, false, MouseAction.Move, MouseButtonKind.None, none, 3, 1) == "null", "režim 1000 ne traži pomeranje, 1002 ne traži pomeranje bez tastera");
+    Check(E(0, true, false, MouseAction.Press, MouseButtonKind.Left, none, 0, 0) == "null", "bez režima se ništa ne šalje");
+    Check(E(1000, false, false, MouseAction.Press, MouseButtonKind.Left, none, 4, 2) == "\\x1b[M %#" && E(1000, false, false, MouseAction.Release, MouseButtonKind.Left, none, 4, 2) == "\\x1b[M#%#", "kodiranje X10: pritisak 0, otpuštanje 3, sve +32");
+    Check(E(1000, false, false, MouseAction.Press, MouseButtonKind.Left, none, 222, 0) != "null" && E(1000, false, false, MouseAction.Press, MouseButtonKind.Left, none, 223, 0) == "null", "kodiranje X10: najveća kolona 223 (ne staje dalje)");
+    Check(E(1000, false, true, MouseAction.Press, MouseButtonKind.Left, none, 300, 2) == "\\x1b[32;301;3M" && E(1000, false, true, MouseAction.Release, MouseButtonKind.Left, none, 300, 2) == "\\x1b[35;301;3M", "kodiranje urxvt: velike koordinate prolaze");
+    Check(E(1000, true, true, MouseAction.Press, MouseButtonKind.Left, none, 1, 1) == "\\x1b[<0;2;2M", "SGR ima prednost nad urxvt");
+}
+
 Console.WriteLine(failures == 0 ? "SVE U REDU" : $"GRESAKA: {failures}");
 return failures;

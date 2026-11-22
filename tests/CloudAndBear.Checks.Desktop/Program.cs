@@ -468,6 +468,131 @@ Pump();
 var middle = sess.Take();
 Check(middle == "^[[200~hello world\rsec^[[201~", $"Terminal: srednji klik lepi poslednji izbor ('{middle.Replace("\r", "<CR>")}')");
 
+// miš za programe (htop, k9s, vim, less --mouse): režimi 1000, 1002, 1003 sa SGR oblikom (1006)
+{
+    Point Cell(int col, int row) => new((col + 0.5) * cw, (row + 0.5) * ch);
+    sess.Take();
+    sess.Emit("\x1b[2J\x1b[Hhello world\r\nsecond line");
+    Pump();
+
+    sess.Emit("\x1b[?1000h\x1b[?1006h");
+    Pump();
+    twin.MouseDown(Cell(4, 2), MouseButton.Left);
+    twin.MouseUp(Cell(4, 2), MouseButton.Left);
+    Pump();
+    Check(sess.Take() == "^[[<0;5;3M^[[<0;5;3m", "Miš: levi klik se javlja programu (SGR, ćelije od 1)");
+    twin.MouseDown(Cell(1, 0), MouseButton.Right);
+    twin.MouseUp(Cell(1, 0), MouseButton.Right);
+    twin.MouseDown(Cell(7, 3), MouseButton.Middle);
+    twin.MouseUp(Cell(7, 3), MouseButton.Middle);
+    Pump();
+    Check(sess.Take() == "^[[<2;2;1M^[[<2;2;1m^[[<1;8;4M^[[<1;8;4m", "Miš: desni i srednji taster");
+    Check(tcontrol.SelectedText() == "", "Miš: klik programu ne bira tekst");
+
+    // 1000: prevlačenje se ne javlja, samo pritisak i otpuštanje
+    twin.MouseDown(Cell(1, 1), MouseButton.Left);
+    twin.MouseMove(Cell(3, 1));
+    twin.MouseMove(Cell(5, 1));
+    twin.MouseUp(Cell(5, 1), MouseButton.Left);
+    Pump();
+    Check(sess.Take() == "^[[<0;2;2M^[[<0;6;2m", "Miš: u režimu 1000 nema pomeranja, samo pritisak i otpuštanje");
+
+    // 1002: pomeranje dok je taster pritisnut, jednom po ćeliji
+    sess.Emit("\x1b[?1002h");
+    Pump();
+    twin.MouseDown(Cell(1, 1), MouseButton.Left);
+    twin.MouseMove(new Point(3.2 * cw, 1.5 * ch));
+    twin.MouseMove(new Point(3.6 * cw, 1.5 * ch));   // ista ćelija: bez novog javljanja
+    twin.MouseMove(Cell(5, 1));
+    twin.MouseUp(Cell(5, 1), MouseButton.Left);
+    Pump();
+    Check(sess.Take() == "^[[<0;2;2M^[[<32;4;2M^[[<32;6;2M^[[<0;6;2m", "Miš: u režimu 1002 prevlačenje se javlja jednom po ćeliji");
+    twin.MouseMove(Cell(9, 4));
+    Pump();
+    Check(sess.Take() == "", "Miš: u režimu 1002 pomeranje bez tastera se ne javlja");
+
+    // 1003: i pomeranje bez tastera
+    sess.Emit("\x1b[?1003h");
+    Pump();
+    twin.MouseMove(Cell(2, 2));
+    twin.MouseMove(Cell(3, 2));
+    Pump();
+    Check(sess.Take() == "^[[<35;3;3M^[[<35;4;3M", "Miš: u režimu 1003 se javlja i pomeranje bez tastera");
+
+    // točkić
+    twin.MouseWheel(Cell(6, 5), new Vector(0, 1));
+    twin.MouseWheel(Cell(6, 5), new Vector(0, -2));
+    Pump();
+    Check(sess.Take() == "^[[<64;7;6M^[[<65;7;6M^[[<65;7;6M", "Miš: točkić gore i dole (dva podeoka dole = dva događaja)");
+    Check(tcontrol.ScrollOffset == 0, "Miš: točkić ne skroluje istoriju dok program prati miša");
+
+    // Ctrl i Shift: Shift zaobilazi program (izbor teksta kao u xterm-u), Ctrl se javlja
+    twin.MouseDown(Cell(0, 0), MouseButton.Left, RawInputModifiers.Control);
+    twin.MouseUp(Cell(0, 0), MouseButton.Left, RawInputModifiers.Control);
+    Pump();
+    Check(sess.Take() == "^[[<16;1;1M^[[<16;1;1m", "Miš: Ctrl se javlja programu");
+    twin.MouseDown(new Point(2, 2), MouseButton.Left, RawInputModifiers.Shift);
+    twin.MouseMove(new Point(4.5 * cw, 2), RawInputModifiers.Shift);
+    twin.MouseUp(new Point(4.5 * cw, 2), MouseButton.Left, RawInputModifiers.Shift);
+    Pump();
+    Check(tcontrol.SelectedText() == "hello", $"Miš: Shift zaobilazi program i bira tekst ('{tcontrol.SelectedText()}')");
+    Check(!sess.Take().Contains("<0;"), "Miš: Shift+prevlačenje ništa ne šalje programu");
+
+    // stari X10 oblik (bez 1006) i urxvt (1015)
+    sess.Emit("\x1b[?1003l\x1b[?1002l\x1b[?1006l");
+    Pump();
+    twin.MouseDown(Cell(4, 2), MouseButton.Left);
+    twin.MouseUp(Cell(4, 2), MouseButton.Left);
+    Pump();
+    Check(sess.Take() == "^[[M %#^[[M#%#", "Miš: stari X10 oblik (pritisak 0, otpuštanje 3, +32)");
+    sess.Emit("\x1b[?1015h");
+    Pump();
+    twin.MouseDown(Cell(4, 2), MouseButton.Left);
+    twin.MouseUp(Cell(4, 2), MouseButton.Left);
+    Pump();
+    Check(sess.Take() == "^[[32;5;3M^[[35;5;3M", "Miš: urxvt oblik (1015)");
+
+    // program isključi praćenje: klik opet bira tekst, nema slanja
+    sess.Emit("\x1b[?1000l\x1b[?1015l");
+    Pump();
+    twin.MouseDown(new Point(2, 2), MouseButton.Left);
+    twin.MouseMove(new Point(4.5 * cw, 2));
+    twin.MouseUp(new Point(4.5 * cw, 2), MouseButton.Left);
+    Pump();
+    Check(tcontrol.SelectedText() == "hello" && sess.Take() == "", "Miš: bez praćenja klik opet bira tekst i ništa se ne šalje");
+
+    // alternativni ekran bez praćenja miša: točkić postaje strelice (less, man)
+    sess.Emit("\x1b[?1l\x1b[?1049h");   // ranije u ovom bloku je uključen aplikacijski režim strelica: ovde počinjemo bez njega
+    Pump();
+    twin.MouseWheel(Cell(3, 3), new Vector(0, 1));
+    twin.MouseWheel(Cell(3, 3), new Vector(0, -1));
+    Pump();
+    Check(sess.Take() == "^[[A^[[A^[[A^[[B^[[B^[[B", "Miš: na alternativnom ekranu točkić šalje strelice (3 po podeoku)");
+    sess.Emit("\x1b[?1h");
+    Pump();
+    twin.MouseWheel(Cell(3, 3), new Vector(0, 1));
+    Pump();
+    Check(sess.Take() == "^[OA^[OA^[OA", "Miš: strelice od točkića poštuju aplikacijski režim");
+    sess.Emit("\x1b[?1l\x1b[?1049l");
+    Pump();
+
+    // javljanje fokusa (1004)
+    sess.Emit("\x1b[?1004h");
+    Pump();
+    twin.FocusManager?.Focus(null);
+    Pump();
+    Check(sess.Take() == "^[[O", "Fokus: gubitak fokusa se javlja programu (1004)");
+    tcontrol.Focus();
+    Pump();
+    Check(sess.Take() == "^[[I", "Fokus: dobijanje fokusa se javlja programu (1004)");
+    sess.Emit("\x1b[?1004l");
+    Pump();
+    twin.FocusManager?.Focus(null);
+    tcontrol.Focus();
+    Pump();
+    Check(sess.Take() == "", "Fokus: bez režima 1004 se ništa ne javlja");
+}
+
 // istorija
 sess.Emit("\x1b[2J\x1b[H" + string.Concat(Enumerable.Range(0, 60).Select(i => $"red {i}\r\n")));
 Pump();

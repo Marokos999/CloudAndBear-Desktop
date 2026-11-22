@@ -46,6 +46,11 @@ public sealed class TerminalControl : Control, IWindowFocusTarget
     private (int Line, int Col)? _selEnd;
     private DateTime _altKeyHandledAt = DateTime.MinValue;
     private string? _altKeySymbol;
+    private readonly Cursor _textCursor = new(StandardCursorType.Ibeam);
+    private readonly Cursor _arrowCursor = new(StandardCursorType.Arrow);
+    private bool _mouseReporting;                       // taster je pritisnut dok program prati miša
+    private MouseButtonKind _mouseButton = MouseButtonKind.None;
+    private (int Col, int Row) _lastReportedCell = (-1, -1);
 
     static TerminalControl()
     {
@@ -56,7 +61,7 @@ public sealed class TerminalControl : Control, IWindowFocusTarget
     public TerminalControl()
     {
         ClipToBounds = true;
-        Cursor = new Cursor(StandardCursorType.Ibeam);
+        Cursor = _textCursor;
 
         _faces =
         [
@@ -115,6 +120,7 @@ public sealed class TerminalControl : Control, IWindowFocusTarget
         _lastScrollback = screen.ScrollbackCount;
         _scrollOffset = Math.Clamp(_scrollOffset, 0, screen.ScrollbackCount);
 
+        UpdateMouseCursor();   // strelica dok program prati miša, inače kursor za tekst
         InvalidateVisual();
     }
 
@@ -370,6 +376,7 @@ public sealed class TerminalControl : Control, IWindowFocusTarget
         base.OnGotFocus(e);
         _cursorOn = true;
         _blink.Start();
+        if (_vm is { IsExited: false } && _vm.Emulator.FocusReporting) _vm.SendBytes("\x1b[I"u8.ToArray());   // program traži javljanje fokusa (1004)
         InvalidateVisual();
     }
 
@@ -377,6 +384,7 @@ public sealed class TerminalControl : Control, IWindowFocusTarget
     {
         base.OnLostFocus(e);
         _blink.Stop();
+        if (_vm is { IsExited: false } && _vm.Emulator.FocusReporting) _vm.SendBytes("\x1b[O"u8.ToArray());
         InvalidateVisual();
     }
 
@@ -457,6 +465,32 @@ public sealed class TerminalControl : Control, IWindowFocusTarget
 
     // ---------- miš ----------
 
+    // Program može da zatraži miš (htop, k9s, vim, mc, less --mouse: režimi 1000, 1002, 1003). Tada klikovi, prevlačenje i točkić
+    // idu njemu, a izbor teksta ostaje uz Shift (kao u xterm-u i većini terminala).
+
+    private bool ReportingMouse(KeyModifiers mods) =>
+        _vm is { IsExited: false } && _vm.Emulator.MouseMode != 0 && (mods & KeyModifiers.Shift) == 0;
+
+    private (int Col, int Row) ScreenCell(Point p)
+    {
+        var screen = _vm!.Emulator.Screen;
+        return (Math.Clamp((int)(p.X / _cellW), 0, screen.Cols - 1), Math.Clamp((int)(p.Y / _cellH), 0, screen.Rows - 1));
+    }
+
+    private void SendMouse(MouseAction action, MouseButtonKind button, KeyModifiers mods, Point p)
+    {
+        var emulator = _vm!.Emulator;
+        var (col, row) = ScreenCell(p);
+        var bytes = MouseEncoder.Encode(emulator.MouseMode, emulator.MouseSgr, emulator.MouseUrxvt, action, button, mods, col, row);
+        if (bytes is not null) _vm.SendBytes(bytes);
+    }
+
+    private void UpdateMouseCursor()
+    {
+        var wanted = _vm is { Emulator.MouseMode: not 0 } ? _arrowCursor : _textCursor;
+        if (!ReferenceEquals(Cursor, wanted)) Cursor = wanted;
+    }
+
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
@@ -464,6 +498,30 @@ public sealed class TerminalControl : Control, IWindowFocusTarget
         if (_vm is null) return;
 
         var point = e.GetCurrentPoint(this);
+
+        if (ReportingMouse(e.KeyModifiers))
+        {
+            MouseButtonKind? pressed = point.Properties.PointerUpdateKind switch
+            {
+                PointerUpdateKind.LeftButtonPressed => MouseButtonKind.Left,
+                PointerUpdateKind.MiddleButtonPressed => MouseButtonKind.Middle,
+                PointerUpdateKind.RightButtonPressed => MouseButtonKind.Right,
+                _ => null,
+            };
+
+            if (pressed is { } button)
+            {
+                _selStart = _selEnd = null;
+                _mouseButton = button;
+                _mouseReporting = true;
+                _lastReportedCell = ScreenCell(point.Position);
+                e.Pointer.Capture(this);
+                SendMouse(MouseAction.Press, button, e.KeyModifiers, point.Position);
+                InvalidateVisual();
+                e.Handled = true;
+                return;
+            }
+        }
 
         if (point.Properties.IsMiddleButtonPressed)
         {
@@ -491,7 +549,24 @@ public sealed class TerminalControl : Control, IWindowFocusTarget
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (!_selecting || _vm is null) return;
+        if (_vm is null) return;
+
+        // pomeranje se javlja programu samo kad se promeni ćelija (1002 dok je taster pritisnut, 1003 uvek)
+        if (_mouseReporting || ReportingMouse(e.KeyModifiers))
+        {
+            var position = e.GetPosition(this);
+            var cell = ScreenCell(position);
+            if (cell != _lastReportedCell)
+            {
+                _lastReportedCell = cell;
+                SendMouse(MouseAction.Move, _mouseReporting ? _mouseButton : MouseButtonKind.None, e.KeyModifiers, position);
+            }
+
+            if (_mouseReporting) e.Handled = true;
+            return;
+        }
+
+        if (!_selecting) return;
 
         _selEnd = CellAt(e.GetPosition(this));
         InvalidateVisual();
@@ -500,6 +575,31 @@ public sealed class TerminalControl : Control, IWindowFocusTarget
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+
+        if (_mouseReporting && _vm is not null)
+        {
+            MouseButtonKind? released = e.InitialPressMouseButton switch
+            {
+                MouseButton.Left => MouseButtonKind.Left,
+                MouseButton.Middle => MouseButtonKind.Middle,
+                MouseButton.Right => MouseButtonKind.Right,
+                _ => null,
+            };
+
+            if (released is { } button) SendMouse(MouseAction.Release, button, e.KeyModifiers, e.GetPosition(this));
+
+            // hvatanje miša traje dok je pritisnut bilo koji taster
+            var props = e.GetCurrentPoint(this).Properties;
+            if (!props.IsLeftButtonPressed && !props.IsMiddleButtonPressed && !props.IsRightButtonPressed)
+            {
+                _mouseReporting = false;
+                e.Pointer.Capture(null);
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if (!_selecting) return;
 
         _selecting = false;
@@ -514,7 +614,32 @@ public sealed class TerminalControl : Control, IWindowFocusTarget
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
-        if (_vm is null) return;
+        if (_vm is null || e.Delta.Y == 0) return;
+
+        // program prati miš: točkić je njegov (htop, k9s, vim, less --mouse skroluju sami)
+        if (ReportingMouse(e.KeyModifiers))
+        {
+            var ticks = Math.Max(1, (int)Math.Round(Math.Abs(e.Delta.Y)));
+            for (var i = 0; i < ticks; i++)
+                SendMouse(MouseAction.Wheel, e.Delta.Y > 0 ? MouseButtonKind.WheelUp : MouseButtonKind.WheelDown, e.KeyModifiers, e.GetPosition(this));
+
+            e.Handled = true;
+            return;
+        }
+
+        // alternativni ekran bez praćenja miša (less, man, vim bez miša): točkić postaje strelice, kao u drugim terminalima
+        if (_vm.Emulator.Screen.IsAltScreen && !_vm.IsExited && (e.KeyModifiers & KeyModifiers.Shift) == 0)
+        {
+            var arrow = KeyEncoder.Encode(e.Delta.Y > 0 ? Key.Up : Key.Down, KeyModifiers.None, null, _vm.Emulator.Screen.AppCursorKeys);
+            if (arrow is not null)
+            {
+                var count = Math.Max(1, (int)Math.Round(Math.Abs(e.Delta.Y))) * 3;
+                for (var i = 0; i < count; i++) _vm.SendBytes(arrow);
+            }
+
+            e.Handled = true;
+            return;
+        }
 
         Scroll((int)Math.Round(e.Delta.Y * 3));
         e.Handled = true;

@@ -173,6 +173,59 @@ public static class PtyProbe
             Check(WaitFor(() => { lock (Gate) return !emu.Screen.IsAltScreen; }, 5000), "top: izlaz");
         }
 
+        // miš: pravi programi dobijaju klikove i točkić preko emulatora, kodiranja i pseudo-terminala
+        void SendMouse(MouseAction action, MouseButtonKind button, int col, int row)
+        {
+            byte[]? bytes;
+            lock (Gate) bytes = MouseEncoder.Encode(emu.MouseMode, emu.MouseSgr, emu.MouseUrxvt, action, button, Avalonia.Input.KeyModifiers.None, col, row);
+            if (bytes is not null) session.Write(bytes);
+        }
+
+        string FirstLine() => Text().Split('\n')[0].Trim();
+
+        if (File.Exists("/usr/bin/less"))
+        {
+            Send("seq 1 200 > /tmp/cab-seq.txt; clear\r");
+            Thread.Sleep(300);
+            Send("less --mouse /tmp/cab-seq.txt\r");
+            Check(WaitFor(() => { lock (Gate) return emu.Screen.IsAltScreen && emu.MouseMode != 0; }, 6000), "less --mouse uključuje praćenje miša (režim 1000 ili jači)");
+            Check(WaitFor(() => FirstLine() == "1"), "less --mouse: prvi red je 1");
+            SendMouse(MouseAction.Wheel, MouseButtonKind.WheelDown, 5, 5);
+            Check(WaitFor(() => FirstLine() == "2"), $"less --mouse: točkić dole pomera tekst (prvi red '{FirstLine()}'; less pomera 1 red po podeoku)");
+            SendMouse(MouseAction.Wheel, MouseButtonKind.WheelUp, 5, 5);
+            Check(WaitFor(() => FirstLine() == "1"), $"less --mouse: točkić gore vraća tekst (prvi red '{FirstLine()}')");
+            Send("q");
+            Check(WaitFor(() => { lock (Gate) return !emu.Screen.IsAltScreen && emu.MouseMode == 0; }, 5000), "less: izlaz vraća glavni ekran i gasi praćenje miša");
+        }
+
+        if (File.Exists("/usr/bin/vim"))
+        {
+            Send("vim -u NONE -N -c 'set mouse=a' /etc/os-release\r");
+            Check(WaitFor(() => { lock (Gate) return emu.Screen.IsAltScreen && emu.MouseMode != 0; }, 6000), $"vim sa mouse=a uključuje praćenje miša (režim {emu.MouseMode}, SGR {emu.MouseSgr})");
+            Thread.Sleep(500);
+            SendMouse(MouseAction.Press, MouseButtonKind.Left, 10, 2);
+            SendMouse(MouseAction.Release, MouseButtonKind.Left, 10, 2);
+            Check(WaitFor(() => { lock (Gate) return emu.Screen.CursorX == 10 && emu.Screen.CursorY == 2; }, 4000), $"vim: klik mišem postavlja kursor na ćeliju (10,2); kursor je ({emu.Screen.CursorX},{emu.Screen.CursorY})");
+            SendMouse(MouseAction.Press, MouseButtonKind.Left, 3, 0);
+            SendMouse(MouseAction.Release, MouseButtonKind.Left, 3, 0);
+            Check(WaitFor(() => { lock (Gate) return emu.Screen.CursorX == 3 && emu.Screen.CursorY == 0; }, 4000), $"vim: drugi klik, (3,0); kursor je ({emu.Screen.CursorX},{emu.Screen.CursorY})");
+            Console.WriteLine("--- vim (posle klikova) ---\n" + Text());
+            Send("\x1b:q!\r");
+            Check(WaitFor(() => { lock (Gate) return !emu.Screen.IsAltScreen && emu.MouseMode == 0; }, 5000), "vim: izlaz vraća glavni ekran i gasi praćenje miša");
+        }
+
+        if (File.Exists("/usr/bin/nano"))
+        {
+            Send("nano -m /etc/os-release\r");
+            Check(WaitFor(() => { lock (Gate) return emu.Screen.IsAltScreen && emu.MouseMode != 0; }, 6000), $"nano -m uključuje praćenje miša (režim {emu.MouseMode})");
+            Thread.Sleep(500);
+            SendMouse(MouseAction.Press, MouseButtonKind.Left, 7, 3);
+            SendMouse(MouseAction.Release, MouseButtonKind.Left, 7, 3);
+            Check(WaitFor(() => { lock (Gate) return emu.Screen.CursorX == 7 && emu.Screen.CursorY == 3; }, 4000), $"nano: klik mišem postavlja kursor (7,3); kursor je ({emu.Screen.CursorX},{emu.Screen.CursorY})");
+            Send("\x18");
+            Check(WaitFor(() => { lock (Gate) return !emu.Screen.IsAltScreen; }, 5000), "nano: izlaz vraća glavni ekran");
+        }
+
         if (captureDir is not null)
         {
             Directory.CreateDirectory(captureDir);

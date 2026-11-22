@@ -38,12 +38,18 @@ public sealed class TerminalEmulator
 
     public string Title { get; private set; } = "";
 
-    /// <summary>Režim praćenja miša koji je program tražio: 0 nema, 1000 klikovi, 1002 prevlačenje, 1003 sve.</summary>
-    public int MouseMode { get; private set; }
+    private int _mouseBits;   // uključeni režimi: 1 = 1000, 2 = 1002, 4 = 1003 (program može da ih uključi više njih)
+
+    /// <summary>Režim praćenja miša koji je program tražio: 0 nema, 1000 klikovi, 1002 prevlačenje, 1003 sve (važi najjači uključeni).</summary>
+    public int MouseMode => (_mouseBits & 4) != 0 ? 1003 : (_mouseBits & 2) != 0 ? 1002 : (_mouseBits & 1) != 0 ? 1000 : 0;
 
     /// <summary>Miš se javlja u SGR obliku (režim 1006).</summary>
     public bool MouseSgr { get; private set; }
 
+    /// <summary>Miš se javlja u urxvt obliku (režim 1015); SGR ima prednost.</summary>
+    public bool MouseUrxvt { get; private set; }
+
+    /// <summary>Program traži da se javi kad terminal dobije ili izgubi fokus (režim 1004).</summary>
     public bool FocusReporting { get; private set; }
 
     public event Action<string>? TitleChanged;
@@ -189,7 +195,11 @@ public sealed class TerminalEmulator
             case 'E': Screen.NextLine(); break;
             case 'H': Screen.SetTabStop(); break;
             case 'M': Screen.ReverseIndex(); break;
-            case 'c': Screen.FullReset(); break;
+            case 'c':
+                Screen.FullReset();
+                _mouseBits = 0;
+                MouseSgr = MouseUrxvt = FocusReporting = false;
+                break;
             case 'Z': Reply("\x1b[?62;22c"); break;
         }
 
@@ -423,9 +433,13 @@ public sealed class TerminalEmulator
                     else Screen.RestoreCursor();
                     break;
                 case 1049: Screen.SetAltScreen(on, saveCursor: true); break;
-                case 1000 or 1002 or 1003: MouseMode = on ? _params[i] : 0; break;
+                case 1000 or 1002 or 1003:
+                    var bit = _params[i] == 1000 ? 1 : _params[i] == 1002 ? 2 : 4;
+                    _mouseBits = on ? _mouseBits | bit : _mouseBits & ~bit;
+                    break;
                 case 1004: FocusReporting = on; break;
                 case 1006: MouseSgr = on; break;
+                case 1015: MouseUrxvt = on; break;
                 case 2004: Screen.BracketedPaste = on; break;
             }
         }

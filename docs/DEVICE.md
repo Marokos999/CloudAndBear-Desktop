@@ -21,9 +21,30 @@ Ctrl+Alt+L zaključava ekran (vidi niže), Ctrl+Alt+Q izlazi u konzolu (servis v
 
 ## Paketi na Debianu
 
-Biblioteke koje DRM stek traži: `libgl1 libfontconfig1 libdrm2 libegl1 libgbm1 libinput10 libevdev2 libgl1-mesa-dri libegl-mesa0 libpam0g` (PAM za zaključani ekran), **font `fonts-dejavu-core`** (terminal i Kontejneri koriste monospace), `kbd` (`kbd_mode` pri izlasku), `polkitd`, `pkexec`, `systemd`. Po želji `network-manager` (Mreža), `docker.io` (Kontejneri), `kubectl` (Kubernetes). Ovo treba da bude `Depends` paketa `cloudandbear-desktop` (paket još nije napravljen za ovaj projekat; stari je u repozitorijumu `CloudAndBearLinux`, `gui/package`).
+Biblioteke koje DRM stek traži: `libgl1 libfontconfig1 libdrm2 libegl1 libgbm1 libinput10 libevdev2 libgl1-mesa-dri libegl-mesa0 libpam0g` (PAM za zaključani ekran), **font `fonts-dejavu-core`** (terminal i Kontejneri koriste monospace), `kbd` (`kbd_mode` pri izlasku), `polkitd`, `pkexec`, `systemd`. Po želji `network-manager` (Mreža), `docker.io` (Kontejneri), `kubectl` (Kubernetes). Sve ovo je u `Depends`/`Recommends` paketa `cloudandbear-desktop` (vidi niže).
 
-## Postavljanje na uređaj
+## Paket `cloudandbear-desktop` (.deb)
+
+Pravi se iz `package/` (isti fajlovi iz `deploy/` koje koristi `install.sh`). Treba samo `dpkg-deb` (na Windowsu WSL):
+
+```powershell
+dotnet publish src/CloudAndBear.Device -c Release -r linux-x64 --self-contained -o publish
+wsl -d Ubuntu --cd "D:\CloudAndBear Desktop" -- bash package/build-deb.sh          # izlaz: package/out/cloudandbear-desktop_0.2.0+DATUM_amd64.deb (oko 37 MB)
+```
+
+```bash
+sudo apt install ./cloudandbear-desktop_*.deb                                      # na uređaju: povuče i zavisnosti
+bash package/build-repo.sh                                                         # (neobavezno) apt repozitorijum od paketa u package/out
+```
+
+- **Sadržaj:** program u `/opt/cloudandbear-desktop`, servis u `/usr/lib/systemd/system`, nalog u `/usr/lib/sysusers.d`, PAM (`cloudandbear-desktop`, `cloudandbear-lock`; conffile), polkit pravila i akcija u `/usr/share/polkit-1`, `/usr/lib/cloudandbear/set-password` (root, 755). Simboli `.pdb` se ne pakuju.
+- **Ista imena kao raniji GUI:** paket menja raniji `cloudandbear-desktop` (0.1.x, servis `cloudandbear-gui`), pa verzija mora biti veća (zato 0.2.0+). `postinst` pri nadogradnji gasi raniji servis, briše njegovu vezu i pravilo i, ako je bio uključen, uključuje i pokreće novi. Ručne kopije iz `install.sh` (u `/etc`) se brišu da ne zasene paketne. Ne mešaj `install.sh` i paket na istom uređaju.
+- **Skripte:** `postinst` uključuje servis samo pri prvoj instalaciji ili prenosu (ko ga je kasnije isključio, nadogradnja ga ne vraća), pokreće ga stop, pauza, start, a u chroot-u pri izgradnji slike (nema systemd) ne pokreće ništa. `purge` briše `/var/lib/cloudandbear` (podešavanja, raspored), pa se posle ponovne instalacije opet prikazuje ekran prvog pokretanja; nalog i njegova lozinka ostaju.
+- **Provereno (2026-11-22):** `.\tests\linux\probe-package-docker.ps1` (Docker Desktop, kontejner `debian:trixie`, 53 provere) radi pravi `apt install ./paket`: zavisnosti se razrešavaju iz Debiana 13, nalog `cloudandbear` nastaje (grupe video, input, render, docker; bez lozinke), fajlovi i prava su pravilni (`dpkg -V`), `systemd-analyze verify` nema primedbi na servis, nijedna biblioteka ne nedostaje, program se pokreće (pada tek na `/dev/dri`, jer kontejner nema ekran), `set-password` radi sa pravim `chpasswd`, `remove` i `purge` rade, a nadogradnja sa lažnog ranijeg GUI-ja (isto ime paketa, 0.1.x) uklanja njegove fajlove, vezu i pravilo i prenosi uključenost. Uz to 24 provere skripti u izolovanom okruženju (`bash tests/linux/probe-package.sh`, kao root u WSL-u ili VM-u).
+- **`lintian`:** greške su zbog samostalnog .NET programa u `/opt` (`dir-or-file-in-opt`, ugrađene biblioteke freetype, libjpeg, libpng, zlib u SkiaSharp, neočišćene `.so`) i neće se menjati; upozorenja su zbog `systemctl` u skriptama (umesto `deb-systemd-helper`).
+- **Nije probano:** pokretanje servisa posle instalacije na pravom Debianu (kontejner nema systemd kao PID 1 ni ekran), `pkexec` sa polkit pravilom, prva instalacija na VM-u ili laptopu. Bez `/dev/dri` program pada neuhvaćenim izuzetkom (core dump) umesto poruke; servis ga restartuje i posle tri pada vraća konzolu (`OnFailure=getty`).
+
+## Postavljanje na uređaj bez paketa (razvoj)
 
 ```powershell
 dotnet publish src/CloudAndBear.Device -r linux-x64 --self-contained -c Release -o publish
