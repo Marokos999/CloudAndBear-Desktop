@@ -1,0 +1,82 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             x:Class="CloudAndBear.Ui.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+
+  <ScrollViewer>
+    <StackPanel Margin="24" Spacing="16">
+
+      <!-- pozadina -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="caption muted" Text="Pozadina" />
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Animirana pozadina" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                         Text="Isključi ako desktop usporava: statična slika ne opterećuje procesor." />
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding AnimatedWallpaper}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- tastatura -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="caption muted" Text="Tastatura" />
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Raspored" />
+              <TextBlock Classes="caption muted" Text="Alt+Shift menja raspored bilo gde." />
+            </StackPanel>
+            <ComboBox Grid.Column="1" MinWidth="260" ItemsSource="{Binding LayoutChoices}"
+                      SelectedItem="{Binding SelectedLayout}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+LayoutChoice">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- zaključavanje -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="caption muted" Text="Zaključavanje ekrana" />
+
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Zaključaj automatski" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" MinWidth="200" ItemsSource="{Binding LockChoices}"
+                      SelectedItem="{Binding SelectedLock}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+LockChoice">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Zaključan pri pokretanju" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                         Text="Desktop traži lozinku čim se pokrene (kao prijava)." />
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding LockOnStart}" />
+          </Grid>
+
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button Content="Zaključaj sada" Command="{Binding LockNowCommand}" />
+            <TextBlock Classes="caption muted" VerticalAlignment="Center"
+                       Text="Ctrl+Alt+L. Radi kad nalog ima lozinku (passwd)." />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

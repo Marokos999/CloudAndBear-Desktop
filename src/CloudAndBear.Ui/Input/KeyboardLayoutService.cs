@@ -10,6 +10,9 @@ public interface IKeyboardLayoutService
 
     /// <summary>Sledeći raspored po redu.</summary>
     void Next();
+
+    /// <summary>Bira zadati raspored (Podešavanja).</summary>
+    void Select(KeyboardLayout layout);
 }
 
 /// <summary>
@@ -42,7 +45,14 @@ public sealed class KeyboardLayoutService : IKeyboardLayoutService
         for (var i = 0; i < all.Count; i++)
             if (ReferenceEquals(all[i], _current)) index = i;
 
-        _current = all[(index + 1) % all.Count];
+        Select(all[(index + 1) % all.Count]);
+    }
+
+    public void Select(KeyboardLayout layout)
+    {
+        if (ReferenceEquals(layout, _current)) return;
+
+        _current = layout;
         Save();
         Changed?.Invoke();
     }

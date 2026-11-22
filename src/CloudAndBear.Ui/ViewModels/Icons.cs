@@ -16,9 +16,22 @@ public static class Icons
 
     public const string System = "M2.5,11.5 A6,6 0 1 1 13.5,11.5 M8,10 L11,6.5";
 
-    public const string Style = "M8,2 C8,2 3.5,7 3.5,10 A4.5,4.5 0 0 0 12.5,10 C12.5,7 8,2 8,2 Z";
+    public const string Settings =
+        "M10.5,8 A2.5,2.5 0 1 1 5.5,8 A2.5,2.5 0 1 1 10.5,8 M8,1.5 L8,3.2 M8,12.8 L8,14.5 M1.5,8 L3.2,8 M12.8,8 L14.5,8 M3.4,3.4 L4.6,4.6 M11.4,11.4 L12.6,12.6 M12.6,3.4 L11.4,4.6 M4.6,11.4 L3.4,12.6";
 
-    public const string Maximize = "M3.5,3.5 H12.5 V12.5 H3.5 Z";
+    public const string Style ="M8,2 C8,2 3.5,7 3.5,10 A4.5,4.5 0 0 0 12.5,10 C12.5,7 8,2 8,2 Z";
+
+    public const string Lock = "M3.5,7.5 H12.5 V13.5 H3.5 Z M5.5,7.5 V5.5 A2.5,2.5 0 0 1 10.5,5.5 V7.5";
+
+    public const string Restart = "M13,8 A5,5 0 1 1 11.5,4.5 M13,2.5 V5.5 H10";
+
+    public const string Power = "M8,2 V7.5 M4.6,4.6 A5,5 0 1 0 11.4,4.6";
+
+    public const string Battery = "M1.5,5 H12 V11 H1.5 Z M12,7 H14 V9 H12";
+
+    public const string Bolt = "M9,1.5 L4.5,9 H8 L7,14.5 L11.5,7 H8 Z";
+
+    public const string Maximize ="M3.5,3.5 H12.5 V12.5 H3.5 Z";
 
     public const string Restore = "M5.5,5.5 H12.5 V12.5 H5.5 Z M3.5,10 V3.5 H10";
 }

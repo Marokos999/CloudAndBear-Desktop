@@ -13,14 +13,18 @@ public static class DesktopShortcuts
     private const KeyModifiers Move = KeyModifiers.Alt | KeyModifiers.Shift;
     private const KeyModifiers Size = KeyModifiers.Alt | KeyModifiers.Control;
 
-    public sealed record Shortcut(Key Key, KeyModifiers Modifiers, Action<DesktopViewModel> Run);
+    /// <param name="WhenLocked">Radi i dok je ekran zaključan (ostale prečice tada ne rade).</param>
+    public sealed record Shortcut(Key Key, KeyModifiers Modifiers, Action<DesktopViewModel> Run, bool WhenLocked = false);
 
     public static IReadOnlyList<Shortcut> All { get; } =
     [
         new(Key.F1, Alt, d => d.ToggleLauncherCommand.Execute(null)),
 
-        // izlaz u konzolu kad ništa drugo ne radi (na uređaju zatvara desktop, servis vraća prijavu na tty1)
-        new(Key.Q, KeyModifiers.Control | Alt, d => d.Services.System.ExitToConsole()),
+        // zaključavanje ekrana
+        new(Key.L, KeyModifiers.Control | Alt, d => d.LockCommand.Execute(null)),
+
+        // izlaz u konzolu kad ništa drugo ne radi (na uređaju zatvara desktop, servis vraća prijavu na tty1); radi i zaključano
+        new(Key.Q, KeyModifiers.Control | Alt, d => d.Services.System.ExitToConsole(), WhenLocked: true),
 
         // prozori: Alt+Tab menja prozor; Alt+F6 isto (Windows hvata Alt+Tab pa se u pregledu koristi ovo)
         new(Key.Tab, Alt, d => d.ActivateNext(1)),

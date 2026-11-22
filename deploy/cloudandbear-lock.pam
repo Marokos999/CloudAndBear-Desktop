@@ -1,0 +1,5 @@
+# PAM za zakljucani ekran (ide u /etc/pam.d/cloudandbear-lock).
+# Desktop proverava lozinku naloga pod kojim radi (cloudandbear). Radi bez root prava: pam_unix za sopstveni nalog zove unix_chkpwd.
+# Ekran se zakljucava samo ako nalog ima lozinku ("sudo passwd cloudandbear"), pa nema zakljucavanja bez izlaza.
+auth     required pam_unix.so
+account  required pam_unix.so

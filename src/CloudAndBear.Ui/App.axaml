@@ -15,7 +15,7 @@
     <!-- Fluent kontrole (dugme, polje, prekidač...) prate naše boje; vrednosti iz Tokens.axaml (Accent, Background) -->
     <FluentTheme>
       <FluentTheme.Palettes>
-        <ColorPaletteResources x:Key="Dark" Accent="#9ECBFF" RegionColor="#101820" ErrorText="#F87171" />
+        <ColorPaletteResources x:Key="Dark" Accent="#FF7A1A" RegionColor="#0A1420" ErrorText="#FF4D5E" />
       </FluentTheme.Palettes>
     </FluentTheme>
     <StyleInclude Source="avares://CloudAndBear.Ui/Theme/Styles.axaml" />
@@ -24,6 +24,7 @@
     <StyleInclude Source="avares://CloudAndBear.Ui/Theme/PanelStyles.axaml" />
     <StyleInclude Source="avares://CloudAndBear.Ui/Theme/LauncherStyles.axaml" />
     <StyleInclude Source="avares://CloudAndBear.Ui/Theme/StatusStyles.axaml" />
+    <StyleInclude Source="avares://CloudAndBear.Ui/Theme/LockStyles.axaml" />
   </Application.Styles>
 
 </Application>

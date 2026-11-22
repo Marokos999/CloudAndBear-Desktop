@@ -10,7 +10,7 @@ Avalonia 12 / .NET 10 desktop za CloudAndBear (Debian, bez ikakvog drugog GUI-ja
 | `src/CloudAndBear.Preview` | prozor za pregled na PC-u (Windows/Linux) |
 | `tools/CloudAndBear.Snapshot` | iscrtava pogled u PNG bez prozora (za proveru i review) |
 | `src/CloudAndBear.Device` | DRM domaćin za Debian: ulaz (tastatura, miš), raspored tastature, pravi servisi (vidi `docs/DEVICE.md`) |
-| `deploy/` | servis, nalog, PAM i polkit pravila, `install.sh` za uređaj |
+| `deploy/` | servis, nalog, PAM (sesija i zaključani ekran) i polkit pravila, `install.sh` za uređaj |
 | `assets/` | logo: original (`logo-cloudandbear-original.png`) i oblak bez medveda i slova (`cloudandbear-cloud.svg` tamnoplav, `-light.svg` svetao za tamnu pozadinu); pozadina desktopa: opis i seed slike (`wallpaper-bear-prompt.txt`, sličice petlje su u `src/CloudAndBear.Ui/Assets/wallpaper`, statična slika u `Assets/wallpaper-bear.jpg`) |
 
 ## Pokretanje
@@ -31,4 +31,4 @@ dotnet run --project tools/CloudAndBear.Snapshot -- snapshots 1920x1080 1366x768
 
 ## Trenutno stanje
 
-Desktop sa prozorima, trakom, pokretačem i tastaturom, aplikacijama Sistem, Mreža, Terminal, Kontejneri i Kubernetes (servisi: pravi na Linuxu, izmišljeni u pregledu na PC-u) i domaćinom za Debian proveren u VM-u. Model i odluke su u `docs/DESKTOP.md`, uređaj u `docs/DEVICE.md`, istorija građenja u `docs/VODIC.md`. Boje i raspored su privremeni: pravi izgled još nije dizajniran.
+Desktop sa prozorima, trakom, pokretačem (sa napajanjem), tastaturom, obaveštenjima, zaključanim ekranom i aplikacijama Sistem, Mreža, Terminal, Kontejneri, Kubernetes i Podešavanja (servisi: pravi na Linuxu, izmišljeni u pregledu na PC-u) i domaćinom za Debian proveren u VM-u (zaključani ekran i Podešavanja tamo još nisu probani). Izgled "Čuvar oblaka": tamnoplava tema, narandžasti akcenat iz loga, animirana pozadina. Model i odluke su u `docs/DESKTOP.md`, uređaj u `docs/DEVICE.md`, istorija građenja u `docs/VODIC.md`.

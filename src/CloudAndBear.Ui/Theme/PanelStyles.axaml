@@ -15,6 +15,28 @@
     <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
   </Style>
 
+  <!-- Dugmad u sistemskoj oblasti -->
+  <Style Selector="Button.tray">
+    <Setter Property="Height" Value="32" />
+    <Setter Property="MinWidth" Value="36" />
+    <Setter Property="Padding" Value="8,0" />
+  </Style>
+  <Style Selector="Button.battery TextBlock.batterytext">
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+  </Style>
+  <Style Selector="Button.battery.low TextBlock.batterytext">
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+  </Style>
+  <Style Selector="Button.battery.low Path.batteryicon">
+    <Setter Property="Stroke" Value="{DynamicResource WarningBrush}" />
+  </Style>
+  <Style Selector="Button.battery.critical TextBlock.batterytext">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="Button.battery.critical Path.batteryicon">
+    <Setter Property="Stroke" Value="{DynamicResource DangerBrush}" />
+  </Style>
+
   <!-- Dugme prozora na traci: aktivan je svetliji i ima liniju akcenta, minimizovan je zatamnjen -->
   <Style Selector="Button.task">
     <Setter Property="Height" Value="36" />

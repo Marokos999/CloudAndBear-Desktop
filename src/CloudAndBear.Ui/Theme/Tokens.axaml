@@ -3,47 +3,76 @@
 
   <!--
     Tokeni teme: jedino mesto gde se menjaju boje, razmaci i veličine slova.
-    Vrednosti su PRIVREMENE (postolje), pravi izgled određuje Marko.
+    Izgled "Čuvar oblaka" (2026-11-22): tamnoplava noć iz pozadine, narandžasti akcenat iz loga
+    (#FF6A0E, malo svetliji za tamnu podlogu). Narandžasta znači "ovo je aktivno ili glavno",
+    crvena (boja munje) samo upozorenje i opasnost, zelena ispravno, žuta oprez.
     Pogledi koriste samo ove ključeve ({DynamicResource ...}), nikad ruke upisane vrednosti.
   -->
 
   <!-- Boje -->
-  <Color x:Key="BackgroundColor">#101820</Color>
-  <Color x:Key="SurfaceColor">#0D141C</Color>
-  <Color x:Key="SurfaceRaisedColor">#17222F</Color>
-  <Color x:Key="BorderColor">#243447</Color>
-  <Color x:Key="AccentColor">#9ECBFF</Color>
-  <Color x:Key="TextColor">#E6EAEE</Color>
-  <Color x:Key="TextMutedColor">#8A99A8</Color>
-  <Color x:Key="SuccessColor">#4ADE80</Color>
-  <Color x:Key="WarningColor">#FBBF24</Color>
-  <Color x:Key="DangerColor">#F87171</Color>
+  <Color x:Key="BackgroundColor">#0A1420</Color>
+  <Color x:Key="SurfaceColor">#0E1B2A</Color>
+  <Color x:Key="SurfaceRaisedColor">#15263A</Color>
+  <Color x:Key="BorderColor">#25405E</Color>
+  <Color x:Key="BorderActiveColor">#3F6A99</Color>
+  <Color x:Key="AccentColor">#FF7A1A</Color>
+  <Color x:Key="SelectionColor">#2D4C70</Color>
+  <Color x:Key="TextColor">#E8EEF4</Color>
+  <Color x:Key="TextMutedColor">#8DA2B7</Color>
+  <Color x:Key="SuccessColor">#3DDC97</Color>
+  <Color x:Key="WarningColor">#F5C542</Color>
+  <Color x:Key="DangerColor">#FF4D5E</Color>
 
   <SolidColorBrush x:Key="BackgroundBrush" Color="{StaticResource BackgroundColor}" />
   <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}" />
   <SolidColorBrush x:Key="SurfaceRaisedBrush" Color="{StaticResource SurfaceRaisedColor}" />
   <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}" />
+  <SolidColorBrush x:Key="BorderActiveBrush" Color="{StaticResource BorderActiveColor}" />
   <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+  <SolidColorBrush x:Key="SelectionBrush" Color="{StaticResource SelectionColor}" />
   <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
   <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMutedColor}" />
   <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
   <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
   <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
 
-  <!-- Tekst na glavnom dugmetu (Fluent klasa "accent"): tamno na svetlom akcentu -->
+  <!-- Tekst na glavnom dugmetu (Fluent klasa "accent"): tamno na narandžastom akcentu -->
   <SolidColorBrush x:Key="AccentButtonForeground" Color="{StaticResource BackgroundColor}" />
   <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="{StaticResource BackgroundColor}" />
   <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="{StaticResource BackgroundColor}" />
 
+  <!-- Fluent kontrole: obično dugme i polje za unos u bojama teme (inače bi bila siva i crna) -->
+  <SolidColorBrush x:Key="ButtonBackground" Color="{StaticResource BorderColor}" />
+  <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="{StaticResource BorderActiveColor}" />
+  <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="{StaticResource SelectionColor}" />
+  <SolidColorBrush x:Key="ButtonBorderBrush" Color="Transparent" />
+  <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="Transparent" />
+  <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="Transparent" />
+  <SolidColorBrush x:Key="TextControlBackground" Color="{StaticResource BackgroundColor}" />
+  <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="{StaticResource BackgroundColor}" />
+  <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{StaticResource BackgroundColor}" />
+  <SolidColorBrush x:Key="TextControlBorderBrush" Color="{StaticResource BorderColor}" />
+  <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="{StaticResource BorderActiveColor}" />
+
+  <!-- Okvir fokusa (Tab, strelice): narandžast, da se uvek vidi gde je tastatura -->
+  <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="{StaticResource AccentColor}" />
+  <SolidColorBrush x:Key="SystemControlFocusVisualSecondaryBrush" Color="{StaticResource BackgroundColor}" />
+
   <!-- Pozadina desktopa: tamni sloj preko slike (boja pozadine, oko 25 % neprozirnosti) -->
-  <Color x:Key="WallpaperDimColor">#40101820</Color>
+  <Color x:Key="WallpaperDimColor">#400A1420</Color>
   <SolidColorBrush x:Key="WallpaperDimBrush" Color="{StaticResource WallpaperDimColor}" />
 
+  <!-- Zaključani ekran: slika ostaje vidljiva (medved), a tamni sloj od oko 55 % drži tekst čitljivim; kartica je gotovo neprozirna -->
+  <Color x:Key="LockDimColor">#8C0A1420</Color>
+  <Color x:Key="LockCardColor">#EB0E1B2A</Color>
+  <SolidColorBrush x:Key="LockDimBrush" Color="{StaticResource LockDimColor}" />
+  <SolidColorBrush x:Key="LockCardBrush" Color="{StaticResource LockCardColor}" />
+
   <!-- Terminal: pozadina, tekst, kursor, izabrani tekst i 16 osnovnih boja (ANSI 0-15) -->
-  <Color x:Key="TerminalBackgroundColor">#0B1118</Color>
+  <Color x:Key="TerminalBackgroundColor">#07101A</Color>
   <Color x:Key="TerminalForegroundColor">#D7DEE6</Color>
-  <Color x:Key="TerminalCursorColor">#9ECBFF</Color>
-  <Color x:Key="TerminalSelectionColor">#559ECBFF</Color>
+  <Color x:Key="TerminalCursorColor">#FF7A1A</Color>
+  <Color x:Key="TerminalSelectionColor">#663F6A99</Color>
   <Color x:Key="TerminalAnsi0Color">#1B2128</Color>
   <Color x:Key="TerminalAnsi1Color">#E06C75</Color>
   <Color x:Key="TerminalAnsi2Color">#98C379</Color>
@@ -83,5 +112,6 @@
   <x:Double x:Key="FontSizeTitle">22</x:Double>
   <x:Double x:Key="FontSizeHeadline">32</x:Double>
   <x:Double x:Key="FontSizeDisplay">48</x:Double>
+  <x:Double x:Key="FontSizeClock">96</x:Double>
 
 </ResourceDictionary>

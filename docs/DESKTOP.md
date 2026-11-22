@@ -14,20 +14,25 @@ Odluka 2026-11-20: **pravi desktop** (više prozora, traka, pokretač), ne jedna
 
 1. **Pozadina** (`Views/WallpaperView`): animirana petlja scenarija "Čuvar oblaka": magla, oklopljeni medved, oči, oklop i crvene munje sa sevanjem. Video je napravljen Fluxom i LTXV-om (opis i seed u `assets/wallpaper-bear-prompt.txt`), pretvoren u 165 JPEG sličica (`Assets/wallpaper/f000.jpg` ...) uz glatki spoj kraja i početka, a `WallpaperView` ih smenjuje 12 puta u sekundi (sličice ostaju sažete u memoriji, dekodira se samo ona koja se crta). `UniformToFill` je razvlači preko cele površine, a blagi tamni sloj (token `WallpaperDimBrush`) drži prozore čitljivim. Promenljiva okruženja `CLOUDANDBEAR_WALLPAPER=static` isključuje animaciju i prikazuje statičnog medveda (`Assets/wallpaper-bear.jpg`), a `CLOUDANDBEAR_WALLPAPER_FRAME=N` zaustavlja na sličici N (za snimke i proveru). **Na DRM uređaju nije probano:** crtamo bez grafičke kartice, pa stalno osvežavanje cele pozadine opterećuje procesor; ako laptop ili VM zapne, postavi `static` u servisu. Vektorska verzija ostaje kao rezerva u `Views/WallpaperVectorView` (ne koristi se).
 2. **Prozori** (`WindowHost`): z-redosled, fokus, pomeranje, promena veličine, minimizuj / maksimizuj / zatvori
-3. **Traka**: pokretač, otvoreni prozori, sistemska oblast (mreža, raspored tastature, baterija, zvuk, sat)
-4. **Preklopi**: pokretač (meni), obaveštenja, potvrde (Da/Ne), prebacivač prozora (Alt+Tab)
-5. **Kursor miša** (Avalonia ga na uređaju ne crta; rešenje postoji u starom kodu)
+3. **Traka**: pokretač, otvoreni prozori, sistemska oblast (mreža i baterija otvaraju svoje aplikacije, katanac zaključava, raspored tastature, sat). Zvuka nema (slika ga još ne podržava).
+4. **Preklopi**: pokretač (pretraga, aplikacije, red za napajanje: Zaključaj, Restartuj i Isključi sa potvrdom), obaveštenje (toast iznad trake, nestaje posle 6 s ili na klik), prebacivač prozora (Alt+Tab)
+5. **Zaključani ekran**: preko svega; prozori i traka se sakrivaju (sadržaj se ne čita kroz zaključan ekran), a pozadina ostaje. Vidi odeljak Zaključani ekran.
+6. **Kursor miša** (Avalonia ga na uređaju ne crta; crta ga `DesktopView`)
+
+## Izgled "Čuvar oblaka" (2026-11-22)
+
+Tokeni u `Theme/Tokens.axaml` izvedeni iz pozadine i loga: tamnoplava noć (`Background #0A1420`, `Surface #0E1B2A`, `SurfaceRaised #15263A`, `Border #25405E`), **narandžasti akcenat** iz loga (`#FF7A1A`, malo svetliji od logoa #FF6A0E zbog tamne podloge), tekst `#E8EEF4` / prigušen `#8DA2B7`. Značenje boja: narandžasta = aktivno ili glavno (linija na naslovu aktivnog prozora, linija ispod aktivnog zadatka, glavno dugme, izabrana stavka u pokretaču, kursor terminala, okvir fokusa); plava (`Selection #2D4C70`) = izbor u listama; crvena (boja munje) samo upozorenje i opasnost; zelena ispravno; žuta oprez. Obično dugme i polje za unos su u bojama teme (Fluent resursi `ButtonBackground*`, `TextControlBackground*` u tokenima), okvir fokusa (`SystemControlFocusVisualPrimaryBrush`) je narandžast. Bez senki i prozirnosti prozora: DRM crta softverski, a pozadina se stalno menja.
 
 ## Ulaz
 
-- Tastatura (korak 4 vodiča): Alt+F1 pokretač, Alt+Tab / Alt+Shift+Tab prozori, Alt+F4 zatvori, Alt+Gore / Alt+Dole maksimizuj / vrati / minimizuj, Alt+Shift+strelice pomeri, Alt+Ctrl+strelice veličina. Za pregled na Windowsu postoje Alt+F6 i Alt+W (Windows hvata Alt+Tab i Alt+F4). Super dolazi kad DRM ulaz bude gotov. Aktivan prozor uvek drži tastaturu.
+- Tastatura (korak 4 vodiča): Alt+F1 pokretač, Alt+Tab / Alt+Shift+Tab prozori, Alt+F4 zatvori, Alt+Gore / Alt+Dole maksimizuj / vrati / minimizuj, Alt+Shift+strelice pomeri, Alt+Ctrl+strelice veličina. Za pregled na Windowsu postoje Alt+F6 i Alt+W (Windows hvata Alt+Tab i Alt+F4). Ctrl+Alt+L zaključava ekran, Ctrl+Alt+Q izlazi u konzolu (radi i zaključano). Super dolazi kad DRM ulaz bude gotov. Aktivan prozor uvek drži tastaturu.
 - Miš i touchpad: prevlačenje naslovne trake, promena veličine sa ivica. Sve mora da radi i **bez miša**; fokus uvek vidljiv.
 
 ## Odluke koje čekaju
 
 1. ~~Traka~~ **odlučeno 2026-11-20: dole** (varijanta A): pokretač levo, otvoreni prozori u sredini, sistemska oblast i sat desno.
-2. Ton izgleda (referenca ili opis), tamna / svetla tema.
-3. Gde idu prvo: zaključani ekran i prijava, ili sam desktop.
+2. ~~Ton izgleda~~ odlučeno 2026-11-22: tamna tema "Čuvar oblaka" (vidi gore). Svetla tema ne postoji.
+3. ~~Zaključani ekran i prijava~~ odlučeno 2026-11-22: zaključani ekran sa lozinkom naloga (vidi odeljak niže); prava prijava više korisnika nije deo ovoga.
 4. ~~Terminal: biblioteka ili svoj emulator~~ odlučeno: svoj (vidi odeljak Terminal).
 
 ## Aplikacije i servisi
@@ -41,8 +46,24 @@ Aplikacija = ViewModel + View + servis. Servis je interfejs u `Services/` sa dve
 | Terminal | `ITerminalService` | gotovo: svoj emulator (xterm podskup), ljuska na pseudo-terminalu, izbor mišem, istorija, kopiranje i lepljenje |
 | Kontejneri | `IContainerService` | gotovo: Docker spisak (stanje u boji), start / stop / restart, brisanje sa potvrdom, poslednje linije ispisa |
 | Kubernetes | `IKubeService` | gotovo, samo čitanje: konteksti, čvorovi, podovi svih namespace-ova (stanje u boji), greška klastera se prikazuje |
+| Podešavanja | `ISettingsService`, `IKeyboardLayoutService` | gotovo: animirana ili statična pozadina, raspored tastature, automatsko zaključavanje (nikad, 5, 10, 15, 30 min), zaključan pri pokretanju, "Zaključaj sada" |
+| Zaključani ekran | `IAuthService` | gotovo: lozinka naloga preko PAM-a (Linux) ili izmišljena "bear" (PC) |
 
 Linux izvedbe Sistema i Mreže su prenete iz starog `gui/` (koji je radio na laptopu i u VM-u), ali u ovom projektu još nisu pokrenute na Debianu; to se proverava kad bude `CloudAndBear.Device`. Terminal je proveren na pravom Linuxu (vidi niže). Kontejneri i Kubernetes su preneti iz istog starog koda i provereni bez Debiana: `DockerEngineService` protiv lažnog Docker Engine API-ja na unix soketu (isti HTTP kod kao pravi: okviri ispisa, 304, 404/409 sa porukom Dockera, nema soketa), `KubectlService` protiv lažnog kubectl-a sa JSON-om kakav kubectl vraća (CrashLoopBackOff, Terminating, Completed, SchedulingDisabled...) i protiv pravog `kubectl.exe` (konteksti iz kubeconfig-a, poruka kad klaster ne odgovara). Nije proveren protiv pravog Docker-a i klastera.
+
+## Zaključani ekran
+
+Ctrl+Alt+L, katanac u traci, "Zaključaj" u pokretaču, "Zaključaj sada" u Podešavanjima, automatski posle mirovanja ili pri pokretanju (Podešavanja). Ekran: veliki sat, datum, kartica sa nalogom, poljem za lozinku (oko za prikaz lozinke), porukom o grešci i oznakom rasporeda tastature (klik menja, kao Alt+Shift). Pozadina ostaje, a prozori i traka se sakrivaju; dok je zaključano ne rade prečice desktopa (osim Ctrl+Alt+Q), a Tab ostaje na kartici.
+
+- **Ko se prijavljuje:** nalog pod kojim radi desktop (na uređaju `cloudandbear`). Nema više korisnika: desktop je jedan proces jednog naloga, pa ovo je zaključavanje, ne prijava sa izborom korisnika.
+- **Provera lozinke:** `PamAuthService` preko `libpam` (servis `cloudandbear-lock`, `deploy/cloudandbear-lock.pam`). Radi bez root prava jer `pam_unix` za sopstveni nalog zove `unix_chkpwd`. Servis ne sme da dobije `NoNewPrivileges`.
+- **Bez izlaza nema zaključavanja:** zaključava se samo ako nalog ima lozinku (`passwd -S` kaže P). Inače obaveštenje kaže "postavi je komandom passwd". Servisni nalog je u `cloudandbear.sysusers` bez lozinke, pa se zaključavanje uključuje tek kad se lozinka postavi (`sudo passwd cloudandbear`).
+- **Provereno:** 17 headless provera (zaključavanje, prečice dok je zaključano, pogrešna i tačna lozinka, nalog bez lozinke), a `PamAuthService` na pravom Linuxu (Ubuntu u WSL-u): nalog sa lozinkom, pokrenut bez root prava, prihvata tačnu a odbija pogrešnu i praznu, nalog bez lozinke se ne zaključava. **Nije probano** na Debianu u VM-u ni na laptopu.
+- **Ograničenja:** nema odloženog pokušaja na strani desktopa (PAM sam usporava pogrešne pokušaje); lozinka kratko živi kao .NET string u memoriji; ako neko ima root na konzoli, Ctrl+Alt+Q i dalje izlazi iz desktopa (zaključavanje štiti od prolaznika, ne od vlasnika računara).
+
+## Podešavanja
+
+Pamte se u `/var/lib/cloudandbear/settings.json` (`SettingsService`, JSON; pokvaren ili nepostojeći fajl daje podrazumevana podešavanja; bez fajla, u pregledu na PC-u, ne pamti se ništa). Svaka promena se odmah primenjuje: `WallpaperView.Animated` prati `DesktopViewModel.AnimatedWallpaper`, a automatsko zaključavanje meri mirovanje po unosu miša i tastature (`NotifyActivity`, `CheckIdle` jednom u sekundi; posle neuspelog pokušaja odbrojavanje kreće ispočetka). Raspored tastature se pamti posebno (`layout`). `CLOUDANDBEAR_WALLPAPER=static` u servisu ima prednost nad podešavanjem.
 
 ## Terminal
 
@@ -64,4 +85,5 @@ Odluka (2026-11-21): **svoj emulator**, bez biblioteke. Razlog: nema spoljnih za
 4. ~~Terminal~~ (gotovo).
 5. ~~Kontejneri i Kubernetes~~ (gotovo).
 6. ~~`CloudAndBear.Device`: DRM domaćin (ulaz, kursor, servisi) i provera na Debianu u VM-u~~ (gotovo, vidi `docs/DEVICE.md`).
-7. Podešavanja, zaključani ekran / prijava, instalacija; paket `.deb` za ovaj projekat; provera na laptopu.
+7. ~~Izgled "Čuvar oblaka", zaključani ekran, Podešavanja, napajanje u pokretaču, obaveštenja, baterija u traci~~ (gotovo 2026-11-22; sve provereno headless, PAM na pravom Linuxu u WSL-u, **nije probano na Debianu u VM-u ni na laptopu**).
+8. Instalacija (ekran za prvo pokretanje: lozinka naloga, mreža); paket `.deb` za ovaj projekat; provera na laptopu. Još otvoreno: miš za programe u terminalu, zvuk, više korisnika.

@@ -9,7 +9,7 @@
 | `KeyTranslator.cs` | čista logika: evdev kod → Key, tekst, modifikatori, Caps Lock, AltGr, rasporedi, Alt+Shift (proverena običnim testom) |
 | `PointerInput.cs` | miš i touchpad preko libinput-a (hot-plug na sekundu, tap-to-click, točkić i skrol sa dva prsta) |
 
-Kursor miša crta `DesktopView` (Avalonia ga na DRM-u ne crta). Rasporedi tastature (US, SR, SR-US) su u `CloudAndBear.Ui/Input`; izbor se pamti u `/var/lib/cloudandbear/layout`.
+Kursor miša crta `DesktopView` (Avalonia ga na DRM-u ne crta). Rasporedi tastature (US, SR, SR-US) su u `CloudAndBear.Ui/Input`; izbor se pamti u `/var/lib/cloudandbear/layout`. Podešavanja (pozadina, automatsko zaključavanje) su u `/var/lib/cloudandbear/settings.json`.
 
 ## Opcije
 
@@ -17,11 +17,11 @@ Kursor miša crta `DesktopView` (Avalonia ga na DRM-u ne crta). Rasporedi tastat
 
 ## Prečice (uređaj i pregled)
 
-Ctrl+Alt+Q izlazi u konzolu (servis vraća prijavu na tty1), Alt+Shift menja raspored tastature (ili klik na oznaku u traci), ostalo je u `docs/DESKTOP.md`. Desni Alt je AltGr na srpskim rasporedima (treći nivo slova, bez Alt-a), a na US rasporedu običan Alt.
+Ctrl+Alt+L zaključava ekran (vidi niže), Ctrl+Alt+Q izlazi u konzolu (servis vraća prijavu na tty1, radi i zaključano), Alt+Shift menja raspored tastature (ili klik na oznaku u traci), ostalo je u `docs/DESKTOP.md`. Desni Alt je AltGr na srpskim rasporedima (treći nivo slova, bez Alt-a), a na US rasporedu običan Alt.
 
 ## Paketi na Debianu
 
-Biblioteke koje DRM stek traži: `libgl1 libfontconfig1 libdrm2 libegl1 libgbm1 libinput10 libevdev2 libgl1-mesa-dri libegl-mesa0`, **font `fonts-dejavu-core`** (terminal i Kontejneri koriste monospace), `kbd` (`kbd_mode` pri izlasku), `polkitd`, `systemd`. Po želji `network-manager` (Mreža), `docker.io` (Kontejneri), `kubectl` (Kubernetes). Ovo treba da bude `Depends` paketa `cloudandbear-desktop` (paket još nije napravljen za ovaj projekat; stari je u repozitorijumu `CloudAndBearLinux`, `gui/package`).
+Biblioteke koje DRM stek traži: `libgl1 libfontconfig1 libdrm2 libegl1 libgbm1 libinput10 libevdev2 libgl1-mesa-dri libegl-mesa0 libpam0g` (PAM za zaključani ekran), **font `fonts-dejavu-core`** (terminal i Kontejneri koriste monospace), `kbd` (`kbd_mode` pri izlasku), `polkitd`, `systemd`. Po želji `network-manager` (Mreža), `docker.io` (Kontejneri), `kubectl` (Kubernetes). Ovo treba da bude `Depends` paketa `cloudandbear-desktop` (paket još nije napravljen za ovaj projekat; stari je u repozitorijumu `CloudAndBearLinux`, `gui/package`).
 
 ## Postavljanje na uređaj
 
@@ -35,7 +35,9 @@ scp -r deploy korisnik@uredjaj:deploy
 sudo bash ~/deploy/install.sh        # program u /opt/cloudandbear-desktop, servis, nalog cloudandbear, PAM, polkit
 ```
 
-`deploy/`: `cloudandbear-desktop.service` (tty1, nalog `cloudandbear`, vraća getty pri izlazu), `cloudandbear.sysusers` (grupe video, input, render, docker), PAM za logind sesiju, polkit pravila (restart, isključenje, NetworkManager bez lozinke). Stari servis `cloudandbear-gui` install.sh gasi, jer deli nalog i tty1.
+`deploy/`: `cloudandbear-desktop.service` (tty1, nalog `cloudandbear`, vraća getty pri izlazu), `cloudandbear.sysusers` (grupe video, input, render, docker), PAM za logind sesiju (`cloudandbear-desktop.pam`) i PAM za zaključani ekran (`cloudandbear-lock.pam`), polkit pravila (restart, isključenje, NetworkManager bez lozinke). Stari servis `cloudandbear-gui` install.sh gasi, jer deli nalog i tty1.
+
+**Zaključani ekran na uređaju:** servisni nalog nema lozinku, pa se ekran ne zaključava dok se ona ne postavi: `sudo passwd cloudandbear`. Posle toga Ctrl+Alt+L traži tu lozinku. Servis ne sme da dobije `NoNewPrivileges` (PAM zove `unix_chkpwd`). Proveri u VM-u: bez lozinke Ctrl+Alt+L daje obaveštenje; sa lozinkom zaključava, pogrešna lozinka ostaje zaključano, tačna otključava.
 
 **Pazi:** `systemctl restart cloudandbear-desktop` zaglavi servis pre pokretanja programa (trka sa `OnSuccess=getty`). Koristi `stop`, pauzu od par sekundi, pa `start`.
 

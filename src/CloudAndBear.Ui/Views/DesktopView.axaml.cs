@@ -45,12 +45,24 @@ public partial class DesktopView : UserControl
         foreach (var shortcut in DesktopShortcuts.All)
         {
             var run = shortcut.Run;
+            var whenLocked = shortcut.WhenLocked;
             top.KeyBindings.Add(new KeyBinding
             {
                 Gesture = new KeyGesture(shortcut.Key, shortcut.Modifiers),
-                Command = new RelayCommand(() => run(_desktop)),
+                // zaključan ekran ne sme da otvara pokretač ni da menja prozore
+                Command = new RelayCommand(() =>
+                {
+                    if (!_desktop.Lock.IsLocked || whenLocked) run(_desktop);
+                }),
             });
         }
+
+        // svaki unos odlaže automatsko zaključavanje (i kad ga neka kontrola obradi)
+        void Activity(object? sender, RoutedEventArgs args) => _desktop.NotifyActivity();
+        top.AddHandler(PointerMovedEvent, Activity, RoutingStrategies.Tunnel, handledEventsToo: true);
+        top.AddHandler(PointerPressedEvent, Activity, RoutingStrategies.Tunnel, handledEventsToo: true);
+        top.AddHandler(PointerWheelChangedEvent, Activity, RoutingStrategies.Tunnel, handledEventsToo: true);
+        top.AddHandler(KeyDownEvent, Activity, RoutingStrategies.Tunnel, handledEventsToo: true);
 
         // na uređaju (nije prozor) crtamo sopstveni kursor, jer ga Avalonia ne crta
         if (top is not Window)
@@ -67,6 +79,9 @@ public partial class DesktopView : UserControl
 
     private void OnBackdropPressed(object? sender, PointerPressedEventArgs e) =>
         _desktop.CloseLauncher();
+
+    private void OnNoticePressed(object? sender, PointerPressedEventArgs e) =>
+        _desktop.DismissNotice();
 
     private void OnSearchKeyDown(object? sender, KeyEventArgs e)
     {

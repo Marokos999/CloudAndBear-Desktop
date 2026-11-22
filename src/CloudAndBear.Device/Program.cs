@@ -26,7 +26,7 @@ internal static class Program
 
         // raspored tastature je zajednički: ulaz ga menja (Alt+Shift), traka ga prikazuje
         var layouts = new KeyboardLayoutService(KeyboardLayoutService.DefaultStateFile());
-        App.Services = DesktopServices.Create(layouts);
+        App.Services = DesktopServices.Create(layouts, new SettingsService(SettingsService.DefaultFile()));
 
         var card = Option(args, "--card") ?? FindCard();
         var scale = double.TryParse(Option(args, "--scale"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s) && s > 0 ? s : 1.0;

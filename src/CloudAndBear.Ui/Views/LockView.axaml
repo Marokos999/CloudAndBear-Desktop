@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             x:Class="CloudAndBear.Ui.Views.LockView"
+             x:DataType="vm:DesktopViewModel"
+             IsVisible="{Binding Lock.IsLocked}">
+
+  <!-- zaključani ekran: pozadina ostaje, prozori i traka se sakrivaju, tab ostaje unutar kartice -->
+  <Grid Background="{DynamicResource LockDimBrush}" KeyboardNavigation.TabNavigation="Cycle">
+
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,64,0,0" Spacing="0">
+      <TextBlock Classes="clock" Text="{Binding ClockText}" />
+      <TextBlock Classes="title muted" Text="{Binding DateText}" HorizontalAlignment="Center" />
+    </StackPanel>
+
+    <Border Classes="lockcard" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,64">
+      <StackPanel Spacing="12">
+
+        <StackPanel Orientation="Horizontal" Spacing="14">
+          <Viewbox Width="40" Height="40">
+            <Path Classes="logo" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.4"
+                  Data="M6.19,19.44 A5.19,5.19 0 0 1 5.91,9.07 A6.23,6.23 0 0 1 18.06,11.68 A3.94,3.94 0 1 1 19.06,19.44 Z" />
+          </Viewbox>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Classes="title" Text="{Binding Lock.UserName}" />
+            <TextBlock Classes="caption muted" Text="Ekran je zaključan" />
+          </StackPanel>
+        </StackPanel>
+
+        <TextBox x:Name="PasswordBox" Classes="revealPasswordButton" PasswordChar="●"
+                 PlaceholderText="Lozinka" Text="{Binding Lock.Password}"
+                 KeyDown="OnPasswordKeyDown" />
+
+        <TextBlock Text="{Binding Lock.Message}" IsVisible="{Binding Lock.HasMessage}"
+                   Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" />
+
+        <Button Classes="accent" Content="Otključaj" HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Center" Command="{Binding Lock.UnlockCommand}" />
+
+        <Grid ColumnDefinitions="Auto,*">
+          <!-- raspored tastature: lozinka može da ima slova koja zavise od njega -->
+          <Button Classes="flat chip" Command="{Binding NextLayoutCommand}">
+            <TextBlock Classes="muted" Text="{Binding LayoutName}" HorizontalAlignment="Center" />
+          </Button>
+          <TextBlock Grid.Column="1" Classes="caption muted" Text="{Binding Lock.Hint}"
+                     HorizontalAlignment="Right" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </Grid>
+
+      </StackPanel>
+    </Border>
+
+  </Grid>
+</UserControl>

@@ -2,7 +2,8 @@
 # install.sh: postavlja CloudAndBear Desktop na uredjaj (VM, laptop). Pokrece se sa sudo.
 #   sudo bash ~/deploy/install.sh            # program je u ~/cab-device (scp -r publish ...:cab-device)
 #   sudo bash ~/deploy/install.sh /putanja   # program je negde drugde
-# Postavlja: program u /opt/cloudandbear-desktop, servis, nalog cloudandbear (sysusers), PAM, polkit pravila; pa pokrece servis.
+# Postavlja: program u /opt/cloudandbear-desktop, servis, nalog cloudandbear (sysusers), PAM (servis i zakljucani ekran), polkit pravila; pa pokrece servis.
+# Zakljucani ekran (Ctrl+Alt+L) radi tek kad nalog ima lozinku: sudo passwd cloudandbear
 # Stari servis cloudandbear-gui (raniji GUI) se gasi, jer deli nalog i tty1.
 set -euo pipefail
 
@@ -12,7 +13,7 @@ app=${app:-$here/../cab-device}
 
 [ "$(id -u)" = 0 ] || { echo "pokreni sa sudo"; exit 1; }
 [ -f "$app/CloudAndBear.Device" ] || { echo "nema $app/CloudAndBear.Device (prvo scp -r publish ...:cab-device)"; exit 1; }
-for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-desktop.rules; do
+for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam cloudandbear-desktop.rules; do
   [ -f "$here/$f" ] || { echo "nema $here/$f"; exit 1; }
 done
 
@@ -33,6 +34,7 @@ echo "== servis, nalog, PAM, polkit"
 install -D -m 644 "$here/cloudandbear-desktop.service" /etc/systemd/system/cloudandbear-desktop.service
 install -D -m 644 "$here/cloudandbear.sysusers" /usr/lib/sysusers.d/cloudandbear.conf
 install -D -m 644 "$here/cloudandbear-desktop.pam" /etc/pam.d/cloudandbear-desktop
+install -D -m 644 "$here/cloudandbear-lock.pam" /etc/pam.d/cloudandbear-lock
 install -D -m 644 "$here/cloudandbear-desktop.rules" /etc/polkit-1/rules.d/49-cloudandbear-desktop.rules
 systemd-sysusers /usr/lib/sysusers.d/cloudandbear.conf
 mkdir -p /var/lib/cloudandbear

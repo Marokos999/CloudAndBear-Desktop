@@ -17,10 +17,36 @@ public sealed class DesktopViewModel : ViewModelBase
     private bool _isLauncherOpen;
     private string _launcherQuery = "";
     private string _clockText = "";
+    private string _dateText = "";
+    private string _notice = "";
+    private bool _isNoticeVisible;
+    private readonly DispatcherTimer _noticeTimer = new();
+    private string? _powerPending;
+    private string _batteryText = "";
+    private int _batteryPercent = 100;
+    private bool _isCharging;
+    private int _tick;
+    private DateTime _lastActivity = DateTime.UtcNow;
+
+    private static readonly string[] Days = ["nedelja", "ponedeljak", "utorak", "sreda", "četvrtak", "petak", "subota"];
+
+    private static readonly string[] Months =
+        ["januar", "februar", "mart", "april", "maj", "jun", "jul", "avgust", "septembar", "oktobar", "novembar", "decembar"];
 
     public DesktopViewModel(DesktopServices services)
     {
         Services = services;
+        Lock = new LockViewModel(services.Auth);
+        Lock.Unlocked += () => ActiveWindow?.RequestFocus();
+        LockCommand = new AsyncRelayCommand(LockAsync);
+
+        _noticeTimer.Tick += (_, _) => DismissNotice();
+        RestartCommand = new RelayCommand(() => PowerPending = "restart");
+        ShutdownCommand = new RelayCommand(() => PowerPending = "shutdown");
+        CancelPowerCommand = new RelayCommand(() => PowerPending = null);
+        ConfirmPowerCommand = new AsyncRelayCommand(ConfirmPowerAsync);
+        OpenNetworkCommand = new RelayCommand(() => OpenApp("Mreža"));
+        OpenSystemCommand = new RelayCommand(() => OpenApp("Sistem"));
 
         AppInfo[] apps =
         [
@@ -29,7 +55,8 @@ public sealed class DesktopViewModel : ViewModelBase
             new("Kontejneri", Icons.Containers, () => new ContainersViewModel(services.Containers), Width: 860, Height: 540),
             new("Kubernetes", Icons.Kubernetes, () => new KubernetesViewModel(services.Kube), Width: 960, Height: 580),
             new("Sistem", Icons.System, () => new SystemViewModel(services.System), Width: 720, Height: 620),
-            new("Stil", Icons.Style, () => new StyleGuideViewModel(), Width: 760, Height: 520),
+            new("Podešavanja", Icons.Settings, () => new SettingsViewModel(services.Settings, services.Keyboard, () => _ = LockAsync()), Width: 680, Height: 600),
+            new("Stil",Icons.Style, () => new StyleGuideViewModel(), Width: 760, Height: 520),
         ];
 
         _entries = apps.Select(a => new AppEntryViewModel(a, Open)).ToList();
@@ -42,15 +69,129 @@ public sealed class DesktopViewModel : ViewModelBase
         // raspored menja ulaz na svojoj niti: oznaka u traci se osvežava na UI niti
         services.Keyboard.Changed += () => Dispatcher.UIThread.Post(() => Raise(nameof(LayoutName)));
 
+        // pozadina prati podešavanje (Podešavanja ga menjaju na UI niti)
+        services.Settings.Changed += () => Dispatcher.UIThread.Post(() => Raise(nameof(AnimatedWallpaper)));
+
         UpdateClock();
+        UpdateBattery();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        timer.Tick += (_, _) => UpdateClock();
+        timer.Tick += (_, _) =>
+        {
+            UpdateClock();
+            CheckIdle(DateTime.UtcNow);
+            if (++_tick % 15 == 0) UpdateBattery();   // baterija se čita ređe od sata
+        };
         timer.Start();
+
+        // "zaključan pri pokretanju": ista provera kao pri ručnom zaključavanju (nalog mora imati lozinku)
+        if (services.Settings.Current.LockOnStart)
+            _ = LockAsync();
     }
 
     public DesktopServices Services { get; }
 
     public ObservableCollection<WindowViewModel> Windows { get; } = new();
+
+    /// <summary>Da li se pozadina animira (Podešavanja).</summary>
+    public bool AnimatedWallpaper => Services.Settings.Current.AnimatedWallpaper;
+
+    public LockViewModel Lock { get; }
+
+    public AsyncRelayCommand LockCommand { get; }
+
+    /// <summary>Poslednje obaveštenje za korisnika (na primer zašto se ekran nije zaključao).</summary>
+    public string Notice
+    {
+        get => _notice;
+        private set => Set(ref _notice, value);
+    }
+
+    /// <summary>Obaveštenje se vidi dok ne istekne <see cref="NoticeDuration"/> ili dok se ne klikne na njega.</summary>
+    public bool IsNoticeVisible
+    {
+        get => _isNoticeVisible;
+        private set => Set(ref _isNoticeVisible, value);
+    }
+
+    public TimeSpan NoticeDuration { get; set; } = TimeSpan.FromSeconds(6);
+
+    /// <summary>Prikazuje obaveštenje iznad trake (ponovni poziv produžava prikaz).</summary>
+    public void Notify(string text)
+    {
+        Notice = text;
+        IsNoticeVisible = true;
+        _noticeTimer.Stop();
+        _noticeTimer.Interval = NoticeDuration;
+        _noticeTimer.Start();
+    }
+
+    public void DismissNotice()
+    {
+        _noticeTimer.Stop();
+        IsNoticeVisible = false;
+    }
+
+    // ---- napajanje (red u pokretaču) ----
+
+    public ICommand RestartCommand { get; }
+    public ICommand ShutdownCommand { get; }
+    public ICommand CancelPowerCommand { get; }
+    public AsyncRelayCommand ConfirmPowerCommand { get; }
+
+    /// <summary>Radnja koja čeka potvrdu ("restart" ili "shutdown"), inače null.</summary>
+    public string? PowerPending
+    {
+        get => _powerPending;
+        private set
+        {
+            if (!Set(ref _powerPending, value)) return;
+            Raise(nameof(IsPowerPending));
+            Raise(nameof(PowerQuestion));
+        }
+    }
+
+    public bool IsPowerPending => PowerPending is not null;
+
+    public string PowerQuestion => PowerPending == "restart" ? "Restartovati računar?" : "Isključiti računar?";
+
+    private async Task ConfirmPowerAsync()
+    {
+        var restart = PowerPending == "restart";
+        PowerPending = null;
+
+        var error = await (restart ? Services.System.RestartAsync() : Services.System.ShutdownAsync());
+        CloseLauncher(restoreFocus: false);
+        if (!string.IsNullOrEmpty(error)) Notify(error);
+    }
+
+    // ---- sistemska oblast ----
+
+    public ICommand OpenNetworkCommand { get; }
+    public ICommand OpenSystemCommand { get; }
+
+    public bool HasBattery => _batteryText.Length > 0;
+
+    /// <summary>Na primer "78 %"; prazno kad računar nema bateriju.</summary>
+    public string BatteryText
+    {
+        get => _batteryText;
+        private set
+        {
+            if (!Set(ref _batteryText, value)) return;
+            Raise(nameof(HasBattery));
+        }
+    }
+
+    /// <summary>Računar je na punjaču (u traci se vidi munja).</summary>
+    public bool IsCharging
+    {
+        get => _isCharging;
+        private set => Set(ref _isCharging, value);
+    }
+
+    public bool IsBatteryLow => HasBattery && _batteryPercent <= 20;
+
+    public bool IsBatteryCritical => HasBattery && _batteryPercent <= 10;
 
     public ICommand ToggleLauncherCommand { get; }
     public ICommand CloseLauncherCommand { get; }
@@ -72,6 +213,13 @@ public sealed class DesktopViewModel : ViewModelBase
         private set => Set(ref _clockText, value);
     }
 
+    /// <summary>Datum na zaključanom ekranu, na primer "ponedeljak, 22. novembar".</summary>
+    public string DateText
+    {
+        get => _dateText;
+        private set => Set(ref _dateText, value);
+    }
+
     public bool IsLauncherOpen
     {
         get => _isLauncherOpen;
@@ -80,6 +228,7 @@ public sealed class DesktopViewModel : ViewModelBase
             if (!Set(ref _isLauncherOpen, value)) return;
             if (!value) return;
 
+            PowerPending = null;
             LauncherQuery = "";
             SelectFirst();
         }
@@ -150,6 +299,13 @@ public sealed class DesktopViewModel : ViewModelBase
     }
 
     // ---- prozori ----
+
+    /// <summary>Otvara aplikaciju po nazivu (traka: mreža, baterija).</summary>
+    public void OpenApp(string title)
+    {
+        var entry = _entries.FirstOrDefault(e => e.Title == title);
+        if (entry is not null) Open(entry.App);
+    }
 
     public void Open(AppInfo app)
     {
@@ -240,5 +396,63 @@ public sealed class DesktopViewModel : ViewModelBase
         if (top is not null) Activate(top);
     }
 
-    private void UpdateClock() => ClockText = DateTime.Now.ToString("HH:mm");
+    // ---- zaključavanje ----
+
+    /// <summary>Zaključava ekran, ali samo ako nalog ima lozinku (inače bi ostao zaključan zauvek).</summary>
+    public async Task LockAsync()
+    {
+        if (Lock.IsLocked) return;
+
+        var check = await Services.Auth.CheckAsync();
+        if (!check.Allowed)
+        {
+            Notify(check.Message);
+            return;
+        }
+
+        DismissNotice();
+        CloseLauncher(restoreFocus: false);
+        Lock.Show();
+    }
+
+    /// <summary>Svaki unos (miš, tastatura) odlaže automatsko zaključavanje.</summary>
+    public void NotifyActivity() => _lastActivity = DateTime.UtcNow;
+
+    /// <summary>
+    /// Zaključava ekran kad je mirovanje duže od podešenog. Posle pokušaja (čak i neuspelog, na primer kad nalog nema
+    /// lozinku) odbrojavanje kreće ispočetka, da se poruka ne ponavlja svake sekunde.
+    /// </summary>
+    public void CheckIdle(DateTime nowUtc)
+    {
+        var minutes = Services.Settings.Current.AutoLockMinutes;
+        if (minutes <= 0 || Lock.IsLocked || nowUtc - _lastActivity < TimeSpan.FromMinutes(minutes)) return;
+
+        _lastActivity = nowUtc;
+        _ = LockAsync();
+    }
+
+    private void UpdateBattery()
+    {
+        if (Services.System.Battery() is { } battery)
+        {
+            _batteryPercent = battery.Percent;
+            IsCharging = battery.Status == "puni se";
+            BatteryText = $"{battery.Percent} %";
+        }
+        else
+        {
+            IsCharging = false;
+            BatteryText = "";
+        }
+
+        Raise(nameof(IsBatteryLow));
+        Raise(nameof(IsBatteryCritical));
+    }
+
+    private void UpdateClock()
+    {
+        var now = DateTime.Now;
+        ClockText = now.ToString("HH:mm");
+        DateText = $"{Days[(int)now.DayOfWeek]}, {now.Day}. {Months[now.Month - 1]}";
+    }
 }

@@ -36,7 +36,7 @@
           <Button Grid.Column="1" Content="Skeniraj" Command="{Binding Scan}" />
         </Grid>
 
-        <TextBlock Grid.Row="1" Text="{Binding Status}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
+        <TextBlock Grid.Row="1" Text="{Binding Status}" TextWrapping="Wrap" />
 
         <ListBox Grid.Row="2" MinHeight="150" ItemsSource="{Binding Networks}" SelectedItem="{Binding Selected}" Background="Transparent">
           <ListBox.ItemTemplate>

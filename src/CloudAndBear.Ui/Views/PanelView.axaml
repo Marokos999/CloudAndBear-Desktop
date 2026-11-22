@@ -40,13 +40,30 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
 
-      <!-- sistemska oblast (oznaka mreže je za sada samo oblik; raspored tastature je pravi: klik ili Alt+Shift ga menja) -->
-      <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="12" Margin="0,0,8,0" VerticalAlignment="Center">
-        <Path Classes="icon" Data="M2,6 A8,8 0 0 1 14,6 M4.2,8.6 A5,5 0 0 1 11.8,8.6 M6.4,11.2 A2,2 0 0 1 9.6,11.2 M8,13.4 L8,13.5" />
-        <Button Classes="flat" MinWidth="48" Height="32" Command="{Binding NextLayoutCommand}">
+      <!-- sistemska oblast: mreža i baterija otvaraju svoje aplikacije, katanac zaključava, raspored tastature se menja klikom ili Alt+Shift -->
+      <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" Margin="0,0,8,0" VerticalAlignment="Center">
+        <Button Classes="flat tray" Command="{Binding OpenNetworkCommand}" ToolTip.Tip="Mreža">
+          <Path Classes="icon" Data="M2,6 A8,8 0 0 1 14,6 M4.2,8.6 A5,5 0 0 1 11.8,8.6 M6.4,11.2 A2,2 0 0 1 9.6,11.2 M8,13.4 L8,13.5" />
+        </Button>
+
+        <Button Classes="flat tray battery" Classes.low="{Binding IsBatteryLow}" Classes.critical="{Binding IsBatteryCritical}"
+                IsVisible="{Binding HasBattery}" Command="{Binding OpenSystemCommand}" ToolTip.Tip="Baterija">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Path Classes="icon batteryicon" Data="M1.5,5 H12 V11 H1.5 Z M12,7 H14 V9 H12" />
+            <Path Classes="icon batteryicon" Data="M9,1.5 L4.5,9 H8 L7,14.5 L11.5,7 H8 Z" IsVisible="{Binding IsCharging}" Margin="-4,0,0,0" />
+            <TextBlock Classes="batterytext" Text="{Binding BatteryText}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <Button Classes="flat tray" Command="{Binding LockCommand}" ToolTip.Tip="Zaključaj ekran (Ctrl+Alt+L)">
+          <Path Classes="icon" Data="M3.5,7.5 H12.5 V13.5 H3.5 Z M5.5,7.5 V5.5 A2.5,2.5 0 0 1 10.5,5.5 V7.5" />
+        </Button>
+
+        <Button Classes="flat tray" MinWidth="48" Command="{Binding NextLayoutCommand}" ToolTip.Tip="Raspored tastature (Alt+Shift)">
           <TextBlock Classes="muted" Text="{Binding LayoutName}" HorizontalAlignment="Center" VerticalAlignment="Center" />
         </Button>
-        <TextBlock Text="{Binding ClockText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+
+        <TextBlock Text="{Binding ClockText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" />
       </StackPanel>
 
     </Grid>

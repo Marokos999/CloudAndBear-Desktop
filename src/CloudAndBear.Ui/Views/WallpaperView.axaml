@@ -6,7 +6,8 @@
   <!--
     Pozadina desktopa: animirana petlja (scenario "Cuvar oblaka": magla, oklopljeni medved, crvene munje).
     Video je pretvoren u niz sličica (Assets/wallpaper/f000.jpg ...), a kod ih smenjuje 12 puta u sekundi.
-    Dok se sličice ne učitaju, i kad je animacija isključena, vidi se statična slika medveda (Assets/wallpaper-bear.jpg).
+    Dok se sličice ne učitaju, i kad je animacija isključena (Podešavanja ili CLOUDANDBEAR_WALLPAPER=static),
+    vidi se statična slika medveda (Assets/wallpaper-bear.jpg).
     UniformToFill: popuni celu površinu, na drugim razmerama se seku ivice.
     Tamni sloj preko slike drži prozore i traku čitljivim. Vektorska rezerva: WallpaperVectorView.
   -->

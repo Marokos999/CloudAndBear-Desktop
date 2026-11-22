@@ -3,7 +3,7 @@
 
   <!-- Pokretač -->
   <Style Selector="Border.launcher">
-    <Setter Property="Width" Value="340" />
+    <Setter Property="Width" Value="360" />
     <Setter Property="Padding" Value="12" />
     <Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
@@ -15,8 +15,36 @@
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
   </Style>
-  <Style Selector="Button.entry.selected">
+  <!-- vodoravna linija i dugmad za napajanje na dnu pokretača -->
+  <Style Selector="Border.hline">
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Margin" Value="4,2" />
     <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+  </Style>
+  <Style Selector="Button.power">
+    <Setter Property="Height" Value="36" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+
+  <!-- obaveštenje (toast) iznad trake -->
+  <Style Selector="Border.toast">
+    <Setter Property="MaxWidth" Value="380" />
+    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusM}" />
+  </Style>
+
+  <!-- izabrana stavka: plava pozadina i narandžasta linija sa leve strane -->
+  <Style Selector="Button.entry.selected">
+    <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+  </Style>
+  <Style Selector="Button.entry.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
   </Style>
 
 </Styles>
