@@ -143,5 +143,35 @@ else
     Check(miss is not null && miss.Contains("nije instaliran"), $"kubectl koji ne postoji: '{miss}'");
 }
 
+// ---- baterija: /sys/class/power_supply (ovde izmišljen folder) ----
+{
+    var power = Path.Combine(Path.GetTempPath(), "cab-power-" + Guid.NewGuid().ToString("N"));
+    void Supply(string name, string status, string? capacity = "64")
+    {
+        var d = Path.Combine(power, name);
+        Directory.CreateDirectory(d);
+        File.WriteAllText(Path.Combine(d, "status"), status + "\n");
+        if (capacity is not null) File.WriteAllText(Path.Combine(d, "capacity"), capacity + "\n");
+    }
+
+    var none = new LinuxSystemService(power);
+    Check(!none.OnBattery() && none.Battery() is null, "baterija: bez foldera nema baterije i ne radi se na njoj");
+    Supply("AC0", "Discharging", null);
+    Supply("hidpp_battery_0", "Discharging");   // baterija miša
+    Check(!new LinuxSystemService(power).OnBattery(), "baterija: baterija miša se ne računa");
+    foreach (var status in new[] { "Charging", "Full", "Not charging", "Unknown" })
+    {
+        Supply("BAT0", status);
+        Check(!new LinuxSystemService(power).OnBattery(), $"baterija: stanje '{status}' nije rad na bateriji");
+    }
+
+    Supply("BAT0", "Discharging");
+    var discharging = new LinuxSystemService(power);
+    Check(discharging.OnBattery() && discharging.Battery() is { Percent: 64, Status: "prazni se" }, "baterija: 'Discharging' je rad na bateriji (64 %)");
+    Supply("BAT0", "Charging");
+    Check(!discharging.OnBattery() && discharging.Battery() is { Status: "puni se" }, "baterija: priključen punjač se primećuje bez novog servisa");
+    Directory.Delete(power, true);
+}
+
 Console.WriteLine(failures == 0 ? "SVE U REDU" : $"GRESAKA: {failures}");
 return failures;

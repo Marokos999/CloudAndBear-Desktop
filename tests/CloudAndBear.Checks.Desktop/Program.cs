@@ -285,7 +285,7 @@ sys.Refresh();
 Check(sys.CpuPercent is > 0 and < 100 && sys.CpuText.EndsWith(" %"), $"Sistem: procesor '{sys.CpuText}'");
 Check(sys.MemoryText == "6.4 GB / 15.4 GB" && Math.Abs(sys.MemoryPercent - 41.6) < 0.5, $"Sistem: memorija '{sys.MemoryText}'");
 Check(sys.DiskText == "187.0 GB / 476.0 GB", $"Sistem: disk '{sys.DiskText}'");
-Check(sys.BatteryText == "78 %  ·  prazni se", $"Sistem: baterija '{sys.BatteryText}'");
+Check(sys.BatteryText == "78 %  ·  puni se", $"Sistem: baterija '{sys.BatteryText}'");
 Check(sys.UptimeText.StartsWith("3 h"), $"Sistem: radi '{sys.UptimeText}'");
 Shot("7-sistem");
 
@@ -1141,6 +1141,78 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Check(lockButton.IsFocused, "Fokus: katanac u traci ima fokus");
     tWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "21-fokus.png"), new PngBitmapEncoderOptions());
     tWindow.Close();
+}
+
+// ================= Pozadina na bateriji =================
+{
+    // stari fajl sa podešavanjima (bez novog polja) dobija pauzu na bateriji uključenu, ostalo ostaje
+    var oldFile = Path.Combine(Path.GetTempPath(), "cab-settings-old-" + Guid.NewGuid().ToString("N") + ".json");
+    File.WriteAllText(oldFile, "{ \"AnimatedWallpaper\": true, \"AutoLockMinutes\": 5, \"LockOnStart\": false }");
+    var old = new SettingsService(oldFile).Current;
+    Check(old.PauseWallpaperOnBattery && old.AutoLockMinutes == 5 && old.AnimatedWallpaper, "Baterija: stari fajl sa podešavanjima dobija pauzu na bateriji");
+    File.Delete(oldFile);
+
+    var bView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var bWindow = new Window { Width = 1280, Height = 720, Content = bView };
+    bWindow.Show();
+    Pump();
+    var bd = (DesktopViewModel)bView.DataContext!;
+    var power = (FakeSystemService)bd.Services.System;
+    var bWall = ((Visual)bWindow).GetVisualDescendants().OfType<WallpaperView>().First();
+    var bImage = bWall.GetVisualDescendants().OfType<Avalonia.Controls.Image>().First();
+    int Width() => ((Bitmap)bImage.Source!).PixelSize.Width;
+
+    Check(bd.AnimatedWallpaper && bWall.IsRunning && Width() == 768 && bd.IsCharging, "Baterija: na punjaču se pozadina animira");
+    for (var i = 0; i < 7; i++) bWall.Step();
+    var frame = bWall.CurrentFrame;
+
+    power.Unplugged = true;
+    bd.RefreshBattery();
+    Pump();
+    Check(!bd.AnimatedWallpaper && !bWall.IsRunning && Width() == 1920, "Baterija: na bateriji animacija stoji, vidi se statična slika");
+    Check(bd.Services.Settings.Current.AnimatedWallpaper, "Baterija: podešavanje 'animirana pozadina' ostaje uključeno");
+    Check(!bd.IsCharging, "Baterija: u traci nema munje");
+
+    power.Unplugged = false;
+    bd.RefreshBattery();
+    Pump();
+    Check(bWall.IsRunning && Width() == 768 && bWall.CurrentFrame == frame, $"Baterija: na punjaču nastavlja od iste sličice ({frame})");
+
+    // tajmer sam primeti isključenje iz struje (čita se na 5 sekundi)
+    power.Unplugged = true;
+    using (var batteryLoop = new System.Threading.CancellationTokenSource())
+    {
+        DispatcherTimer.RunOnce(() => batteryLoop.Cancel(), TimeSpan.FromMilliseconds(6500));
+        Dispatcher.UIThread.MainLoop(batteryLoop.Token);
+    }
+    Pump();
+    Check(!bWall.IsRunning && !bd.AnimatedWallpaper, "Baterija: tajmer sam primećuje rad na bateriji");
+
+    // Podešavanja: prekidač "Pauziraj na bateriji"
+    bd.OpenApp("Podešavanja");
+    Pump();
+    var bSettings = bd.Windows.Select(w => w.Content).OfType<SettingsViewModel>().First();
+    Check(bSettings.PauseOnBattery, "Baterija: pauza je u Podešavanjima uključena");
+    var pauseRow = ((Visual)bWindow).GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Pauziraj na bateriji");
+    var pauseSwitch = ((Grid)pauseRow.Parent!.Parent!).Children.OfType<ToggleSwitch>().Single();
+    Check(pauseSwitch.IsChecked == true && pauseSwitch.IsEffectivelyEnabled, "Baterija: prekidač se vidi i može da se koristi");
+    bWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "23-pauza-na-bateriji.png"), new PngBitmapEncoderOptions());
+
+    bSettings.PauseOnBattery = false;
+    Pump();
+    Check(bd.AnimatedWallpaper && bWall.IsRunning, "Baterija: bez pauze se animira i na bateriji");
+    bSettings.PauseOnBattery = true;
+    Pump();
+    Check(!bWall.IsRunning, "Baterija: ponovo uključena pauza zaustavlja odmah");
+
+    bSettings.AnimatedWallpaper = false;
+    Pump();
+    Check(!pauseSwitch.IsEffectivelyEnabled, "Baterija: kad je animacija isključena, prekidač za pauzu je neaktivan");
+    power.Unplugged = false;
+    bd.RefreshBattery();
+    Pump();
+    Check(!bWall.IsRunning && Width() == 1920, "Baterija: isključena animacija ostaje statična i na punjaču");
+    bWindow.Close();
 }
 
 // ================= Pozadina: animirane sličice =================

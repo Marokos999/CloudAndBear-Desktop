@@ -73,12 +73,23 @@ public sealed class LinuxSystemService : ISystemService
         }
     }
 
+    private readonly string _powerSupply;
+
+    /// <param name="powerSupply">Folder sa podacima o napajanju (test zadaje svoj).</param>
+    public LinuxSystemService(string powerSupply = "/sys/class/power_supply")
+    {
+        _powerSupply = powerSupply;
+    }
+
+    // BAT* je baterija računara; baterije miša i tastature imaju druga imena
+    private string? BatteryDir() =>
+        Directory.Exists(_powerSupply) ? Directory.GetDirectories(_powerSupply, "BAT*").FirstOrDefault() : null;
+
+    public bool OnBattery() => BatteryDir() is { } bat && Read(bat + "/status") == "Discharging";
+
     public (int Percent, string Status)? Battery()
     {
-        const string dir = "/sys/class/power_supply";
-        if (!Directory.Exists(dir)) return null;
-
-        var bat = Directory.GetDirectories(dir, "BAT*").FirstOrDefault();
+        var bat = BatteryDir();
         if (bat is null || !int.TryParse(Read(bat + "/capacity"), out var percent)) return null;
 
         var status = Read(bat + "/status") switch

@@ -25,6 +25,7 @@ public sealed class DesktopViewModel : ViewModelBase
     private string _batteryText = "";
     private int _batteryPercent = 100;
     private bool _isCharging;
+    private bool _onBattery;
     private int _tick;
     private DateTime _lastActivity = DateTime.UtcNow;
 
@@ -86,13 +87,13 @@ public sealed class DesktopViewModel : ViewModelBase
         services.Settings.Changed += () => Dispatcher.UIThread.Post(() => Raise(nameof(AnimatedWallpaper)));
 
         UpdateClock();
-        UpdateBattery();
+        RefreshBattery();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += (_, _) =>
         {
             UpdateClock();
             CheckIdle(DateTime.UtcNow);
-            if (++_tick % 15 == 0) UpdateBattery();   // baterija se čita ređe od sata
+            if (++_tick % 5 == 0) RefreshBattery();   // baterija se čita ređe od sata
         };
         timer.Start();
 
@@ -107,8 +108,9 @@ public sealed class DesktopViewModel : ViewModelBase
 
     public ObservableCollection<WindowViewModel> Windows { get; } = new();
 
-    /// <summary>Da li se pozadina animira (Podešavanja).</summary>
-    public bool AnimatedWallpaper => Services.Settings.Current.AnimatedWallpaper;
+    /// <summary>Da li se pozadina sada animira: uključeno u Podešavanjima, a ne radi na bateriji (ako je tada pauzirana).</summary>
+    public bool AnimatedWallpaper =>
+        Services.Settings.Current.AnimatedWallpaper && !(Services.Settings.Current.PauseWallpaperOnBattery && _onBattery);
 
     public LockViewModel Lock { get; }
 
@@ -460,8 +462,16 @@ public sealed class DesktopViewModel : ViewModelBase
         _ = LockAsync();
     }
 
-    private void UpdateBattery()
+    /// <summary>Čita bateriju: oznaku u traci i da li se radi na bateriji (tada pozadina može da stane).</summary>
+    public void RefreshBattery()
     {
+        var onBattery = Services.System.OnBattery();
+        if (onBattery != _onBattery)
+        {
+            _onBattery = onBattery;
+            Raise(nameof(AnimatedWallpaper));
+        }
+
         if (Services.System.Battery() is { } battery)
         {
             _batteryPercent = battery.Percent;

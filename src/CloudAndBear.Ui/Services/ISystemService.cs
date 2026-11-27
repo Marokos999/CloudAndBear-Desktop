@@ -26,6 +26,9 @@ public interface ISystemService
 
     (int Percent, string Status)? Battery();
 
+    /// <summary>Računar radi na bateriji (baterija se prazni). Bez baterije, ili na punjaču, false.</summary>
+    bool OnBattery();
+
     /// <summary>Vraća tekst greške, a null kad je naredba prihvaćena.</summary>
     Task<string?> RestartAsync();
 

@@ -19,6 +19,14 @@
             </StackPanel>
             <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding AnimatedWallpaper}" />
           </Grid>
+          <Grid ColumnDefinitions="*,Auto" IsEnabled="{Binding AnimatedWallpaper}">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Pauziraj na bateriji" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                         Text="Dok računar radi na bateriji vidi se statična slika." />
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding PauseOnBattery}" />
+          </Grid>
         </StackPanel>
       </Border>
 

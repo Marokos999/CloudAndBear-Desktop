@@ -4,7 +4,9 @@ namespace CloudAndBear.Ui.Services;
 /// <param name="AnimatedWallpaper">Animirana pozadina; isključena = statična slika (štedi procesor).</param>
 /// <param name="AutoLockMinutes">Posle koliko minuta mirovanja se ekran zaključava; 0 = nikad.</param>
 /// <param name="LockOnStart">Desktop se pokreće zaključan (kao prijava).</param>
-public sealed record DesktopSettings(bool AnimatedWallpaper = true, int AutoLockMinutes = 0, bool LockOnStart = false);
+/// <param name="PauseWallpaperOnBattery">Dok računar radi na bateriji animacija stoji (vidi se statična slika).</param>
+public sealed record DesktopSettings(bool AnimatedWallpaper = true, int AutoLockMinutes = 0, bool LockOnStart = false,
+    bool PauseWallpaperOnBattery = true);
 
 public interface ISettingsService
 {

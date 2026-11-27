@@ -56,6 +56,17 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>Animacija stoji dok računar radi na bateriji.</summary>
+    public bool PauseOnBattery
+    {
+        get => _settings.Current.PauseWallpaperOnBattery;
+        set
+        {
+            _settings.Update(s => s with { PauseWallpaperOnBattery = value });
+            Raise();
+        }
+    }
+
     public bool LockOnStart
     {
         get => _settings.Current.LockOnStart;

@@ -34,7 +34,14 @@ public sealed class FakeSystemService : ISystemService
 
     public (long Used, long Total)? Disk() => (187 * Gb, 476 * Gb);
 
-    public (int Percent, string Status)? Battery() => (78, "prazni se");
+    /// <summary>
+    /// Izmišljeni laptop je na punjaču; test (ili CLOUDANDBEAR_ON_BATTERY=1 u pregledu) ga "isključi iz struje".
+    /// </summary>
+    public bool Unplugged { get; set; } = Environment.GetEnvironmentVariable("CLOUDANDBEAR_ON_BATTERY") == "1";
+
+    public (int Percent, string Status)? Battery() => (78, Unplugged ? "prazni se" : "puni se");
+
+    public bool OnBattery() => Unplugged;
 
     public Task<string?> RestartAsync()
     {
