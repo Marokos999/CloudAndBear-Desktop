@@ -42,7 +42,7 @@ bash package/build-repo.sh                                                      
 - **Skripte:** `postinst` uključuje servis samo pri prvoj instalaciji ili prenosu (ko ga je kasnije isključio, nadogradnja ga ne vraća), pokreće ga stop, pauza, start, a u chroot-u pri izgradnji slike (nema systemd) ne pokreće ništa. `purge` briše `/var/lib/cloudandbear` (podešavanja, raspored), pa se posle ponovne instalacije opet prikazuje ekran prvog pokretanja; nalog i njegova lozinka ostaju.
 - **Provereno (2026-11-22):** `.\tests\linux\probe-package-docker.ps1` (Docker Desktop, kontejner `debian:trixie`, 53 provere) radi pravi `apt install ./paket`: zavisnosti se razrešavaju iz Debiana 13, nalog `cloudandbear` nastaje (grupe video, input, render, docker; bez lozinke), fajlovi i prava su pravilni (`dpkg -V`), `systemd-analyze verify` nema primedbi na servis, nijedna biblioteka ne nedostaje, program se pokreće (pada tek na `/dev/dri`, jer kontejner nema ekran), `set-password` radi sa pravim `chpasswd`, `remove` i `purge` rade, a nadogradnja sa lažnog ranijeg GUI-ja (isto ime paketa, 0.1.x) uklanja njegove fajlove, vezu i pravilo i prenosi uključenost. Uz to 24 provere skripti u izolovanom okruženju (`bash tests/linux/probe-package.sh`, kao root u WSL-u ili VM-u).
 - **`lintian`:** greške su zbog samostalnog .NET programa u `/opt` (`dir-or-file-in-opt`, ugrađene biblioteke freetype, libjpeg, libpng, zlib u SkiaSharp, neočišćene `.so`) i neće se menjati; upozorenja su zbog `systemctl` u skriptama (umesto `deb-systemd-helper`).
-- **Nije probano:** pokretanje servisa posle instalacije na pravom Debianu (kontejner nema systemd kao PID 1 ni ekran), `pkexec` sa polkit pravilom, prva instalacija na VM-u ili laptopu. Bez `/dev/dri` program pada neuhvaćenim izuzetkom (core dump) umesto poruke; servis ga restartuje i posle tri pada vraća konzolu (`OnFailure=getty`).
+- **Provereno u VM-u (2026-11-27):** vidi odeljak niže. **Nije probano:** laptop. Bez `/dev/dri` program pada neuhvaćenim izuzetkom (core dump) umesto poruke; servis ga restartuje i posle tri pada vraća konzolu (`OnFailure=getty`).
 
 ## Postavljanje na uređaj bez paketa (razvoj)
 
@@ -64,7 +64,19 @@ sudo bash ~/deploy/install.sh        # program u /opt/cloudandbear-desktop, serv
 
 **Pazi:** `systemctl restart cloudandbear-desktop` zaglavi servis pre pokretanja programa (trka sa `OnSuccess=getty`). Koristi `stop`, pauzu od par sekundi, pa `start`.
 
-## Šta je provereno (VM `cab-debian-test`, Debian 13, VMSVGA, 2026-11-21)
+## Šta je provereno (VM `cab-debian-test`, paket `.deb`, 2026-11-27)
+
+Live Debian 13 bez GUI biblioteka, paket `0.2.0+202611271838` preko `sudo apt-get install ./cab.deb`.
+
+- **Paket:** instalacija povlači zavisnosti, nalog nastaje, servis se uključuje i pokreće (getty ustupa tty1). Ponovna instalacija preko pokrenutog desktopa (5 s) i `purge` pa instalacija (4 s) rade; posle `purge` se vraća konzola, `/var/lib/cloudandbear` nestaje, a nalog i lozinka ostaju.
+- **Prvo pokretanje:** koraci preko tastature, `č ć š đ ž` na SR-US u probnom polju, lozinka postavljena preko `pkexec` i polkit pravila (u dnevniku `COMMAND=/usr/lib/cloudandbear/set-password`), `passwd -S` kaže P.
+- **Zaključani ekran:** Ctrl+Alt+L, Alt+F1 tada ne radi, pogrešna lozinka ostaje zaključano (`unix_chkpwd` u dnevniku), tačna otključava; "zaključan pri pokretanju" radi.
+- **Podešavanja:** prekidač pozadine preko tastature, upis u `settings.json`; opterećenje oko 30 % jednog jezgra sa animacijom, 0 % sa statičnom slikom.
+- **Terminal i miš:** `htop` kao nalog `cloudandbear`; virtuelni miš (`/dev/uinput`) menja karticu klikom, skroluje točkićem i zatvara `htop` klikom na F10.
+- **Izlaz:** Ctrl+Alt+Q vraća konzolu; u dnevniku servisa nema izuzetaka.
+- **Jedan zastoj, nerazjašnjen:** pri prvoj instalaciji VM je stala oko 9 minuta (jezgro nije izvršavalo tajmere 536 s: `clocksource: Long readout interval`, `systemd-logind` i `timesyncd` oboreni watchdog-om), a nastavila je u trenutku kad je prekinuta SSH veza. Nije se ponovio (tri pokretanja servisa, dve instalacije, 175 s mirovanja). VirtualBox na ovom računaru radi preko Hyper-V-a (NEM), gde su poznati problemi sa tajmerima, ali uzrok nije dokazan. Ako se ponovi: `VBoxManage modifyvm cab-debian-test --hpet on --paravirtprovider kvm`, a na pravom hardveru posmatrati prvu instalaciju.
+
+## Ranija provera (VM, 2026-11-21, `install.sh`)
 
 - Servis kao nalog `cloudandbear`, desktop na DRM-u (1280x800), izlaz Ctrl+Alt+Q i povratak konzole.
 - Tastatura iz `/dev/input` (VirtualBox PS/2): Alt+F1, kucanje u pretragu, Enter, Alt+Shift menja US → SR → SR-US i pamti izbor (preživljava ponovno pokretanje servisa), `č ć š đ ž` u terminalu.
@@ -78,10 +90,10 @@ sudo bash ~/deploy/install.sh        # program u /opt/cloudandbear-desktop, serv
 - Terminal radi kao nalog `cloudandbear` (grupa docker, kubeconfig u `/var/lib/cloudandbear`), ne kao korisnik koji je instalirao sistem. Pravi korisnik dolazi sa ekranom za prijavu (desktop kao korisnik preko logind sesije).
 - Kursor je uvek strelica (nema oblika za ivice prozora ni tekst).
 - Razmera se zadaje ručno (`--scale`), nema automatske za velike ekrane.
-- Terminal: bez miša za programe (htop, k9s) i bez ponovnog prelamanja pri promeni širine.
+- Terminal: bez ponovnog prelamanja pri promeni širine (miš za programe radi od 2026-11-22).
 
 ## Probni postupak (VM)
 
 1. `VBoxManage startvm cab-debian-test --type headless`, pa Enter na GRUB meniju (`controlvm keyboardputscancode 1c 9c`).
-2. Live sistem je prazan pri svakom pokretanju: ključ za SSH se ukuca na konzoli (`controlvm keyboardputstring`), pa `sudo apt-get install` paketi iz gornjeg spiska.
-3. `scp` publish i deploy, `sudo bash ~/deploy/install.sh`, pa slike ekrana (`controlvm screenshotpng`), tasteri (`keyboardputscancode`, `keyboardputstring`) i miš preko `/dev/uinput`.
+2. Live sistem je prazan pri svakom pokretanju i SSH prima samo ključ: javni ključ se ukuca na konzoli (`controlvm keyboardputstring`, korisnik `live` je već prijavljen), SSH je na `127.0.0.1:2228`.
+3. `scp` paket, `sudo apt-get install -y ./cab.deb < /dev/null` (apt povlači zavisnosti), pa slike ekrana (`controlvm screenshotpng`), tasteri (`keyboardputscancode`, `keyboardputstring`) i miš preko `/dev/uinput`. Za razvoj bez paketa: `scp` publish i deploy, pa `sudo bash ~/deploy/install.sh`.
