@@ -59,11 +59,16 @@ for lib in libdrm.so.2 libgbm.so.1 libinput.so.10 libEGL.so.1 libGL.so.1 libevde
 done
 [ -f /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf ]; check "font DejaVu Sans Mono je instaliran (terminal)" $?
 
-echo "== pokretanje programa (bez DRM-a mora da padne, ali ne zbog biblioteka)"
-out=$(runuser -u cloudandbear -- env HOME=/tmp timeout 20 /opt/cloudandbear-desktop/CloudAndBear.Device 2>&1 | head -12)
-echo "$out" | sed 's/^/      /'
+echo "== pokretanje programa (kontejner nema ekran: mora kratko da kaže zašto i izađe sa kodom 1, bez pada)"
+out=$(runuser -u cloudandbear -- env HOME=/tmp timeout 20 /opt/cloudandbear-desktop/CloudAndBear.Device 2>&1)
+code=$?
+echo "$out" | head -6 | sed 's/^/      /'
 echo "$out" | grep -q "error while loading shared libraries"; r=$?; [ $r = 0 ] && r=1 || r=0
 check "program se pokreće (nema greške učitavanja biblioteka)" $r
+echo "$out" | grep -q "ne može da otvori ekran"; check "bez ekrana ispisuje poruku" $?
+echo "$out" | grep -q "Unhandled exception"; r=$?; [ $r = 0 ] && r=1 || r=0
+check "bez ekrana nema neuhvaćenog izuzetka" $r
+[ $code = 1 ]; check "izlazni kod je 1 (bez core dump-a)" $?
 
 echo "== set-password sa pravim chpasswd"
 uid=$(id -u cloudandbear)

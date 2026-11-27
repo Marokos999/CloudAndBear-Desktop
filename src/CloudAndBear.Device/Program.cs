@@ -22,8 +22,6 @@ internal static class Program
             return 1;
         }
 
-        SilenceConsole();
-
         // raspored tastature je zajednički: ulaz ga menja (Alt+Shift), traka ga prikazuje
         var layouts = new KeyboardLayoutService(KeyboardLayoutService.DefaultStateFile());
         App.Services = DesktopServices.Create(layouts, new SettingsService(SettingsService.DefaultFile()));
@@ -31,8 +29,24 @@ internal static class Program
         var card = Option(args, "--card") ?? FindCard();
         var scale = double.TryParse(Option(args, "--scale"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s) && s > 0 ? s : 1.0;
 
-        return BuildAvaloniaApp().StartLinuxDrm(args, card: card, options: new DrmOutputOptions { Scaling = scale },
-            inputBackend: new KeyboardInputBackend(layouts));
+        var started = false;
+        try
+        {
+            return BuildAvaloniaApp()
+                .AfterSetup(_ =>
+                {
+                    started = true;
+                    SilenceConsole();   // tek kad ekran radi: pri grešci terminal ostaje kakav je bio
+                })
+                .StartLinuxDrm(args, card: card, options: new DrmOutputOptions { Scaling = scale },
+                    inputBackend: new KeyboardInputBackend(layouts));
+        }
+        catch (Exception e) when (!started)
+        {
+            // ekran nije mogao da se otvori: kratka poruka umesto pada (greške posle pokretanja i dalje padaju, da se vide)
+            Console.Error.WriteLine(DisplayError.Describe(e, card));
+            return DisplayError.ExitCode;
+        }
     }
 
     private static AppBuilder BuildAvaloniaApp() =>

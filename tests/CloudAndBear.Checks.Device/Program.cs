@@ -175,5 +175,17 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
     Directory.Delete(dir, true);
 }
 
+// ---- poruka kad ekran ne može da se otvori ----
+{
+    var missing = DisplayError.Describe(new DirectoryNotFoundException("Could not find a part of the path '/dev/dri'."), null);
+    Check(missing.StartsWith("CloudAndBear Desktop ne može da otvori ekran: nema grafičke kartice"), "ekran: bez /dev/dri kaže da nema kartice");
+    Check(missing.Contains("video i render") && missing.Contains("--card=") && !missing.Contains("   at "), "ekran: poruka kaže šta da se proveri, bez traga steka");
+    var denied = DisplayError.Describe(new UnauthorizedAccessException("Access to the path '/dev/dri/card0' is denied."), "/dev/dri/card0");
+    Check(denied.Contains("(/dev/dri/card0)") && denied.Contains("nema dozvole"), "ekran: nema dozvole za zadatu karticu");
+    var other = DisplayError.Describe(new InvalidOperationException("Unable to find connected DRM connector"), null);
+    Check(other.Contains("Unable to find connected DRM connector"), "ekran: ostale greške prenose svoju poruku");
+    Check(DisplayError.ExitCode == 1, "ekran: izlazni kod 1 (servis ga broji kao pad)");
+}
+
 Console.WriteLine(failures == 0 ? "SVE U REDU" : $"GRESAKA: {failures}");
 return failures;

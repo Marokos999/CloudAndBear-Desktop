@@ -97,10 +97,16 @@ public sealed class FirstRunViewModel : ViewModelBase
         Raise(nameof(IsPassword));
         Raise(nameof(IsDone));
         Raise(nameof(CanGoBack));
+        Raise(nameof(WelcomeText));
         Raise(nameof(StepText));
         Raise(nameof(DoneText));
         Raise(nameof(NextText));
     }
+
+    /// <summary>Tekst dobrodošlice: nalog se pominje samo kad ima korak sa lozinkom.</summary>
+    public string WelcomeText =>
+        "Desktop za DevOps i cloud posao: terminal, kontejneri, Kubernetes i mreža na jednom mestu. Ovo je prvo pokretanje. " +
+        $"Podesićemo {(_needsPassword ? "tastaturu i nalog" : "tastaturu")}, a sve ostalo možeš kasnije u Podešavanjima.";
 
     public bool IsWelcome => Step == FirstRunStep.Welcome;
     public bool IsKeyboard => Step == FirstRunStep.Keyboard;

@@ -866,6 +866,8 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     var frLayer = ((Visual)frWindow).GetVisualDescendants().OfType<FirstRunView>().First();
     var frNext = ((Visual)frWindow).GetVisualDescendants().OfType<Button>().First(b => b.Name == "NextButton");
     Check(fd.FirstRun.IsActive && fd.IsCovered && fd.ShellOpacity == 0 && fd.FirstRun.Step == FirstRunStep.Welcome, "Prvo pokretanje: počinje dobrodošlicom i prekriva desktop");
+    Check(fd.FirstRun.WelcomeText.Contains("Podesićemo tastaturu i nalog") && ((Visual)frWindow).GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == fd.FirstRun.WelcomeText),
+        "Prvo pokretanje: dobrodošlica pominje nalog kad ima korak sa lozinkom, i to se vidi na ekranu");
     Check(frLayer.IsVisible && ReferenceEquals(frWindow.FocusManager?.GetFocusedElement(), frNext), "Prvo pokretanje: sloj je vidljiv, tastatura je na dugmetu 'Dalje'");
     Check(fd.FirstRun.StepText == "Korak 1 od 4", $"Prvo pokretanje: '{fd.FirstRun.StepText}'");
     FrShot("22-prvo-dobrodoslica");
@@ -963,6 +965,9 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     haveWindow.Show();
     Pump();
     var hv = (DesktopViewModel)haveView.DataContext!;
+    Check(hv.FirstRun.WelcomeText.Contains("Podesićemo tastaturu, a sve") && !hv.FirstRun.WelcomeText.Contains("nalog")
+          && ((Visual)haveWindow).GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == hv.FirstRun.WelcomeText),
+        "Prvo pokretanje: nalog sa lozinkom, dobrodošlica ga ne pominje");
     await hv.FirstRun.NextCommand.ExecuteAsync();
     Check(hv.FirstRun.StepText == "Korak 2 od 3", $"Prvo pokretanje: bez koraka sa lozinkom ima 3 koraka ('{hv.FirstRun.StepText}')");
     await hv.FirstRun.NextCommand.ExecuteAsync();

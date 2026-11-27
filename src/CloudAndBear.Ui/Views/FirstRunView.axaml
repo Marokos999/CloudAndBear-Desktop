@@ -27,8 +27,7 @@
         <!-- 1. dobrodošlica -->
         <StackPanel Spacing="10" IsVisible="{Binding FirstRun.IsWelcome}">
           <TextBlock Classes="headline" Text="Dobro došli" />
-          <TextBlock TextWrapping="Wrap"
-                     Text="Desktop za DevOps i cloud posao: terminal, kontejneri, Kubernetes i mreža na jednom mestu. Ovo je prvo pokretanje. Podesićemo tastaturu i nalog, a sve ostalo možeš kasnije u Podešavanjima." />
+          <TextBlock TextWrapping="Wrap" Text="{Binding FirstRun.WelcomeText}" />
         </StackPanel>
 
         <!-- 2. raspored tastature -->
