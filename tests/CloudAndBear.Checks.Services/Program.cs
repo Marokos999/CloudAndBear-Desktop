@@ -143,6 +143,33 @@ else
     Check(miss is not null && miss.Contains("nije instaliran"), $"kubectl koji ne postoji: '{miss}'");
 }
 
+// ---- stanje mreže za ikonu u traci ----
+{
+    NetDevice Eth(string state, string name = "Žična") => new("eth0", "ethernet", state, name);
+    NetDevice Wlan(string state, string name = "kuca") => new("wlan0", "wifi", state, name);
+    var air = new List<WifiNetwork> { new("Kuca-5G", 70, "WPA2", true), new("Komsija", 99, "WPA2", false) };
+
+    Check(NetworkStatus.From([]).Kind == LinkKind.Unknown, "mreža: nijedan vođen adapter = ne zna se (ne 'nema veze')");
+    Check(NetworkStatus.From([Eth("unavailable"), Wlan("disconnected", "")]).Kind == LinkKind.Offline, "mreža: bez kabla i veze = nema veze");
+    Check(NetworkStatus.From([Wlan("connecting (getting IP configuration)")]).Kind == LinkKind.Connecting, "mreža: povezivanje");
+    Check(NetworkStatus.From([Wlan("connected"), Eth("connected", "Kabl")]) is { Kind: LinkKind.Wired, Name: "Kabl" }, "mreža: žična veza ima prednost nad Wi-Fi-jem");
+    Check(NetworkStatus.From([Eth("unavailable"), Wlan("connected")], air) is { Kind: LinkKind.Wifi, Name: "Kuca-5G", Signal: 70, Limited: false }, "mreža: Wi-Fi sa signalom aktivne mreže (ne najjače)");
+    Check(NetworkStatus.From([Wlan("connected", "profil")]) is { Kind: LinkKind.Wifi, Name: "profil", Signal: -1 }, "mreža: bez spiska mreža signal nije poznat");
+    Check(NetworkStatus.From([Eth("connected (externally)")]) is { Kind: LinkKind.Wired, Limited: false }, "mreža: 'connected (externally)' je veza");
+    Check(NetworkStatus.From([Wlan("connected (local only)")], air) is { Kind: LinkKind.Wifi, Limited: true }, "mreža: 'local only' = bez interneta");
+    Check(NetworkStatus.From([Eth("connected (site only)")]).Limited, "mreža: 'site only' = bez interneta");
+
+    var fake = new FakeNetworkService { Delay = TimeSpan.Zero };
+    Check(await NetworkStatus.ReadAsync(fake) is { Kind: LinkKind.Wifi, Name: "Kuca-5G", Signal: 82 }, "mreža: čitanje kroz servis (izmišljena mreža)");
+    await fake.DisconnectAsync("wlan0");
+    Check((await NetworkStatus.ReadAsync(fake)).Kind == LinkKind.Offline, "mreža: posle prekida nema veze");
+    if (!OperatingSystem.IsLinux())
+    {
+        var noNmcli = await NetworkStatus.ReadAsync(new NetworkManagerService());
+        Check(noNmcli.Kind == LinkKind.Unknown && noNmcli.Problem.Contains("nije instaliran"), $"mreža: bez nmcli-ja stanje nije poznato ('{noNmcli.Problem}')");
+    }
+}
+
 // ---- baterija: /sys/class/power_supply (ovde izmišljen folder) ----
 {
     var power = Path.Combine(Path.GetTempPath(), "cab-power-" + Guid.NewGuid().ToString("N"));

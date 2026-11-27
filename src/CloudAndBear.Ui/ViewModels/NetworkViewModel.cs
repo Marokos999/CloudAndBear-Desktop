@@ -43,6 +43,9 @@ public sealed class NetworkViewModel : ViewModelBase, IDisposable
         Ready = LoadAsync();
     }
 
+    /// <summary>Posle povezivanja ili prekida veze: traka odmah osvežava ikonu mreže.</summary>
+    public event Action? ConnectionChanged;
+
     /// <summary>Završeno prvo učitavanje (adapteri i skeniranje); služi testu.</summary>
     public Task Ready { get; }
 
@@ -199,6 +202,7 @@ public sealed class NetworkViewModel : ViewModelBase, IDisposable
             Busy = false;
         }
 
+        ConnectionChanged?.Invoke();
         await RefreshDevicesAsync();
         await RefreshAfterChangeAsync();
     }
@@ -219,6 +223,7 @@ public sealed class NetworkViewModel : ViewModelBase, IDisposable
             Busy = false;
         }
 
+        ConnectionChanged?.Invoke();
         await RefreshDevicesAsync();
         await RefreshAfterChangeAsync();
     }

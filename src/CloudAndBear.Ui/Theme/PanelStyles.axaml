@@ -21,6 +21,13 @@
     <Setter Property="MinWidth" Value="36" />
     <Setter Property="Padding" Value="8,0" />
   </Style>
+  <!-- mreža: bledi znak iza, a upozorenje (nema veze ili interneta) je žuto -->
+  <Style Selector="Path.networkbase">
+    <Setter Property="Opacity" Value="0.4" />
+  </Style>
+  <Style Selector="Button.network.warning Path.networkicon">
+    <Setter Property="Stroke" Value="{DynamicResource WarningBrush}" />
+  </Style>
   <Style Selector="Button.battery TextBlock.batterytext">
     <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
   </Style>

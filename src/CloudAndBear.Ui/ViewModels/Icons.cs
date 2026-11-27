@@ -8,6 +8,15 @@ public static class Icons
     public const string Network =
         "M2,6 A8,8 0 0 1 14,6 M4.2,8.6 A5,5 0 0 1 11.8,8.6 M6.4,11.2 A2,2 0 0 1 9.6,11.2 M8,13.4 L8,13.5";
 
+    // stanje veze u traci (Network je pun Wi-Fi znak)
+    public const string WifiMedium = "M4.2,8.6 A5,5 0 0 1 11.8,8.6 M6.4,11.2 A2,2 0 0 1 9.6,11.2 M8,13.4 L8,13.5";
+
+    public const string WifiWeak = "M6.4,11.2 A2,2 0 0 1 9.6,11.2 M8,13.4 L8,13.5";
+
+    public const string Wired = "M2.5,3 H13.5 V10 H11 V13 H5 V10 H2.5 Z M5.5,5.5 V7.5 M8,5.5 V7.5 M10.5,5.5 V7.5";
+
+    public const string Slash = "M2.5,2.5 L13.5,13.5";
+
     public const string Containers =
         "M8,1.5 L14,4.75 L14,11.25 L8,14.5 L2,11.25 L2,4.75 Z M2,4.75 L8,8 L14,4.75 M8,8 L8,14.5";
 

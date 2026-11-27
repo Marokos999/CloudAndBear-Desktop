@@ -1143,6 +1143,60 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     tWindow.Close();
 }
 
+// ================= Ikona mreže u traci =================
+{
+    var net24 = new FakeNetworkService { Delay = TimeSpan.Zero };
+    var nView = new DesktopView(DesktopServices.Create() with { Network = net24, Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var nWindow = new Window { Width = 1280, Height = 720, Content = nView };
+    nWindow.Show();
+    Pump();
+    var nd = (DesktopViewModel)nView.DataContext!;
+    var trayButton = ((Visual)nWindow).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("network"));
+    var trayIcon = trayButton.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single(p => p.Classes.Contains("networkicon"));
+    void NShot(string name) => nWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, name + ".png"), new PngBitmapEncoderOptions());
+
+    Check(nd.Network is { Kind: LinkKind.Wifi, Name: "Kuca-5G", Signal: 82 } && nd.NetworkIconData == Icons.Network && !nd.IsNetworkWarning,
+        $"Mreža u traci: jak Wi-Fi ({nd.Network})");
+    Check(ToolTip.GetTip(trayButton)?.ToString() == "Wi-Fi: Kuca-5G (82 %)" && trayIcon.IsVisible, $"Mreža u traci: oblačić '{ToolTip.GetTip(trayButton)}'");
+    NShot("24-mreza-wifi");
+
+    // povezivanje iz prozora Mreža odmah menja ikonu
+    nd.OpenNetworkCommand.Execute(null);
+    Pump();
+    var nvm = nd.Windows.Select(w => w.Content).OfType<NetworkViewModel>().Single();
+    await nvm.Ready;
+    nvm.Selected = nvm.Networks.Single(n => n.Ssid == "Kafic Free WiFi");
+    await nvm.Connect.ExecuteAsync();
+    Pump();
+    Check(nd.Network is { Name: "Kafic Free WiFi", Signal: 44 } && nd.NetworkIconData == Icons.WifiMedium, $"Mreža u traci: srednji signal odmah posle povezivanja ({nd.Network.Signal} %)");
+    nvm.Selected = nvm.Networks.Single(n => n.Ssid == "Telekom_A1B2");
+    nvm.Password = "tacna-lozinka";
+    await nvm.Connect.ExecuteAsync();
+    Pump();
+    Check(nd.Network.Signal == 29 && nd.NetworkIconData == Icons.WifiWeak, $"Mreža u traci: slab signal ({nd.Network.Signal} %)");
+    nvm.Selected = nvm.Networks.Single(n => n.Active);
+    await nvm.Disconnect.ExecuteAsync();
+    Pump();
+    Check(nd.Network.Kind == LinkKind.Offline && nd.NetworkIconData == Icons.Slash && nd.IsNetworkWarning && nd.NetworkTooltip == "Nema mrežne veze",
+        $"Mreža u traci: bez veze precrtano i žuto ('{nd.NetworkTooltip}')");
+    Check(trayButton.Classes.Contains("warning") && trayIcon.Stroke is Avalonia.Media.ISolidColorBrush { Color: var warn } && warn == Avalonia.Media.Color.Parse("#F5C542"),
+        "Mreža u traci: upozorenje je žute boje");
+    while (nd.Windows.Count > 0) nd.Close(nd.Windows[0]);
+    Pump();
+    NShot("24-mreza-nema");
+
+    // tajmer sam primeti promenu (na 10 sekundi)
+    await net24.ConnectAsync("Kuca-5G", null);
+    using (var networkLoop = new System.Threading.CancellationTokenSource())
+    {
+        DispatcherTimer.RunOnce(() => networkLoop.Cancel(), TimeSpan.FromMilliseconds(11500));
+        Dispatcher.UIThread.MainLoop(networkLoop.Token);
+    }
+    Pump();
+    Check(nd.Network is { Kind: LinkKind.Wifi, Signal: 82 } && !nd.IsNetworkWarning, $"Mreža u traci: tajmer sam primećuje novu vezu ({nd.Network.Kind})");
+    nWindow.Close();
+}
+
 // ================= Pozadina na bateriji =================
 {
     // stari fajl sa podešavanjima (bez novog polja) dobija pauzu na bateriji uključenu, ostalo ostaje

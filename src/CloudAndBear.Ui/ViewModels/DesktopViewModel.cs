@@ -26,6 +26,9 @@ public sealed class DesktopViewModel : ViewModelBase
     private int _batteryPercent = 100;
     private bool _isCharging;
     private bool _onBattery;
+    private NetworkStatus _networkStatus = NetworkStatus.Unknown("stanje se učitava");
+    private bool _readingNetwork;
+    private bool _readNetworkAgain;
     private int _tick;
     private DateTime _lastActivity = DateTime.UtcNow;
 
@@ -65,7 +68,12 @@ public sealed class DesktopViewModel : ViewModelBase
         AppInfo[] apps =
         [
             new("Terminal", Icons.Terminal, () => new TerminalViewModel(services.Terminal, 90, 26), Width: 820, Height: 520, AllowMultiple: true),
-            new("Mreža", Icons.Network, () => new NetworkViewModel(services.Network), Width: 780, Height: 620),
+            new("Mreža", Icons.Network, () =>
+            {
+                var network = new NetworkViewModel(services.Network);
+                network.ConnectionChanged += () => _ = RefreshNetworkAsync();
+                return network;
+            }, Width: 780, Height: 620),
             new("Kontejneri", Icons.Containers, () => new ContainersViewModel(services.Containers), Width: 860, Height: 540),
             new("Kubernetes", Icons.Kubernetes, () => new KubernetesViewModel(services.Kube), Width: 960, Height: 580),
             new("Sistem", Icons.System, () => new SystemViewModel(services.System), Width: 720, Height: 620),
@@ -88,12 +96,15 @@ public sealed class DesktopViewModel : ViewModelBase
 
         UpdateClock();
         RefreshBattery();
+        _ = RefreshNetworkAsync();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += (_, _) =>
         {
             UpdateClock();
             CheckIdle(DateTime.UtcNow);
-            if (++_tick % 5 == 0) RefreshBattery();   // baterija se čita ređe od sata
+            _tick++;
+            if (_tick % 5 == 0) RefreshBattery();             // baterija se čita ređe od sata
+            if (_tick % 10 == 0) _ = RefreshNetworkAsync();   // mreža još ređe (pokreće nmcli)
         };
         timer.Start();
 
@@ -199,6 +210,91 @@ public sealed class DesktopViewModel : ViewModelBase
 
     public ICommand OpenNetworkCommand { get; }
     public ICommand OpenSystemCommand { get; }
+
+    /// <summary>Stanje veze za ikonu mreže u traci.</summary>
+    public NetworkStatus Network => _networkStatus;
+
+    /// <summary>Čita stanje mreže; zahtev koji stigne dok čitanje traje ponavlja ga posle (ne gubi se).</summary>
+    public async Task RefreshNetworkAsync()
+    {
+        if (_readingNetwork)
+        {
+            _readNetworkAgain = true;
+            return;
+        }
+
+        _readingNetwork = true;
+        try
+        {
+            do
+            {
+                _readNetworkAgain = false;
+                NetworkStatus status;
+                try
+                {
+                    status = await NetworkStatus.ReadAsync(Services.Network);
+                }
+                catch (Exception e)
+                {
+                    status = NetworkStatus.Unknown(e.Message);
+                }
+
+                SetNetwork(status);
+            }
+            while (_readNetworkAgain);
+        }
+        finally
+        {
+            _readingNetwork = false;
+        }
+    }
+
+    private void SetNetwork(NetworkStatus status)
+    {
+        if (!Set(ref _networkStatus, status, nameof(Network))) return;
+
+        Raise(nameof(NetworkIconData));
+        Raise(nameof(HasNetworkIcon));
+        Raise(nameof(HasNetworkBase));
+        Raise(nameof(IsNetworkWarning));
+        Raise(nameof(NetworkTooltip));
+    }
+
+    /// <summary>Obojeni deo ikone: utikač za žičnu vezu, lukovi po jačini Wi-Fi signala, precrtano kad nema veze.</summary>
+    public string NetworkIconData => _networkStatus.Kind switch
+    {
+        LinkKind.Wired => Icons.Wired,
+        LinkKind.Wifi => _networkStatus.Signal is < 0 or >= 67 ? Icons.Network
+            : _networkStatus.Signal >= 34 ? Icons.WifiMedium
+            : Icons.WifiWeak,
+        LinkKind.Offline => Icons.Slash,
+        _ => Icons.Network,
+    };
+
+    /// <summary>Kad se veza uspostavlja ili stanje nije poznato, vidi se samo bleda ikona.</summary>
+    public bool HasNetworkIcon => _networkStatus.Kind is LinkKind.Wired or LinkKind.Wifi or LinkKind.Offline;
+
+    /// <summary>Bledi lukovi iza (ceo Wi-Fi znak), da se vidi koliko signala nedostaje.</summary>
+    public bool HasNetworkBase => _networkStatus.Kind != LinkKind.Wired;
+
+    public bool IsNetworkWarning => _networkStatus.Kind == LinkKind.Offline || _networkStatus.Limited;
+
+    public string NetworkTooltip
+    {
+        get
+        {
+            var n = _networkStatus;
+            var text = n.Kind switch
+            {
+                LinkKind.Wired => $"Žična veza: {n.Name}",
+                LinkKind.Wifi => n.Signal < 0 ? $"Wi-Fi: {n.Name}" : $"Wi-Fi: {n.Name} ({n.Signal} %)",
+                LinkKind.Offline => "Nema mrežne veze",
+                LinkKind.Connecting => "Povezivanje na mrežu…",
+                _ => $"Stanje mreže nije poznato: {n.Problem}",
+            };
+            return n.Limited ? text + " (bez pristupa internetu)" : text;
+        }
+    }
 
     public bool HasBattery => _batteryText.Length > 0;
 
