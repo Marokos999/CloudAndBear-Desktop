@@ -129,6 +129,26 @@
       </Border>
     </Grid>
 
+    <!-- jačina zvuka: iznad trake desno; klik van ili Escape je zatvara -->
+    <Grid IsVisible="{Binding IsVolumeOpen}">
+      <Border Background="Transparent" PointerPressed="OnVolumeBackdropPressed" />
+
+      <Border x:Name="VolumePopup" Classes="volume" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8"
+              KeyDown="OnVolumeKeyDown">
+        <StackPanel Spacing="4">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+            <Button Classes="flat tray" Command="{Binding MuteCommand}" IsEnabled="{Binding CanMute}" ToolTip.Tip="Utišaj">
+              <Path Classes="icon" Data="{Binding AudioIconData}" />
+            </Button>
+            <Slider x:Name="VolumeSlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10"
+                    Value="{Binding Volume, Mode=TwoWay}" IsEnabled="{Binding HasAudio}" />
+            <TextBlock Grid.Column="2" Width="64" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding VolumeText}" />
+          </Grid>
+          <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="{Binding AudioProblem}" IsVisible="{Binding !HasAudio}" />
+        </StackPanel>
+      </Border>
+    </Grid>
+
     <!-- obaveštenje: iznad trake, nestaje samo ili na klik -->
     <Border Classes="toast" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12"
             IsVisible="{Binding IsNoticeVisible}" PointerPressed="OnNoticePressed">

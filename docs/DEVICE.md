@@ -21,7 +21,9 @@ Ctrl+Alt+L zaključava ekran (vidi niže), Ctrl+Alt+Q izlazi u konzolu (servis v
 
 ## Paketi na Debianu
 
-Biblioteke koje DRM stek traži: `libgl1 libfontconfig1 libdrm2 libegl1 libgbm1 libinput10 libevdev2 libgl1-mesa-dri libegl-mesa0 libpam0g` (PAM za zaključani ekran), **font `fonts-dejavu-core`** (terminal i Kontejneri koriste monospace), `kbd` (`kbd_mode` pri izlasku), `polkitd`, `pkexec`, `systemd`. Po želji `network-manager` (Mreža), `docker.io` (Kontejneri), `kubectl` (Kubernetes). Sve ovo je u `Depends`/`Recommends` paketa `cloudandbear-desktop` (vidi niže).
+Biblioteke koje DRM stek traži: `libgl1 libfontconfig1 libdrm2 libegl1 libgbm1 libinput10 libevdev2 libgl1-mesa-dri libegl-mesa0 libpam0g` (PAM za zaključani ekran), **font `fonts-dejavu-core`** (terminal i Kontejneri koriste monospace), `kbd` (`kbd_mode` pri izlasku), `polkitd`, `pkexec`, `systemd`, `alsa-utils` (zvuk). Po želji `network-manager` (Mreža), `docker.io` (Kontejneri), `kubectl` (Kubernetes), `firmware-sof-signed` (zvuk na novijim Intel laptopima; non-free-firmware). Sve ovo je u `Depends`/`Recommends` paketa `cloudandbear-desktop` (vidi niže). **Pazi:** slika CloudAndBear ima `APT::Install-Recommends "false"`, pa se `Recommends` ne instaliraju sami: ono bez čega desktop ne radi mora biti u `Depends`, a ostalo u spisku paketa slike.
+
+**Zvuk:** nalog `cloudandbear` je u grupi `audio`. Sveže instaliran `alsa-utils` na pokrenutom sistemu ostavlja karticu utišanu do ponovnog pokretanja, pa `postinst` pri prvoj instalaciji (ili nadogradnji sa verzije bez zvuka), kad nema sačuvanog stanja (`/var/lib/alsa/asound.state`), poziva `alsactl init`. Sačuvani nivoi se ne diraju.
 
 ## Paket `cloudandbear-desktop` (.deb)
 
@@ -74,6 +76,8 @@ Live Debian 13 bez GUI biblioteka, paket `0.2.0+202611271838` preko `sudo apt-ge
 - **Podešavanja:** prekidač pozadine preko tastature, upis u `settings.json`; opterećenje oko 30 % jednog jezgra sa animacijom, 0 % sa statičnom slikom.
 - **Terminal i miš:** `htop` kao nalog `cloudandbear`; virtuelni miš (`/dev/uinput`) menja karticu klikom, skroluje točkićem i zatvara `htop` klikom na F10.
 - **Izlaz:** Ctrl+Alt+Q vraća konzolu; u dnevniku servisa nema izuzetaka.
+- **Ikona mreže** (paket `+202611271914`): žična veza utikač, prekid preko `nmcli` precrtano, ponovo povezivanje utikač.
+- **Zvuk** (paket `+202611271933`, virtuelna AC97 kartica, bez izlaza na računar): `alsa-utils` se instalira kao zavisnost, nalog je u grupi `audio`, posle instalacije kartica je uključena (`alsactl init`), tasteri za zvuk menjaju `amixer`, klik na zvučnik i prevlačenje klizača mišem rade, utišavanje tasterom menja ikonu; nadogradnja ne dira nivoe.
 - **Jedan zastoj, nerazjašnjen:** pri prvoj instalaciji VM je stala oko 9 minuta (jezgro nije izvršavalo tajmere 536 s: `clocksource: Long readout interval`, `systemd-logind` i `timesyncd` oboreni watchdog-om), a nastavila je u trenutku kad je prekinuta SSH veza. Nije se ponovio (tri pokretanja servisa, dve instalacije, 175 s mirovanja). VirtualBox na ovom računaru radi preko Hyper-V-a (NEM), gde su poznati problemi sa tajmerima, ali uzrok nije dokazan. Ako se ponovi: `VBoxManage modifyvm cab-debian-test --hpet on --paravirtprovider kvm`, a na pravom hardveru posmatrati prvu instalaciju.
 
 ## Ranija provera (VM, 2026-11-21, `install.sh`)

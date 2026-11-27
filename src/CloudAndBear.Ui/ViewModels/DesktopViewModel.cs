@@ -29,6 +29,10 @@ public sealed class DesktopViewModel : ViewModelBase
     private NetworkStatus _networkStatus = NetworkStatus.Unknown("stanje se učitava");
     private bool _readingNetwork;
     private bool _readNetworkAgain;
+    private AudioState _audio = AudioState.Unavailable("zvuk se učitava");
+    private int? _wantedVolume;
+    private Task _applyingVolume = Task.CompletedTask;
+    private bool _isVolumeOpen;
     private int _tick;
     private DateTime _lastActivity = DateTime.UtcNow;
 
@@ -64,6 +68,8 @@ public sealed class DesktopViewModel : ViewModelBase
         ConfirmPowerCommand = new AsyncRelayCommand(ConfirmPowerAsync);
         OpenNetworkCommand = new RelayCommand(() => OpenApp("Mreža"));
         OpenSystemCommand = new RelayCommand(() => OpenApp("Sistem"));
+        ToggleVolumeCommand = new RelayCommand(() => IsVolumeOpen = !IsVolumeOpen);
+        MuteCommand = new AsyncRelayCommand(ToggleMuteAsync);
 
         AppInfo[] apps =
         [
@@ -97,6 +103,7 @@ public sealed class DesktopViewModel : ViewModelBase
         UpdateClock();
         RefreshBattery();
         _ = RefreshNetworkAsync();
+        _ = RefreshAudioAsync();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += (_, _) =>
         {
@@ -105,6 +112,7 @@ public sealed class DesktopViewModel : ViewModelBase
             _tick++;
             if (_tick % 5 == 0) RefreshBattery();             // baterija se čita ređe od sata
             if (_tick % 10 == 0) _ = RefreshNetworkAsync();   // mreža još ređe (pokreće nmcli)
+            if (_tick % 10 == 5) _ = RefreshAudioAsync();     // jačina promenjena van desktopa (alsamixer u terminalu)
         };
         timer.Start();
 
@@ -210,6 +218,150 @@ public sealed class DesktopViewModel : ViewModelBase
 
     public ICommand OpenNetworkCommand { get; }
     public ICommand OpenSystemCommand { get; }
+
+    // ---- zvuk ----
+
+    public ICommand ToggleVolumeCommand { get; }
+    public AsyncRelayCommand MuteCommand { get; }
+
+    /// <summary>Mali prozor sa klizačem iznad trake.</summary>
+    public bool IsVolumeOpen
+    {
+        get => _isVolumeOpen;
+        set
+        {
+            if (!Set(ref _isVolumeOpen, value)) return;
+
+            if (value)
+            {
+                CloseLauncher(restoreFocus: false);
+                DismissNotice();   // obaveštenje o jačini bi prekrilo klizač
+                _ = RefreshAudioAsync();
+            }
+            else if (!IsLauncherOpen) ActiveWindow?.RequestFocus();   // pokretač zadržava tastaturu
+        }
+    }
+
+    public AudioState Audio => _audio;
+    public bool HasAudio => _audio.Available;
+    public bool CanMute => _audio.CanMute;
+    public bool IsMuted => _audio.Muted;
+    public string AudioProblem => _audio.Available ? "" : $"Zvuk nije dostupan: {_audio.Problem}.";
+
+    /// <summary>Jačina za klizač; dok se nova vrednost primenjuje, vidi se ona koju je korisnik tražio.</summary>
+    public double Volume
+    {
+        get => _wantedVolume ?? _audio.Volume;
+        set
+        {
+            var percent = (int)Math.Round(value);
+            if (percent == (int)Volume || !HasAudio) return;
+            _ = SetVolumeAsync(percent);
+        }
+    }
+
+    public string VolumeText => !HasAudio ? "—" : IsMuted ? "isključen" : $"{(int)Volume} %";
+
+    public string AudioIconData => !HasAudio || IsMuted || (int)Volume == 0 ? Icons.SoundOff
+        : Volume < 34 ? Icons.SoundLow
+        : Volume < 67 ? Icons.SoundMedium
+        : Icons.SoundHigh;
+
+    public string AudioTooltip => !HasAudio ? AudioProblem : IsMuted ? "Zvuk je isključen" : $"Zvuk: {(int)Volume} %";
+
+    public async Task RefreshAudioAsync()
+    {
+        if (_wantedVolume is not null) return;   // promena je u toku: njen odgovor je noviji
+
+        AudioState state;
+        try
+        {
+            state = await Services.Audio.GetAsync();
+        }
+        catch (Exception e)
+        {
+            state = AudioState.Unavailable(e.Message);
+        }
+
+        if (_wantedVolume is null) SetAudio(state);
+    }
+
+    /// <summary>
+    /// Postavlja jačinu. Brze promene (prevlačenje klizača) se spajaju: dok jedna traje, pamti se samo poslednja tražena.
+    /// </summary>
+    public Task SetVolumeAsync(int percent)
+    {
+        _wantedVolume = Math.Clamp(percent, 0, 100);
+        RaiseAudio();
+
+        if (_applyingVolume.IsCompleted) _applyingVolume = ApplyVolumeAsync();
+        return _applyingVolume;
+    }
+
+    private async Task ApplyVolumeAsync()
+    {
+        while (_wantedVolume is { } wanted)
+        {
+            AudioState state;
+            try
+            {
+                state = await Services.Audio.SetVolumeAsync(wanted);
+            }
+            catch (Exception e)
+            {
+                state = AudioState.Unavailable(e.Message);
+            }
+
+            if (_wantedVolume == wanted) _wantedVolume = null;
+            SetAudio(state);
+        }
+    }
+
+    /// <summary>Tasteri za jačinu: korak od 5 % i kratko obaveštenje.</summary>
+    public async Task VolumeStepAsync(int step)
+    {
+        if (HasAudio) await SetVolumeAsync((int)Volume + step);
+        NotifyVolume();
+    }
+
+    // kad je klizač otvoren, on već pokazuje stanje, a obaveštenje bi ga prekrilo
+    private void NotifyVolume()
+    {
+        if (!IsVolumeOpen) Notify(AudioTooltip);
+    }
+
+    public async Task ToggleMuteAsync()
+    {
+        try
+        {
+            SetAudio(await Services.Audio.ToggleMuteAsync());
+        }
+        catch (Exception e)
+        {
+            SetAudio(AudioState.Unavailable(e.Message));
+        }
+
+        NotifyVolume();
+    }
+
+    private void SetAudio(AudioState state)
+    {
+        _audio = state;
+        RaiseAudio();
+    }
+
+    private void RaiseAudio()
+    {
+        Raise(nameof(Audio));
+        Raise(nameof(HasAudio));
+        Raise(nameof(CanMute));
+        Raise(nameof(IsMuted));
+        Raise(nameof(AudioProblem));
+        Raise(nameof(Volume));
+        Raise(nameof(VolumeText));
+        Raise(nameof(AudioIconData));
+        Raise(nameof(AudioTooltip));
+    }
 
     /// <summary>Stanje veze za ikonu mreže u traci.</summary>
     public NetworkStatus Network => _networkStatus;
@@ -355,6 +507,7 @@ public sealed class DesktopViewModel : ViewModelBase
             if (!Set(ref _isLauncherOpen, value)) return;
             if (!value) return;
 
+            IsVolumeOpen = false;
             PowerPending = null;
             LauncherQuery = "";
             SelectFirst();
@@ -539,6 +692,7 @@ public sealed class DesktopViewModel : ViewModelBase
 
         DismissNotice();
         CloseLauncher(restoreFocus: false);
+        IsVolumeOpen = false;
         Lock.Show();
     }
 

@@ -13,7 +13,8 @@ public sealed record DesktopServices(
     IKeyboardLayoutService Keyboard,
     IAuthService Auth,
     ISettingsService Settings,
-    IAccountService Account)
+    IAccountService Account,
+    IAudioService Audio)
 {
     /// <summary>
     /// Na Linuxu pravi servisi (uređaj), drugde izmišljeni (pregled na PC-u). Raspored tastature deli sa ulazom
@@ -27,11 +28,11 @@ public sealed record DesktopServices(
         if (OperatingSystem.IsLinux())
             return new DesktopServices(new LinuxSystemService(), new NetworkManagerService(), new PtyTerminalService(),
                 new DockerEngineService(), new KubectlService(), keyboard, new PamAuthService(), settings,
-                new LinuxAccountService());
+                new LinuxAccountService(), new AlsaAudioService());
 
         // pregled na PC-u: isti izmišljeni nalog proverava lozinku i postavlja je; pri prvom pokretanju je nalog bez lozinke
         var account = new FakeAuthService { HasPassword = !settings.IsFirstRun };
         return new DesktopServices(new FakeSystemService(), new FakeNetworkService(), new FakeTerminalService(),
-            new FakeContainerService(), new FakeKubeService(), keyboard, account, settings, account);
+            new FakeContainerService(), new FakeKubeService(), keyboard, account, settings, account, new FakeAudioService());
     }
 }

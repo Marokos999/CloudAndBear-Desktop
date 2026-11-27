@@ -31,6 +31,8 @@ public partial class DesktopView : UserControl
         {
             if (e.PropertyName == nameof(DesktopViewModel.IsLauncherOpen) && _desktop.IsLauncherOpen)
                 Dispatcher.UIThread.Post(() => SearchBox.Focus());
+            if (e.PropertyName == nameof(DesktopViewModel.IsVolumeOpen) && _desktop.IsVolumeOpen)
+                Dispatcher.UIThread.Post(() => VolumeSlider.Focus());   // strelice odmah menjaju jačinu
         };
     }
 
@@ -82,6 +84,17 @@ public partial class DesktopView : UserControl
 
     private void OnNoticePressed(object? sender, PointerPressedEventArgs e) =>
         _desktop.DismissNotice();
+
+    private void OnVolumeBackdropPressed(object? sender, PointerPressedEventArgs e) =>
+        _desktop.IsVolumeOpen = false;
+
+    private void OnVolumeKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Escape or Key.Enter)) return;
+
+        _desktop.IsVolumeOpen = false;
+        e.Handled = true;
+    }
 
     private void OnSearchKeyDown(object? sender, KeyEventArgs e)
     {

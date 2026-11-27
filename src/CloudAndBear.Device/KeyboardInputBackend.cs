@@ -106,15 +106,13 @@ public sealed class KeyboardInputBackend : IInputBackend
 
     // ---- čitanje tastature ----
 
-    // tastatura ima taster A (KEY_A = 30); čita se iz sysfs-a, bez ioctl poziva
+    // tastere uređaja čitamo iz sysfs-a, bez ioctl poziva (vidi InputCapabilities)
     private static bool IsKeyboard(string path)
     {
         try
         {
-            var words = File.ReadAllText($"/sys/class/input/{Path.GetFileName(path)}/device/capabilities/key")
-                .Trim()
-                .Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            return (Convert.ToUInt64(words[^1], 16) & (1UL << 30)) != 0;
+            return InputCapabilities.IsKeyboard(
+                File.ReadAllText($"/sys/class/input/{Path.GetFileName(path)}/device/capabilities/key"));
         }
         catch
         {

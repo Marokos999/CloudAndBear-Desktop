@@ -17,6 +17,17 @@ public static class Icons
 
     public const string Slash = "M2.5,2.5 L13.5,13.5";
 
+    // zvuk: zvučnik, a talasi po jačini ili krstić kad je utišan
+    private const string Speaker = "M2,6 H4.5 L8,3 V13 L4.5,10 H2 Z";
+
+    public const string SoundOff = Speaker + " M10.5,6 L14.5,10 M14.5,6 L10.5,10";
+
+    public const string SoundLow = Speaker + " M10,6 A2.8,2.8 0 0 1 10,10";
+
+    public const string SoundMedium = SoundLow + " M11.6,4.4 A5,5 0 0 1 11.6,11.6";
+
+    public const string SoundHigh = SoundMedium + " M13.2,2.8 A7.2,7.2 0 0 1 13.2,13.2";
+
     public const string Containers =
         "M8,1.5 L14,4.75 L14,11.25 L8,14.5 L2,11.25 L2,4.75 Z M2,4.75 L8,8 L14,4.75 M8,8 L8,14.5";
 

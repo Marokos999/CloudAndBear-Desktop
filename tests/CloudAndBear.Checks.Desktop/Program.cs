@@ -1143,6 +1143,129 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     tWindow.Close();
 }
 
+// ================= Zvuk =================
+{
+    var audio = new FakeAudioService();
+    var aView = new DesktopView(DesktopServices.Create() with
+    {
+        Audio = audio, Auth = new FakeAuthService(delay: TimeSpan.Zero), Network = new FakeNetworkService { Delay = TimeSpan.Zero },
+    });
+    var aWindow = new Window { Width = 1280, Height = 720, Content = aView };
+    aWindow.Show();
+    Pump();
+    var ad = (DesktopViewModel)aView.DataContext!;
+    void AKey(Key key, PhysicalKey physical, RawInputModifiers mods = RawInputModifiers.None)
+    {
+        aWindow.KeyPress(key, mods, physical, null);
+        Pump();
+    }
+
+    var soundButton = ((Visual)aWindow).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("sound"));
+    Check(ad.HasAudio && ad.Volume == 60 && ad.AudioTooltip == "Zvuk: 60 %" && ad.AudioIconData == Icons.SoundMedium && ToolTip.GetTip(soundButton)?.ToString() == "Zvuk: 60 %",
+        $"Zvuk: u traci jačina i ikona ('{ad.AudioTooltip}')");
+
+    ad.ToggleVolumeCommand.Execute(null);
+    Pump();
+    var slider = ((Visual)aWindow).GetVisualDescendants().OfType<Slider>().Single(s => s.Name == "VolumeSlider");
+    Check(ad.IsVolumeOpen && slider.IsEffectivelyVisible && slider.Value == 60 && slider.IsFocused, "Zvuk: klik na zvučnik otvara klizač sa fokusom");
+    AKey(Key.Right, PhysicalKey.ArrowRight);
+    Check(ad.Volume == 65 && (await audio.GetAsync()).Volume == 65, $"Zvuk: strelica desno pojačava za 5 ({ad.Volume})");
+    slider.Value = 20;
+    Pump();
+    Check((await audio.GetAsync()).Volume == 20 && ad.AudioIconData == Icons.SoundLow && ad.VolumeText == "20 %", $"Zvuk: klizač postavlja jačinu ('{ad.VolumeText}')");
+    await ad.MuteCommand.ExecuteAsync();
+    Pump();
+    Check(ad.IsMuted && ad.AudioIconData == Icons.SoundOff && ad.AudioTooltip == "Zvuk je isključen" && ad.VolumeText == "isključen" && !ad.IsNoticeVisible,
+        "Zvuk: utišavanje iz klizača menja ikonu i tekst, bez obaveštenja preko klizača");
+    Check(((Visual)aWindow).GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("tray")).All(b => ToolTip.GetPlacement(b) == PlacementMode.Top),
+        "Traka: oblačići su iznad dugmadi (ne gutaju prvi klik)");
+    await ad.ToggleMuteAsync();
+    await ad.ToggleMuteAsync();
+    slider.Value = 80;
+    Pump();
+    Check(!ad.IsMuted && ad.Volume == 80 && ad.AudioIconData == Icons.SoundHigh, "Zvuk: pomeranje klizača vraća zvuk");
+    ad.DismissNotice();
+    aWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "25-zvuk.png"), new PngBitmapEncoderOptions());
+    AKey(Key.Escape, PhysicalKey.Escape);
+    Check(!ad.IsVolumeOpen, "Zvuk: Escape zatvara klizač");
+
+    // pokretač i klizač se ne preklapaju, pretraga zadržava tastaturu
+    ad.IsVolumeOpen = true;
+    Pump();
+    AKey(Key.F1, PhysicalKey.F1, RawInputModifiers.Alt);
+    var search = ((Visual)aWindow).GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "SearchBox");
+    Check(!ad.IsVolumeOpen && ad.IsLauncherOpen && search.IsFocused, "Zvuk: Alt+F1 zatvara klizač, tastatura je u pretrazi");
+    ad.ToggleVolumeCommand.Execute(null);
+    Pump();
+    Check(ad.IsVolumeOpen && !ad.IsLauncherOpen, "Zvuk: otvaranje klizača zatvara pokretač");
+    ad.IsVolumeOpen = false;
+
+    // tasteri za zvuk
+    AKey(Key.VolumeUp, PhysicalKey.AudioVolumeUp);
+    Check(ad.Volume == 85 && ad.Notice == "Zvuk: 85 %" && ad.IsNoticeVisible, $"Zvuk: taster glasnije ('{ad.Notice}')");
+    AKey(Key.VolumeDown, PhysicalKey.AudioVolumeDown);
+    AKey(Key.VolumeDown, PhysicalKey.AudioVolumeDown);
+    Check(ad.Volume == 75, $"Zvuk: taster tiše ({ad.Volume})");
+    AKey(Key.VolumeMute, PhysicalKey.AudioVolumeMute);
+    Check(ad.IsMuted && ad.Notice == "Zvuk je isključen", "Zvuk: taster utišaj");
+    AKey(Key.VolumeMute, PhysicalKey.AudioVolumeMute);
+    Check(!ad.IsMuted && ad.Volume == 75, "Zvuk: taster utišaj drugi put vraća zvuk");
+
+    // terminal ne guta tastere za zvuk
+    ad.OpenApp("Terminal");
+    Pump();
+    AKey(Key.VolumeUp, PhysicalKey.AudioVolumeUp);
+    Check(ad.Volume == 80 && aWindow.FocusManager?.GetFocusedElement() is TerminalControl, "Zvuk: tasteri rade i kad je terminal u fokusu");
+
+    // zaključan ekran: tasteri rade, klizač se zatvara
+    ad.IsVolumeOpen = true;
+    Pump();
+    await ad.LockAsync();
+    Pump();
+    Check(ad.Lock.IsLocked && !ad.IsVolumeOpen, "Zvuk: zaključavanje zatvara klizač");
+    AKey(Key.VolumeDown, PhysicalKey.AudioVolumeDown);
+    Check(ad.Volume == 75, "Zvuk: tasteri rade i na zaključanom ekranu");
+    ad.Lock.Password = "bear";
+    await ad.Lock.UnlockCommand.ExecuteAsync();
+    Pump();
+
+    // promena van desktopa se primeti pri sledećem čitanju
+    await audio.SetVolumeAsync(10);
+    await ad.RefreshAudioAsync();
+    Check(ad.Volume == 10 && ad.AudioIconData == Icons.SoundLow, "Zvuk: promena van desktopa (alsamixer) se vidi posle osvežavanja");
+
+    // bez zvučne kartice
+    audio.Available = false;
+    await ad.RefreshAudioAsync();
+    Pump();
+    Check(!ad.HasAudio && soundButton.Classes.Contains("unavailable") && ad.AudioTooltip == "Zvuk nije dostupan: nema zvučne kartice.", $"Zvuk: bez kartice ikona je bleda ('{ad.AudioTooltip}')");
+    ad.IsVolumeOpen = true;
+    Pump();
+    Check(!slider.IsEffectivelyEnabled && ((Visual)aWindow).GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == ad.AudioProblem && t.IsEffectivelyVisible), "Zvuk: bez kartice klizač je neaktivan i piše zašto");
+    ad.IsVolumeOpen = false;
+    AKey(Key.VolumeUp, PhysicalKey.AudioVolumeUp);
+    Check(ad.Notice.StartsWith("Zvuk nije dostupan"), "Zvuk: taster bez kartice javlja zašto");
+    aWindow.Close();
+
+    // brze promene klizača se spajaju
+    var slow = new SlowAudioService();
+    var sView = new DesktopView(DesktopServices.Create() with { Audio = slow });
+    var sWindow = new Window { Width = 800, Height = 480, Content = sView };
+    sWindow.Show();
+    Pump();
+    var sd = (DesktopViewModel)sView.DataContext!;
+    var applying = sd.SetVolumeAsync(10);
+    _ = sd.SetVolumeAsync(20);
+    _ = sd.SetVolumeAsync(30);
+    Check(sd.Volume == 30, "Zvuk: dok se primenjuje, klizač pokazuje poslednju traženu vrednost");
+    slow.Release();
+    Pump();
+    slow.Release();
+    Pump();
+    Check(slow.Requested.SequenceEqual(new[] { 10, 30 }) && sd.Volume == 30 && applying.IsCompleted, $"Zvuk: međuvrednosti se preskaču ({string.Join(",", slow.Requested)})");
+    sWindow.Close();
+}
+
 // ================= Ikona mreže u traci =================
 {
     var net24 = new FakeNetworkService { Delay = TimeSpan.Zero };

@@ -175,6 +175,29 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
     Directory.Delete(dir, true);
 }
 
+// ---- tasteri za zvuk i prepoznavanje uređaja ----
+{
+    var (t, _, _) = Make();
+    var mute = K(t, 113);
+    Check(mute.Key == Key.VolumeMute && mute.Physical == PhysicalKey.AudioVolumeMute && mute.Text is null, "zvuk: taster utišaj (113)");
+    Check(K(t, 114).Key == Key.VolumeDown && K(t, 115).Key == Key.VolumeUp, "zvuk: tiše (114) i glasnije (115)");
+
+    // capabilities/key: heksadecimalne reči po 64 bita, najniža poslednja
+    string KeyBits(params int[] keys)
+    {
+        var words = new ulong[keys.Max() / 64 + 1];
+        foreach (var key in keys) words[key / 64] |= 1UL << (key % 64);
+        return string.Join(" ", words.Reverse().Select(w => w.ToString("x"))) + "\n";
+    }
+
+    Check(InputCapabilities.IsKeyboard(KeyBits(1, 30, 48)), "uređaji: tastatura sa slovima");
+    Check(InputCapabilities.IsKeyboard(KeyBits(113, 114, 115, 164)), "uređaji: 'Consumer Control' samo sa tasterima za zvuk");
+    Check(InputCapabilities.IsKeyboard(KeyBits(115)), "uređaji: dovoljan je jedan taster za zvuk");
+    Check(!InputCapabilities.IsKeyboard(KeyBits(272, 273)), "uređaji: miš nije tastatura");
+    Check(!InputCapabilities.IsKeyboard(KeyBits(116)), "uređaji: dugme za napajanje nije tastatura");
+    Check(!InputCapabilities.IsKeyboard("") && !InputCapabilities.IsKeyboard("0\n") && !InputCapabilities.IsKeyboard("nije broj"), "uređaji: prazno ili neispravno");
+}
+
 // ---- poruka kad ekran ne može da se otvori ----
 {
     var missing = DisplayError.Describe(new DirectoryNotFoundException("Could not find a part of the path '/dev/dri'."), null);

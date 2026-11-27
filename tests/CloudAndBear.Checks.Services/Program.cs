@@ -3,6 +3,7 @@ using CloudAndBear.Ui.Services;
 
 // isti izvršni fajl služi i kao lažni kubectl
 if (KubectlStub.IsStubCall(args)) return KubectlStub.Run(args);
+if (AmixerStub.IsStubCall(args)) return AmixerStub.Run(args);
 
 var failures = 0;
 
@@ -141,6 +142,53 @@ else
     var nokube = new KubectlService(@"C:\nema\kubectl-nema.exe", cfg);
     var (_, _, miss) = await nokube.ContextsAsync();
     Check(miss is not null && miss.Contains("nije instaliran"), $"kubectl koji ne postoji: '{miss}'");
+}
+
+// ---- zvuk (ALSA preko amixer-a) ----
+{
+    // ispisi kakve pravi amixer daje
+    var stereo = AlsaAudioService.Parse("Simple mixer control 'Master',0\n  Capabilities: pvolume pswitch\n  Playback channels: Front Left - Front Right\n  Limits: Playback 0 - 65536\n  Mono:\n  Front Left: Playback 52428 [80%] [on]\n  Front Right: Playback 45875 [70%] [on]\n");
+    Check(stereo is { Available: true, Volume: 80, Muted: false, CanMute: true }, $"zvuk: stereo, jačina je veća od kanala ({stereo})");
+    var mono = AlsaAudioService.Parse("  Limits: Playback 0 - 87\n  Mono: Playback 0 [0%] [-65.25dB] [off]\n");
+    Check(mono is { Volume: 0, Muted: true, CanMute: true }, "zvuk: utišan mono");
+    var noSwitch = AlsaAudioService.Parse("  Capabilities: pvolume\n  Front Left: Playback 200 [78%] [-11.00dB]\n");
+    Check(noSwitch is { Volume: 78, Muted: false, CanMute: false }, "zvuk: kontrola bez prekidača (PCM) ne može da se utiša");
+    Check(AlsaAudioService.Parse("  Capabilities: cvolume cswitch\n  Front Left: Capture 31 [49%] [on]\n") is null, "zvuk: kontrola samo za snimanje nema jačinu reprodukcije");
+    Check(AlsaAudioService.Parse("") is null, "zvuk: prazan ispis");
+
+    var dir = Path.Combine(Path.GetTempPath(), "cab-audio-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(dir);
+    var cardsFile = Path.Combine(dir, "cards");
+    File.WriteAllText(cardsFile, " 0 [HDMI           ]: HDA-Intel - HDA ATI HDMI\n                      HDA ATI HDMI at 0xf7e60000 irq 33\n 1 [PCH            ]: HDA-Intel - HDA Intel PCH\n                      HDA Intel PCH at 0xf7e30000 irq 32\n");
+    var stateFile = Path.Combine(dir, "state");
+    File.WriteAllText(stateFile, "50 on");
+    Environment.SetEnvironmentVariable("CAB_AMIXER_STATE", stateFile);
+
+    var audio = new AlsaAudioService(Environment.ProcessPath!, cardsFile);
+    var now = await audio.GetAsync();
+    Check(now is { Available: true, Volume: 50, Muted: false }, $"zvuk: nalazi karticu sa kontrolom Master, preskače HDMI ({now.Volume} %, {now.Problem})");
+    var calls = File.ReadAllLines(stateFile + ".log");
+    Check(calls.Contains("-c 0 sget Master") && calls.Contains("-c 1 sget Master") && calls[^1] == "-M -c 1 sget Master", $"zvuk: pretraga kartica, pa čitanje sa -M ({calls[^1]})");
+    var set = await audio.SetVolumeAsync(40);
+    Check(set.Volume == 40 && File.ReadAllLines(stateFile + ".log")[^1] == "-M -c 1 sset Master 40% unmute", "zvuk: postavljanje jačine uključuje zvuk");
+    Check((await audio.ToggleMuteAsync()).Muted && (await audio.ToggleMuteAsync()).Muted == false, "zvuk: utišaj pa vrati");
+    await audio.ToggleMuteAsync();
+    Check(await audio.SetVolumeAsync(55) is { Volume: 55, Muted: false }, "zvuk: pomeranje jačine posle utišavanja vraća zvuk");
+    Check((await audio.SetVolumeAsync(150)).Volume == 100 && (await audio.SetVolumeAsync(-3)).Volume == 0, "zvuk: jačina se ograničava na 0..100");
+
+    File.Move(stateFile, stateFile + ".off");   // kartica nestala
+    var gone = await audio.GetAsync();
+    Check(!gone.Available && gone.Problem.Length > 0, $"zvuk: kartica nestala ('{gone.Problem}')");
+    File.Move(stateFile + ".off", stateFile);
+    Check((await audio.GetAsync()).Available, "zvuk: kartica se vratila, ponovo se nalazi");
+
+    var noCards = await new AlsaAudioService(Environment.ProcessPath!, Path.Combine(dir, "nema")).GetAsync();
+    Check(noCards is { Available: false, Problem: "nema zvučne kartice" }, $"zvuk: bez kartice ('{noCards.Problem}')");
+    var noProgram = await new AlsaAudioService(Path.Combine(dir, "amixer-nema.exe"), cardsFile).GetAsync();
+    Check(!noProgram.Available && noProgram.Problem.Contains("alsa-utils"), $"zvuk: bez amixer-a ('{noProgram.Problem}')");
+
+    Environment.SetEnvironmentVariable("CAB_AMIXER_STATE", null);
+    Directory.Delete(dir, true);
 }
 
 // ---- stanje mreže za ikonu u traci ----

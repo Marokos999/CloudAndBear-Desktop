@@ -42,6 +42,11 @@
 
       <!-- sistemska oblast: mreža i baterija otvaraju svoje aplikacije, katanac zaključava, raspored tastature se menja klikom ili Alt+Shift -->
       <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" Margin="0,0,8,0" VerticalAlignment="Center">
+        <Button Classes="flat tray sound" Classes.unavailable="{Binding !HasAudio}" Command="{Binding ToggleVolumeCommand}"
+                ToolTip.Tip="{Binding AudioTooltip}">
+          <Path Classes="icon soundicon" Data="{Binding AudioIconData}" />
+        </Button>
+
         <Button Classes="flat tray network" Classes.warning="{Binding IsNetworkWarning}" Command="{Binding OpenNetworkCommand}"
                 ToolTip.Tip="{Binding NetworkTooltip}">
           <Panel Width="16" Height="16">

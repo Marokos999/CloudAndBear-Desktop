@@ -20,6 +20,11 @@ public static class DesktopShortcuts
     [
         new(Key.F1, Alt, d => d.ToggleLauncherCommand.Execute(null)),
 
+        // tasteri za zvuk (rade i kad je ekran zaključan)
+        new(Key.VolumeUp, KeyModifiers.None, d => _ = d.VolumeStepAsync(5), WhenLocked: true),
+        new(Key.VolumeDown, KeyModifiers.None, d => _ = d.VolumeStepAsync(-5), WhenLocked: true),
+        new(Key.VolumeMute, KeyModifiers.None, d => _ = d.ToggleMuteAsync(), WhenLocked: true),
+
         // zaključavanje ekrana
         new(Key.L, KeyModifiers.Control | Alt, d => d.LockCommand.Execute(null)),
 

@@ -39,7 +39,12 @@ cat > "$work/bin/systemd-sysusers" << 'EOF'
 #!/bin/sh
 echo "sysusers $*" >> "$LOG"
 EOF
-chmod 755 "$work/bin/systemctl" "$work/bin/systemd-sysusers"
+cat > "$work/bin/alsactl" << 'EOF'
+#!/bin/sh
+echo "alsactl $*" >> "$LOG"
+exit 99
+EOF
+chmod 755 "$work/bin/systemctl" "$work/bin/systemd-sysusers" "$work/bin/alsactl"
 export PATH="$work/bin:$PATH"
 
 fail=0
@@ -50,7 +55,7 @@ logged() { grep -q -- "$1" "$LOG"; }
 
 reset_env() {
   : > "$LOG"
-  rm -rf /etc/systemd /etc/polkit-1 /etc/pam.d /run/systemd /var/lib/cloudandbear
+  rm -rf /etc/systemd /etc/polkit-1 /etc/pam.d /run/systemd /var/lib/cloudandbear /var/lib/alsa
   mkdir -p /etc/systemd/system/multi-user.target.wants /etc/polkit-1/rules.d /run/systemd/system
 }
 run_postinst() { STUB_ACTIVE=${STUB_ACTIVE:-0} sh "$work/ctl/postinst" configure "$@"; }
@@ -121,6 +126,23 @@ sh "$work/ctl/postrm" remove
 [ -f /var/lib/cloudandbear/settings.json ]; check "remove čuva stanje aplikacije" $?
 sh "$work/ctl/postrm" purge
 [ ! -e /var/lib/cloudandbear ]; check "purge briše stanje aplikacije" $?
+
+echo "== zvučni nivoi (alsactl init)"
+reset_env
+run_postinst
+logged "alsactl init"; check "prva instalacija bez sačuvanog stanja podešava nivoe" $?
+reset_env
+run_postinst 0.2.0+202611271914
+logged "alsactl init"; check "nadogradnja sa verzije bez zvuka podešava nivoe" $?
+reset_env
+run_postinst 0.2.0+202611280000
+logged "alsactl init"; r=$?; [ $r = 0 ] && r=1 || r=0
+check "nadogradnja nove verzije ne dira nivoe" $r
+reset_env
+mkdir -p /var/lib/alsa && echo state > /var/lib/alsa/asound.state
+run_postinst
+logged "alsactl init"; r=$?; [ $r = 0 ] && r=1 || r=0
+check "sačuvano stanje se ne dira" $r
 
 [ "$fail" = 0 ] && echo "SVE U REDU" || echo "GRESAKA: $fail"
 exit "$fail"

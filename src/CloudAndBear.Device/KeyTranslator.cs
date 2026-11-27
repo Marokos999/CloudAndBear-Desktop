@@ -171,6 +171,9 @@ public sealed class KeyTranslator
         S(97, Key.RightCtrl, PhysicalKey.ControlRight, RawInputModifiers.Control);
         S(56, Key.LeftAlt, PhysicalKey.AltLeft, RawInputModifiers.Alt);
         S(100, Key.RightAlt, PhysicalKey.AltRight, RawInputModifiers.Alt);
+        S(113, Key.VolumeMute, PhysicalKey.AudioVolumeMute);   // tasteri za zvuk (desktop ih hvata)
+        S(114, Key.VolumeDown, PhysicalKey.AudioVolumeDown);
+        S(115, Key.VolumeUp, PhysicalKey.AudioVolumeUp);
         S(125, Key.LWin, PhysicalKey.MetaLeft, RawInputModifiers.Meta);
         S(126, Key.RWin, PhysicalKey.MetaRight, RawInputModifiers.Meta);
 

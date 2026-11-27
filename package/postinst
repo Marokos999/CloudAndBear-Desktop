@@ -63,6 +63,15 @@ configure)
         systemctl start cloudandbear-desktop.service || true
     }
 
+    # Sveže instaliran alsa-utils na pokrenutom sistemu: zvučna kartica ostaje utišana dok je udev ponovo ne vidi (tek
+    # posle restarta). Pri prvoj instalaciji (ili nadogradnji sa verzije bez zvuka), kad nema sačuvanog stanja, postave se
+    # podrazumevani nivoi kao pri pokretanju. Sačuvani nivoi se ne diraju. alsactl init vraća 99 i kad uspe opštim putem.
+    if [ -d /run/systemd/system ] && [ ! -s /var/lib/alsa/asound.state ] && command -v alsactl > /dev/null 2>&1; then
+        if [ -z "$2" ] || dpkg --compare-versions "$2" lt 0.2.0+202611271925; then
+            alsactl init > /dev/null 2>&1 || true
+        fi
+    fi
+
     # u chroot-u pri izgradnji slike systemd ne radi, pa se ništa ne pokreće
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload

@@ -81,8 +81,8 @@ Version: $version
 Architecture: amd64
 Maintainer: Marokos999 <Marokos999@users.noreply.github.com>
 Installed-Size: $size
-Depends: libc6 (>= 2.34), libgcc-s1, libstdc++6, zlib1g, libgl1, libfontconfig1, libdrm2, libegl1, libgbm1, libinput10, libevdev2, libgl1-mesa-dri, libegl-mesa0, libpam0g, fonts-dejavu-core, systemd, libpam-systemd, polkitd, pkexec, kbd
-Recommends: network-manager, docker.io | docker-ce, kubernetes-client | kubectl
+Depends: libc6 (>= 2.34), libgcc-s1, libstdc++6, zlib1g, libgl1, libfontconfig1, libdrm2, libegl1, libgbm1, libinput10, libevdev2, libgl1-mesa-dri, libegl-mesa0, libpam0g, fonts-dejavu-core, systemd, libpam-systemd, polkitd, pkexec, kbd, alsa-utils
+Recommends: network-manager, docker.io | docker-ce, kubernetes-client | kubectl, firmware-sof-signed
 Section: admin
 Priority: optional
 Homepage: https://github.com/Marokos999/CloudAndBearLinux

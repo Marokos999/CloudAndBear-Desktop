@@ -15,12 +15,27 @@
     <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
   </Style>
 
-  <!-- Dugmad u sistemskoj oblasti -->
+  <!-- Dugmad u sistemskoj oblasti. Oblačić je iznad dugmeta: uz kursor bi se otvorio preko ikone i progutao prvi klik -->
   <Style Selector="Button.tray">
     <Setter Property="Height" Value="32" />
     <Setter Property="MinWidth" Value="36" />
     <Setter Property="Padding" Value="8,0" />
+    <Setter Property="ToolTip.Placement" Value="Top" />
+    <Setter Property="ToolTip.VerticalOffset" Value="-10" />
   </Style>
+  <!-- zvuk bez kartice je bled; prozor sa klizačem je iznad trake desno -->
+  <Style Selector="Button.sound.unavailable Path.soundicon">
+    <Setter Property="Opacity" Value="0.4" />
+  </Style>
+  <Style Selector="Border.volume">
+    <Setter Property="Width" Value="340" />
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusL}" />
+  </Style>
+
   <!-- mreža: bledi znak iza, a upozorenje (nema veze ili interneta) je žuto -->
   <Style Selector="Path.networkbase">
     <Setter Property="Opacity" Value="0.4" />

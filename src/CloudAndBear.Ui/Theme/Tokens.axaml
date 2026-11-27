@@ -54,6 +54,11 @@
   <SolidColorBrush x:Key="TextControlBorderBrush" Color="{StaticResource BorderColor}" />
   <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="{StaticResource BorderActiveColor}" />
 
+  <!-- Oblačić sa objašnjenjem (zadržavanje mišem) u bojama teme -->
+  <SolidColorBrush x:Key="ToolTipBackground" Color="{StaticResource SurfaceRaisedColor}" />
+  <SolidColorBrush x:Key="ToolTipBorderBrush" Color="{StaticResource BorderActiveColor}" />
+  <SolidColorBrush x:Key="ToolTipForeground" Color="{StaticResource TextColor}" />
+
   <!-- Okvir fokusa (Tab, strelice): narandžast, da se uvek vidi gde je tastatura -->
   <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="{StaticResource AccentColor}" />
   <SolidColorBrush x:Key="SystemControlFocusVisualSecondaryBrush" Color="{StaticResource BackgroundColor}" />
