@@ -164,6 +164,8 @@ Posle izveštaja Marko je potvrdio i: zvuk se čuje na zvučnicima, zatvaranje i
 
 **Dijagnoza (2026-11-28, posle `apt install alsa-ucm-conf libavcodec61`):** PipeWire koristi UCM izlaze (Speaker i tri HDMI), a promena jačine preko `wpctl` i ALSA `Master` se čuje. Klizač desktopa i Fn tasteri nisu potvrđeni (za 20 s nije stigao nijedan taster za zvuk ni svetlinu). Svetlina: upis u `nvidia_wmi_ec_backlight` menja vrednost u kontroleru, ali ne i ekran (panel vodi Intel grafika, `intel_backlight` jezgro preskače); sledi proba `acpi_backlight=native`.
 
+**Proba uživo (2026-11-28, paket `+202611281727`, jezgro sa `acpi_backlight=native`):** klizač jačine menja jačinu u PipeWire-u i čuje se, klizač svetline menja `intel_backlight` i ekran, a taster za utišavanje radi i pokazuje obaveštenje. Tasteri za jače, tiše i svetlinu nisu potvrđeni (u tim koracima su stigli samo `F7` i utišavanje). Posle restarta je prvi start desktopa pao (`drmModeSetCrtc failed`), a drugi uspeo; uzrok nije ispitan.
+
 ## Šta je provereno (VM `cab-debian-test`, paket `.deb`, 2026-11-27)
 
 Live Debian 13 bez GUI biblioteka, paket `0.2.0+202611271838` preko `sudo apt-get install ./cab.deb`.

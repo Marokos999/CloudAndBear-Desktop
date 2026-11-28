@@ -72,7 +72,7 @@ scp marokos@192.168.1.5:cloudandbear-uzivo.txt D:\cabscratch\
 
 ## Svetlina koja ne menja ekran
 
-Na nekim laptopima sa Intel i NVIDIA grafikom jezgro izabere uređaj za svetlinu koji ekran ne sluša (`nvidia_wmi_ec_backlight`). Proba: parametar jezgra `acpi_backlight=native`, posle koga svetlinu vodi Intel grafika (`intel_backlight`).
+Na nekim laptopima sa Intel i NVIDIA grafikom jezgro izabere uređaj za svetlinu koji ekran ne sluša (`nvidia_wmi_ec_backlight`). Rešenje: parametar jezgra `acpi_backlight=native`, posle koga svetlinu vodi Intel grafika (`intel_backlight`). Na Acer Nitro AN517-55 ovo je potvrđeno (2026-11-28). Parametar ostaje i posle restarta i nadogradnji jezgra dok se ne ukloni.
 
 ```powershell
 ssh -t marokos@192.168.1.5 "bash laptop-report.sh svetlina-jezgro && sudo reboot"
