@@ -124,8 +124,8 @@ Otvaranje: dvoklik ili Enter u Fajlovima otvara sliku u Slikama, a ostalo u ure�
 
 Cilj: sve što je potrebno da se Debian sa ovim desktopom koristi svakodnevno. Svu grafiku desktopa pišemo sami. Redom, svaki korak se isporučuje paketom (workflow **Paket**, pa `apt upgrade`):
 
-1. **Hardver laptopa:** ~~svetlina, USB diskovi, Bluetooth~~ (gotovo 2026-11-28; diskovi i Bluetooth provereni u VM-u, ništa od toga još nije probano na laptopu; zvuk preko Bluetooth-a ide preko PipeWire-a od koraka 5, sa slušalicama nije probano), po želji štampanje.
-2. ~~**Programi preko apt-a:** nadogradnja i instalacija iz desktopa; terminal kao korisnik sa `sudo`~~ (gotovo 2026-11-28: aplikacija Programi i Terminal (sudo), provereni u VM-u; na laptopu još nisu probani).
-3. ~~**Sistem i fajlovi:** desktop kao korisnik računara, aplikacija Fajlovi, servisi i dnevnici, diskovi, datum i vreme.~~ (gotovo 2026-11-28, provereno u VM-u; na laptopu još nije). Particionisanje i formatiranje diskova nije deo ovog koraka.
-4. ~~**Naši grafički programi:** uređivač teksta, prikaz slika.~~ (gotovo 2026-11-28, provereno u VM-u; na laptopu još nije)
-5. **Debianovi grafički programi** (pregledač i drugi): desktop postaje Wayland kompozitor (prima prozore tuđih programa). Plan u `docs/KORAK-5.md`; faze 1 (terminal `foot`), 2 (Firefox ESR) i 3 (zvuk i sesija) prošle u VM-u 2026-11-28; sledi proba na laptopu, pa po merenju grafička kartica (faza 4).
+1. **Hardver laptopa:** ~~svetlina, USB diskovi, Bluetooth~~ (gotovo 2026-11-28; svetlina, USB disk, Bluetooth i zvuk preko Bluetooth slušalica potvrđeni na laptopu), po želji štampanje.
+2. ~~**Programi preko apt-a:** nadogradnja i instalacija iz desktopa; terminal kao korisnik sa `sudo`~~ (gotovo 2026-11-28: aplikacija Programi i Terminal (sudo), provereni u VM-u; Programi i na laptopu).
+3. ~~**Sistem i fajlovi:** desktop kao korisnik računara, aplikacija Fajlovi, servisi i dnevnici, diskovi, datum i vreme.~~ (gotovo 2026-11-28, provereno u VM-u i na laptopu). Particionisanje i formatiranje diskova nije deo ovog koraka.
+4. ~~**Naši grafički programi:** uređivač teksta, prikaz slika.~~ (gotovo 2026-11-28, provereno u VM-u i na laptopu)
+5. **Debianovi grafički programi** (pregledač i drugi): desktop postaje Wayland kompozitor (prima prozore tuđih programa). Plan u `docs/KORAK-5.md`; faze 1 (terminal `foot`), 2 (Firefox ESR) i 3 (zvuk i sesija) prošle u VM-u 2026-11-28, a Firefox i zvuk i na laptopu. Skrol i video 1080p su tamo glatki, pa grafička kartica (faza 4) za sada nije potrebna.

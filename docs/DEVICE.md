@@ -169,6 +169,8 @@ Posle izveštaja Marko je potvrdio i: zvuk se čuje na zvučnicima, zatvaranje i
 
 **Pad pri pokretanju (2026-11-28):** u VM-u ista poruka nastaje kad drugi program drži grafičku karticu (errno 13): stari paket posle tri pada ostaje na konzoli. Desktop sada pre otvaranja ekrana čeka do 5 s da kartica bude slobodna (`CardWait.cs`), a uz grešku piše errno. Provereno u VM-u: zauzeće od 3 s prolazi bez pada, od 7 s uz jedno ponovno pokretanje, trajno posle tri pokušaja (oko 25 s) vraća konzolu. Avalonijin `DrmOutput` se pravi samo jednom: ponovljeno pravljenje posle neuspeha oborilo je desktop nekoliko sekundi kasnije. Na laptopu se posle nadogradnje i restarta desktop pokrenuo iz prve (2026-11-28); da je tamo karticu držao drugi program, nije potvrđeno.
 
+**Ostale probe (2026-11-28):** žične i Bluetooth slušalice, HDMI zvuk i USB disk rade na laptopu (potvrđeno ručno, bez novog izveštaja skripte). Time su prošle sve probe sa spiska. Slika na spoljnom monitoru još nije podržana.
+
 ## Šta je provereno (VM `cab-debian-test`, paket `.deb`, 2026-11-27)
 
 Live Debian 13 bez GUI biblioteka, paket `0.2.0+202611271838` preko `sudo apt-get install ./cab.deb`.
