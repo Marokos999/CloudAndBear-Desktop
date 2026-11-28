@@ -162,6 +162,8 @@ Posle izveštaja Marko je potvrdio i: zvuk se čuje na zvučnicima, zatvaranje i
 
 **Provera po spisku (2026-11-28, paket `+202611281625`, `docs/LAPTOP.md`):** Firefox ESR (stranice, kucanje č ć š, touchpad, prozor, skrol, video 1080p), zvuk na zvučnicima, preuzimanja, `xdg-open`, otvaranje vrsta iz Fajlova, Programi, Sistem, uređivač i Slike, zaključavanje i poklopac rade. **Ne rade:** jačina (klizač i Fn) i svetlina (klizač i Fn). **Nije probano:** žične i Bluetooth slušalice, HDMI, USB disk; restart i Bluetooth miš su označeni da rade, ali dnevnik ne pokazuje restart, a Bluetooth je bio isključen. Brzina nije snimljena (merenje nije bilo uključeno). U dnevniku: Firefox bez AAC dekodera i PipeWire sa rezervnim izlazom "Stereo" (nisu bili instalirani `libavcodec61` i `alsa-ucm-conf`, sada zavisnosti paketa), greške vezivanja iz stila prozora (ispravljeno), pad Wi-Fi firmvera i nouveau greške pri buđenju (Wi-Fi posle toga radi).
 
+**Dijagnoza (2026-11-28, posle `apt install alsa-ucm-conf libavcodec61`):** PipeWire koristi UCM izlaze (Speaker i tri HDMI), a promena jačine preko `wpctl` i ALSA `Master` se čuje. Klizač desktopa i Fn tasteri nisu potvrđeni (za 20 s nije stigao nijedan taster za zvuk ni svetlinu). Svetlina: upis u `nvidia_wmi_ec_backlight` menja vrednost u kontroleru, ali ne i ekran (panel vodi Intel grafika, `intel_backlight` jezgro preskače); sledi proba `acpi_backlight=native`.
+
 ## Šta je provereno (VM `cab-debian-test`, paket `.deb`, 2026-11-27)
 
 Live Debian 13 bez GUI biblioteka, paket `0.2.0+202611271838` preko `sudo apt-get install ./cab.deb`.

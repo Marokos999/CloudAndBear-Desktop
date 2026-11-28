@@ -58,6 +58,32 @@ ssh -t marokos@192.168.1.5 "bash laptop-report.sh dijagnoza"
 scp marokos@192.168.1.5:cloudandbear-dijagnoza.txt D:\cabscratch\
 ```
 
+## Uživo: šta menjaju klizači i tasteri
+
+Kad dijagnoza ne pokaže zašto klizač ili taster ne rade. Skripta 60 sekundi ispisuje svaku promenu jačine (PipeWire i ALSA), svetline i svaki taster koji ne piše tekst, dok na laptopu koristiš klizače i tastere.
+
+```powershell
+ssh -t marokos@192.168.1.5 "bash laptop-report.sh uzivo"
+```
+
+```powershell
+scp marokos@192.168.1.5:cloudandbear-uzivo.txt D:\cabscratch\
+```
+
+## Svetlina koja ne menja ekran
+
+Na nekim laptopima sa Intel i NVIDIA grafikom jezgro izabere uređaj za svetlinu koji ekran ne sluša (`nvidia_wmi_ec_backlight`). Proba: parametar jezgra `acpi_backlight=native`, posle koga svetlinu vodi Intel grafika (`intel_backlight`).
+
+```powershell
+ssh -t marokos@192.168.1.5 "bash laptop-report.sh svetlina-jezgro && sudo reboot"
+```
+
+Vraćanje kako je bilo:
+
+```powershell
+ssh -t marokos@192.168.1.5 "bash laptop-report.sh svetlina-jezgro kraj && sudo reboot"
+```
+
 ## Ako nešto zapne
 
 - Desktop se zaglavio: `Ctrl+Alt+Q` vraća konzolu; prijavi se i pokreni `bash laptop-report.sh izvestaj`. Ako ni to ne radi, isto uradi sa PC-a preko `ssh marokos@192.168.1.5`.

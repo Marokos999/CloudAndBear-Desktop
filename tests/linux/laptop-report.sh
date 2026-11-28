@@ -6,10 +6,12 @@
 #   bash laptop-report.sh merenje      # uključi merenje brzine spoljnih programa (ponovo pokreće desktop)
 #   bash laptop-report.sh merenje kraj # isključi ga
 #   bash laptop-report.sh dijagnoza    # jačina, svetlina i posebni tasteri: treba gledati i slušati laptop
-# Odgovori su u ~/cloudandbear-provere.txt, izveštaj u ~/cloudandbear-izvestaj.txt, dijagnoza u
-# ~/cloudandbear-dijagnoza.txt. Za dnevnike traži sudo lozinku.
-# Samo čita stanje (osim merenja, i dijagnoze koja posle probe vraća jačinu i svetlinu). Imena veza i Wi-Fi mreža i
-# lozinke ne upisuje, MAC i lokalne IP adrese i ime korisnika prekriva, a od tastera beleži samo posebne.
+#   bash laptop-report.sh uzivo        # 60 s beleži šta menjaju klizači i tasteri desktopa
+#   bash laptop-report.sh svetlina-jezgro [kraj]   # proba: jezgro sa acpi_backlight=native (kraj ga uklanja)
+# Odgovori su u ~/cloudandbear-provere.txt, a izveštaj, dijagnoza i beleška uživo u ~/cloudandbear-*.txt. Za dnevnike
+# traži sudo lozinku. Samo čita stanje (osim merenja, parametra jezgra i dijagnoze, koja posle probe vraća jačinu i
+# svetlinu). Imena veza i Wi-Fi mreža i lozinke ne upisuje, MAC i lokalne IP adrese i ime korisnika prekriva, a od
+# tastera nikad ne beleži slova, brojeve i znake.
 export LC_ALL=C.UTF-8
 
 user=${SUDO_USER:-$(id -un)}
@@ -262,6 +264,9 @@ pause_for() {
   read -r _
 }
 
+# tasteri pritisnuti tokom probe u istom terminalu ne smeju da postanu odgovor na sledeće pitanje
+flush_input() { if [ -t 0 ]; then while read -r -t 0.2 -n 1000 _; do :; done; fi; }
+
 sink_volume() { as_user wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>&1 | grep -v '^W '; }
 
 # sadašnja vrednost ALSA kontrole (sirova), za vraćanje posle probe
@@ -426,6 +431,7 @@ diagnose() {
   pause_for "Posle Entera 20 sekundi pritiskaj na laptopu: jače, tiše, utišaj, tamnije, svetlije (uz Fn ako treba)."
   section "proba: posebni tasteri" >> "$new"
   special_keys 2>&1 | tee -a "$new"
+  flush_input
   echo "obaveštenje na ekranu laptopa: $(yes_no "Da li se na laptopu pojavljivalo obaveštenje o zvuku ili svetlini?")" >> "$new"
 
   {
@@ -446,6 +452,131 @@ diagnose() {
   echo "Dijagnoza je u $result"
   echo "Sa PC-a je preuzmi (PowerShell):"
   echo "  scp $user@$(hostname -I 2> /dev/null | awk '{print $1}'):$(basename "$result") D:\\cabscratch\\"
+}
+
+# ---- uživo: šta se menja dok se koriste klizači i tasteri ----
+
+# svakih pola sekunde jačina (PipeWire i ALSA) i svetlina, i svaki taster koji ne piše tekst
+watch_changes() {
+  root env CAB_USER="$user" CAB_UID="$uid" CAB_BACKLIGHT="$backlight" CAB_SECONDS="${CAB_SECONDS:-60}" python3 - << 'EOF'
+import glob, os, select, struct, subprocess, time
+user, uid, folder = os.environ['CAB_USER'], os.environ['CAB_UID'], os.environ['CAB_BACKLIGHT']
+names = {1: 'Esc', 102: 'Home', 103: 'gore', 104: 'PageUp', 105: 'levo', 106: 'desno', 107: 'End', 108: 'dole', 109: 'PageDown',
+         113: 'utišaj', 114: 'tiše', 115: 'jače', 224: 'tamnije', 225: 'svetlije', 240: 'nepoznat'}
+# slova, brojevi, znaci, razmak, Enter, Backspace, Tab, Shift, Ctrl, Alt i numerički deo se ne beleže
+typing = set(range(2, 58)) | set(range(71, 84)) | {86, 96, 97, 98, 100}
+
+def run(command):
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=3).stdout.strip()
+    except Exception as error:
+        return 'greška: %s' % error
+
+def state():
+    as_user = ['runuser', '-u', user, '--'] if user != 'root' else []
+    values = {'PipeWire': run(as_user + ['env', 'XDG_RUNTIME_DIR=/run/user/' + uid, 'wpctl', 'get-volume', '@DEFAULT_AUDIO_SINK@'])}
+    for card in sorted(glob.glob('/proc/asound/card[0-9]*')):
+        number = card.rsplit('card', 1)[1]
+        text = run(['amixer', '-c', number, 'sget', 'Master'])
+        levels = [line.split(':', 1)[1].strip() for line in text.splitlines() if 'Playback' in line and '[' in line]
+        if levels:
+            values['ALSA Master kartice ' + number] = levels[0]
+    for device in sorted(glob.glob(folder + '/*')):
+        try:
+            values[os.path.basename(device)] = open(device + '/brightness').read().strip()
+        except OSError:
+            pass
+    return values
+
+devices = {}
+for path in sorted(glob.glob('/dev/input/event*')):
+    node = os.path.basename(path)
+    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    devices[fd] = '%s (%s)' % (node, open('/sys/class/input/%s/device/name' % node).read().strip())
+
+start = time.time()
+end = start + float(os.environ['CAB_SECONDS'])
+last, scan, next_check, keys = {}, {}, 0, 0
+while time.time() < end:
+    if time.time() >= next_check:
+        now = state()
+        for name, value in now.items():
+            if last.get(name) != value:
+                print('%5.1f s  %s: %s' % (time.time() - start, name, value), flush=True)
+        last, next_check = now, time.time() + 0.5
+    for fd in select.select(list(devices), [], [], 0.1)[0]:
+        try:
+            data = os.read(fd, 24 * 64)
+        except OSError:
+            continue
+        for at in range(0, len(data) - 23, 24):
+            _, _, kind, code, value = struct.unpack_from('qqHHi', data, at)
+            if kind == 4 and code == 4:
+                scan[fd] = value
+            elif kind == 1:
+                # dugmad miša i touchpada (272-335) nisu tasteri
+                if value == 1 and code not in typing and not 272 <= code < 336:
+                    print('%5.1f s  taster %d %s, sken kod 0x%x, %s' % (time.time() - start, code, names.get(code, ''), scan.get(fd, 0), devices[fd]), flush=True)
+                    keys += 1
+                scan.pop(fd, None)
+print('zabeleženih tastera: %d' % keys)
+EOF
+}
+
+live() {
+  result=${CAB_UZIVO:-$home/cloudandbear-uzivo.txt}
+  new=$(mktemp "$result.XXXXXX") || { echo "Ne mogu da pišem u $(dirname "$result")."; return 1; }
+  root true || { echo "Treba sudo lozinka."; return 1; }
+  started=$(date '+%Y-%m-%d %H:%M:%S')
+  cat << EOF
+Sledećih ${CAB_SECONDS:-60} sekundi radi na laptopu, redom i bez žurbe (promene se ispisuju ovde):
+  1. klikni zvučnik u traci, pomeri klizač jačine na oko 30 % pa na oko 80 %
+  2. pomeri klizač svetline (ako ga ima) na oko 20 % pa na 100 %
+  3. pritisni po nekoliko puta Fn+gore, Fn+dole, Fn+levo, Fn+desno i taster za utišavanje
+EOF
+  {
+    section "paketi i jezgro"
+    dpkg-query -W -f='${Package} ${Version} ${db:Status-Status}\n' cloudandbear-desktop alsa-ucm-conf
+    cat /proc/cmdline
+    backlight_values
+    section "uživo"
+  } >> "$new" 2>&1
+  watch_changes 2>&1 | tee -a "$new"
+  flush_input
+  zvuk=$(yes_no "Da li se zvuk na laptopu menjao?")
+  svetlina=$(yes_no "Da li se svetlina ekrana menjala?")
+  {
+    echo "zvuk se čujno menjao: $zvuk"
+    echo "svetlina se menjala: $svetlina"
+    section "dnevnik desktopa tokom probe"
+    root journalctl -t CloudAndBear.Device --since "$started" --no-pager -o short | tail -n 40
+  } >> "$new" 2>&1
+  masked=$(mktemp "$result.XXXXXX")
+  mask < "$new" > "$masked"
+  rm -f "$new"
+  chmod 644 "$masked"
+  [ "$(id -u)" = 0 ] && chown "$user:" "$masked"
+  mv -f "$masked" "$result" || { echo "Beleška NIJE upisana u $result; nova je u $masked."; return 1; }
+  echo
+  echo "Beleška je u $result"
+  echo "Sa PC-a je preuzmi (PowerShell):"
+  echo "  scp $user@$(hostname -I 2> /dev/null | awk '{print $1}'):$(basename "$result") D:\\cabscratch\\"
+}
+
+# proba za laptope kojima ekran ne reaguje na svetlinu (na primer nvidia_wmi_ec_backlight uz Intel grafiku)
+backlight_kernel() {
+  file=${CAB_GRUB:-/etc/default/grub.d/cab-svetlina.cfg}
+  if [ "$1" = kraj ]; then
+    root rm -f "$file" || return 1
+    echo "Parametar jezgra je uklonjen."
+  else
+    root mkdir -p "$(dirname "$file")" || return 1
+    printf '%s\n' '# proba svetline; uklanja se sa: bash laptop-report.sh svetlina-jezgro kraj' \
+      'GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT acpi_backlight=native"' | root tee "$file" > /dev/null || return 1
+    echo "Dodat je parametar jezgra acpi_backlight=native."
+  fi
+  root update-grub || { echo "update-grub nije uspeo."; return 1; }
+  echo "Važi posle restarta: sudo reboot"
 }
 
 # merenje broja slika u sekundi koje spoljni programi dobijaju prikazano (poruke u dnevniku desktopa)
@@ -479,8 +610,10 @@ case ${1:-} in
   izvestaj) write_report ;;
   merenje) timing "${2:-}" ;;
   dijagnoza) diagnose ;;
+  uzivo) live ;;
+  svetlina-jezgro) backlight_kernel "${2:-}" ;;
   *)
-    sed -n '2,12s/^# \{0,1\}//p' "$0"
+    sed -n '2,15s/^# \{0,1\}//p' "$0"
     exit 2
     ;;
 esac
