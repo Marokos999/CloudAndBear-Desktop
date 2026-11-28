@@ -4,7 +4,10 @@ using CloudAndBear.Ui.Services;
 
 namespace CloudAndBear.Ui.ViewModels;
 
-/// <summary>Sistem: opterećenje (procesor, memorija, disk, baterija), podaci o računaru i napajanje.</summary>
+/// <summary>Red u spisku diskova.</summary>
+public sealed record VolumeRow(string MountPoint, string Details, string Usage, double Percent);
+
+/// <summary>Sistem: opterećenje (procesor, memorija, disk, baterija), diskovi, podaci o računaru i napajanje.</summary>
 public sealed class SystemViewModel : ViewModelBase, IDisposable
 {
     private readonly ISystemService _system;
@@ -107,7 +110,24 @@ public sealed class SystemViewModel : ViewModelBase, IDisposable
 
         var up = _system.Uptime();
         UptimeText = $"{(int)up.TotalHours} h {up.Minutes} min";
+
+        RefreshVolumes();
     }
+
+    // ---- diskovi ----
+
+    private IReadOnlyList<VolumeRow> _volumes = [];
+
+    public IReadOnlyList<VolumeRow> Volumes { get => _volumes; private set => Set(ref _volumes, value); }
+
+    private void RefreshVolumes()
+    {
+        var rows = _system.Volumes().Select(v => new VolumeRow(v.MountPoint, $"{v.Device}, {v.FileSystem}",
+            $"{Size(v.Used)} / {Size(v.Total)}", 100.0 * v.Used / v.Total)).ToList();
+        if (!rows.SequenceEqual(Volumes)) Volumes = rows;
+    }
+
+    private static string Size(long bytes) => bytes >= 1073741824 ? Gb(bytes) : $"{bytes / 1048576.0:0} MB";
 
     public void Dispose() => _timer.Stop();
 

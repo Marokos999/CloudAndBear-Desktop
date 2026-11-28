@@ -34,6 +34,13 @@ public sealed class FakeSystemService : ISystemService
 
     public (long Used, long Total)? Disk() => (187 * Gb, 476 * Gb);
 
+    public IReadOnlyList<VolumeUsage> Volumes() =>
+    [
+        new("/", "/dev/nvme0n1p2", "ext4", 187 * Gb, 476 * Gb),
+        new("/boot/efi", "/dev/nvme0n1p1", "vfat", Gb / 100, Gb),
+        new("/media/marko/PODACI", "/dev/sda1", "exfat", 12 * Gb, 28 * Gb),
+    ];
+
     /// <summary>
     /// Izmišljeni laptop je na punjaču; test (ili CLOUDANDBEAR_ON_BATTERY=1 u pregledu) ga "isključi iz struje".
     /// </summary>

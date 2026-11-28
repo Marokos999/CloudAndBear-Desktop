@@ -1,5 +1,8 @@
 namespace CloudAndBear.Ui.Services;
 
+/// <param name="Device">Uređaj, na primer <c>/dev/nvme0n1p2</c>.</param>
+public sealed record VolumeUsage(string MountPoint, string Device, string FileSystem, long Used, long Total);
+
 /// <summary>
 /// Stanje sistema i napajanje. Na uređaju čita Linux (<see cref="LinuxSystemService"/>), a u pregledu na PC-u
 /// daje izmišljene podatke (<see cref="FakeSystemService"/>), da se izgled može dizajnirati bez Debiana.
@@ -23,6 +26,9 @@ public interface ISystemService
 
     /// <summary>Zauzet i ukupan prostor glavnog diska u bajtovima.</summary>
     (long Used, long Total)? Disk();
+
+    /// <summary>Montirani diskovi i particije sa zauzećem (bez sistemskih lažnih fajl sistema).</summary>
+    IReadOnlyList<VolumeUsage> Volumes();
 
     (int Percent, string Status)? Battery();
 

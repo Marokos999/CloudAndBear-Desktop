@@ -85,6 +85,35 @@
         </StackPanel>
       </Border>
 
+      <!-- datum i vreme -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="caption muted" Text="Datum i vreme" />
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Vreme preko mreže" />
+              <TextBlock Classes="caption muted timestate" TextWrapping="Wrap" Text="{Binding Time.StateText}" />
+            </StackPanel>
+            <ToggleSwitch x:Name="NtpSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding Time.Automatic}"
+                          IsEnabled="{Binding Time.Available}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Vremenska zona" />
+              <TextBlock Classes="caption muted zone" Text="{Binding Time.Zone}" />
+            </StackPanel>
+            <TextBox x:Name="ZoneFilter" Grid.Column="1" Width="260" Text="{Binding Time.Filter}" PlaceholderText="traži (npr. Belgr)"
+                     IsEnabled="{Binding Time.Available}" />
+          </Grid>
+          <StackPanel Spacing="8" IsVisible="{Binding Time.HasMatches}">
+            <ListBox ItemsSource="{Binding Time.Matches}" SelectedItem="{Binding Time.Selected}" Background="Transparent" />
+            <Button Classes="accent applyzone" Content="Primeni zonu" Command="{Binding Time.Apply}" HorizontalAlignment="Left" />
+          </StackPanel>
+          <TextBlock Text="{Binding Time.Message}" IsVisible="{Binding Time.HasMessage}" Foreground="{DynamicResource DangerBrush}"
+                     TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+
     </StackPanel>
   </ScrollViewer>
 </UserControl>

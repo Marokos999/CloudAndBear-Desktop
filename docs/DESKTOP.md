@@ -41,12 +41,13 @@ Aplikacija = ViewModel + View + servis. Servis je interfejs u `Services/` sa dve
 
 | Aplikacija | Servis | Stanje |
 |---|---|---|
-| Sistem | `ISystemService` | gotovo: procesor, memorija, disk, baterija, podaci o računaru, restart / isključi / izađi u konzolu sa potvrdom |
+| Sistem | `ISystemService` | gotovo: procesor, memorija, zauzeće diskova, baterija, podaci o računaru, restart / isključi / izađi u konzolu sa potvrdom |
+| Servisi | `IUnitService` | gotovo: spisak servisa sa filterom (neuspeli prvi), dnevnik servisa od pokretanja, pokretanje, zaustavljanje, restart, uključivanje pri pokretanju (traži lozinku); servisi bez kojih desktop ne radi se ne gase |
 | Mreža | `INetworkService` | gotovo: adapteri, Wi-Fi spisak, povezivanje sa lozinkom, prekid veze |
 | Terminal | `ITerminalService` | gotovo: svoj emulator (xterm podskup), ljuska na pseudo-terminalu, izbor mišem, istorija, kopiranje i lepljenje |
 | Kontejneri | `IContainerService` | gotovo: Docker spisak (stanje u boji), start / stop / restart, brisanje sa potvrdom, poslednje linije ispisa |
 | Kubernetes | `IKubeService` | gotovo, samo čitanje: konteksti, čvorovi, podovi svih namespace-ova (stanje u boji), greška klastera se prikazuje |
-| Podešavanja | `ISettingsService`, `IKeyboardLayoutService` | gotovo: animirana ili statična pozadina (i pauza na bateriji), raspored tastature, automatsko zaključavanje (nikad, 5, 10, 15, 30 min), zaključan pri pokretanju, "Zaključaj sada" |
+| Podešavanja | `ISettingsService`, `IKeyboardLayoutService` | gotovo: animirana ili statična pozadina (i pauza na bateriji), raspored tastature, automatsko zaključavanje (nikad, 5, 10, 15, 30 min), zaključan pri pokretanju, "Zaključaj sada", datum i vreme (`ITimeService`: zona, vreme preko mreže) |
 | Zaključani ekran | `IAuthService` | gotovo: lozinka naloga preko PAM-a (Linux) ili izmišljena "bear" (PC) |
 | Prvo pokretanje | `IAccountService`, `ISettingsService` | gotovo: dobrodošlica, tastatura, lozinka naloga (`pkexec` + skripta), kraj |
 
@@ -73,6 +74,8 @@ Prikazuje se jednom: dok ne postoji `/var/lib/cloudandbear/settings.json` (u pre
 ## Podešavanja
 
 Pamte se u `/var/lib/cloudandbear/settings.json` (`SettingsService`, JSON; pokvaren ili nepostojeći fajl daje podrazumevana podešavanja; bez fajla, u pregledu na PC-u, ne pamti se ništa). Svaka promena se odmah primenjuje: `WallpaperView.Animated` prati `DesktopViewModel.AnimatedWallpaper` (uključeno u podešavanju i, ako je `PauseWallpaperOnBattery`, ne radi se na bateriji; stari fajl bez tog polja dobija pauzu uključenu), a automatsko zaključavanje meri mirovanje po unosu miša i tastature (`NotifyActivity`, `CheckIdle` jednom u sekundi; posle neuspelog pokušaja odbrojavanje kreće ispočetka). Raspored tastature se pamti posebno (`layout`). `CLOUDANDBEAR_WALLPAPER=static` u servisu ima prednost nad podešavanjem.
+
+**Datum i vreme** nisu u fajlu desktopa nego u sistemu: `timedatectl` (`LinuxTimeService`). Zona se bira samo sa spiska `list-timezones` i odmah važi i za sat u traci; polkit pravilo to dozvoljava bez lozinke. Ručno podešavanje sata nije urađeno (vreme stiže preko mreže).
 
 ## Terminal
 
@@ -109,6 +112,6 @@ Cilj: sve što je potrebno da se Debian sa ovim desktopom koristi svakodnevno. S
 
 1. **Hardver laptopa:** ~~svetlina, USB diskovi, Bluetooth~~ (gotovo 2026-11-28; diskovi i Bluetooth provereni u VM-u, ništa od toga još nije probano na laptopu; zvuk preko Bluetooth-a traži PipeWire i nije urađen), po želji štampanje.
 2. ~~**Programi preko apt-a:** nadogradnja i instalacija iz desktopa; terminal kao korisnik sa `sudo`~~ (gotovo 2026-11-28: aplikacija Programi i Terminal (sudo), provereni u VM-u; na laptopu još nisu probani).
-3. **Sistem i fajlovi:** ~~desktop kao korisnik računara, aplikacija Fajlovi~~ (gotovo 2026-11-28, provereno u VM-u; na laptopu još nije), servisi i dnevnici, diskovi, datum i vreme.
+3. ~~**Sistem i fajlovi:** desktop kao korisnik računara, aplikacija Fajlovi, servisi i dnevnici, diskovi, datum i vreme.~~ (gotovo 2026-11-28, provereno u VM-u; na laptopu još nije). Particionisanje i formatiranje diskova nije deo ovog koraka.
 4. **Naši grafički programi:** uređivač teksta, prikaz slika.
 5. **Debianovi grafički programi** (pregledač i drugi): desktop mora da postane Wayland kompozitor (da prima prozore tuđih programa). Najveći posao; pre početka poseban plan.

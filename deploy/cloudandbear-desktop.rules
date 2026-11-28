@@ -24,7 +24,10 @@ polkit.addRule(function(action, subject) {
         // prenosivi diskovi (udisks2); unutrasnji diskovi traze zasebnu dozvolu (filesystem-mount-system), koja se ne daje
         action.id == "org.freedesktop.udisks2.filesystem-mount" ||
         action.id == "org.freedesktop.udisks2.eject-media" ||
-        action.id == "org.freedesktop.udisks2.power-off-drive") {
+        action.id == "org.freedesktop.udisks2.power-off-drive" ||
+        // Podesavanja: vremenska zona i vreme preko mreze
+        action.id == "org.freedesktop.timedate1.set-timezone" ||
+        action.id == "org.freedesktop.timedate1.set-ntp") {
         return polkit.Result.YES;
     }
     return polkit.Result.NOT_HANDLED;

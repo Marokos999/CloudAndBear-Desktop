@@ -44,6 +44,9 @@ public static class Icons
 
     public const string File = "M3.5,1.5 H9.5 L12.5,4.5 V14.5 H3.5 Z M9.5,1.5 V4.5 H12.5";
 
+    // servisi: tri reda sa tačkama
+    public const string Services = "M2,4 H3 M5.5,4 H14 M2,8 H3 M5.5,8 H14 M2,12 H3 M5.5,12 H14";
+
     public const string Containers =
         "M8,1.5 L14,4.75 L14,11.25 L8,14.5 L2,11.25 L2,4.75 Z M2,4.75 L8,8 L14,4.75 M8,8 L8,14.5";
 

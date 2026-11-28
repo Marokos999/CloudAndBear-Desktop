@@ -32,7 +32,8 @@ group=$(awk -F: -v g="$gid" '$3 == g { print $1; exit }' "$etc/group")
 
 # grupe za uređaje i servise, samo one koje postoje (nepostojeća bi sprečila pokretanje servisa)
 extra=
-for g in video input render audio docker bluetooth netdev; do
+# systemd-journal: aplikacija Servisi čita dnevnike
+for g in video input render audio docker bluetooth netdev systemd-journal; do
     if grep -q "^$g:" "$etc/group"; then extra="$extra $g"; fi
 done
 

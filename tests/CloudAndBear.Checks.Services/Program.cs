@@ -7,6 +7,7 @@ if (AmixerStub.IsStubCall(args)) return AmixerStub.Run(args);
 if (UsbStub.IsStubCall(args)) return UsbStub.Run(args);
 if (BluetoothStub.IsStubCall(args)) return BluetoothStub.Run(args);
 if (AptStub.IsStubCall(args)) return AptStub.Run(args);
+if (SystemStub.IsStubCall(args)) return SystemStub.Run(args);
 
 var failures = 0;
 
@@ -542,6 +543,57 @@ else
     else Console.WriteLine("      (veze se ovde ne mogu napraviti: preskočene tri provere)");
 
     Directory.Delete(root, true);
+}
+
+// ---- servisi, dnevnici i vreme: systemctl, journalctl, timedatectl (lažni, isti izvršni fajl) ----
+{
+    var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "cab-sys-" + Environment.ProcessId)).FullName;
+    var log = Path.Combine(dir, "log");
+    Environment.SetEnvironmentVariable("CAB_SYS_LOG", log);
+    var self = Environment.ProcessPath!;
+
+    var services = new LinuxUnitService(self, self);
+    var (units, error) = await services.ListAsync();
+    var names = string.Join(",", units.Select(u => u.Name));
+    Check(error is null && names == "Apache2.service,getty@tty1.service,nginx.service,ssh.service",
+        $"servisi: učitani i instalirani, bez šablona, aliasa i nepostojećih ({names})");
+    Check(units.Single(u => u.Name == "ssh.service") is { Active: "active", Enabled: "enabled", Description: "OpenBSD Secure Shell server" }
+          && units.Single(u => u.Name == "Apache2.service") is { Active: "inactive", Enabled: "disabled" }
+          && units.Single(u => u.Name == "getty@tty1.service").Enabled == "enabled", "servisi: stanje i uključenost (i primerak šablona)");
+    Check((await services.LogAsync("ssh.service")).Text.Contains("Started ssh.service"), "servisi: dnevnik");
+    Check(File.ReadAllLines(log)[^1] == "-u ssh.service -b -n 300 --no-pager --no-hostname -o short", "servisi: dnevnik od pokretanja, poslednji redovi");
+    Check((await services.LogAsync("prazan.service")).Error == "nema zapisa od pokretanja računara", "servisi: prazan dnevnik");
+    Check((await services.LogAsync("tajni.service")).Error!.Contains("systemd-journal"), "servisi: bez pristupa dnevniku");
+    var control = services.Control("restart", "ssh.service");
+    Check(control.Program == "/bin/sh" && control.Arguments.TakeLast(2).SequenceEqual(["restart", "ssh.service"]) && !control.Arguments[1].Contains("ssh"),
+        "servisi: ime servisa ide kao argument, ne u tekst naredbe");
+    Check(control.Arguments[1].StartsWith("pkexec /usr/bin/systemctl \"$1\" \"$2\""), "servisi: izmena ide kroz pkexec (bez roka od 25 s za lozinku)");
+    foreach (var (verb, unit) in new[] { ("kill", "ssh.service"), ("stop", "dbus.service"), ("restart", "cloudandbear-desktop.service"), ("start", "-H.service"), ("start", "a;b.service"), ("start", "ssh") })
+        Check(await Catch(() => Task.FromResult(services.Control(verb, unit))) is ArgumentException, $"servisi: '{verb} {unit}' se odbija");
+    Check(services.Control("start", "cloudandbear-desktop.service") is not null, "servisi: pokretanje zaštićenog je dozvoljeno");
+    var noSystemd = await new LinuxUnitService(Path.Combine(dir, "nema.exe")).ListAsync();
+    Check(noSystemd.Error!.Contains("nije instaliran"), "servisi: bez systemctl-a");
+
+    var time = new LinuxTimeService(self);
+    Check(await time.GetAsync() is { Available: true, Zone: "Europe/Belgrade", Automatic: true, Synchronized: false }, "vreme: stanje");
+    Check((await time.ZonesAsync()).SequenceEqual(["Europe/Belgrade", "Europe/Berlin", "UTC"]), "vreme: zone");
+    Check(await time.SetZoneAsync("Europe/Berlin") is null && (await time.GetAsync()).Zone == "Europe/Berlin"
+          && File.ReadAllLines(log).Contains("set-timezone Europe/Berlin --no-ask-password"), "vreme: promena zone bez pitanja za lozinku");
+    Check((await time.SetZoneAsync("--help"))!.Contains("Nepoznata"), "vreme: samo zona sa spiska");
+    Check(await time.SetAutomaticAsync(false) == "Nalog nema dozvolu da menja vreme.", "vreme: bez dozvole");
+
+    Environment.SetEnvironmentVariable("CAB_SYS_LOG", null);
+    Directory.Delete(dir, true);
+
+    var mounts = Path.Combine(Path.GetTempPath(), "cab-mounts-" + Environment.ProcessId);
+    File.WriteAllText(mounts, "proc /proc proc rw 0 0\n/dev/nvme0n1p2 / ext4 rw 0 0\ntmpfs /run tmpfs rw 0 0\n/dev/nvme0n1p2 /var/snap ext4 rw 0 0\n"
+        + "/dev/sda1 /media/marko/MOJ\\040DISK exfat rw 0 0\n/dev/sdb1 /media/marko/zauzet vfat rw 0 0\noverlay /var/lib/docker/x overlay rw 0 0\n");
+    var system = new LinuxSystemService(mounts: mounts, size: m => m.EndsWith("zauzet") ? null : (10, 40));
+    var volumes = system.Volumes();
+    Check(string.Join("|", volumes.Select(v => $"{v.MountPoint}:{v.FileSystem}")) == "/:ext4|/media/marko/MOJ DISK:exfat",
+        $"diskovi: samo pravi, jednom po uređaju, razmaci u imenu, nečitljivi se preskaču ({string.Join("|", volumes.Select(v => v.MountPoint))})");
+    Check(volumes[0] is { Device: "/dev/nvme0n1p2", Used: 10, Total: 40 }, "diskovi: uređaj i zauzeće");
+    File.Delete(mounts);
 }
 
 // ---- folder stanja i prelazak na korisnika računara ----

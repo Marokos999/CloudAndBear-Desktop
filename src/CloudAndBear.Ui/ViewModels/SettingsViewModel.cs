@@ -5,7 +5,7 @@ using CloudAndBear.Ui.Services;
 
 namespace CloudAndBear.Ui.ViewModels;
 
-/// <summary>Podešavanja: pozadina, raspored tastature i zaključavanje ekrana. Svaka promena se odmah primenjuje i pamti.</summary>
+/// <summary>Podešavanja: pozadina, raspored tastature, zaključavanje ekrana, datum i vreme. Svaka promena se odmah primenjuje.</summary>
 public sealed class SettingsViewModel : ViewModelBase, IDisposable
 {
     public sealed record LockChoice(string Title, int Minutes);
@@ -15,11 +15,12 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
     private readonly ISettingsService _settings;
     private readonly IKeyboardLayoutService _keyboard;
 
-    public SettingsViewModel(ISettingsService settings, IKeyboardLayoutService keyboard, Action lockNow)
+    public SettingsViewModel(ISettingsService settings, IKeyboardLayoutService keyboard, Action lockNow, ITimeService time)
     {
         _settings = settings;
         _keyboard = keyboard;
         LockNowCommand = new RelayCommand(lockNow);
+        Time = new TimeViewModel(time);
 
         // raspored može da se promeni i sa tastature (Alt+Shift), na niti ulaza
         _keyboard.Changed += OnKeyboardChanged;
@@ -45,6 +46,8 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
     public IReadOnlyList<LayoutChoice> LayoutChoices => AllLayoutChoices;
 
     public ICommand LockNowCommand { get; }
+
+    public TimeViewModel Time { get; }
 
     public bool AnimatedWallpaper
     {

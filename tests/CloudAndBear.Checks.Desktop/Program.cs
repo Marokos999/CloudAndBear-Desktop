@@ -1868,6 +1868,95 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Directory.Delete(root, true);
 }
 
+// ================= Servisi, diskovi, datum i vreme =================
+{
+    var units = new FakeUnitService();
+    var shell = new FakeTerminalService();
+    shell.CommandDone += (_, arguments) => units.Apply(arguments);
+    var clock = new FakeTimeService();
+    var vView = new DesktopView(DesktopServices.Create() with { Units = units, Terminal = shell, Time = clock });
+    var vWindow = new Window { Width = 1280, Height = 800, Content = vView };
+    vWindow.Show();
+    Pump();
+    var vd = (DesktopViewModel)vView.DataContext!;
+    List<string?> Texts() => ((Visual)vWindow).GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+
+    vd.OpenApp("Servisi");
+    Pump();
+    var sv = vd.Windows.Select(w => w.Content).OfType<ServicesViewModel>().Single();
+    await sv.Ready;
+    Pump();
+    string Rows() => string.Join(",", sv.Rows.Select(r => r.Name));
+    Check(Rows() == "nginx,cloudandbear-desktop,docker,NetworkManager,ssh" && sv.Summary == "Radi: 4, neuspelih: 1." && sv.Rows[0] is { StateText: "neuspeo", IsBad: true },
+        $"Servisi: neuspeli prvi, neaktivni skriveni ({Rows()})");
+    sv.OnlyRelevant = false;
+    Check(Rows().Contains("apache2") && Rows().Contains("fstrim"), "Servisi: svi instalirani");
+    sv.Filter = "shell";
+    Check(Rows() == "ssh", $"Servisi: pretraga po opisu ({Rows()})");
+    sv.Filter = "";
+    sv.Selected = sv.Rows.Single(r => r.Name == "nginx");
+    await sv.Ready;
+    Pump();
+    Check(sv.Log.Contains("Address already in use") && sv.Start.CanExecute(null) && !sv.Stop.CanExecute(null) && Texts().Contains("pokreće se sa sistemom"),
+        "Servisi: izabran neuspeli, vidi se dnevnik");
+    vWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "31-servisi.png"), new PngBitmapEncoderOptions());
+
+    // restart: terminal, pa osvežen spisak
+    await sv.Restart.ExecuteAsync();
+    Pump();
+    var command = vd.Windows.Single(w => w.Title == "Servisi: restart nginx.service");
+    var controlTerminal = (TerminalViewModel)command.Content;
+    Check(command.IsActive && controlTerminal.Emulator.Screen.ScreenText().Contains("Password:"), "Servisi: radnja u terminalu sa lozinkom");
+    vWindow.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+    Pump();
+    await sv.Ready;
+    Pump();
+    Check(sv.Selected is { Name: "nginx", StateText: "radi" } && sv.Stop.CanExecute(null), $"Servisi: posle radnje novo stanje ({sv.Selected?.StateText})");
+    vd.Close(command);
+    Pump();
+
+    sv.Selected = sv.Rows.Single(r => r.Name == "cloudandbear-desktop");
+    Pump();
+    Check(sv.IsProtected && !sv.Stop.CanExecute(null) && !sv.Restart.CanExecute(null) && !sv.Disable.CanExecute(null)
+          && Texts().Contains("Ovaj servis drži desktop: ne zaustavlja se odavde."), "Servisi: desktop se ne zaustavlja iz sebe");
+
+    // diskovi u aplikaciji Sistem
+    vd.OpenApp("Sistem");
+    Pump();
+    var system = vd.Windows.Select(w => w.Content).OfType<SystemViewModel>().Single();
+    Check(system.Volumes.Count == 3 && system.Volumes[0] is { MountPoint: "/", Usage: "187.0 GB / 476.0 GB" } && system.Volumes[1].Usage == "10 MB / 1.0 GB"
+          && Texts().Contains("/media/marko/PODACI"), $"Sistem: diskovi sa zauzećem ({system.Volumes[1].Usage})");
+
+    // datum i vreme u Podešavanjima
+    vd.OpenApp("Podešavanja");
+    Pump();
+    var settings = vd.Windows.Select(w => w.Content).OfType<SettingsViewModel>().Single();
+    var time = settings.Time;
+    await time.Ready;
+    Pump();
+    Check(time.Zone == "Europe/Belgrade" && time.Automatic && time.StateText == "Sat je usklađen preko mreže." && !time.HasMatches, "Vreme: zona i usklađenost");
+    time.Filter = "ber";
+    Check(time.Matches.SequenceEqual(["Europe/Berlin"]) && time.Selected == "Europe/Berlin" && time.Apply.CanExecute(null), "Vreme: pretraga zone");
+    time.Filter = "Europe";
+    Check(time.Matches.Count == 6 && time.Selected is null && !time.Apply.CanExecute(null), "Vreme: više pogodaka, bira se");
+    time.Selected = "Europe/Zagreb";
+    time.Filter = "zagr";
+    await time.Apply.ExecuteAsync();
+    Pump();
+    Check(time.Zone == "Europe/Zagreb" && time.Filter == "" && !time.HasMatches && !time.HasMessage, $"Vreme: zona promenjena ({time.Zone})");
+    var ntp = ((Visual)vWindow).GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "NtpSwitch");
+    ntp.IsChecked = false;
+    Pump();
+    await time.Ready;
+    Check(!time.Automatic && time.StateText == "Sat se ne usklađuje sam.", "Vreme: isključeno vreme preko mreže");
+    clock.Denied = "Nalog nema dozvolu da menja vreme.";
+    time.Automatic = true;
+    await time.Ready;
+    Pump();
+    Check(!time.Automatic && ntp.IsChecked == false && time.Message == clock.Denied, $"Vreme: bez dozvole prekidač se vraća ('{time.Message}')");
+    vWindow.Close();
+}
+
 // ================= Ikona mreže u traci =================
 {
     var net24 = new FakeNetworkService { Delay = TimeSpan.Zero };

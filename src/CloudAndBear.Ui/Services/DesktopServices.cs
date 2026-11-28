@@ -19,7 +19,9 @@ public sealed record DesktopServices(
     IUsbService Usb,
     IBluetoothService Bluetooth,
     ISoftwareService Software,
-    IFileService Files)
+    IFileService Files,
+    IUnitService Units,
+    ITimeService Time)
 {
     /// <summary>
     /// Na Linuxu pravi servisi (uređaj), drugde izmišljeni (pregled na PC-u). Raspored tastature deli sa ulazom
@@ -35,15 +37,22 @@ public sealed record DesktopServices(
                 new DockerEngineService(), new KubectlService(), keyboard, new PamAuthService(), settings,
                 new LinuxAccountService(), new AlsaAudioService(), new LinuxBrightnessService(), new LinuxUsbService(),
                 new LinuxBluetoothService(), new LinuxSoftwareService(),
-                new FileService(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "/media/" + Environment.UserName));
+                new FileService(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "/media/" + Environment.UserName),
+                new LinuxUnitService(), new LinuxTimeService());
 
         // pregled na PC-u: isti izmišljeni nalog proverava lozinku i postavlja je; pri prvom pokretanju je nalog bez lozinke
         var account = new FakeAuthService { HasPassword = !settings.IsFirstRun };
         var software = new FakeSoftwareService();
         var terminal = new FakeTerminalService();
-        terminal.CommandDone += (_, arguments) => software.Apply(arguments);
+        var units = new FakeUnitService();
+        terminal.CommandDone += (program, arguments) =>
+        {
+            if (program == "systemctl") units.Apply(arguments);
+            else software.Apply(arguments);
+        };
         return new DesktopServices(new FakeSystemService(), new FakeNetworkService(), terminal,
             new FakeContainerService(), new FakeKubeService(), keyboard, account, settings, account, new FakeAudioService(),
-            new FakeBrightnessService(), new FakeUsbService(), new FakeBluetoothService(), software, SampleFiles.Create());
+            new FakeBrightnessService(), new FakeUsbService(), new FakeBluetoothService(), software, SampleFiles.Create(),
+            units, new FakeTimeService());
     }
 }

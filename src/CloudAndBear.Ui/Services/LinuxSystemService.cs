@@ -73,12 +73,58 @@ public sealed class LinuxSystemService : ISystemService
         }
     }
 
+    // fajl sistemi na diskovima (tmpfs, proc, overlay i slični se ne prikazuju)
+    private static readonly HashSet<string> DiskFileSystems =
+        ["ext2", "ext3", "ext4", "btrfs", "xfs", "f2fs", "zfs", "vfat", "exfat", "ntfs", "ntfs3", "fuseblk", "iso9660"];
+
+    public IReadOnlyList<VolumeUsage> Volumes()
+    {
+        var volumes = new List<VolumeUsage>();
+        foreach (var line in Read(_mounts)?.Split('\n') ?? [])
+        {
+            // uređaj mesto tip opcije...; razmaci i slično su zapisani oktalno (\040)
+            var f = line.Split(' ');
+            if (f.Length < 3 || !DiskFileSystems.Contains(f[2])) continue;
+
+            var device = Unescape(f[0]);
+            var mount = Unescape(f[1]);
+            if (volumes.Any(v => v.Device == device)) continue;   // isti disk montiran na još jedno mesto
+
+            if (_size(mount) is { Total: > 0 } size) volumes.Add(new VolumeUsage(mount, device, f[2], size.Used, size.Total));
+        }
+
+        return volumes;
+    }
+
+    private static string Unescape(string text) =>
+        System.Text.RegularExpressions.Regex.Replace(text, @"\\([0-7]{3})", m => ((char)Convert.ToInt32(m.Groups[1].Value, 8)).ToString());
+
+    private static (long Used, long Total)? Size(string mount)
+    {
+        try
+        {
+            var d = new DriveInfo(mount);
+            return (d.TotalSize - d.AvailableFreeSpace, d.TotalSize);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
     private readonly string _powerSupply;
+    private readonly string _mounts;
+    private readonly Func<string, (long Used, long Total)?> _size;
 
     /// <param name="powerSupply">Folder sa podacima o napajanju (test zadaje svoj).</param>
-    public LinuxSystemService(string powerSupply = "/sys/class/power_supply")
+    /// <param name="mounts">Spisak montiranja.</param>
+    /// <param name="size">Zauzeće montiranog mesta.</param>
+    public LinuxSystemService(string powerSupply = "/sys/class/power_supply", string mounts = "/proc/self/mounts",
+        Func<string, (long Used, long Total)?>? size = null)
     {
         _powerSupply = powerSupply;
+        _mounts = mounts;
+        _size = size ?? Size;
     }
 
     // BAT* je baterija računara; baterije miša i tastature imaju druga imena

@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             x:Class="CloudAndBear.Ui.Views.ServicesView"
+             x:DataType="vm:ServicesViewModel">
+
+  <Grid Margin="16" ColumnDefinitions="360,*" ColumnSpacing="12">
+
+    <!-- spisak -->
+    <Border Classes="card">
+      <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <TextBox x:Name="ServiceFilter" Text="{Binding Filter}" PlaceholderText="traži servis" />
+          <Button Grid.Column="1" Content="Osveži" Command="{Binding Refresh}" />
+        </Grid>
+        <CheckBox Grid.Row="1" Content="Samo aktivni, neuspeli i uključeni" IsChecked="{Binding OnlyRelevant}" />
+        <StackPanel Grid.Row="2">
+          <TextBlock Classes="caption muted summary" Text="{Binding Summary}" />
+          <TextBlock Text="{Binding Problem}" IsVisible="{Binding HasProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" />
+        </StackPanel>
+        <ListBox Grid.Row="3" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Background="Transparent">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ServiceRow">
+              <Grid ColumnDefinitions="18,*,Auto" ColumnSpacing="6">
+                <Ellipse Classes="dot" Classes.good="{Binding IsGood}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}"
+                         VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Classes="status" Classes.good="{Binding IsGood}" Classes.warn="{Binding IsWarn}"
+                           Classes.bad="{Binding IsBad}" Text="{Binding StateText}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </Border>
+
+    <!-- izabrani servis -->
+    <Border Grid.Column="1" Classes="card">
+      <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="10">
+        <TextBlock Classes="muted" Text="Izaberi servis sa spiska." IsVisible="{Binding !HasSelection}" />
+        <StackPanel Spacing="4" IsVisible="{Binding HasSelection}">
+          <TextBlock Classes="title name" Text="{Binding Selected.Name}" TextWrapping="Wrap" />
+          <TextBlock Classes="muted" Text="{Binding Selected.Unit.Description}" TextWrapping="Wrap" />
+          <TextBlock Classes="caption muted enabled" Text="{Binding Selected.EnabledText}" />
+        </StackPanel>
+        <WrapPanel Grid.Row="1" ItemSpacing="6" LineSpacing="6" IsVisible="{Binding HasSelection}">
+          <Button Classes="start" Content="Pokreni" Command="{Binding Start}" />
+          <Button Classes="stop" Content="Zaustavi" Command="{Binding Stop}" />
+          <Button Classes="restart" Content="Restartuj" Command="{Binding Restart}" />
+          <Button Content="Uključi pri pokretanju" Command="{Binding Enable}" />
+          <Button Content="Isključi pri pokretanju" Command="{Binding Disable}" />
+        </WrapPanel>
+        <TextBlock Grid.Row="2" Classes="caption muted" Text="Ovaj servis drži desktop: ne zaustavlja se odavde."
+                   IsVisible="{Binding IsProtected}" />
+        <Border Grid.Row="3" Background="{DynamicResource BackgroundBrush}" CornerRadius="{DynamicResource RadiusM}" Padding="8"
+                IsVisible="{Binding HasSelection}">
+          <ScrollViewer x:Name="LogScroll" HorizontalScrollBarVisibility="Auto">
+            <SelectableTextBlock x:Name="LogText" Text="{Binding Log}" FontFamily="{DynamicResource FontMono}"
+                                 FontSize="{DynamicResource FontSizeCaption}" />
+          </ScrollViewer>
+        </Border>
+      </Grid>
+    </Border>
+
+  </Grid>
+</UserControl>

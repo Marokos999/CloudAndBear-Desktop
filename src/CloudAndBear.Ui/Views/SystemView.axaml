@@ -41,6 +41,27 @@
         </Border>
       </Grid>
 
+      <!-- diskovi i particije -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="caption muted" Text="Diskovi" />
+          <ItemsControl ItemsSource="{Binding Volumes}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:VolumeRow">
+                <StackPanel Spacing="4" Margin="0,4">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Classes="mount" Text="{Binding MountPoint}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1" Text="{Binding Usage}" />
+                  </Grid>
+                  <ProgressBar Value="{Binding Percent}" />
+                  <TextBlock Classes="caption muted" Text="{Binding Details}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
       <!-- podaci o računaru -->
       <Border Classes="card">
         <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
