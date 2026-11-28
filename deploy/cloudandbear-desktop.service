@@ -1,6 +1,7 @@
 [Unit]
 Description=CloudAndBear Desktop (Avalonia, DRM)
-# uzima tty1 od konzolne prijave (getty); servis radi kao nalog cloudandbear (vidi cloudandbear.sysusers), ne kao root
+# uzima tty1 od konzolne prijave (getty); servis ne radi kao root, nego kao korisnik računara (prvi iz grupe sudo; dodatak
+# servisu pravi cloudandbear-desktop-generator), a bez takvog korisnika kao nalog cloudandbear (vidi cloudandbear.sysusers)
 After=systemd-user-sessions.service systemd-logind.service systemd-sysusers.service getty@tty1.service
 Conflicts=getty@tty1.service
 ConditionPathExists=/dev/tty0

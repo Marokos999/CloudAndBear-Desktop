@@ -9,7 +9,17 @@
 | `KeyTranslator.cs` | čista logika: evdev kod → Key, tekst, modifikatori, Caps Lock, AltGr, rasporedi, Alt+Shift (proverena običnim testom) |
 | `PointerInput.cs` | miš i touchpad preko libinput-a (hot-plug na sekundu, tap-to-click, točkić i skrol sa dva prsta) |
 
-Kursor miša crta `DesktopView` (Avalonia ga na DRM-u ne crta). Rasporedi tastature (US, SR, SR-US) su u `CloudAndBear.Ui/Input`; izbor se pamti u `/var/lib/cloudandbear/layout`. Podešavanja (pozadina, automatsko zaključavanje) su u `/var/lib/cloudandbear/settings.json`.
+Kursor miša crta `DesktopView` (Avalonia ga na DRM-u ne crta). Rasporedi tastature (US, SR, SR-US) su u `CloudAndBear.Ui/Input`; izbor se pamti u fajlu `layout`, a podešavanja (pozadina, automatsko zaključavanje) u `settings.json`, oba u folderu stanja (vidi niže).
+
+## Pod kojim nalogom radi desktop
+
+Od 2026-11-28 (Markova odluka) desktop radi kao **korisnik računara**: njegovi fajlovi, njegov Terminal sa `sudo`, zaključani ekran traži njegovu lozinku.
+
+- Nalog bira `cloudandbear-desktop-generator` (`/usr/lib/systemd/system-generators`, pri dizanju i `daemon-reload`): ime iz `/etc/cloudandbear/desktop-user`, inače prvi (po uid-u) običan korisnik iz grupe `sudo`. Piše dodatak servisu: `User=`, kućni folder i dodatne grupe (video, input, render, audio, docker, bluetooth, netdev), bez menjanja članstva korisnika. Rezultat: `systemctl cat cloudandbear-desktop`.
+- Bez takvog korisnika (živi sistem pri dizanju) ostaje sistemski nalog `cloudandbear` (stanje u `/var/lib/cloudandbear`). U `desktop-user` se upiše `cloudandbear` da se to zadrži.
+- Stanje korisnika je u `~/.config/cloudandbear`. Prvi put se prenose podešavanja i raspored ranijeg sistemskog naloga, uz **"zaključan pri pokretanju"** (može se isključiti u Podešavanjima); i nov korisnik je podrazumevano zaključan, i zaključa se posle prvog pokretanja.
+- polkit pravilo daje korisniku iz grupe `sudo`, samo iz lokalne aktivne sesije, isto što i ranije nalogu (restart, isključenje, mreža, prenosivi diskovi, osvežavanje spiska paketa). Stavka **Terminal (sudo)** u pokretaču se tada ne prikazuje, jer običan Terminal ima `sudo`.
+- Proverava se bez uređaja sa `sh tests/linux/probe-generator.sh`. Provereno u VM-u (2026-11-28, korisnik `live`): desktop radi kao korisnik sa dodatnim grupama, prenos stanja i zaključani ekran sa njegovom lozinkom, terminal (`whoami`, grupe, `docker`, `nmcli`), osvežavanje spiska paketa bez lozinke i Fajlovi u `/home`. **Na laptopu još nije.**
 
 ## Opcije
 
@@ -26,6 +36,8 @@ Biblioteke koje DRM stek traži: `libgl1 libfontconfig1 libdrm2 libegl1 libgbm1 
 **Zvuk:** nalog `cloudandbear` je u grupi `audio`. Sveže instaliran `alsa-utils` na pokrenutom sistemu ostavlja karticu utišanu do ponovnog pokretanja, pa `postinst` pri prvoj instalaciji (ili nadogradnji sa verzije bez zvuka), kad nema sačuvanog stanja (`/var/lib/alsa/asound.state`), poziva `alsactl init`. Sačuvani nivoi se ne diraju.
 
 **Svetlina (laptop):** desktop čita i upisuje `/sys/class/backlight/*/brightness` (bira uređaj redom firmware, platform, raw). Upis sme grupa `video` (udev pravilo `deploy/cloudandbear-backlight.rules`; `postinst` ga primeni odmah, bez restarta). U traci i prozoru sa klizačima postoji samo kad ekran ima podešavanje svetline; najniže je 5 %. Tasteri za svetlinu (evdev 224 i 225, na laptopu uređaj "Video Bus" ili tastatura) rade i na zaključanom ekranu. Vrednost posle restarta vraća `systemd-backlight`. Provereno headless i na izmišljenom `/sys` folderu (2026-11-28); **na laptopu još nije**.
+
+**Fajlovi:** aplikacija radi sa pravim fajlovima korisnika (kretanje, nova fascikla, preimenovanje, kopiranje i premeštanje, korpa po pravilima freedesktop-a, trajno brisanje sa potvrdom). Fajlove još ne otvara (sledeći korak: uređivač teksta i prikaz slika). Fajl sa drugog diska ne može u korpu, samo trajno da se obriše. U VM-u (2026-11-28) provereni prikaz kućnog foldera i premeštanje u korpu.
 
 **Prenosivi diskovi:** `lsblk` daje spisak (USB, spoljni diskovi, kartice; disk sa kog radi sistem se ne prikazuje), a `udisksctl` montira u `/media/cloudandbear/IME` i bezbedno uklanja. Novi disk se montira sam i javlja obaveštenjem, ali ne dok je ekran zaključan. Dozvole daje polkit pravilo (samo prenosivi diskovi, ne unutrašnji). Fajlovima se zasad prilazi iz Terminala na desktopu (aplikacija Fajlovi je sledeći korak plana). Šifrovani (LUKS) delovi se ne otvaraju. Provereno u VM-u (2026-11-28) sa virtuelnim USB diskom: FAT i NTFS particija se montiraju same, srpska slova u fajlovima, "Ukloni bezbedno" demontira i isključuje uređaj. **Na laptopu još nije.**
 

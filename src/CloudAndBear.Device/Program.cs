@@ -22,9 +22,15 @@ internal static class Program
             return 1;
         }
 
+        // kao korisnik računara (prvi put): preuzmi podešavanja ranijeg sistemskog naloga
+        var userSession = UserState.IsUserSession(Environment.GetEnvironmentVariable);
+        if (userSession) UserState.Adopt(UserState.Folder(), UserState.ServiceDirectory);
+
         // raspored tastature je zajednički: ulaz ga menja (Alt+Shift), traka ga prikazuje
         var layouts = new KeyboardLayoutService(KeyboardLayoutService.DefaultStateFile());
-        App.Services = DesktopServices.Create(layouts, new SettingsService(SettingsService.DefaultFile()));
+        // kao korisnik, desktop se podrazumevano pokreće zaključan: na njemu su njegovi fajlovi
+        App.Services = DesktopServices.Create(layouts,
+            new SettingsService(SettingsService.DefaultFile(), userSession ? new DesktopSettings(LockOnStart: true) : null));
 
         var card = Option(args, "--card") ?? FindCard();
         var scale = double.TryParse(Option(args, "--scale"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s) && s > 0 ? s : 1.0;

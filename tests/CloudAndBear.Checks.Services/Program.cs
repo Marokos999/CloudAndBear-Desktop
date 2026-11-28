@@ -446,16 +446,131 @@ else
     var passwd = Path.Combine(dir, "passwd");
     File.WriteAllText(group, "root:x:0:\nsudo:x:27:drugi,marko,sistem,bezljuske\n");
     File.WriteAllText(passwd, "root:x:0:0::/root:/bin/bash\nsistem:x:900:900::/:/bin/bash\nbezljuske:x:1000:1000::/h:/usr/sbin/nologin\ndrugi:x:1002:1002::/home/drugi:/bin/bash\nmarko:x:1001:1001::/home/marko:/bin/bash\n");
-    string? Admin() => OperatingSystem.IsLinux() ? new LinuxAccountService(group: group, users: passwd).AdminUser : AdminOnAnyOs(group, passwd);
 #pragma warning disable CA1416 // čitanje spiskova ne zavisi od sistema
-    static string? AdminOnAnyOs(string group, string passwd) => new LinuxAccountService(group: group, users: passwd).AdminUser;
+    static string? Admin(string group, string passwd, string user = "cloudandbear") =>
+        new LinuxAccountService(group: group, users: passwd, userName: user).AdminUser;
 #pragma warning restore CA1416
-    Check(Admin() == "marko", $"paketi: administrator je prvi običan korisnik iz grupe sudo ({Admin()})");
+    Check(Admin(group, passwd) == "marko", $"paketi: administrator je prvi običan korisnik iz grupe sudo ({Admin(group, passwd)})");
+    Check(Admin(group, passwd, "drugi") is null, "paketi: kad desktop radi kao administrator, poseban terminal ne treba");
     File.WriteAllText(group, "sudo:x:27:\n");
-    Check(Admin() is null, "paketi: prazna grupa sudo = nema administratora");
+    Check(Admin(group, passwd) is null, "paketi: prazna grupa sudo = nema administratora");
 
     Environment.SetEnvironmentVariable("CAB_APT_LOG", null);
     Directory.Delete(dir, true);
+}
+
+// ---- fajlovi: pravi servis nad privremenim folderom ----
+{
+    var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "cab-files-" + Environment.ProcessId)).FullName;
+    if (Directory.Exists(root)) Directory.Delete(root, true);
+    var home = Directory.CreateDirectory(Path.Combine(root, "home")).FullName;
+    var media = Directory.CreateDirectory(Path.Combine(root, "media", "STIK")).Parent!.FullName;
+    Directory.CreateDirectory(Path.Combine(home, "Downloads"));
+    File.WriteAllText(Path.Combine(home, "b.txt"), "bbb");
+    File.WriteAllText(Path.Combine(home, ".skriven"), "x");
+    Directory.CreateDirectory(Path.Combine(home, "a-folder", "unutra"));
+    File.WriteAllText(Path.Combine(home, "a-folder", "unutra", "duboko.txt"), "dno");
+    var files = new FileService(home, media);
+
+    var places = string.Join(",", files.Places().Select(p => p.Name));
+    Check(places == "Moji fajlovi,Preuzimanja,Disk: STIK,Ceo računar,Korpa", $"fajlovi: mesta ({places})");
+    var listing = await files.ListAsync(home);
+    var names = string.Join(",", listing.Entries.Select(e => e.Name));
+    Check(listing.Error is null && names == "a-folder,Downloads,.skriven,b.txt", $"fajlovi: prvo fascikle, pa fajlovi, i skriveni ({names})");
+    Check(listing.Entries.Single(e => e.Name == "b.txt") is { Size: 3, IsDirectory: false } && listing.Entries.Single(e => e.Name == ".skriven").IsHidden, "fajlovi: veličina i skriven");
+    Check((await files.ListAsync(Path.Combine(home, "nema"))).Error!.Contains("ne postoji"), "fajlovi: nepostojeća fascikla");
+    Check((await files.ListAsync(files.Trash)) is { Error: null, Entries.Count: 0 }, "fajlovi: prazna korpa pre prve upotrebe");
+
+    Check(await files.CreateFolderAsync(home, "nova") is null && Directory.Exists(Path.Combine(home, "nova")), "fajlovi: nova fascikla");
+    Check((await files.CreateFolderAsync(home, "nova"))!.Contains("već postoji"), "fajlovi: ista dvaput");
+    foreach (var bad in new[] { "", " ", ".", "..", "a/b", @"a\b" })
+        Check(await files.CreateFolderAsync(home, bad) is not null, $"fajlovi: ime '{bad}' se odbija");
+    Check(await files.RenameAsync(Path.Combine(home, "b.txt"), "č š.txt") is null && File.Exists(Path.Combine(home, "č š.txt")), "fajlovi: preimenovanje (naša slova i razmak)");
+    Check((await files.RenameAsync(Path.Combine(home, "č š.txt"), "nova"))!.Contains("već postoji"), "fajlovi: preimenovanje preko postojećeg se odbija");
+
+    var nova = Path.Combine(home, "nova");
+    Check(await files.TransferAsync([Path.Combine(home, "a-folder")], nova, move: false) is null
+          && File.ReadAllText(Path.Combine(nova, "a-folder", "unutra", "duboko.txt")) == "dno" && Directory.Exists(Path.Combine(home, "a-folder")), "fajlovi: kopiranje fascikle");
+    await files.TransferAsync([Path.Combine(home, "č š.txt")], home, move: false);
+    await files.TransferAsync([Path.Combine(home, "č š.txt")], home, move: false);
+    Check(File.Exists(Path.Combine(home, "č š (2).txt")) && File.Exists(Path.Combine(home, "č š (3).txt")), "fajlovi: kopija na isto mesto dobija broj");
+    Check((await files.TransferAsync([Path.Combine(home, "a-folder")], Path.Combine(home, "a-folder", "unutra"), move: false))!.Contains("samu sebe"), "fajlovi: fascikla ne u samu sebe");
+    Check(await files.TransferAsync([Path.Combine(home, "č š (2).txt")], nova, move: true) is null && !File.Exists(Path.Combine(home, "č š (2).txt")) && File.Exists(Path.Combine(nova, "č š (2).txt")), "fajlovi: premeštanje");
+    Check(await files.TransferAsync([Path.Combine(nova, "č š (2).txt")], nova, move: true) is null && File.Exists(Path.Combine(nova, "č š (2).txt")), "fajlovi: premeštanje u istu fasciklu ne menja ništa");
+    Check((await files.TransferAsync([Path.Combine(home, "nema.txt")], nova, move: false))!.Contains("više ne postoji"), "fajlovi: nepostojeći izvor");
+    using (var stop = new CancellationTokenSource())
+    {
+        stop.Cancel();
+        Check(await files.TransferAsync([Path.Combine(home, "a-folder")], nova, move: false, stop.Token) == "Radnja je prekinuta.", "fajlovi: prekid kopiranja");
+    }
+
+    // korpa
+    var doomed = Path.Combine(home, "č š (3).txt");
+    Check(await files.TrashAsync(doomed) is null && !File.Exists(doomed) && File.Exists(Path.Combine(files.Trash, "č š (3).txt")), "fajlovi: u korpu");
+    var info = File.ReadAllText(Path.Combine(home, ".local", "share", "Trash", "info", "č š (3).txt.trashinfo"));
+    Check(info.StartsWith("[Trash Info]\nPath=") && info.Contains("%C4%8D%20%C5%A1%20%283%29.txt") && info.Contains("DeletionDate="), $"fajlovi: zapis korpe po pravilima ({info.Split('\n')[1]})");
+    File.WriteAllText(doomed, "novi");
+    Check(await files.RestoreAsync(Path.Combine(files.Trash, "č š (3).txt")) is null && File.ReadAllText(doomed) == "novi" && File.Exists(Path.Combine(home, "č š (3) (2).txt")),
+        "fajlovi: vraćanje ne prepisuje postojeći");
+    await files.TrashAsync(nova);
+    Check(!Directory.Exists(nova) && Directory.Exists(Path.Combine(files.Trash, "nova")), "fajlovi: fascikla u korpu");
+    Check(await files.TrashAsync(files.Trash) is not null && await files.TrashAsync(home) is not null, "fajlovi: korpa i kućni folder ne idu u korpu");
+    Check(await files.EmptyTrashAsync() is null && !Directory.EnumerateFileSystemEntries(files.Trash).Any(), "fajlovi: pražnjenje korpe");
+    Check(await files.DeleteAsync(Path.Combine(home, "a-folder")) is null && !Directory.Exists(Path.Combine(home, "a-folder")), "fajlovi: trajno brisanje fascikle sa sadržajem");
+    Check(await files.DeleteAsync(home) is not null && await files.DeleteAsync(root) is not null && Directory.Exists(home), "fajlovi: kućni folder (ni iznad njega) se ne briše");
+
+    // veza: briše se samo veza (na Windowsu pravljenje veza traži posebnu dozvolu)
+    var keep = Directory.CreateDirectory(Path.Combine(root, "cuvaj")).FullName;
+    File.WriteAllText(Path.Combine(keep, "vazno.txt"), "ostaje");
+    var link = Path.Combine(home, "veza");
+    try
+    {
+        Directory.CreateSymbolicLink(link, keep);
+    }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+    {
+        link = "";
+    }
+
+    if (link.Length > 0)
+    {
+        Check((await files.ListAsync(home)).Entries.Single(e => e.Name == "veza") is { IsLink: true, IsDirectory: true }, "fajlovi: veza ka fascikli");
+        await files.TransferAsync([link], Path.Combine(home, "Downloads"), move: false);
+        Check(new FileInfo(Path.Combine(home, "Downloads", "veza")).LinkTarget is not null, "fajlovi: veza se kopira kao veza");
+        Check(await files.DeleteAsync(link) is null && File.Exists(Path.Combine(keep, "vazno.txt")), "fajlovi: brisanje veze ne dira cilj");
+    }
+    else Console.WriteLine("      (veze se ovde ne mogu napraviti: preskočene tri provere)");
+
+    Directory.Delete(root, true);
+}
+
+// ---- folder stanja i prelazak na korisnika računara ----
+{
+    Func<string, string?> Env(params (string Key, string Value)[] pairs) => key => pairs.FirstOrDefault(p => p.Key == key).Value;
+    var service = Env(("STATE_DIRECTORY", "/var/lib/cloudandbear"), ("HOME", "/var/lib/cloudandbear"));
+    Check(!UserState.IsUserSession(service) && UserState.Folder(service) == "/var/lib/cloudandbear", "stanje: sistemski nalog koristi folder od systemd-a");
+    var user = Env(("HOME", "/home/marko"));
+    Check(UserState.IsUserSession(user) && UserState.Folder(user) == "/home/marko/.config/cloudandbear", "stanje: korisnik koristi ~/.config/cloudandbear");
+    Check(UserState.Folder(Env(("HOME", "/home/marko"), ("XDG_CONFIG_HOME", "/x"))) == "/x/cloudandbear", "stanje: XDG_CONFIG_HOME");
+    Check(!UserState.IsUserSession(Env()) && UserState.Folder(Env()) == "/var/lib/cloudandbear", "stanje: bez HOME-a kao sistemski nalog");
+
+    var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "cab-state-" + Environment.ProcessId)).FullName;
+    var old = Directory.CreateDirectory(Path.Combine(root, "sistem")).FullName;
+    var mine = Path.Combine(root, "korisnik", ".config", "cloudandbear");
+    UserState.Adopt(mine, old);
+    Check(!Directory.Exists(mine), "stanje: bez ranijih podešavanja ništa se ne prenosi (ide prvo pokretanje)");
+    var first = new SettingsService(Path.Combine(mine, "settings.json"), new DesktopSettings(LockOnStart: true));
+    Check(first.IsFirstRun && first.Current.LockOnStart, "stanje: nov korisnik podrazumevano zaključan pri pokretanju");
+    File.WriteAllText(Path.Combine(old, "settings.json"), """{"AnimatedWallpaper": false, "AutoLockMinutes": 5, "LockOnStart": false}""");
+    File.WriteAllText(Path.Combine(old, "layout"), "SR");
+    UserState.Adopt(mine, old);
+    var moved = new SettingsService(Path.Combine(mine, "settings.json"));
+    Check(!moved.IsFirstRun && moved.Current is { AnimatedWallpaper: false, AutoLockMinutes: 5, LockOnStart: true }, "stanje: podešavanja se prenose, uz zaključavanje pri pokretanju");
+    Check(File.ReadAllText(Path.Combine(mine, "layout")) == "SR", "stanje: prenosi se i raspored tastature");
+    moved.Update(s => s with { LockOnStart = false });
+    UserState.Adopt(mine, old);
+    Check(!new SettingsService(Path.Combine(mine, "settings.json")).Current.LockOnStart, "stanje: prenos samo jednom, izbor korisnika ostaje");
+    Directory.Delete(root, true);
 }
 
 // ---- stanje mreže za ikonu u traci ----

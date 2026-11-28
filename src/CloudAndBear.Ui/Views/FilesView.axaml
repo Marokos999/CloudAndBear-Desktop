@@ -1,0 +1,98 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             xmlns:svc="using:CloudAndBear.Ui.Services"
+             xmlns:views="using:CloudAndBear.Ui.Views"
+             x:Class="CloudAndBear.Ui.Views.FilesView"
+             x:DataType="vm:FilesViewModel">
+
+  <Grid ColumnDefinitions="190,*" Margin="12" ColumnSpacing="12">
+
+    <!-- mesta -->
+    <Border Classes="card" Padding="4">
+      <ListBox x:Name="PlaceList" ItemsSource="{Binding Places}" SelectedItem="{Binding SelectedPlace}" Background="Transparent">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="svc:Place">
+            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+
+    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
+
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+        <Button Classes="up" Content="Gore" Command="{Binding Up}" />
+        <TextBlock Grid.Column="1" Classes="path mono" Text="{Binding Path}" VerticalAlignment="Center" TextTrimming="PrefixCharacterEllipsis" />
+        <CheckBox Grid.Column="2" Content="Skriveni" IsChecked="{Binding ShowHidden}" />
+      </Grid>
+
+      <WrapPanel Grid.Row="1" ItemSpacing="6" LineSpacing="6">
+        <Button Classes="newfolder" Content="Nova fascikla" Command="{Binding NewFolder}" IsVisible="{Binding IsNotTrash}" />
+        <Button Content="Preimenuj" Command="{Binding Rename}" IsVisible="{Binding IsNotTrash}" IsEnabled="{Binding HasSelection}" />
+        <Button Content="Kopiraj" Command="{Binding Copy}" IsVisible="{Binding IsNotTrash}" IsEnabled="{Binding HasSelection}" />
+        <Button Content="Iseci" Command="{Binding Cut}" IsVisible="{Binding IsNotTrash}" IsEnabled="{Binding HasSelection}" />
+        <Button Classes="paste" Content="Nalepi" Command="{Binding Paste}" IsVisible="{Binding IsNotTrash}" />
+        <Button Content="U korpu" Command="{Binding Trash}" IsVisible="{Binding IsNotTrash}" />
+        <Button Content="Obriši trajno" Command="{Binding Delete}" IsEnabled="{Binding HasSelection}" />
+        <Button Classes="restore" Content="Vrati" Command="{Binding Restore}" IsVisible="{Binding IsTrash}" />
+        <Button Classes="empty" Content="Isprazni korpu" Command="{Binding EmptyTrash}" IsVisible="{Binding IsTrash}" />
+      </WrapPanel>
+
+      <Border Grid.Row="2" Classes="card" Padding="4">
+        <Panel>
+          <views:FileListBox x:Name="FileList" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Background="Transparent"
+                             DoubleTapped="OnDoubleTapped">
+            <ListBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding Open}" />
+              <KeyBinding Gesture="Back" Command="{Binding Up}" />
+              <KeyBinding Gesture="Delete" Command="{Binding Trash}" />
+              <KeyBinding Gesture="Shift+Delete" Command="{Binding Delete}" />
+              <KeyBinding Gesture="F2" Command="{Binding Rename}" />
+              <KeyBinding Gesture="Ctrl+C" Command="{Binding Copy}" />
+              <KeyBinding Gesture="Ctrl+X" Command="{Binding Cut}" />
+              <KeyBinding Gesture="Ctrl+V" Command="{Binding Paste}" />
+            </ListBox.KeyBindings>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:FileRow">
+                <Grid ColumnDefinitions="24,*,80,148" ColumnSpacing="8">
+                  <Path Classes="icon" Data="{Binding IconData}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Classes="muted" Text="{Binding SizeText}" TextAlignment="Right" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="3" Classes="muted" Text="{Binding ModifiedText}" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </views:FileListBox>
+          <TextBlock Classes="problem" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" Foreground="{DynamicResource DangerBrush}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </Panel>
+      </Border>
+
+      <StackPanel Grid.Row="3" Spacing="8">
+        <!-- unos imena (nova fascikla, preimenovanje) -->
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding IsNaming}">
+          <TextBlock Text="{Binding NameTitle}" VerticalAlignment="Center" />
+          <TextBox x:Name="NameBox" Grid.Column="1" Text="{Binding Name}">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding AcceptName}" />
+              <KeyBinding Gesture="Escape" Command="{Binding Cancel}" />
+            </TextBox.KeyBindings>
+          </TextBox>
+          <Button Grid.Column="2" Classes="accent ok" Content="Potvrdi" Command="{Binding AcceptName}" />
+          <Button Grid.Column="3" Content="Odustani" Command="{Binding Cancel}" />
+        </Grid>
+        <!-- potvrda brisanja -->
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding HasQuestion}">
+          <TextBlock Classes="question" Text="{Binding Question}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="accent yes" Content="Da" Command="{Binding Confirm}" />
+          <Button Grid.Column="2" Content="Ne" Command="{Binding Cancel}" />
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <TextBlock Classes="caption muted filestatus" Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Content="Prekini" Command="{Binding Cancel}" IsVisible="{Binding IsTransferring}" />
+        </Grid>
+      </StackPanel>
+    </Grid>
+  </Grid>
+</UserControl>

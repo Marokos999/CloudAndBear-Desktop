@@ -1,5 +1,6 @@
 # PAM za servis cloudandbear-desktop (ide u /etc/pam.d/cloudandbear-desktop).
-# Nalog nema lozinku i ne prijavljuje se: servis samo trazi od logind-a sesiju na tty1 (pam_systemd).
+# Servis ne trazi prijavu, samo od logind-a sesiju na tty1 (pam_systemd) za nalog pod kojim radi desktop; kad je to
+# korisnik racunara, desktop se pokrece zakljucan i trazi njegovu lozinku (cloudandbear-lock).
 auth     required pam_permit.so
 account  required pam_permit.so
 session  required pam_unix.so

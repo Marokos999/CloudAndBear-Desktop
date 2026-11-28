@@ -23,27 +23,29 @@ public sealed class LinuxAccountService : IAccountService
     /// <param name="group">Spisak grupa.</param>
     /// <param name="users">Spisak naloga.</param>
     public LinuxAccountService(string pkexec = "pkexec", string helper = "/usr/lib/cloudandbear/set-password", string passwd = "passwd",
-        string group = "/etc/group", string users = "/etc/passwd")
+        string group = "/etc/group", string users = "/etc/passwd", string? userName = null)
     {
         _pkexec = pkexec;
         _helper = helper;
         _passwd = passwd;
-        AdminUser = FindAdmin(group, users);
+        UserName = userName ?? Environment.UserName;
+        AdminUser = FindAdmin(group, users, UserName);
     }
 
-    public string UserName { get; } = Environment.UserName;
+    public string UserName { get; }
 
+    /// <summary>null i kad desktop već radi kao administrator: tada običan Terminal ima sudo.</summary>
     public string? AdminUser { get; }
 
     // prvi (po uid-u) običan korisnik iz grupe sudo koji može da se prijavi
-    private static string? FindAdmin(string group, string users)
+    private static string? FindAdmin(string group, string users, string current)
     {
         try
         {
             // /etc/group: sudo:x:27:ime1,ime2
             var members = File.ReadLines(group).FirstOrDefault(l => l.StartsWith("sudo:", StringComparison.Ordinal))
                 ?.Split(':').ElementAtOrDefault(3)?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (members is null or { Length: 0 }) return null;
+            if (members is null or { Length: 0 } || members.Contains(current)) return null;
 
             // /etc/passwd: ime:x:uid:gid:opis:home:ljuska
             return File.ReadLines(users).Select(l => l.Split(':'))

@@ -76,6 +76,14 @@ public sealed class LockViewModel : ViewModelBase
         FocusRequested?.Invoke();
     }
 
+    /// <summary>Skida zaključavanje bez lozinke: samo kad nalog nema lozinku, pa se ni ne zaključava.</summary>
+    public void Release()
+    {
+        Password = "";
+        Message = "";
+        IsLocked = false;
+    }
+
     private async Task UnlockAsync()
     {
         IsBusy = true;

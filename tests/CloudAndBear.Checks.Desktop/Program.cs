@@ -1065,6 +1065,32 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     }
     setWindow.Close();
 
+    // kao korisnik računara (podrazumevano zaključan pri pokretanju): posle prvog pokretanja traži lozinku
+    var userFile = Path.Combine(Path.GetTempPath(), "cab-user-" + Guid.NewGuid().ToString("N") + ".json");
+    var userAcct = new FakeAuthService(delay: TimeSpan.Zero);
+    var userView = new DesktopView(DesktopServices.Create(settings: new SettingsService(userFile, new DesktopSettings(LockOnStart: true))) with { Auth = userAcct, Account = userAcct });
+    var userWindow = new Window { Width = 1280, Height = 720, Content = userView };
+    userWindow.Show();
+    Pump();
+    var ud2 = (DesktopViewModel)userView.DataContext!;
+    Check(ud2.FirstRun.IsActive && !ud2.Lock.IsLocked && ud2.FirstRun.StepText == "Korak 1 od 3", $"Korisnik: prvo pokretanje bez koraka sa lozinkom ({ud2.FirstRun.StepText})");
+    for (var i = 0; i < 3; i++) await ud2.FirstRun.NextCommand.ExecuteAsync();
+    Pump();
+    Check(!ud2.FirstRun.IsActive && ud2.Lock.IsLocked, "Korisnik: posle prvog pokretanja ekran je zaključan");
+    userWindow.Close();
+    File.Delete(userFile);
+
+    // zaključan pri pokretanju, a nalog bez lozinke: ne ostaje zaključan
+    var openSettings = new SettingsService();
+    openSettings.Update(s => s with { LockOnStart = true });
+    var openView = new DesktopView(DesktopServices.Create(settings: openSettings) with { Auth = new FakeAuthService(delay: TimeSpan.Zero) { HasPassword = false } });
+    var openWindow = new Window { Width = 800, Height = 480, Content = openView };
+    openWindow.Show();
+    Pump();
+    var od = (DesktopViewModel)openView.DataContext!;
+    Check(!od.Lock.IsLocked && !od.IsCovered && od.IsNoticeVisible, $"Podešavanja: nalog bez lozinke se ne zaključava pri pokretanju ('{od.Notice}')");
+    openWindow.Close();
+
     // zaključan pri pokretanju
     var startSettings = new SettingsService();
     startSettings.Update(s => s with { LockOnStart = true });
@@ -1702,6 +1728,144 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     nd2.LauncherQuery = "terminal";
     Check(Found(nd2) == "Terminal", "Terminal: bez administratora samo običan");
     pWindow.Close();
+}
+
+// ================= Fajlovi =================
+{
+    var root = Path.Combine(Path.GetTempPath(), "cab-ui-files-" + Guid.NewGuid().ToString("N"));
+    var service = SampleFiles.Create(root);
+    var fView = new DesktopView(DesktopServices.Create() with { Files = service });
+    var fWindow = new Window { Width = 1280, Height = 800, Content = fView };
+    fWindow.Show();
+    Pump();
+    var fdv = (DesktopViewModel)fView.DataContext!;
+    // radnje sa fajlovima idu na druge niti, a nastavak čeka dispečera: čeka se uz njegovo pokretanje (await bi zaglavio)
+    void Wait(Task task)
+    {
+        var limit = DateTime.UtcNow.AddSeconds(10);
+        while (!task.IsCompleted)
+        {
+            if (DateTime.UtcNow > limit) throw new TimeoutException("radnja u Fajlovima ne završava");
+            Pump();
+            Thread.Sleep(5);
+        }
+        task.GetAwaiter().GetResult();
+    }
+    void Settle()
+    {
+        for (var i = 0; i < 20; i++)
+        {
+            Thread.Sleep(10);
+            Pump();
+        }
+    }
+    void FKey(Key key, PhysicalKey physical, RawInputModifiers mods = RawInputModifiers.None)
+    {
+        fWindow.KeyPress(key, mods, physical, null);
+        Settle();
+    }
+
+    fdv.OpenApp("Fajlovi");
+    Pump();
+    var vm = fdv.Windows.Select(w => w.Content).OfType<FilesViewModel>().Single();
+    Wait(vm.Ready);
+    Settle();
+    string Rows() => string.Join(",", vm.Rows.Select(r => r.Name));
+    List<string?> Texts() => ((Visual)fWindow).GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+    Check(vm.Path == service.Home && Rows() == "Documents,Downloads,Pictures,projekti,beleške.txt,deploy.sh" && vm.Selected?.Name == "Documents",
+        $"Fajlovi: kućni folder bez skrivenih ({Rows()})");
+    Check(Texts().Contains("Moji fajlovi") && Texts().Contains("Disk: PODACI") && Texts().Contains("Korpa") && Texts().Contains("beleške.txt"), "Fajlovi: mesta i spisak na ekranu");
+    Check(fWindow.FocusManager?.GetFocusedElement() is ListBoxItem, "Fajlovi: tastatura je na spisku");
+    vm.ShowHidden = true;
+    Check(Rows().Contains(".bashrc"), "Fajlovi: skriveni");
+    vm.ShowHidden = false;
+    fWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "30-fajlovi.png"), new PngBitmapEncoderOptions());
+
+    // tastatura: Enter otvara, Backspace se vraća na folder iz kog se došlo
+    FKey(Key.Down, PhysicalKey.ArrowDown);
+    Check(vm.Selected?.Name == "Downloads", $"Fajlovi: strelica bira sledeći ({vm.Selected?.Name})");
+    FKey(Key.Enter, PhysicalKey.Enter);
+    Check(vm.Path.EndsWith("Downloads") && vm.Rows.Count == 0, $"Fajlovi: Enter otvara fasciklu ({vm.Path})");
+    Wait(vm.Up.ExecuteAsync());
+    Settle();
+    Check(vm.Path == service.Home && vm.Selected?.Name == "Downloads", "Fajlovi: gore vraća i bira folder iz kog se došlo");
+
+    // nova fascikla i preimenovanje
+    vm.NewFolder.Execute(null);
+    Settle();
+    var nameBox = ((Visual)fWindow).GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "NameBox");
+    Check(vm.IsNaming && nameBox.IsFocused, "Fajlovi: polje za ime dobija tastaturu");
+    nameBox.Text = "arhiva";
+    FKey(Key.Enter, PhysicalKey.Enter);
+    Check(!vm.IsNaming && vm.Selected?.Name == "arhiva" && Directory.Exists(Path.Combine(service.Home, "arhiva")), $"Fajlovi: nova fascikla ({vm.Status})");
+    vm.Selected = vm.Rows.Single(r => r.Name == "deploy.sh");
+    vm.Rename.Execute(null);
+    Check(vm.IsNaming && vm.Name == "deploy.sh" && vm.NameTitle == "Novo ime", "Fajlovi: preimenovanje kreće od starog imena");
+    vm.Name = "objavi.sh";
+    Wait(vm.AcceptName.ExecuteAsync());
+    Settle();
+    Check(vm.Selected?.Name == "objavi.sh" && !Rows().Contains("deploy.sh"), "Fajlovi: preimenovano");
+
+    // kopiraj, otvori, nalepi; kopirano vidi i drugi prozor
+    vm.Copy.Execute(null);
+    fdv.OpenFolder(Path.Combine(service.Home, "arhiva"));
+    Pump();
+    var second = fdv.Windows.Select(w => w.Content).OfType<FilesViewModel>().Last();
+    Wait(second.Ready);
+    Settle();
+    Check(second != vm && second.Path.EndsWith("arhiva") && second.Paste.CanExecute(null), "Fajlovi: drugi prozor, nalepi je dostupno");
+    Wait(second.Paste.ExecuteAsync());
+    Settle();
+    Check(second.Rows.Single().Name == "objavi.sh" && File.Exists(Path.Combine(service.Home, "objavi.sh")) && second.Status == "Kopirano.", $"Fajlovi: nalepljeno ({second.Status})");
+    fdv.Close(fdv.Windows.Single(w => w.Content == second));
+    Pump();
+
+    // korpa: Delete, pa vraćanje
+    vm.Selected = vm.Rows.Single(r => r.Name == "beleške.txt");
+    Wait(vm.Trash.ExecuteAsync());
+    Settle();
+    Check(!Rows().Contains("beleške") && vm.Status == "U korpi: beleške.txt.", $"Fajlovi: u korpu ({vm.Status})");
+    vm.SelectedPlace = vm.Places.Single(p => p.Name == "Korpa");
+    Settle();
+    var restore = ((Visual)fWindow).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("restore"));
+    Check(vm.IsTrash && vm.Rows.Single().Name == "beleške.txt" && restore.IsEffectivelyVisible && !vm.Paste.CanExecute(null) && !vm.Trash.CanExecute(null), "Fajlovi: korpa ima 'Vrati', nema lepljenje");
+    Wait(vm.Restore.ExecuteAsync());
+    Settle();
+    Check(vm.Rows.Count == 0 && File.Exists(Path.Combine(service.Home, "beleške.txt")), "Fajlovi: vraćeno iz korpe");
+
+    // trajno brisanje traži potvrdu
+    vm.SelectedPlace = vm.Places.Single(p => p.Name == "Moji fajlovi");
+    Settle();
+    vm.Selected = vm.Rows.Single(r => r.Name == "arhiva");
+    vm.Delete.Execute(null);
+    Pump();
+    Check(vm.HasQuestion && vm.Question.Contains("arhiva") && Directory.Exists(Path.Combine(service.Home, "arhiva")), $"Fajlovi: brisanje pita ('{vm.Question}')");
+    vm.Cancel.Execute(null);
+    Check(!vm.HasQuestion && Directory.Exists(Path.Combine(service.Home, "arhiva")), "Fajlovi: 'Ne' ne briše");
+    vm.Delete.Execute(null);
+    Wait(vm.Confirm.ExecuteAsync());
+    Settle();
+    Check(!Directory.Exists(Path.Combine(service.Home, "arhiva")) && vm.Status == "Obrisano: arhiva.", "Fajlovi: 'Da' briše");
+
+    // fajl se za sada ne otvara, a nestao folder javlja zašto
+    vm.Selected = vm.Rows.Single(r => r.Name == "objavi.sh");
+    Wait(vm.Open.ExecuteAsync());
+    Check(vm.Status.Contains("uređivačem teksta"), "Fajlovi: otvaranje fajla stiže u sledećem koraku");
+    Wait(vm.GoAsync(Path.Combine(service.Home, "nema-me")));
+    Settle();
+    Check(vm.HasProblem && vm.Problem.Contains("ne postoji"), $"Fajlovi: nestao folder ('{vm.Problem}')");
+
+    // disk iz trake otvara Fajlove
+    fdv.CloseActive();
+    Wait(fdv.Usb.RefreshAsync());
+    fdv.IsUsbOpen = true;
+    Pump();
+    var open = ((Visual)fWindow).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("open"));
+    open.Command!.Execute(open.CommandParameter);
+    Pump();
+    Check(!fdv.IsUsbOpen && fdv.Windows.Select(w => w.Content).OfType<FilesViewModel>().Single().Path == "/media/cloudandbear/PODACI", "Fajlovi: 'Otvori' na disku u traci");
+    fWindow.Close();
+    Directory.Delete(root, true);
 }
 
 // ================= Ikona mreže u traci =================

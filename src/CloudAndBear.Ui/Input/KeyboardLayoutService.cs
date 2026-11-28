@@ -16,7 +16,7 @@ public interface IKeyboardLayoutService
 }
 
 /// <summary>
-/// Raspored sa pamćenjem izbora u fajl (stanje aplikacije: /var/lib/cloudandbear/layout). Bez fajla se ne pamti ništa
+/// Raspored sa pamćenjem izbora u fajl (u folderu stanja aplikacije). Bez fajla se ne pamti ništa
 /// (pregled na PC-u). Čitanje je bezbedno sa bilo koje niti.
 /// </summary>
 public sealed class KeyboardLayoutService : IKeyboardLayoutService
@@ -30,9 +30,8 @@ public sealed class KeyboardLayoutService : IKeyboardLayoutService
         _current = Load();
     }
 
-    /// <summary>Gde uređaj pamti raspored: systemd (StateDirectory=) javlja folder u STATE_DIRECTORY, inače /var/lib/cloudandbear.</summary>
-    public static string DefaultStateFile() =>
-        Path.Combine(Environment.GetEnvironmentVariable("STATE_DIRECTORY")?.Split(':')[0] ?? "/var/lib/cloudandbear", "layout");
+    /// <summary>Gde uređaj pamti raspored (folder stanja, vidi <see cref="Services.UserState"/>).</summary>
+    public static string DefaultStateFile() => Path.Combine(Services.UserState.Folder(), "layout");
 
     public KeyboardLayout Current => _current;
 

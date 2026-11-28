@@ -16,7 +16,7 @@ app=${app:-$here/../cab-device}
 [ "$(id -u)" = 0 ] || { echo "pokreni sa sudo"; exit 1; }
 [ -f "$app/CloudAndBear.Device" ] || { echo "nema $app/CloudAndBear.Device (prvo scp -r publish ...:cab-device)"; exit 1; }
 for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam cloudandbear-desktop.rules \
-  cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules cloudandbear-apt-run org.cloudandbear.apt.policy; do
+  cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-desktop-generator; do
   [ -f "$here/$f" ] || { echo "nema $here/$f"; exit 1; }
 done
 
@@ -54,6 +54,8 @@ mkdir -p /var/lib/cloudandbear
 chown -R cloudandbear:cloudandbear /var/lib/cloudandbear
 id cloudandbear
 
+# nalog pod kojim radi desktop (korisnik iz grupe sudo, inace cloudandbear): bira ga generator pri daemon-reload
+install -D -m 755 "$here/cloudandbear-desktop-generator" /usr/lib/systemd/system-generators/cloudandbear-desktop-generator
 systemctl daemon-reload
 systemctl enable cloudandbear-desktop
 echo "== pokrecem desktop (kao nalog cloudandbear)"

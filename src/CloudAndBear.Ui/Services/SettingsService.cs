@@ -3,19 +3,22 @@ using System.Text.Json;
 namespace CloudAndBear.Ui.Services;
 
 /// <summary>
-/// Podešavanja u JSON fajlu (na uređaju /var/lib/cloudandbear/settings.json). Bez fajla se ništa ne pamti
-/// (pregled na PC-u). Pokvaren ili nepostojeći fajl daje podrazumevana podešavanja.
+/// Podešavanja u JSON fajlu (na uređaju settings.json u folderu stanja, vidi <see cref="UserState"/>). Bez fajla se
+/// ništa ne pamti (pregled na PC-u). Pokvaren ili nepostojeći fajl daje podrazumevana podešavanja.
 /// </summary>
 public sealed class SettingsService : ISettingsService
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     private readonly string? _file;
+    private readonly DesktopSettings _defaults;
     private DesktopSettings _current;
 
-    public SettingsService(string? file = null)
+    /// <param name="defaults">Podešavanja dok fajl ne postoji (kao korisnik računara: zaključan pri pokretanju).</param>
+    public SettingsService(string? file = null, DesktopSettings? defaults = null)
     {
         _file = file;
+        _defaults = defaults ?? new DesktopSettings();
         IsFirstRun = Environment.GetEnvironmentVariable("CLOUDANDBEAR_FIRSTRUN") == "1"
                      || (file is not null && !File.Exists(file));
         _current = Load();
@@ -29,9 +32,8 @@ public sealed class SettingsService : ISettingsService
         Save();   // fajl postoji pa se ekran više ne prikazuje
     }
 
-    /// <summary>Gde uređaj pamti podešavanja: systemd (StateDirectory=) javlja folder u STATE_DIRECTORY, inače /var/lib/cloudandbear.</summary>
-    public static string DefaultFile() =>
-        Path.Combine(Environment.GetEnvironmentVariable("STATE_DIRECTORY")?.Split(':')[0] ?? "/var/lib/cloudandbear", "settings.json");
+    /// <summary>Gde uređaj pamti podešavanja.</summary>
+    public static string DefaultFile() => Path.Combine(UserState.Folder(), "settings.json");
 
     public DesktopSettings Current => _current;
 
@@ -51,15 +53,15 @@ public sealed class SettingsService : ISettingsService
 
     private DesktopSettings Load()
     {
-        if (_file is null) return new DesktopSettings();
+        if (_file is null) return _defaults;
 
         try
         {
-            return Normalize(JsonSerializer.Deserialize<DesktopSettings>(File.ReadAllText(_file)) ?? new DesktopSettings());
+            return Normalize(JsonSerializer.Deserialize<DesktopSettings>(File.ReadAllText(_file)) ?? _defaults);
         }
         catch
         {
-            return new DesktopSettings();
+            return _defaults;
         }
     }
 

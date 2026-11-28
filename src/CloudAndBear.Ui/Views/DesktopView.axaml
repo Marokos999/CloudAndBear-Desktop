@@ -25,6 +25,9 @@
     <DataTemplate DataType="vm:NetworkViewModel">
       <views:NetworkView />
     </DataTemplate>
+    <DataTemplate DataType="vm:FilesViewModel">
+      <views:FilesView />
+    </DataTemplate>
     <DataTemplate DataType="vm:SoftwareViewModel">
       <views:SoftwareView />
     </DataTemplate>
@@ -190,7 +193,7 @@
                     <ItemsControl ItemsSource="{Binding Volumes}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:UsbVolumeViewModel">
-                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="12,2,0,2">
+                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="12,2,0,2">
                             <StackPanel VerticalAlignment="Center">
                               <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="{Binding Title}" />
@@ -198,7 +201,9 @@
                               </StackPanel>
                               <TextBlock Classes="caption muted" Text="{Binding Status}" TextWrapping="Wrap" />
                             </StackPanel>
-                            <Button Grid.Column="1" Classes="toggle" Content="{Binding ActionText}" Command="{Binding Toggle}"
+                            <Button Grid.Column="1" Classes="open" Content="Otvori" Command="{Binding Open}"
+                                    IsVisible="{Binding IsMounted}" VerticalAlignment="Center" />
+                            <Button Grid.Column="2" Classes="toggle" Content="{Binding ActionText}" Command="{Binding Toggle}"
                                     IsVisible="{Binding CanToggle}" VerticalAlignment="Center" />
                           </Grid>
                         </DataTemplate>

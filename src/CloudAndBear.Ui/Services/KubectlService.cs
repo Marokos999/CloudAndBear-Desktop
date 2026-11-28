@@ -16,17 +16,16 @@ public sealed class KubectlService : IKubeService
 
     public string? KubeconfigPath { get; }
 
-    // Traži se: KUBECONFIG, pa kubeconfig u stanju aplikacije (/var/lib/cloudandbear/kubeconfig, tamo ga stavlja onaj ko
-    // podešava desktop, jer nalog bez prijave ne vidi tuđe kućne foldere), pa ~/.kube/config, pa /home/*/.kube/config
+    // Traži se: KUBECONFIG, pa kubeconfig u stanju aplikacije (za sistemski nalog /var/lib/cloudandbear/kubeconfig, jer
+    // on ne vidi tuđe kućne foldere), pa ~/.kube/config, pa /home/*/.kube/config
     private static string? FindKubeconfig()
     {
         var fromEnv = Environment.GetEnvironmentVariable("KUBECONFIG")?.Split(Path.PathSeparator).FirstOrDefault(File.Exists);
         if (fromEnv is not null) return fromEnv;
 
-        var state = Environment.GetEnvironmentVariable("STATE_DIRECTORY")?.Split(':')[0] ?? "/var/lib/cloudandbear";
         var candidates = new List<string>
         {
-            Path.Combine(state, "kubeconfig"),
+            Path.Combine(UserState.Folder(), "kubeconfig"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".kube", "config"),
         };
         if (Directory.Exists("/home"))

@@ -19,12 +19,16 @@ public sealed class UsbViewModel : ViewModelBase
     private string _shown = "";
     private string _message = "";
 
-    public UsbViewModel(IUsbService service, Func<bool> canMount, Action<string> notify)
+    /// <param name="openFolder">Otvara fajlove montiranog diska.</param>
+    public UsbViewModel(IUsbService service, Func<bool> canMount, Action<string> notify, Action<string> openFolder)
     {
         _service = service;
         _canMount = canMount;
         _notify = notify;
+        OpenFolder = openFolder;
     }
+
+    internal Action<string> OpenFolder { get; }
 
     public ObservableCollection<UsbDriveViewModel> Drives { get; } = [];
 
@@ -180,7 +184,13 @@ public sealed class UsbVolumeViewModel
         CanToggle = volume.CanMount;
         Status = volume.MountPoint ?? (volume.CanMount ? "Nije montiran" : "Šifrovan ili poseban deo: desktop ga ne otvara");
         Toggle = new AsyncRelayCommand(() => IsMounted ? owner.UnmountAsync(volume) : owner.MountAsync(volume));
+        Open = new RelayCommand(() =>
+        {
+            if (volume.MountPoint is { } folder) owner.OpenFolder(folder);
+        });
     }
+
+    public RelayCommand Open { get; }
 
     public string Title { get; }
     public string Details { get; }

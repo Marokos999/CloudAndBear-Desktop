@@ -51,7 +51,12 @@ public sealed class DesktopViewModel : ViewModelBase
         LockCommand = new AsyncRelayCommand(LockAsync);
 
         FirstRun = new FirstRunViewModel(services.Account, services.Keyboard, services.Settings, () => OpenApp("Mreža"));
-        FirstRun.Finished += () => ActiveWindow?.RequestFocus();
+        FirstRun.Finished += () =>
+        {
+            ActiveWindow?.RequestFocus();
+            // "zaključan pri pokretanju" važi i posle prvog pokretanja: prvi ulazak traži lozinku
+            if (services.Settings.Current.LockOnStart) _ = LockAsync();
+        };
 
         // prozori i traka se sakrivaju dok je ekran zaključan ili traje prvo pokretanje
         Lock.PropertyChanged += (_, e) =>
@@ -73,7 +78,7 @@ public sealed class DesktopViewModel : ViewModelBase
         ToggleVolumeCommand = new RelayCommand(() => TogglePanelPopup(brightness: false));
         ToggleBrightnessCommand = new RelayCommand(() => TogglePanelPopup(brightness: true));
         ToggleUsbCommand = new RelayCommand(() => IsUsbOpen = !IsUsbOpen);
-        Usb = new UsbViewModel(services.Usb, () => !IsCovered, UsbNotify);
+        Usb = new UsbViewModel(services.Usb, () => !IsCovered, UsbNotify, OpenFolder);
         Usb.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(UsbViewModel.HasDrives) && !Usb.HasDrives) IsUsbOpen = false;
@@ -99,6 +104,7 @@ public sealed class DesktopViewModel : ViewModelBase
                 network.ConnectionChanged += () => _ = RefreshNetworkAsync();
                 return network;
             }, Width: 780, Height: 620),
+            FilesApp(),
             new("Bluetooth", Icons.Bluetooth, () =>
             {
                 var bluetooth = new BluetoothViewModel(services.Bluetooth);
@@ -153,7 +159,18 @@ public sealed class DesktopViewModel : ViewModelBase
         if (services.Settings.IsFirstRun)
             _ = FirstRun.StartAsync();
         else if (services.Settings.Current.LockOnStart)
-            _ = LockAsync();
+            _ = LockAtStartAsync();
+    }
+
+    // zaključava odmah, da se pri pokretanju ništa ne vidi ni ne prima dok se ne proveri da li nalog ima lozinku
+    private async Task LockAtStartAsync()
+    {
+        Lock.Show();
+        var check = await Services.Auth.CheckAsync();
+        if (check.Allowed) return;
+
+        Lock.Release();
+        Notify(check.Message);
     }
 
     public DesktopServices Services { get; }
@@ -764,6 +781,19 @@ public sealed class DesktopViewModel : ViewModelBase
     {
         var entry = _entries.FirstOrDefault(e => e.Title == title);
         if (entry is not null) Open(entry.App);
+    }
+
+    // kopirano u jednom prozoru Fajlova lepi se i u drugom
+    private readonly FileClipboard _fileClipboard = new();
+
+    private AppInfo FilesApp(string? folder = null) =>
+        new("Fajlovi", Icons.Folder, () => new FilesViewModel(Services.Files, _fileClipboard, folder), Width: 900, Height: 580, AllowMultiple: true);
+
+    /// <summary>Otvara Fajlove u datom folderu (na primer disk iz trake).</summary>
+    public void OpenFolder(string folder)
+    {
+        IsUsbOpen = false;
+        Open(FilesApp(folder));
     }
 
     // izmene paketa idu u svoj prozor terminala: tu se unosi lozinka i vidi ispis

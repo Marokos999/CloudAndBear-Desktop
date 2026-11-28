@@ -40,6 +40,10 @@ public static class Icons
     // paket sa strelicom nadole (instalacija)
     public const string Software = "M2.5,9.5 V14 H13.5 V9.5 M8,2 V9.5 M5,6.5 L8,9.5 L11,6.5";
 
+    public const string Folder = "M1.5,3.5 H6 L7.5,5 H14.5 V13 H1.5 Z";
+
+    public const string File = "M3.5,1.5 H9.5 L12.5,4.5 V14.5 H3.5 Z M9.5,1.5 V4.5 H12.5";
+
     public const string Containers =
         "M8,1.5 L14,4.75 L14,11.25 L8,14.5 L2,11.25 L2,4.75 Z M2,4.75 L8,8 L14,4.75 M8,8 L8,14.5";
 

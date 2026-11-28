@@ -18,7 +18,7 @@ deploy=$root/deploy
 [ -f "$publish/CloudAndBear.Device" ] || { echo "nema $publish/CloudAndBear.Device: prvo dotnet publish (vidi zaglavlje)"; exit 1; }
 for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam \
   cloudandbear-desktop.rules cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules \
-  cloudandbear-apt-run org.cloudandbear.apt.policy; do
+  cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-desktop-generator; do
   [ -f "$deploy/$f" ] || { echo "nema $deploy/$f"; exit 1; }
 done
 command -v dpkg-deb > /dev/null || { echo "treba dpkg-deb (paket dpkg-dev)"; exit 1; }
@@ -52,6 +52,7 @@ put "$deploy/org.cloudandbear.setpassword.policy" usr/share/polkit-1/actions/org
 put "$deploy/cloudandbear-set-password" usr/lib/cloudandbear/set-password 755
 put "$deploy/cloudandbear-backlight.rules" usr/lib/udev/rules.d/90-cloudandbear-backlight.rules
 put "$deploy/cloudandbear-apt-run" usr/lib/cloudandbear/apt-run 755
+put "$deploy/cloudandbear-desktop-generator" usr/lib/systemd/system-generators/cloudandbear-desktop-generator 755
 put "$deploy/org.cloudandbear.apt.policy" usr/share/polkit-1/actions/org.cloudandbear.apt.policy
 
 # dokumentacija

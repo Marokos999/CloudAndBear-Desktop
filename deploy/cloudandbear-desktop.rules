@@ -1,8 +1,14 @@
-// CloudAndBear Desktop: nalog cloudandbear sme da restartuje i iskljuci racunar, da upravlja mrezom (Wi-Fi), da
-// montira i uklanja prenosive diskove i da jednom postavi svoju lozinku (org.cloudandbear.setpassword; skripta radi samo dok nalog nema lozinku) bez lozinke.
-// Ide u /etc/polkit-1/rules.d/49-cloudandbear-desktop.rules. Sesija na tty1 to vec dozvoljava; ovo vazi i kad sesija nije aktivna.
+// CloudAndBear Desktop: nalog pod kojim radi desktop sme bez lozinke da restartuje i iskljuci racunar, da upravlja
+// mrezom (Wi-Fi), da montira i uklanja prenosive diskove i da osvezi spiskove paketa. Sistemski nalog cloudandbear sme
+// jos i da jednom postavi svoju lozinku (org.cloudandbear.setpassword; skripta radi samo dok nalog nema lozinku).
+// Ide u /usr/share/polkit-1/rules.d/49-cloudandbear-desktop.rules.
 polkit.addRule(function(action, subject) {
-    if (subject.user != "cloudandbear") {
+    // desktop radi kao sistemski nalog cloudandbear ili kao korisnik racunara (administrator, samo iz sesije za ekranom)
+    var service = subject.user == "cloudandbear";
+    if (!service && !(subject.local && subject.active && subject.isInGroup("sudo"))) {
+        return polkit.Result.NOT_HANDLED;
+    }
+    if (!service && action.id == "org.cloudandbear.setpassword") {
         return polkit.Result.NOT_HANDLED;
     }
     // aplikacija Programi: osvezavanje spiskova paketa ne menja sistem; sve ostalo trazi lozinku administratora
