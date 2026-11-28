@@ -6,7 +6,7 @@
 #   bash laptop-report.sh merenje      # uključi merenje brzine spoljnih programa (ponovo pokreće desktop)
 #   bash laptop-report.sh merenje kraj # isključi ga
 #   bash laptop-report.sh dijagnoza    # jačina, svetlina i posebni tasteri: treba gledati i slušati laptop
-#   bash laptop-report.sh uzivo        # 60 s beleži šta menjaju klizači i tasteri desktopa
+#   bash laptop-report.sh uzivo        # 4 koraka: šta menjaju klizači i tasteri desktopa
 #   bash laptop-report.sh svetlina-jezgro [kraj]   # proba: jezgro sa acpi_backlight=native (kraj ga uklanja)
 # Odgovori su u ~/cloudandbear-provere.txt, a izveštaj, dijagnoza i beleška uživo u ~/cloudandbear-*.txt. Za dnevnike
 # traži sudo lozinku. Samo čita stanje (osim merenja, parametra jezgra i dijagnoze, koja posle probe vraća jačinu i
@@ -454,21 +454,57 @@ diagnose() {
   echo "  scp $user@$(hostname -I 2> /dev/null | awk '{print $1}'):$(basename "$result") D:\\cabscratch\\"
 }
 
-# ---- uživo: šta se menja dok se koriste klizači i tasteri ----
+# ---- uživo: korak po korak, šta menjaju klizači i tasteri desktopa ----
 
-# svakih pola sekunde jačina (PipeWire i ALSA) i svetlina, i svaki taster koji ne piše tekst
+# u kakvom okruženju desktop radi i da li se iz njega stiže do PipeWire-a (ista naredba koju zove klizač)
+desktop_facts() {
+  systemctl show cloudandbear-desktop -p ActiveState -p ActiveEnterTimestamp -p NRestarts
+  root python3 - "$(systemctl show cloudandbear-desktop -p MainPID --value)" << 'EOF'
+import subprocess, sys
+pid = sys.argv[1]
+if pid in ('', '0'):
+    print('desktop ne radi')
+    sys.exit()
+environ = open('/proc/%s/environ' % pid, 'rb').read().decode(errors='replace')
+env = dict(item.split('=', 1) for item in environ.split('\0') if '=' in item)
+status = dict(line.split(':', 1) for line in open('/proc/%s/status' % pid))
+for name in ('XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'PIPEWIRE_REMOTE'):
+    print('%s=%s' % (name, env.get(name, '(nema)')))
+try:
+    result = subprocess.run(['wpctl', 'get-volume', '@DEFAULT_AUDIO_SINK@'], env=env, capture_output=True, text=True, timeout=5,
+                            user=int(status['Uid'].split()[0]), group=int(status['Gid'].split()[0]),
+                            extra_groups=[int(group) for group in status['Groups'].split()])
+    print('wpctl iz okruženja desktopa (izlaz %d): %s %s' % (result.returncode, result.stdout.strip(), result.stderr.strip()))
+except Exception as error:
+    print('wpctl iz okruženja desktopa: greška: %s' % error)
+EOF
+}
+
+# dok se ne pritisne Enter: svaka promena jačine (PipeWire i ALSA) i svetline, svaki taster koji ne piše tekst,
+# i koliko se kliktalo i pomeralo mišem ili touchpadom; ispisuje na ekran i dopisuje u belešku $new
 watch_changes() {
-  root env CAB_USER="$user" CAB_UID="$uid" CAB_BACKLIGHT="$backlight" CAB_SECONDS="${CAB_SECONDS:-60}" python3 - << 'EOF'
-import glob, os, select, struct, subprocess, time
+  local code
+  # kod ide kao argument, da ulaz ostane slobodan za Enter. Bez cevi ka tee: sudo (use_pty) komandi u cevi ne
+  # prosleđuje ono što se kuca dok ona sama ne čita sa terminala.
+  IFS= read -r -d '' code << 'EOF'
+import glob, os, select, struct, subprocess, sys, threading, time, traceback
 user, uid, folder = os.environ['CAB_USER'], os.environ['CAB_UID'], os.environ['CAB_BACKLIGHT']
+note = open(os.environ['CAB_NOTE'], 'a')
 names = {1: 'Esc', 102: 'Home', 103: 'gore', 104: 'PageUp', 105: 'levo', 106: 'desno', 107: 'End', 108: 'dole', 109: 'PageDown',
          113: 'utišaj', 114: 'tiše', 115: 'jače', 224: 'tamnije', 225: 'svetlije', 240: 'nepoznat'}
 # slova, brojevi, znaci, razmak, Enter, Backspace, Tab, Shift, Ctrl, Alt i numerički deo se ne beleže
 typing = set(range(2, 58)) | set(range(71, 84)) | {86, 96, 97, 98, 100}
 
+def say(text):
+    print(text, flush=True)
+    note.write(text + '\n')
+    note.flush()
+
+sys.excepthook = lambda *error: say(''.join(traceback.format_exception(*error)))
+
 def run(command):
     try:
-        return subprocess.run(command, capture_output=True, text=True, timeout=3).stdout.strip()
+        return subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=3).stdout.strip()
     except Exception as error:
         return 'greška: %s' % error
 
@@ -494,33 +530,69 @@ for path in sorted(glob.glob('/dev/input/event*')):
     fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
     devices[fd] = '%s (%s)' % (node, open('/sys/class/input/%s/device/name' % node).read().strip())
 
-start = time.time()
-end = start + float(os.environ['CAB_SECONDS'])
-last, scan, next_check, keys = {}, {}, 0, 0
-while time.time() < end:
-    if time.time() >= next_check:
-        now = state()
-        for name, value in now.items():
-            if last.get(name) != value:
-                print('%5.1f s  %s: %s' % (time.time() - start, name, value), flush=True)
-        last, next_check = now, time.time() + 0.5
-    for fd in select.select(list(devices), [], [], 0.1)[0]:
+start, last, scan, pointer, keys = time.time(), {}, {}, {}, 0
+
+def show():
+    for name, value in state().items():
+        if last.get(name) != value:
+            say('%5.1f s  %s: %s' % (time.time() - start, name, value))
+            last[name] = value
+
+# Enter čeka posebna nit koja stvarno čita sa terminala (tek tada ga sudo preda komandi)
+entered = threading.Event()
+def wait_for_enter():
+    while os.read(0, 1) not in (b'', b'\n'):
+        pass
+    entered.set()
+
+show()
+threading.Thread(target=wait_for_enter, daemon=True).start()
+listen, next_check, done = list(devices), time.time() + 0.5, False
+while not done:
+    done = entered.is_set()   # posle Entera još jedan prolaz, da se pokupi ono što je stiglo
+    for fd in select.select(listen, [], [], 0.1)[0]:
         try:
             data = os.read(fd, 24 * 64)
         except OSError:
+            listen.remove(fd)   # uređaj je isključen
             continue
         for at in range(0, len(data) - 23, 24):
             _, _, kind, code, value = struct.unpack_from('qqHHi', data, at)
+            seen = None
             if kind == 4 and code == 4:
                 scan[fd] = value
             elif kind == 1:
-                # dugmad miša i touchpada (272-335) nisu tasteri
-                if value == 1 and code not in typing and not 272 <= code < 336:
-                    print('%5.1f s  taster %d %s, sken kod 0x%x, %s' % (time.time() - start, code, names.get(code, ''), scan.get(fd, 0), devices[fd]), flush=True)
+                # dugmad miša i touchpada (272-335) nisu tasteri: samo se broje klikovi i dodiri
+                if value == 1 and code in (272, 273, 330):
+                    seen = 'dodira' if code == 330 else 'klikova'
+                elif value == 1 and code not in typing and not 272 <= code < 336:
+                    say('%5.1f s  taster %d %s, sken kod 0x%x, %s' % (time.time() - start, code, names.get(code, ''), scan.get(fd, 0), devices[fd]))
                     keys += 1
                 scan.pop(fd, None)
-print('zabeleženih tastera: %d' % keys)
+            elif (kind == 2 and code in (0, 1)) or (kind == 3 and code in (53, 54)):
+                seen = 'pomeraja'
+            if seen:
+                counts = pointer.setdefault(fd, {'klikova': 0, 'dodira': 0, 'pomeraja': 0})
+                counts[seen] += 1
+    if done or time.time() >= next_check:
+        show()
+        next_check = time.time() + 0.5
+for fd, counts in pointer.items():
+    say('%s: %s' % (devices[fd], ', '.join('%s %d' % item for item in counts.items())))
+say('zabeleženih tastera: %d' % keys)
 EOF
+  root env CAB_USER="$user" CAB_UID="$uid" CAB_BACKLIGHT="$backlight" CAB_NOTE="$new" python3 -c "$code"
+}
+
+# jedan korak probe: uputstvo, beleženje do Entera, pa pitanja
+step() {
+  local title=$1 text=$2 question
+  shift 2
+  printf '\n%s\n  %s\n  Kad to uradiš, ovde pritisni Enter.\n' "$title" "$text"
+  section "$title" >> "$new"
+  watch_changes
+  flush_input
+  for question; do echo "$question $(yes_no "$question")" >> "$new"; done
 }
 
 live() {
@@ -528,26 +600,28 @@ live() {
   new=$(mktemp "$result.XXXXXX") || { echo "Ne mogu da pišem u $(dirname "$result")."; return 1; }
   root true || { echo "Treba sudo lozinka."; return 1; }
   started=$(date '+%Y-%m-%d %H:%M:%S')
-  cat << EOF
-Sledećih ${CAB_SECONDS:-60} sekundi radi na laptopu, redom i bez žurbe (promene se ispisuju ovde):
-  1. klikni zvučnik u traci, pomeri klizač jačine na oko 30 % pa na oko 80 %
-  2. pomeri klizač svetline (ako ga ima) na oko 20 % pa na 100 %
-  3. pritisni po nekoliko puta Fn+gore, Fn+dole, Fn+levo, Fn+desno i taster za utišavanje
-EOF
+  echo "Proba u 4 koraka. Radi na laptopu, a Enter i odgovore (d/n) kucaj ovde."
+  pause_for "Na laptopu otključaj desktop i pusti video ili muziku sa zvukom."
   {
     section "paketi i jezgro"
-    dpkg-query -W -f='${Package} ${Version} ${db:Status-Status}\n' cloudandbear-desktop alsa-ucm-conf
+    dpkg-query -W -f='${Package} ${Version} ${db:Status-Status}\n' cloudandbear-desktop alsa-ucm-conf libavcodec61
     cat /proc/cmdline
     backlight_values
-    section "uživo"
+    section "desktop"
+    desktop_facts
   } >> "$new" 2>&1
-  watch_changes 2>&1 | tee -a "$new"
-  flush_input
-  zvuk=$(yes_no "Da li se zvuk na laptopu menjao?")
-  svetlina=$(yes_no "Da li se svetlina ekrana menjala?")
+  step "1. Klizač jačine" "Klikni zvučnik u traci i povuci klizač jačine na oko 30 %, pa na 80 %." \
+    "Da li se procenat pored klizača menjao?" "Da li se zvuk menjao?"
+  step "2. Klizač svetline" "U istom prozoru povuci klizač svetline na oko 20 %, pa na 100 %." \
+    "Da li se procenat pored klizača menjao?" "Da li se svetlina ekrana menjala?"
+  step "3. Tasteri za jačinu" "Zatvori prozor. Uz Fn pritisni nekoliko puta taster za tiše, pa za jače (ikonice zvučnika)." \
+    "Da li se zvuk menjao?" "Da li se na laptopu pojavilo obaveštenje?"
+  step "4. Tasteri za svetlinu" "Uz Fn pritisni nekoliko puta taster za tamnije, pa za svetlije (ikonice sunca)." \
+    "Da li se svetlina ekrana menjala?" "Da li se na laptopu pojavilo obaveštenje?"
   {
-    echo "zvuk se čujno menjao: $zvuk"
-    echo "svetlina se menjala: $svetlina"
+    section "stanje posle proba"
+    sink_volume
+    backlight_values
     section "dnevnik desktopa tokom probe"
     root journalctl -t CloudAndBear.Device --since "$started" --no-pager -o short | tail -n 40
   } >> "$new" 2>&1

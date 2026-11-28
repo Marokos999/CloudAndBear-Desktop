@@ -60,7 +60,7 @@ scp marokos@192.168.1.5:cloudandbear-dijagnoza.txt D:\cabscratch\
 
 ## Uživo: šta menjaju klizači i tasteri
 
-Kad dijagnoza ne pokaže zašto klizač ili taster ne rade. Skripta 60 sekundi ispisuje svaku promenu jačine (PipeWire i ALSA), svetline i svaki taster koji ne piše tekst, dok na laptopu koristiš klizače i tastere.
+Kad dijagnoza ne pokaže zašto klizač ili taster ne rade. Četiri koraka (klizač jačine, klizač svetline, tasteri za jačinu, tasteri za svetlinu): uputstvo se ispiše na PC-u, uradiš to na laptopu, pa na PC-u pritisneš Enter i odgovoriš na dva pitanja. Za svaki korak se beleže promene jačine (PipeWire i ALSA) i svetline, tasteri koji ne pišu tekst i broj klikova i pomeraja miša ili touchpada, a na početku i da li se iz okruženja desktopa stiže do PipeWire-a. Nema roka, a pre početka otključaj desktop.
 
 ```powershell
 ssh -t marokos@192.168.1.5 "bash laptop-report.sh uzivo"
