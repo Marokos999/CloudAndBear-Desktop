@@ -64,6 +64,10 @@ EOF
 answer_of() { [ -f "$answers" ] && grep "^$1|" "$answers" | tail -n 1; }
 
 ask() {
+  # fajl odgovora koji pripada drugom korisniku zamenjuje se svojom kopijom (folder je korisnikov)
+  if [ -e "$answers" ] && [ ! -w "$answers" ]; then
+    cp "$answers" "$answers.kopija" && mv -f "$answers.kopija" "$answers" || { echo "Ne mogu da pišem u $answers."; return 1; }
+  fi
   total=$(items | wc -l)
   done_before=0
   for id in $(items | cut -d'|' -f1); do [ -n "$(answer_of "$id")" ] && done_before=$((done_before + 1)); done
@@ -225,9 +229,15 @@ write_report() {
   echo
   echo "Pravim izveštaj (oko 15 s). Za dnevnike treba tvoja sudo lozinka."
   root true || echo "Bez sudo lozinke izveštaj neće imati dnevnike."
-  report 2>&1 | mask > "$out"
-  chmod 644 "$out"
-  [ "$(id -u)" = 0 ] && chown "$user:" "$out"
+  # u privremeni fajl pa preimenovanje: stari izveštaj koji je napravio sudo pripada root-u i ne može da se prepiše
+  new=$(mktemp "$out.XXXXXX") || { echo "Izveštaj NIJE napisan: ne mogu da pišem u $(dirname "$out")."; return 1; }
+  report 2>&1 | mask > "$new"
+  chmod 644 "$new"
+  [ "$(id -u)" = 0 ] && chown "$user:" "$new"
+  if ! mv -f "$new" "$out"; then
+    echo "Izveštaj NIJE upisan u $out; novi je u $new."
+    return 1
+  fi
   grep -m1 '^radi:' "$out"
   echo "Izveštaj je u $out"
   echo "Sa PC-a ga preuzmi (PowerShell):"
