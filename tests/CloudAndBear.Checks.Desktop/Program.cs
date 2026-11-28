@@ -54,7 +54,7 @@ Shot("0-pokretac");
 window.KeyTextInput("st");
 Pump();
 Check(desktop.LauncherQuery == "st", $"kucanje u pretragu: '{desktop.LauncherQuery}'");
-Check(desktop.FilteredApps.Select(a => a.Title).SequenceEqual(new[] { "Sistem", "Stil" }), "'st' -> Sistem, Stil");
+Check(desktop.FilteredApps.Select(a => a.Title).SequenceEqual(new[] { "Uređivač teksta", "Sistem", "Stil" }), "'st' -> Uređivač teksta, Sistem, Stil");
 window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
 Pump();
 Check(!desktop.IsLauncherOpen, "Escape zatvara pokretač");
@@ -150,8 +150,8 @@ Check(terminal.IsMinimized, "panel minimizuje aktivan prozor");
 desktop.IsLauncherOpen = true;
 desktop.LauncherQuery = "ku";
 Check(desktop.FilteredApps.Select(a => a.Title).SequenceEqual(new[] { "Kubernetes" }), "pretraga 'ku' -> Kubernetes");
-desktop.LauncherQuery = "k";
-Check(desktop.FilteredApps.Select(a => a.Title).OrderBy(x => x).SequenceEqual(new[] { "Kontejneri", "Kubernetes" }), "pretraga 'k'");
+desktop.LauncherQuery = "ne";
+Check(desktop.FilteredApps.Select(a => a.Title).OrderBy(x => x).SequenceEqual(new[] { "Kontejneri", "Kubernetes" }), "pretraga 'ne'");
 desktop.OpenSelected();
 Check(!desktop.IsLauncherOpen && desktop.Windows.Any(w => w.Title == "Kontejneri" && w.IsActive), "Enter otvara prvi rezultat i zatvara pokretač");
 desktop.LauncherQuery = "";
@@ -249,10 +249,10 @@ var mreza = desktop.Windows.Single(x => x.Title == "Mreža");
 Check(!desktop.IsLauncherOpen && mreza.IsActive && FocusInside(mreza), "Enter otvara izabranu (Mreža) i daje joj tastaturu");
 
 Press(Key.F1, RawInputModifiers.Alt);
-window.KeyTextInput("k");
+window.KeyTextInput("ne");
 Pump();
 Press(Key.Down);
-Check(desktop.FilteredApps.Select(a => a.Title).SequenceEqual(new[] { "Kontejneri", "Kubernetes" }) && desktop.FilteredApps.ElementAt(1).IsSelected, "pretraga 'k' + dole -> Kubernetes");
+Check(desktop.FilteredApps.Select(a => a.Title).SequenceEqual(new[] { "Kontejneri", "Kubernetes" }) && desktop.FilteredApps.ElementAt(1).IsSelected, "pretraga 'ne' + dole -> Kubernetes");
 Press(Key.Enter);
 Check(desktop.Windows.Any(x => x.Title == "Kubernetes" && x.IsActive), "Enter otvara Kubernetes");
 
@@ -1847,10 +1847,18 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Settle();
     Check(!Directory.Exists(Path.Combine(service.Home, "arhiva")) && vm.Status == "Obrisano: arhiva.", "Fajlovi: 'Da' briše");
 
-    // fajl se za sada ne otvara, a nestao folder javlja zašto
+    // Enter na fajlu otvara uređivač, nepoznata vrsta javlja poruku, a nestao folder javlja zašto
     vm.Selected = vm.Rows.Single(r => r.Name == "objavi.sh");
     Wait(vm.Open.ExecuteAsync());
-    Check(vm.Status.Contains("uređivačem teksta"), "Fajlovi: otvaranje fajla stiže u sledećem koraku");
+    Pump();
+    var script = fdv.Windows.Select(w => w.Content).OfType<TextEditorViewModel>().Single();
+    Check(script.Path == Path.Combine(service.Home, "objavi.sh") && fdv.ActiveWindow?.Content == script, "Fajlovi: fajl se otvara u uređivaču teksta");
+    fdv.CloseActive();
+    File.WriteAllText(Path.Combine(service.Home, "arhiva.zip"), "PK");
+    Wait(vm.RefreshAsync());
+    vm.Selected = vm.Rows.Single(r => r.Name == "arhiva.zip");
+    Wait(vm.Open.ExecuteAsync());
+    Check(vm.Status.Contains("još ne otvara") && fdv.Windows.Count == 1, $"Fajlovi: vrsta koju desktop ne otvara ('{vm.Status}')");
     Wait(vm.GoAsync(Path.Combine(service.Home, "nema-me")));
     Settle();
     Check(vm.HasProblem && vm.Problem.Contains("ne postoji"), $"Fajlovi: nestao folder ('{vm.Problem}')");
@@ -1955,6 +1963,432 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Pump();
     Check(!time.Automatic && ntp.IsChecked == false && time.Message == clock.Denied, $"Vreme: bez dozvole prekidač se vraća ('{time.Message}')");
     vWindow.Close();
+}
+
+// ================= Uređivač teksta i slike =================
+{
+    var root = Path.Combine(Path.GetTempPath(), "cab-ui-edit-" + Guid.NewGuid().ToString("N"));
+    var service = SampleFiles.Create(root);
+    var eView = new DesktopView(DesktopServices.Create() with { Files = service });
+    var eWindow = new Window { Width = 1280, Height = 800, Content = eView };
+    eWindow.Show();
+    Pump();
+    var ed = (DesktopViewModel)eView.DataContext!;
+    // čitanje i upis idu na druge niti: čeka se uz pokretanje dispečera
+    void Wait(Task task)
+    {
+        var limit = DateTime.UtcNow.AddSeconds(15);
+        while (!task.IsCompleted)
+        {
+            if (DateTime.UtcNow > limit) throw new TimeoutException("uređivač ili slike ne završavaju");
+            Pump();
+            Thread.Sleep(5);
+        }
+        task.GetAwaiter().GetResult();
+    }
+    void Settle()
+    {
+        for (var i = 0; i < 6; i++)
+        {
+            Thread.Sleep(5);
+            Pump();
+        }
+    }
+    void EKey(Key key, PhysicalKey physical, RawInputModifiers mods = RawInputModifiers.None)
+    {
+        eWindow.KeyPress(key, mods, physical, null);
+        Settle();
+    }
+    void Ctrl(Key key, PhysicalKey physical) => EKey(key, physical, RawInputModifiers.Control);
+    void Shift(Key key, PhysicalKey physical) => EKey(key, physical, RawInputModifiers.Shift);
+    void Type(string text)
+    {
+        eWindow.KeyTextInput(text);
+        Settle();
+    }
+    List<T> Shown<T>() where T : Control => ((Visual)eWindow).GetVisualDescendants().OfType<T>().Where(c => c.IsEffectivelyVisible).ToList();
+    Button ButtonOf(string name) => Shown<Button>().Single(b => b.Classes.Contains(name));
+    void Click(Control control)
+    {
+        var at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), eWindow)!.Value;
+        eWindow.MouseDown(at, MouseButton.Left);
+        eWindow.MouseUp(at, MouseButton.Left);
+        Settle();
+    }
+    void EShot(string name) => eWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, name + ".png"), new PngBitmapEncoderOptions());
+    TextEditorViewModel Editor() => (TextEditorViewModel)ed.ActiveWindow!.Content;
+    TextEditorControl Surface() => Shown<TextEditorControl>().Single(c => c.DataContext == Editor());
+
+    Check(ed.FilteredApps.Select(a => a.Title).Take(5).SequenceEqual(["Terminal", "Mreža", "Fajlovi", "Uređivač teksta", "Slike"]), "pokretač: uređivač i slike");
+    ed.IsLauncherOpen = true;
+    Settle();
+    var lastEntry = Shown<Button>().Last(b => b.Classes.Contains("entry"));
+    var top = Shown<TextBox>().Single(t => t.Name == "SearchBox").TranslatePoint(default, eWindow)!.Value;
+    Check(top.Y > 0 && lastEntry.TranslatePoint(new Point(0, lastEntry.Bounds.Height), eWindow)!.Value.Y < 800 - 48, "pokretač: sve stavke staju na ekran");
+    ed.CloseLauncher();
+
+    // otvaranje, kucanje, upis
+    var notes = Path.Combine(service.Home, "beleške.txt");
+    Check(ed.OpenFile(notes) is null && ed.Windows.Count == 1, "Uređivač: fajl se otvara u prozoru");
+    var editor = Editor();
+    Wait(editor.Ready);
+    Settle();
+    var surface = Surface();
+    Check(editor.Buffer.Text == "Kupiti med.\nProveriti klaster.\n" && ed.ActiveWindow!.Title == "beleške.txt" && surface.IsFocused,
+        $"Uređivač: sadržaj, naslov i tastatura ({ed.ActiveWindow!.Title})");
+    ed.OpenFile(notes);
+    Check(ed.Windows.Count == 1, "Uređivač: isti fajl se ne otvara dvaput");
+    EKey(Key.End, PhysicalKey.End);
+    Type(" I mleko č ć š đ ž.");
+    Check(editor.Buffer.Line(0) == "Kupiti med. I mleko č ć š đ ž." && ed.ActiveWindow!.Title == "● beleške.txt", "Uređivač: kucanje i oznaka izmene u naslovu");
+    Check(Shown<TextBlock>().Any(t => t.Text == "● beleške.txt") && editor.PositionText == "Red 1, kolona 31", $"Uređivač: naslov na ekranu i mesto ({editor.PositionText})");
+    EShot("32-uredjivac");
+    Ctrl(Key.S, PhysicalKey.S);
+    Wait(editor.Ready);
+    Settle();
+    Check(File.ReadAllText(notes).StartsWith("Kupiti med. I mleko č ć š đ ž.\n") && ed.ActiveWindow!.Title == "beleške.txt" && editor.Message == "Sačuvano.",
+        $"Uređivač: Ctrl+S upisuje ({editor.Message})");
+    Ctrl(Key.Z, PhysicalKey.Z);
+    Check(editor.HasUnsavedChanges && editor.Message == "", "Uređivač: Ctrl+Z, poruka 'Sačuvano.' nestaje čim je izmenjen");
+    Ctrl(Key.Y, PhysicalKey.Y);
+    Check(!editor.HasUnsavedChanges && editor.Buffer.Line(0).EndsWith("đ ž."), "Uređivač: Ctrl+Y vraća do upisanog");
+
+    // izbor, kopiranje, lepljenje, isecanje, uvlačenje
+    Ctrl(Key.Home, PhysicalKey.Home);
+    Shift(Key.End, PhysicalKey.End);
+    Ctrl(Key.C, PhysicalKey.C);
+    Ctrl(Key.End, PhysicalKey.End);
+    Ctrl(Key.V, PhysicalKey.V);
+    Check(editor.Buffer.Line(2) == editor.Buffer.Line(0), $"Uređivač: Ctrl+C i Ctrl+V ({editor.Buffer.Line(2)})");
+    Shift(Key.Home, PhysicalKey.Home);
+    Ctrl(Key.X, PhysicalKey.X);
+    Check(editor.Buffer.Line(2) == "", "Uređivač: Ctrl+X");
+    EKey(Key.Tab, PhysicalKey.Tab);
+    Type("x");
+    EKey(Key.Enter, PhysicalKey.Enter);
+    Check(editor.Buffer.Line(2) == "    x" && editor.Buffer.Line(3) == "    " && surface.IsFocused, "Uređivač: Tab uvlači, Enter zadržava uvlačenje, tastatura ostaje");
+    EKey(Key.Back, PhysicalKey.Backspace);
+    EKey(Key.Back, PhysicalKey.Backspace);
+    Check(editor.Buffer.LineCount == 3 && editor.Buffer.Line(2) == "    x", "Uređivač: Backspace");
+
+    // miš
+    Point Cell(double column, double line) =>
+        surface.TranslatePoint(new Point(surface.GutterWidth + 4 + column * surface.CellWidth, (line + 0.5) * surface.CellHeight), eWindow)!.Value;
+    eWindow.MouseDown(Cell(3.1, 1), MouseButton.Left);
+    eWindow.MouseUp(Cell(3.1, 1), MouseButton.Left);
+    Settle();
+    Check(editor.Buffer.Caret == new CloudAndBear.Ui.Editing.TextPos(1, 3) && !editor.Buffer.HasSelection, $"Uređivač: klik postavlja kursor ({editor.Buffer.Caret})");
+    Thread.Sleep(600);   // sledeći klik nije dvoklik
+    eWindow.MouseDown(Cell(0, 0), MouseButton.Left);
+    eWindow.MouseMove(Cell(3, 1), RawInputModifiers.LeftMouseButton);
+    eWindow.MouseUp(Cell(3, 1), MouseButton.Left);
+    Settle();
+    Check(editor.Buffer.SelectedText.StartsWith("Kupiti med.") && editor.Buffer.SelectedText.EndsWith("\nPro"), "Uređivač: prevlačenje bira tekst");
+    Thread.Sleep(600);
+    for (var i = 0; i < 2; i++)
+    {
+        eWindow.MouseDown(Cell(2, 0), MouseButton.Left);
+        eWindow.MouseUp(Cell(2, 0), MouseButton.Left);
+    }
+    Settle();
+    Check(editor.Buffer.SelectedText == "Kupiti", $"Uređivač: dvoklik bira reč ('{editor.Buffer.SelectedText}')");
+    var gutter = surface.TranslatePoint(new Point(surface.CellWidth, 1.5 * surface.CellHeight), eWindow)!.Value;
+    eWindow.MouseDown(gutter, MouseButton.Left);
+    eWindow.MouseUp(gutter, MouseButton.Left);
+    Settle();
+    Check(editor.Buffer.SelectedText == "Proveriti klaster.\n", "Uređivač: klik na broj bira red");
+
+    // pretraga i zamena
+    Ctrl(Key.Home, PhysicalKey.Home);
+    Ctrl(Key.F, PhysicalKey.F);
+    var find = Shown<TextBox>().Single(t => t.Name == "FindBox");
+    Check(editor.IsFindVisible && find.IsFocused, "Uređivač: Ctrl+F otvara pretragu");
+    find.Text = "klaster";
+    EKey(Key.Enter, PhysicalKey.Enter);
+    Check(editor.Buffer.SelectedText == "klaster" && find.IsFocused, "Uređivač: Enter nalazi, tastatura ostaje u pretrazi");
+    EKey(Key.Escape, PhysicalKey.Escape);
+    Check(!editor.IsFindVisible && surface.IsFocused, "Uređivač: Escape zatvara pretragu i vraća u tekst");
+    editor.FindText = "med";
+    editor.ReplaceText = "sir";
+    editor.ReplaceAll.Execute(null);
+    Check(editor.Buffer.Line(0).StartsWith("Kupiti sir.") && editor.Message == "Zamenjeno: 1.", $"Uređivač: zamena svih ({editor.Message})");
+
+    // nesačuvane izmene: Alt+W pita, napajanje upozorava, "Odbaci" zatvara bez upisa
+    var onDisk = File.ReadAllText(notes);
+    EKey(Key.W, PhysicalKey.W, RawInputModifiers.Alt);
+    Check(ed.Windows.Count == 1 && editor.IsAskingUnsaved && editor.Question.Contains("beleške.txt") && ButtonOf("saveclose").IsFocused,
+        "Uređivač: Alt+W pita za izmene");
+    EKey(Key.Escape, PhysicalKey.Escape);
+    Check(!editor.HasPrompt && ed.Windows.Count == 1 && surface.IsFocused, "Uređivač: Escape odustaje od zatvaranja");
+    ed.RestartCommand.Execute(null);
+    Check(ed.PowerQuestion == "Nesačuvane izmene: beleške.txt. Restartovati računar?", $"Napajanje: upozorenje ({ed.PowerQuestion})");
+    ed.CancelPowerCommand.Execute(null);
+    ed.OpenApp("Sistem");
+    Pump();
+    var sysVm = (SystemViewModel)ed.ActiveWindow!.Content;
+    sysVm.Shutdown.Execute(null);
+    Check(sysVm.Question == "Nesačuvane izmene: beleške.txt. Isključiti računar?", "Sistem: upozorenje o izmenama");
+    ed.CloseActive();
+    ed.Close(ed.Windows.Single(w => w.Content == editor));
+    Settle();
+    Check(ed.Windows.Count == 1 && editor.IsAskingUnsaved, "Uređivač: dugme za zatvaranje pita");
+    Click(ButtonOf("discard"));
+    Check(ed.Windows.Count == 0 && File.ReadAllText(notes) == onDisk, "Uređivač: 'Odbaci' zatvara bez upisa");
+
+    // nov dokument: Ctrl+S pita za ime
+    ed.OpenApp("Uređivač teksta");
+    Settle();
+    var fresh = Editor();
+    Check(ed.ActiveWindow!.Title == "Bez naslova" && Surface().IsFocused && fresh.PathText == "Novi dokument", "Uređivač: nov dokument");
+    Type("server: web");
+    Ctrl(Key.S, PhysicalKey.S);
+    var pathBox = Shown<TextBox>().Single(t => t.Name == "PathBox");
+    Check(fresh.IsAskingPath && pathBox.IsFocused && pathBox.Text == Path.Combine(service.Home, "bez-naslova.txt"), $"Uređivač: pita za ime ({pathBox.Text})");
+    pathBox.Text = "~/nova.yml";
+    EKey(Key.Enter, PhysicalKey.Enter);
+    Wait(fresh.Ready);
+    Settle();
+    var yml = Path.Combine(service.Home, "nova.yml");
+    Check(File.Exists(yml) && File.ReadAllText(yml) == "server: web" && ed.ActiveWindow!.Title == "nova.yml" && !fresh.HasPrompt && Surface().IsFocused,
+        "Uređivač: sačuvano pod imenom");
+
+    // sačuvaj kao preko postojećeg i promena na disku: uvek pita
+    fresh.SaveAs.Execute(null);
+    fresh.PathInput = "beleške.txt";
+    Wait(fresh.Accept.ExecuteAsync());
+    Settle();
+    Check(fresh.IsAskingOverwrite && fresh.Question.Contains("već postoji") && File.ReadAllText(notes) == onDisk, $"Uređivač: ne prepisuje sam ({fresh.Question})");
+    fresh.Cancel.Execute(null);
+    Check(!fresh.HasPrompt && fresh.Path == yml, "Uređivač: 'Odustani' ostavlja staro ime");
+    File.WriteAllText(yml, "neko drugi: da");
+    EKey(Key.End, PhysicalKey.End);
+    Type("!");
+    Wait(fresh.Save.ExecuteAsync());
+    Settle();
+    Check(fresh.IsAskingOverwrite && fresh.Question.Contains("promenjen na disku") && File.ReadAllText(yml) == "neko drugi: da", "Uređivač: promena na disku se primeti");
+    Click(ButtonOf("overwrite"));
+    Wait(fresh.Ready);
+    Settle();
+    Check(File.ReadAllText(yml) == "server: web!" && !fresh.HasUnsavedChanges, "Uređivač: 'Prepiši' upisuje");
+
+    // "Sačuvaj" iz pitanja pri zatvaranju upisuje pa zatvara
+    Type("?");
+    ed.CloseActive();
+    Settle();
+    Click(ButtonOf("saveclose"));
+    Wait(fresh.Ready);
+    Settle();
+    Check(ed.Windows.Count == 0 && File.ReadAllText(yml) == "server: web!?", "Uređivač: sačuvaj i zatvori");
+    ed.OpenApp("Uređivač teksta");
+    Settle();
+    var unnamed = Editor();
+    Type("nacrt");
+    ed.CloseActive();
+    Settle();
+    Wait(unnamed.Accept.ExecuteAsync());
+    Settle();
+    Check(unnamed.IsAskingPath && ed.Windows.Count == 1, "Uređivač: nov dokument pri zatvaranju pita za ime");
+    unnamed.Cancel.Execute(null);
+    Settle();
+    Check(ed.Windows.Count == 1 && unnamed.HasUnsavedChanges, "Uređivač: odustajanje zadržava prozor");
+    ed.CloseActive();
+    Settle();
+    Wait(unnamed.Accept.ExecuteAsync());
+    unnamed.PathInput = "nacrt.txt";
+    Wait(unnamed.Accept.ExecuteAsync());
+    Wait(unnamed.Ready);
+    Settle();
+    Check(ed.Windows.Count == 0 && File.ReadAllText(Path.Combine(service.Home, "nacrt.txt")) == "nacrt", "Uređivač: ime pa zatvaranje");
+
+    // Otvori: prazan prozor učitava u sebe, a prozor sa fajlom otvara novi
+    ed.OpenApp("Uređivač teksta");
+    Settle();
+    var opener = Editor();
+    Ctrl(Key.O, PhysicalKey.O);
+    opener.PathInput = "deploy.sh";
+    Wait(opener.Accept.ExecuteAsync());
+    Settle();
+    Check(ed.Windows.Count == 1 && opener.Buffer.Line(0) == "#!/bin/sh" && opener.DocumentName == "deploy.sh", "Uređivač: Otvori u praznom prozoru");
+    opener.Open.Execute(null);
+    opener.PathInput = "nacrt.txt";
+    Wait(opener.Accept.ExecuteAsync());
+    Wait(Editor().Ready);
+    Check(ed.Windows.Count == 2 && Editor().Buffer.Text == "nacrt", "Uređivač: drugi fajl u novom prozoru");
+    opener.New.Execute(null);
+    Check(ed.Windows.Count == 3 && Editor().Path is null, "Uređivač: Novo otvara prazan prozor");
+    var blank = Editor();
+    blank.Open.Execute(null);
+    blank.PathInput = "Pictures/medved.jpg";
+    Wait(blank.Accept.ExecuteAsync());
+    Check(ed.Windows.Count == 4 && ed.ActiveWindow!.Content is ImageViewModel && blank.Path is null, "Uređivač: Otvori na slici otvara prikaz slika");
+    Wait(((ImageViewModel)ed.ActiveWindow!.Content).Ready);
+    while (ed.Windows.Count > 0) ed.CloseActive();
+
+    // binarni fajl i veliki fajl
+    var binary = Path.Combine(service.Home, "slika.dat");
+    File.WriteAllBytes(binary, [0, 1, 2, 3]);
+    ed.OpenFile(binary);
+    var broken = Editor();
+    Wait(broken.Ready);
+    Settle();
+    Type("abc");
+    Check(broken.HasProblem && broken.Problem.Contains("nije tekstualni") && broken.Buffer.Text == "" && !broken.Save.CanExecute(null)
+          && Shown<TextBlock>().Any(t => t.Text == broken.Problem), $"Uređivač: binarni fajl ({broken.Problem})");
+    ed.CloseActive();
+    Check(ed.Windows.Count == 0, "Uređivač: neotvoren fajl se zatvara bez pitanja");
+
+    var big = Path.Combine(service.Home, "veliki.log");
+    File.WriteAllLines(big, Enumerable.Range(1, 40000).Select(i => $"{i:00000} zapis dnevnika " + new string('-', i == 20000 ? 400 : 30)));
+    ed.OpenFile(big);
+    var large = Editor();
+    Wait(large.Ready);
+    Settle();
+    var largeSurface = Surface();
+    var scroller = largeSurface.FindAncestorOfType<ScrollViewer>()!;
+    Check(large.Buffer.LineCount == 40001 && scroller.Extent.Height > 40000 * largeSurface.CellHeight, "Uređivač: veliki fajl");
+    Ctrl(Key.End, PhysicalKey.End);
+    Check(scroller.Offset.Y > scroller.Extent.Height - scroller.Viewport.Height - 2 * largeSurface.CellHeight, $"Uređivač: prikaz prati kursor na kraj ({scroller.Offset.Y:0})");
+    var bottom = scroller.Offset.Y;
+    eWindow.MouseWheel(largeSurface.TranslatePoint(new Point(200, 100), eWindow)!.Value, new Vector(0, 3));
+    Settle();
+    Check(scroller.Offset.Y < bottom && large.Buffer.Caret.Line == 40000, "Uređivač: točkić skroluje, kursor ostaje");
+    Type("k");
+    Check(Math.Abs(scroller.Offset.Y - bottom) < largeSurface.CellHeight, "Uređivač: kucanje vraća prikaz na kursor");
+    large.Buffer.SetCaret(new CloudAndBear.Ui.Editing.TextPos(19999, 0));
+    EKey(Key.End, PhysicalKey.End);
+    Check(scroller.Offset.X > 100 * largeSurface.CellWidth, $"Uređivač: dugačak red skroluje vodoravno ({scroller.Offset.X:0})");
+    EShot("33-uredjivac-veliki");
+    EKey(Key.Home, PhysicalKey.Home);
+    Check(scroller.Offset.X == 0, "Uređivač: Home vraća na početak reda");
+    var watch = System.Diagnostics.Stopwatch.StartNew();
+    for (var i = 0; i < 30; i++)
+    {
+        eWindow.KeyTextInput("a");
+        Pump();
+        eWindow.CaptureRenderedFrame()?.Dispose();
+    }
+    var perKey = watch.Elapsed.TotalMilliseconds / 30;
+    Check(perKey < 60, $"Uređivač: kucanje u 40000 redova ostaje brzo ({perKey:0.0} ms po slovu sa crtanjem)");
+    while (large.CanEdit && large.HasUnsavedChanges) large.Buffer.Undo();
+    ed.CloseActive();
+
+    // ---- slike ----
+    var pictures = Path.Combine(service.Home, "Pictures");
+    ImageViewModel Viewer() => (ImageViewModel)ed.ActiveWindow!.Content;
+    ed.OpenApp("Slike");
+    var viewer = Viewer();
+    Wait(viewer.Ready);
+    Settle();
+    var canvas = Shown<ImageCanvas>().Single();
+    Check(viewer.Name == "medved.jpg" && viewer.Bitmap?.PixelSize == new PixelSize(1920, 1088) && ed.ActiveWindow!.Title == "medved.jpg",
+        $"Slike: prva slika iz fascikle Slike ({viewer.Name}, {viewer.Bitmap?.PixelSize})");
+    var fit = viewer.ShownZoom;
+    Check(viewer.Zoom is null && fit is > 0.2 and < 1 && viewer.Details.Contains("1920 × 1088") && viewer.Details.Contains("1 od 2") && canvas.IsFocused,
+        $"Slike: uklopljena u prozor ({viewer.Details})");
+    EShot("34-slike");
+    EKey(Key.Right, PhysicalKey.ArrowRight);
+    Wait(viewer.Ready);
+    Settle();
+    Check(viewer.Name == "munje.jpg" && viewer.Details.Contains("2 od 2"), "Slike: strelica na sledeću");
+    EKey(Key.Right, PhysicalKey.ArrowRight);
+    Wait(viewer.Ready);
+    Settle();
+    Check(viewer.Name == "medved.jpg", "Slike: posle poslednje ide prva");
+    EKey(Key.OemPlus, PhysicalKey.Equal);
+    Check(viewer.Zoom is { } plus && Math.Abs(plus - fit * 1.25) < 0.001 && Math.Abs(viewer.ShownZoom - plus) < 0.001, $"Slike: + uvećava ({viewer.Zoom})");
+    EKey(Key.D1, PhysicalKey.Digit1);
+    Check(viewer.Zoom == 1 && viewer.Details.EndsWith("100 %"), "Slike: 1 je 100 %");
+    var center = canvas.TranslatePoint(new Point(canvas.Bounds.Width / 2, canvas.Bounds.Height / 2), eWindow)!.Value;
+    eWindow.MouseDown(center, MouseButton.Left);
+    eWindow.MouseMove(center + new Point(120, 60), RawInputModifiers.LeftMouseButton);
+    eWindow.MouseUp(center + new Point(120, 60), MouseButton.Left);
+    Settle();
+    Check(canvas.Pan == new Vector(120, 60), $"Slike: prevlačenje pomera ({canvas.Pan})");
+    Thread.Sleep(600);
+    eWindow.MouseDown(center, MouseButton.Left);
+    eWindow.MouseMove(center + new Point(5000, 5000), RawInputModifiers.LeftMouseButton);
+    eWindow.MouseUp(center + new Point(5000, 5000), MouseButton.Left);
+    Settle();
+    Check(Math.Abs(canvas.Pan.X - (1920 - canvas.Bounds.Width) / 2) < 0.01, $"Slike: pomera se samo do ivice ({canvas.Pan.X:0})");
+    // tačka pod kursorom ostaje pod kursorom
+    var probe = center + new Point(100, 40);
+    var inCanvas = eWindow.TranslatePoint(probe, canvas)!.Value;
+    var before1 = inCanvas.Transform(canvas.Placement().Invert());
+    eWindow.MouseWheel(probe, new Vector(0, 1));
+    Settle();
+    var after1 = inCanvas.Transform(canvas.Placement().Invert());
+    Check(viewer.Zoom == 1.25 && Math.Abs(before1.X - after1.X) < 0.5 && Math.Abs(before1.Y - after1.Y) < 0.5, $"Slike: točkić uvećava oko kursora ({before1} / {after1})");
+    EKey(Key.D0, PhysicalKey.Digit0);
+    Check(viewer.Zoom is null && canvas.Pan == default, "Slike: 0 vraća ceo prozor");
+    EKey(Key.R, PhysicalKey.R);
+    Check(viewer.Degrees == 90 && viewer.Details.Contains("1088 × 1920") && viewer.ShownZoom < fit, $"Slike: okretanje ({viewer.Details})");
+
+    // fotografija sa EXIF orijentacijom 6: leva (crvena) polovina mora da bude gore
+    var drawing = new RenderTargetBitmap(new PixelSize(400, 200));
+    using (var c = drawing.CreateDrawingContext())
+    {
+        c.DrawRectangle(Avalonia.Media.Brushes.Red, null, new Rect(0, 0, 200, 200));
+        c.DrawRectangle(Avalonia.Media.Brushes.Blue, null, new Rect(200, 0, 200, 200));
+    }
+    var memory = new MemoryStream();
+    drawing.Save(memory, new JpegBitmapEncoderOptions());
+    var jpeg = memory.ToArray();
+    byte[] exif = [0xFF, 0xE1, 0x00, 0x22, .. "Exif\0\0"u8.ToArray(), (byte)'M', (byte)'M', 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
+    File.WriteAllBytes(Path.Combine(pictures, "okrenuta.jpg"), [jpeg[0], jpeg[1], .. exif, .. jpeg[2..]]);
+    ed.OpenFile(Path.Combine(pictures, "okrenuta.jpg"));
+    var turned = Viewer();
+    Wait(turned.Ready);
+    Settle();
+    var turnedCanvas = Shown<ImageCanvas>().Single(c => c.DataContext == turned);
+    (int R, int B) Pixel(double dy)
+    {
+        var at = turnedCanvas.TranslatePoint(new Point(turnedCanvas.Bounds.Width / 2, turnedCanvas.Bounds.Height / 2 + dy), eWindow)!.Value;
+        using var frame = eWindow.CaptureRenderedFrame()!;
+        using var locked = frame.Lock();
+        var bytes = new byte[4];
+        System.Runtime.InteropServices.Marshal.Copy(locked.Address + (int)at.Y * locked.RowBytes + (int)at.X * 4, bytes, 0, 4);
+        var bgra = locked.Format == Avalonia.Platform.PixelFormat.Bgra8888;
+        return (bytes[bgra ? 2 : 0], bytes[bgra ? 0 : 2]);
+    }
+    var upper = Pixel(-60);
+    var lower = Pixel(60);
+    Check(turned.Degrees == 90 && turned.Details.Contains("200 × 400") && turned.ShownZoom == 1, $"Slike: EXIF okreće, mala se ne uvećava ({turned.Details})");
+    Check(upper.R > 200 && upper.B < 60 && lower.B > 200 && lower.R < 60, $"Slike: crvena gore, plava dole ({upper} {lower})");
+    EShot("35-slike-exif");
+
+    // brisanje dok se gleda, oštećena slika, fascikla u Fajlovima
+    File.Delete(Path.Combine(pictures, "okrenuta.jpg"));
+    File.WriteAllText(Path.Combine(pictures, "pokvarena.png"), "nije slika");
+    Wait(turned.Next.ExecuteAsync());
+    Settle();
+    Check(turned.Name == "pokvarena.png" && turned.HasProblem && turned.Bitmap is null, $"Slike: oštećena javlja grešku ({turned.Name}: {turned.Problem})");
+    Wait(turned.Previous.ExecuteAsync());
+    Settle();
+    Check(turned.Name == "munje.jpg" && !turned.HasProblem && turned.Bitmap is not null, $"Slike: posle greške radi dalje ({turned.Name})");
+    var count = ed.Windows.Count;
+    ed.OpenFile(Path.Combine(pictures, "munje.jpg"));
+    Check(ed.Windows.Count == count, "Slike: otvorena slika samo dolazi napred");
+    turned.ShowFolder.Execute(null);
+    Pump();
+    var folderWindow = (FilesViewModel)ed.ActiveWindow!.Content;
+    Wait(folderWindow.Ready);
+    Check(folderWindow.Path == pictures, "Slike: 'Fascikla' otvara Fajlove");
+    folderWindow.Selected = folderWindow.Rows.Single(r => r.Name == "medved.jpg");
+    while (ed.Windows.Count(w => w.Content is ImageViewModel) > 0) ed.Close(ed.Windows.First(w => w.Content is ImageViewModel));
+    ed.Activate(ed.Windows.Single(w => w.Content == folderWindow));
+    Wait(folderWindow.Open.ExecuteAsync());
+    var fromFiles = Viewer();
+    Wait(fromFiles.Ready);
+    Check(ed.Windows.Count == 2 && fromFiles.Name == "medved.jpg", $"Slike: otvaranje iz Fajlova ({ed.Windows.Count}, {fromFiles.Name})");
+    while (ed.Windows.Count > 0) ed.CloseActive();
+    Settle();
+    var emptyHome = Path.Combine(root, "prazno");
+    Directory.CreateDirectory(emptyHome);
+    var empty = new ImageViewModel(emptyHome, _ => { });
+    Check(empty.HasProblem && empty.Problem.Contains("nema slika") && !empty.Next.CanExecute(null), "Slike: prazna fascikla");
+
+    eWindow.Close();
+    Directory.Delete(root, true);
 }
 
 // ================= Ikona mreže u traci =================

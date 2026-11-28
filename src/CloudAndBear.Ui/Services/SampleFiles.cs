@@ -1,3 +1,5 @@
+using Avalonia.Platform;
+
 namespace CloudAndBear.Ui.Services;
 
 /// <summary>Izmišljen kućni folder za pregled na PC-u (u privremenom folderu, da se u pregledu ne diraju pravi fajlovi).</summary>
@@ -20,6 +22,27 @@ public static class SampleFiles
             File.WriteAllText(Path.Combine(media, "PODACI", "slike.zip"), new string('x', 20_000));
         }
 
+        AddPictures(Path.Combine(home, "Pictures"));
         return new FileService(home, media);
+    }
+
+    // dve slike iz samog desktopa, da prikaz slika ima šta da pokaže
+    private static void AddPictures(string folder)
+    {
+        if (!Directory.Exists(folder) || Directory.EnumerateFileSystemEntries(folder).Any()) return;
+
+        try
+        {
+            foreach (var (asset, name) in new[] { ("wallpaper-bear.jpg", "medved.jpg"), ("wallpaper/f040.jpg", "munje.jpg") })
+            {
+                using var from = AssetLoader.Open(new Uri($"avares://CloudAndBear.Ui/Assets/{asset}"));
+                using var to = File.Create(Path.Combine(folder, name));
+                from.CopyTo(to);
+            }
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            // bez pokrenute Avalonije (provera servisa) nema slika
+        }
     }
 }

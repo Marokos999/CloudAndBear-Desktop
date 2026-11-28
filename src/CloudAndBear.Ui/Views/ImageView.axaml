@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             xmlns:views="using:CloudAndBear.Ui.Views"
+             x:Class="CloudAndBear.Ui.Views.ImageView"
+             x:DataType="vm:ImageViewModel">
+
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Left" Command="{Binding Previous}" />
+    <KeyBinding Gesture="Right" Command="{Binding Next}" />
+    <KeyBinding Gesture="Space" Command="{Binding Next}" />
+    <KeyBinding Gesture="Back" Command="{Binding Previous}" />
+    <KeyBinding Gesture="OemPlus" Command="{Binding ZoomIn}" />
+    <KeyBinding Gesture="Add" Command="{Binding ZoomIn}" />
+    <KeyBinding Gesture="OemMinus" Command="{Binding ZoomOut}" />
+    <KeyBinding Gesture="Subtract" Command="{Binding ZoomOut}" />
+    <KeyBinding Gesture="D0" Command="{Binding Fit}" />
+    <KeyBinding Gesture="D1" Command="{Binding Actual}" />
+    <KeyBinding Gesture="R" Command="{Binding Rotate}" />
+  </UserControl.KeyBindings>
+
+  <Grid RowDefinitions="Auto,*,Auto" Margin="8" RowSpacing="8">
+
+    <WrapPanel ItemSpacing="6" LineSpacing="6">
+      <Button Classes="previous" Content="Prethodna" Command="{Binding Previous}" Focusable="False" />
+      <Button Classes="next" Content="Sledeća" Command="{Binding Next}" Focusable="False" />
+      <Button Classes="zoomout" Content="−" Width="40" HorizontalContentAlignment="Center" Command="{Binding ZoomOut}" Focusable="False" />
+      <Button Classes="zoomin" Content="+" Width="40" HorizontalContentAlignment="Center" Command="{Binding ZoomIn}" Focusable="False" />
+      <Button Classes="fit" Content="Ceo prozor" Command="{Binding Fit}" Focusable="False" />
+      <Button Classes="actual" Content="100 %" Command="{Binding Actual}" Focusable="False" />
+      <Button Classes="rotate" Content="Okreni" Command="{Binding Rotate}" Focusable="False" />
+      <Button Classes="folder" Content="Fascikla" Command="{Binding ShowFolder}" Focusable="False" />
+    </WrapPanel>
+
+    <Border Grid.Row="1" Background="{DynamicResource TerminalBackgroundBrush}" CornerRadius="{DynamicResource RadiusS}" ClipToBounds="True">
+      <Panel>
+        <views:ImageCanvas x:Name="Canvas" Source="{Binding Bitmap}" Zoom="{Binding Zoom}" ShownZoom="{Binding ShownZoom}"
+                           Degrees="{Binding Degrees}" Mirror="{Binding Mirror}" />
+        <TextBlock Classes="problem" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" Foreground="{DynamicResource DangerBrush}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="24" />
+      </Panel>
+    </Border>
+
+    <TextBlock Grid.Row="2" Classes="caption muted details" Text="{Binding Details}" HorizontalAlignment="Center" />
+  </Grid>
+</UserControl>

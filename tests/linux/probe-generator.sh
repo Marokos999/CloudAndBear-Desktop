@@ -25,6 +25,8 @@ setup 'ana,stari,zatvoren,marko'; run
 printf '%s\n' "$conf" | grep -qx 'Group=marko'; check "primarna grupa korisnika" $?
 printf '%s\n' "$conf" | grep -qx 'SupplementaryGroups= video input render audio netdev'; check "samo postojeće dodatne grupe (docker i bluetooth ovde ne postoje)" $?
 printf '%s\n' "$conf" | grep -qx 'Environment="HOME=/home/marko"' && printf '%s\n' "$conf" | grep -qx 'StateDirectory='; check "kućni folder, bez StateDirectory-ja" $?
+printf '%s\n' "$conf" | grep -qx 'Environment="MALLOC_ARENA_MAX=2"' && grep -qx 'Environment=MALLOC_ARENA_MAX=2' "$tmp/cloudandbear-desktop.service"
+check "ograničenje memorije važi i kao korisnik i kao sistemski nalog" $?
 
 if command -v systemd-analyze > /dev/null 2>&1; then
   mkdir -p "$tmp/unit/cloudandbear-desktop.service.d"

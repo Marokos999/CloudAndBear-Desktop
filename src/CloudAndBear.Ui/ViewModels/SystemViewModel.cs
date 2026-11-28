@@ -18,9 +18,13 @@ public sealed class SystemViewModel : ViewModelBase, IDisposable
     private string? _pending;
     private string _message = "";
 
-    public SystemViewModel(ISystemService system)
+    private readonly Func<string>? _warning;
+
+    /// <param name="warning">Šta bi restart ili isključenje izgubili (nesačuvane izmene); prazno kad ništa.</param>
+    public SystemViewModel(ISystemService system, Func<string>? warning = null)
     {
         _system = system;
+        _warning = warning;
 
         Restart = new RelayCommand(() => Pending = "restart");
         Shutdown = new RelayCommand(() => Pending = "shutdown");
@@ -70,7 +74,8 @@ public sealed class SystemViewModel : ViewModelBase, IDisposable
     }
 
     public bool IsPending => Pending is not null;
-    public string Question => Pending == "restart" ? "Restartovati računar?" : "Isključiti računar?";
+    public string Question =>
+        $"{_warning?.Invoke()} {(Pending == "restart" ? "Restartovati računar?" : "Isključiti računar?")}".TrimStart();
 
     public string Message
     {

@@ -1,0 +1,102 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             xmlns:views="using:CloudAndBear.Ui.Views"
+             x:Class="CloudAndBear.Ui.Views.TextEditorView"
+             x:DataType="vm:TextEditorViewModel">
+
+  <!-- prečice rade i dok je tastatura u polju za pretragu -->
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding Save}" />
+    <KeyBinding Gesture="Ctrl+Shift+S" Command="{Binding SaveAs}" />
+    <KeyBinding Gesture="Ctrl+N" Command="{Binding New}" />
+    <KeyBinding Gesture="Ctrl+O" Command="{Binding Open}" />
+    <KeyBinding Gesture="Ctrl+F" Command="{Binding ShowFind}" />
+    <KeyBinding Gesture="Ctrl+H" Command="{Binding ShowFind}" />
+    <KeyBinding Gesture="F3" Command="{Binding FindNext}" />
+    <KeyBinding Gesture="Shift+F3" Command="{Binding FindPrevious}" />
+  </UserControl.KeyBindings>
+
+  <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="8" RowSpacing="8">
+
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <Button Classes="new" Content="Novo" Command="{Binding New}" />
+        <Button Classes="open" Content="Otvori" Command="{Binding Open}" />
+        <Button Classes="save" Content="Sačuvaj" Command="{Binding Save}" />
+        <Button Classes="saveas" Content="Sačuvaj kao" Command="{Binding SaveAs}" />
+        <Button Content="Poništi" Command="{Binding Undo}" />
+        <Button Content="Ponovi" Command="{Binding Redo}" />
+        <Button Classes="find" Content="Pronađi" Command="{Binding ShowFind}" />
+      </StackPanel>
+      <TextBlock Grid.Column="1" Classes="caption muted path" Text="{Binding PathText}" VerticalAlignment="Center" HorizontalAlignment="Right"
+                 TextTrimming="PrefixCharacterEllipsis" />
+    </Grid>
+
+    <!-- pretraga i zamena -->
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="6" IsVisible="{Binding IsFindVisible}">
+      <TextBox x:Name="FindBox" PlaceholderText="traži" Text="{Binding FindText}">
+        <TextBox.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{Binding FindNext}" />
+          <KeyBinding Gesture="Shift+Enter" Command="{Binding FindPrevious}" />
+          <KeyBinding Gesture="Escape" Command="{Binding HideFind}" />
+        </TextBox.KeyBindings>
+      </TextBox>
+      <Button Grid.Column="1" Classes="findnext" Content="Sledeće" Command="{Binding FindNext}" />
+      <Button Grid.Column="2" Content="Prethodno" Command="{Binding FindPrevious}" />
+      <TextBox x:Name="ReplaceBox" Grid.Column="3" PlaceholderText="zameni sa" Text="{Binding ReplaceText}">
+        <TextBox.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{Binding Replace}" />
+          <KeyBinding Gesture="Escape" Command="{Binding HideFind}" />
+        </TextBox.KeyBindings>
+      </TextBox>
+      <Button Grid.Column="4" Content="Zameni" Command="{Binding Replace}" />
+      <Button Grid.Column="5" Classes="replaceall" Content="Sve" Command="{Binding ReplaceAll}" />
+      <Button Grid.Column="6" Classes="flat" Width="32" Command="{Binding HideFind}" ToolTip.Tip="Zatvori (Esc)">
+        <Path Classes="icon" Data="M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5" />
+      </Button>
+    </Grid>
+
+    <Border Grid.Row="2" Background="{DynamicResource TerminalBackgroundBrush}" CornerRadius="{DynamicResource RadiusS}" ClipToBounds="True">
+      <Panel>
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" AllowAutoHide="False">
+          <views:TextEditorControl x:Name="Editor" />
+        </ScrollViewer>
+        <TextBlock Classes="problem" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" Foreground="{DynamicResource DangerBrush}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="24" />
+      </Panel>
+    </Border>
+
+    <!-- putanja, potvrda prepisivanja i nesačuvane izmene -->
+    <Panel Grid.Row="3" IsVisible="{Binding HasPrompt}">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding IsAskingPath}">
+        <TextBlock Text="{Binding Question}" VerticalAlignment="Center" />
+        <TextBox x:Name="PathBox" Grid.Column="1" Text="{Binding PathInput}">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding Accept}" />
+            <KeyBinding Gesture="Escape" Command="{Binding Cancel}" />
+          </TextBox.KeyBindings>
+        </TextBox>
+        <Button Grid.Column="2" Classes="accent ok" Content="Potvrdi" Command="{Binding Accept}" />
+        <Button Grid.Column="3" Content="Odustani" Command="{Binding Cancel}" />
+      </Grid>
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding IsAskingOverwrite}">
+        <TextBlock Classes="question" Text="{Binding Question}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="accent overwrite" Content="Prepiši" Command="{Binding Accept}" />
+        <Button x:Name="KeepButton" Grid.Column="2" Content="Odustani" Command="{Binding Cancel}" />
+      </Grid>
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding IsAskingUnsaved}">
+        <TextBlock Classes="unsaved" Text="{Binding Question}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button x:Name="SaveAndClose" Grid.Column="1" Classes="accent saveclose" Content="Sačuvaj" Command="{Binding Accept}" />
+        <Button Grid.Column="2" Classes="discard" Content="Odbaci" Command="{Binding Discard}" />
+        <Button Grid.Column="3" Content="Odustani" Command="{Binding Cancel}" />
+      </Grid>
+    </Panel>
+
+    <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16">
+      <TextBlock Classes="caption muted editorstatus" Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      <TextBlock Grid.Column="1" Classes="caption muted position" Text="{Binding PositionText}" VerticalAlignment="Center" />
+      <TextBlock Grid.Column="2" Classes="caption muted format" Text="{Binding FormatText}" VerticalAlignment="Center" />
+    </Grid>
+  </Grid>
+</UserControl>

@@ -37,7 +37,7 @@ Biblioteke koje DRM stek traži: `libgl1 libfontconfig1 libdrm2 libegl1 libgbm1 
 
 **Svetlina (laptop):** desktop čita i upisuje `/sys/class/backlight/*/brightness` (bira uređaj redom firmware, platform, raw). Upis sme grupa `video` (udev pravilo `deploy/cloudandbear-backlight.rules`; `postinst` ga primeni odmah, bez restarta). U traci i prozoru sa klizačima postoji samo kad ekran ima podešavanje svetline; najniže je 5 %. Tasteri za svetlinu (evdev 224 i 225, na laptopu uređaj "Video Bus" ili tastatura) rade i na zaključanom ekranu. Vrednost posle restarta vraća `systemd-backlight`. Provereno headless i na izmišljenom `/sys` folderu (2026-11-28); **na laptopu još nije**.
 
-**Fajlovi:** aplikacija radi sa pravim fajlovima korisnika (kretanje, nova fascikla, preimenovanje, kopiranje i premeštanje, korpa po pravilima freedesktop-a, trajno brisanje sa potvrdom). Fajlove još ne otvara (sledeći korak: uređivač teksta i prikaz slika). Fajl sa drugog diska ne može u korpu, samo trajno da se obriše. U VM-u (2026-11-28) provereni prikaz kućnog foldera i premeštanje u korpu.
+**Fajlovi:** aplikacija radi sa pravim fajlovima korisnika (kretanje, nova fascikla, preimenovanje, kopiranje i premeštanje, korpa po pravilima freedesktop-a, trajno brisanje sa potvrdom). Tekst i slike otvara u svojim aplikacijama (vidi odeljak Uređivač teksta u `docs/DESKTOP.md`). Fajl sa drugog diska ne može u korpu, samo trajno da se obriše. U VM-u (2026-11-28) provereni prikaz kućnog foldera i premeštanje u korpu.
 
 **Prenosivi diskovi:** `lsblk` daje spisak (USB, spoljni diskovi, kartice; disk sa kog radi sistem se ne prikazuje), a `udisksctl` montira u `/media/cloudandbear/IME` i bezbedno uklanja. Novi disk se montira sam i javlja obaveštenjem, ali ne dok je ekran zaključan. Dozvole daje polkit pravilo (samo prenosivi diskovi, ne unutrašnji). "Otvori" u traci otvara disk u aplikaciji Fajlovi. Šifrovani (LUKS) delovi se ne otvaraju. Provereno u VM-u (2026-11-28) sa virtuelnim USB diskom: FAT i NTFS particija se montiraju same, srpska slova u fajlovima, "Ukloni bezbedno" demontira i isključuje uređaj. **Na laptopu još nije.**
 
@@ -54,6 +54,10 @@ Provereno u VM-u (2026-11-28): "Proveri" bez lozinke, instalacija paketa iz apli
 Provereno u VM-u (2026-11-28, korisnik `live`): spisak i dnevnik servisa, restart sa upitom za lozinku koji čeka duže od 45 s (sama lozinka tu nije ukucana, izvršavanje je prošlo dok je živi sistem dozvoljavao bez nje), kartica Diskovi, promena zone (sat u traci se pomerio) i vreme preko mreže bez lozinke. **Na laptopu još nije.**
 
 **Pazi pri probi u živom sistemu:** `/usr/share/polkit-1/rules.d/sudo_on_live.rules` korisniku `live` dozvoljava sve bez lozinke. Da bi se videlo ponašanje instaliranog računara, taj fajl se u VM-u privremeno skloni; tako su proverena i naša pravila (`pkcheck`): mreža, restart, prenosivi diskovi, vreme i `apt update` prolaze, a servisi, instalacija paketa i unutrašnji diskovi traže lozinku.
+
+**Uređivač teksta i Slike:** provereno u VM-u (2026-11-28): otvaranje iz Fajlova, kucanje i č ć š na SR rasporedu, Ctrl+S (dozvole fajla ostaju), pitanje o izmenama i "Odbaci", novi dokument pod imenom, izbor mišem, kopiranje iz uređivača u drugi uređivač i u terminal, dnevnik od 50000 redova (oko 30 ms procesora po slovu), fotografija od 24 MP (otvara se za oko 1,5 s procesorskog vremena) sa uvećanjem i prevlačenjem. **Na laptopu još nije.**
+
+**Memorija:** servis i generator zadaju `MALLOC_ARENA_MAX=2`. Bez toga glibc posle velikih slika zadržava memoriju po nitima (u VM-u posle deset otvaranja oko 500 MB i raste), a sa tim se ustali oko 370 MB.
 
 ## Paket `cloudandbear-desktop` (.deb)
 

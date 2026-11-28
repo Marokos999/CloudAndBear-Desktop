@@ -21,6 +21,8 @@ UtmpMode=user
 # /var/lib/cloudandbear: izabrani raspored tastature, kubeconfig; systemd ga pravi i daje nalogu
 StateDirectory=cloudandbear
 Environment=HOME=/var/lib/cloudandbear
+# bez ovoga glibc za svaku nit zadržava svoj deo memorije, pa posle velikih slika desktop zauzima sve više (isto u generatoru)
+Environment=MALLOC_ARENA_MAX=2
 ExecStart=/opt/cloudandbear-desktop/CloudAndBear.Device
 # jedan pad se ponovo pokrece posle dve sekunde
 Restart=on-failure

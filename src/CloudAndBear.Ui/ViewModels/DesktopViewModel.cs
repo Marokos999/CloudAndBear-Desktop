@@ -105,6 +105,8 @@ public sealed class DesktopViewModel : ViewModelBase
                 return network;
             }, Width: 780, Height: 620),
             FilesApp(),
+            TextApp(),
+            ImageApp(),
             new("Bluetooth", Icons.Bluetooth, () =>
             {
                 var bluetooth = new BluetoothViewModel(services.Bluetooth);
@@ -115,7 +117,7 @@ public sealed class DesktopViewModel : ViewModelBase
             .. asAdmin,
             new("Kontejneri", Icons.Containers, () => new ContainersViewModel(services.Containers), Width: 860, Height: 540),
             new("Kubernetes", Icons.Kubernetes, () => new KubernetesViewModel(services.Kube), Width: 960, Height: 580),
-            new("Sistem", Icons.System, () => new SystemViewModel(services.System), Width: 720, Height: 620),
+            new("Sistem", Icons.System, () => new SystemViewModel(services.System, () => UnsavedWarning), Width: 720, Height: 620),
             new("Servisi", Icons.Services, () => new ServicesViewModel(services.Units, RunPackageCommand), Width: 980, Height: 620),
             new("Podešavanja", Icons.Settings, () => new SettingsViewModel(services.Settings, services.Keyboard, () => _ = LockAsync(), services.Time),
                 Width: 680, Height: 600),
@@ -254,7 +256,18 @@ public sealed class DesktopViewModel : ViewModelBase
 
     public bool IsPowerPending => PowerPending is not null;
 
-    public string PowerQuestion => PowerPending == "restart" ? "Restartovati računar?" : "Isključiti računar?";
+    public string PowerQuestion =>
+        $"{UnsavedWarning} {(PowerPending == "restart" ? "Restartovati računar?" : "Isključiti računar?")}".TrimStart();
+
+    /// <summary>Koji prozori imaju nesačuvane izmene; prazno kad nijedan.</summary>
+    public string UnsavedWarning
+    {
+        get
+        {
+            var names = Windows.Select(w => w.Content).OfType<ICloseGuard>().Where(g => g.HasUnsavedChanges).Select(g => g.DocumentName).ToList();
+            return names.Count == 0 ? "" : $"Nesačuvane izmene: {string.Join(", ", names)}.";
+        }
+    }
 
     private async Task ConfirmPowerAsync()
     {
@@ -789,7 +802,30 @@ public sealed class DesktopViewModel : ViewModelBase
     private readonly FileClipboard _fileClipboard = new();
 
     private AppInfo FilesApp(string? folder = null) =>
-        new("Fajlovi", Icons.Folder, () => new FilesViewModel(Services.Files, _fileClipboard, folder), Width: 900, Height: 580, AllowMultiple: true);
+        new("Fajlovi", Icons.Folder, () => new FilesViewModel(Services.Files, _fileClipboard, folder, OpenFile),
+            Width: 900, Height: 580, AllowMultiple: true);
+
+    private AppInfo TextApp(string? path = null) =>
+        new("Uređivač teksta", Icons.Edit,
+            () => new TextEditorViewModel(Services.Files.Home, () => Open(TextApp()), OpenFile, path),
+            Width: 900, Height: 600, AllowMultiple: true);
+
+    private AppInfo ImageApp(string? path = null) =>
+        new("Slike", Icons.Image, () => new ImageViewModel(Services.Files.Home, OpenFolder, path), Width: 900, Height: 600, AllowMultiple: true);
+
+    /// <summary>
+    /// Otvara fajl: slike u prikazu slika, ostalo u uređivaču teksta (koji sam javi ako nije tekst). Već otvoren fajl
+    /// samo dolazi u prvi plan. Vraća poruku za vrste koje desktop ne otvara.
+    /// </summary>
+    public string? OpenFile(string path)
+    {
+        if (ImageFiles.IsUnsupported(path)) return "Ovu vrstu fajla desktop još ne otvara (probaj iz Terminala).";
+
+        var open = Windows.FirstOrDefault(w => (w.Content as TextEditorViewModel)?.Path == path || (w.Content as ImageViewModel)?.Path == path);
+        if (open is not null) Activate(open);
+        else Open(ImageFiles.IsImage(path) ? ImageApp(path) : TextApp(path));
+        return null;
+    }
 
     /// <summary>Otvara Fajlove u datom folderu (na primer disk iz trake).</summary>
     public void OpenFolder(string folder)
@@ -801,6 +837,8 @@ public sealed class DesktopViewModel : ViewModelBase
     // izmene paketa idu u svoj prozor terminala: tu se unosi lozinka i vidi ispis
     private void RunPackageCommand(PackageCommand command, Action finished)
     {
+        // nadogradnja desktopa ga ponovo pokreće
+        if (UnsavedWarning is { Length: > 0 } unsaved) Notify($"{unsaved} Sačuvaj ih pre izmena sistema.");
         Open(new AppInfo(command.Title, Icons.Software, () =>
         {
             var terminal = new TerminalViewModel(Services.Terminal, command.Program, command.Arguments);
@@ -845,6 +883,13 @@ public sealed class DesktopViewModel : ViewModelBase
 
     public void Close(WindowViewModel window)
     {
+        // nesačuvan rad: prozor dolazi u prvi plan i sadržaj prvo pita
+        if (window.Content is ICloseGuard guard && !guard.TryClose())
+        {
+            Activate(window);
+            return;
+        }
+
         Windows.Remove(window);
         (window.Content as IDisposable)?.Dispose();   // zaustavlja časovnike aplikacije
         ActivateTopmost();

@@ -48,6 +48,8 @@ Aplikacija = ViewModel + View + servis. Servis je interfejs u `Services/` sa dve
 | Kontejneri | `IContainerService` | gotovo: Docker spisak (stanje u boji), start / stop / restart, brisanje sa potvrdom, poslednje linije ispisa |
 | Kubernetes | `IKubeService` | gotovo, samo čitanje: konteksti, čvorovi, podovi svih namespace-ova (stanje u boji), greška klastera se prikazuje |
 | Podešavanja | `ISettingsService`, `IKeyboardLayoutService` | gotovo: animirana ili statična pozadina (i pauza na bateriji), raspored tastature, automatsko zaključavanje (nikad, 5, 10, 15, 30 min), zaključan pri pokretanju, "Zaključaj sada", datum i vreme (`ITimeService`: zona, vreme preko mreže) |
+| Uređivač teksta | `TextFiles`, `Editing/TextBuffer` | gotovo: vidi odeljak Uređivač teksta |
+| Slike | `ImageFiles` | gotovo: PNG, JPEG, GIF (prva sličica), BMP, WebP; listanje fascikle, uvećanje, pomeranje mišem, okretanje (samo prikaz), orijentacija fotografija iz EXIF-a |
 | Zaključani ekran | `IAuthService` | gotovo: lozinka naloga preko PAM-a (Linux) ili izmišljena "bear" (PC) |
 | Prvo pokretanje | `IAccountService`, `ISettingsService` | gotovo: dobrodošlica, tastatura, lozinka naloga (`pkexec` + skripta), kraj |
 
@@ -90,6 +92,18 @@ Odluka (2026-11-21): **svoj emulator**, bez biblioteke. Razlog: nema spoljnih za
 
 **Proveren** na Linuxu (Ubuntu 26.04 u WSL-u): bash, prompt u boji, `ls --color`, UTF-8, promena veličine (SIGWINCH), `jobs`, Ctrl+C, upit pozicije kursora, `less`, `vim`, `top` (alt ekran, povratak glavnog ekrana), `exit`, ubijanje programa pri zatvaranju, a od 2026-11-22 i miš (vidi niže). **Nije urađeno:** ponovno prelamanje redova pri promeni širine, OSC 8 (linkovi) i OSC 52, ligature. **Na Debianu** treba font: paket `cloudandbear-desktop` mora imati zavisnost `fonts-dejavu-core` (terminal traži "Cascadia Mono, DejaVu Sans Mono, Consolas"); na slici nema drugog GUI-ja, pa se font ne podrazumeva.
 
+## Uređivač teksta
+
+Odluka (2026-11-28): **svoj uređivač** (`Views/TextEditorControl`), ne Avalonia `TextBox`: on posle svakog slova meri ceo tekst (izmereno oko 60 ms po slovu na 2000 redova, 150 ms na 5000), a naš crta samo vidljive redove (oko 18 ms po slovu sa crtanjem na 40000 redova na PC-u).
+
+- `Editing/TextBuffer.cs`: redovi, kursor, izbor, poništavanje (po rečima), uvlačenje (razmaci ili tabulator prema fajlu), pretraga i zamena. Bez crtanja, pa se proverava nasumičnim radnjama.
+- Fajlovi (`Services/TextFiles.cs`): UTF-8, do 5 MB; kraj reda (LF ili CRLF) i BOM se čuvaju. Upis ide prvo u pomoćni fajl pa u sam fajl, pa vlasnik, dozvole i veze ostaju. Ako je fajl na disku u međuvremenu promenjen, pita se pre prepisivanja. Binarni i tuđi zapisi se ne otvaraju.
+- Prečice: Ctrl+S, Ctrl+Shift+S, Ctrl+N, Ctrl+O, Ctrl+F (i Ctrl+H), F3 i Shift+F3, Ctrl+Z, Ctrl+Y, Ctrl+A/C/X/V, Tab i Shift+Tab, Ctrl+strelice po rečima. Međuspremnik deli sa terminalom.
+- **Nesačuvane izmene:** zatvaranje prozora pita (Sačuvaj, Odbaci, Odustani), naslov ima tačku, a restart i isključenje to pominju u potvrdi. Ctrl+Alt+Q, nadogradnja desktopa i nestanak struje ih gube (nema automatskog čuvanja).
+- **Nije urađeno:** bojenje sintakse, prelamanje dugih redova, više dokumenata u jednom prozoru, sistemski fajlovi (za njih `sudo nano` u Terminalu).
+
+Otvaranje: dvoklik ili Enter u Fajlovima otvara sliku u Slikama, a ostalo u uređivaču; poznate vrste koje desktop ne ume (PDF, arhive, video...) dobijaju poruku. Već otvoren fajl samo dolazi u prvi plan.
+
 ## Redosled izgradnje (predlog)
 
 1. ~~Okvir: `WindowHost` + `WindowFrame` sa lažnim sadržajem~~ (gotovo, vodič koraci 1).
@@ -113,5 +127,5 @@ Cilj: sve što je potrebno da se Debian sa ovim desktopom koristi svakodnevno. S
 1. **Hardver laptopa:** ~~svetlina, USB diskovi, Bluetooth~~ (gotovo 2026-11-28; diskovi i Bluetooth provereni u VM-u, ništa od toga još nije probano na laptopu; zvuk preko Bluetooth-a traži PipeWire i nije urađen), po želji štampanje.
 2. ~~**Programi preko apt-a:** nadogradnja i instalacija iz desktopa; terminal kao korisnik sa `sudo`~~ (gotovo 2026-11-28: aplikacija Programi i Terminal (sudo), provereni u VM-u; na laptopu još nisu probani).
 3. ~~**Sistem i fajlovi:** desktop kao korisnik računara, aplikacija Fajlovi, servisi i dnevnici, diskovi, datum i vreme.~~ (gotovo 2026-11-28, provereno u VM-u; na laptopu još nije). Particionisanje i formatiranje diskova nije deo ovog koraka.
-4. **Naši grafički programi:** uređivač teksta, prikaz slika.
+4. ~~**Naši grafički programi:** uređivač teksta, prikaz slika.~~ (gotovo 2026-11-28, provereno u VM-u; na laptopu još nije)
 5. **Debianovi grafički programi** (pregledač i drugi): desktop mora da postane Wayland kompozitor (da prima prozore tuđih programa). Najveći posao; pre početka poseban plan.

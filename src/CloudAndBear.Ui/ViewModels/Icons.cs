@@ -44,6 +44,12 @@ public static class Icons
 
     public const string File = "M3.5,1.5 H9.5 L12.5,4.5 V14.5 H3.5 Z M9.5,1.5 V4.5 H12.5";
 
+    // olovka (uređivač teksta)
+    public const string Edit = "M2.5,13.5 L3.5,10 L10.5,3 L13,5.5 L6,12.5 Z M9,4.5 L11.5,7";
+
+    // slika: okvir, sunce i brda
+    public const string Image = "M2,3 H14 V13 H2 Z M2.5,12 L6,8 L8.5,10.5 L10.5,8.5 L13.5,12 M10.5,5.5 L10.6,5.5";
+
     // servisi: tri reda sa tačkama
     public const string Services = "M2,4 H3 M5.5,4 H14 M2,8 H3 M5.5,8 H14 M2,12 H3 M5.5,12 H14";
 

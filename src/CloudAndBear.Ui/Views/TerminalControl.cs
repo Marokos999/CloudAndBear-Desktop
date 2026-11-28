@@ -3,7 +3,6 @@ using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -21,7 +20,6 @@ public sealed class TerminalControl : Control, IWindowFocusTarget
     private const string FontNames = "Cascadia Mono, DejaVu Sans Mono, Consolas, Liberation Mono, monospace";
     private const double FontSize = 15;
 
-    private static string _clipboard = "";   // kad sistem nema međuspremnik (uređaj bez Wayland-a)
     private static string _primary = "";     // poslednje izabrano: srednji klik lepi (kao na X11)
 
     private readonly Typeface[] _faces;
@@ -732,38 +730,15 @@ public sealed class TerminalControl : Control, IWindowFocusTarget
         var text = SelectedText();
         if (text.Length == 0) return;
 
-        _clipboard = text;
         _primary = text;
-        _ = SetSystemClipboardAsync(text);
+        AppClipboard.Set(this, text);
     }
 
     public async Task PasteAsync()
     {
         if (_vm is null) return;
 
-        string? text = null;
-        try
-        {
-            if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) text = await clipboard.TryGetTextAsync();
-        }
-        catch
-        {
-            // međuspremnik nedostupan: ide interni
-        }
-
-        text ??= _clipboard;
-        if (!string.IsNullOrEmpty(text)) _vm.Paste(text);
-    }
-
-    private async Task SetSystemClipboardAsync(string text)
-    {
-        try
-        {
-            if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(text);
-        }
-        catch
-        {
-            // ostaje interni međuspremnik
-        }
+        var text = await AppClipboard.GetAsync(this);
+        if (text.Length > 0) _vm.Paste(text);
     }
 }

@@ -91,11 +91,11 @@
             <Button Content="Izađi u konzolu" Command="{Binding ExitToConsole}" />
           </StackPanel>
 
-          <StackPanel Orientation="Horizontal" Spacing="16" IsVisible="{Binding IsPending}">
-            <TextBlock Classes="title" Text="{Binding Question}" VerticalAlignment="Center" />
-            <Button Classes="accent" Content="Da" Command="{Binding Confirm}" />
-            <Button Content="Ne" Command="{Binding Cancel}" />
-          </StackPanel>
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16" IsVisible="{Binding IsPending}">
+            <TextBlock Classes="title" Text="{Binding Question}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="accent" Content="Da" Command="{Binding Confirm}" />
+            <Button Grid.Column="2" Content="Ne" Command="{Binding Cancel}" />
+          </Grid>
 
           <TextBlock Text="{Binding Message}" IsVisible="{Binding HasMessage}"
                      Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" />

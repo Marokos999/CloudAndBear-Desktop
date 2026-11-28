@@ -682,5 +682,8 @@ else
     Directory.Delete(power, true);
 }
 
+// ================= Uređivač teksta i slike =================
+await EditorChecks.Run(Check);
+
 Console.WriteLine(failures == 0 ? "SVE U REDU" : $"GRESAKA: {failures}");
 return failures;

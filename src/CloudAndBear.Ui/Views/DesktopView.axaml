@@ -31,6 +31,12 @@
     <DataTemplate DataType="vm:FilesViewModel">
       <views:FilesView />
     </DataTemplate>
+    <DataTemplate DataType="vm:TextEditorViewModel">
+      <views:TextEditorView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:ImageViewModel">
+      <views:ImageView />
+    </DataTemplate>
     <DataTemplate DataType="vm:SoftwareViewModel">
       <views:SoftwareView />
     </DataTemplate>
@@ -132,11 +138,11 @@
               </StackPanel>
             </Button>
           </Grid>
-          <StackPanel Orientation="Horizontal" Spacing="12" Margin="8,0" IsVisible="{Binding IsPowerPending}">
-            <TextBlock Text="{Binding PowerQuestion}" VerticalAlignment="Center" />
-            <Button Classes="accent" Content="Da" Command="{Binding ConfirmPowerCommand}" />
-            <Button Content="Ne" Command="{Binding CancelPowerCommand}" />
-          </StackPanel>
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="8,0" IsVisible="{Binding IsPowerPending}">
+            <TextBlock Classes="powerquestion" Text="{Binding PowerQuestion}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="accent" Content="Da" Command="{Binding ConfirmPowerCommand}" />
+            <Button Grid.Column="2" Content="Ne" Command="{Binding CancelPowerCommand}" />
+          </Grid>
         </StackPanel>
       </Border>
     </Grid>

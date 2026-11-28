@@ -50,6 +50,7 @@ Group=${group:-$gid}
 SupplementaryGroups=$extra
 Environment=
 Environment="HOME=$home"
+Environment="MALLOC_ARENA_MAX=2"
 WorkingDirectory=-$home
 StateDirectory=
 EOF

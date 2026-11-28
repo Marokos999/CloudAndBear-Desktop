@@ -44,6 +44,7 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
 {
     private readonly IFileService _files;
     private readonly FileClipboard _clipboard;
+    private readonly Func<string, string?>? _openFile;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(3) };
     private IReadOnlyList<Place> _places = [];
     private IReadOnlyList<FileRow> _rows = [];
@@ -55,8 +56,10 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
     private Func<string, Task<string?>>? _named;
     private CancellationTokenSource? _transfer;
 
-    public FilesViewModel(IFileService files, FileClipboard clipboard, string? start = null)
+    /// <param name="openFile">Otvara fajl odgovarajućom aplikacijom; vraća poruku kad ne može.</param>
+    public FilesViewModel(IFileService files, FileClipboard clipboard, string? start = null, Func<string, string?>? openFile = null)
     {
+        _openFile = openFile;
         _files = files;
         _clipboard = clipboard;
         _path = start ?? files.Home;
@@ -254,7 +257,7 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
         if (Selected is not { } row) return;
 
         if (row.IsDirectory) await GoAsync(row.Entry.FullPath);
-        else Status = "Otvaranje fajlova stiže sa uređivačem teksta i prikazom slika (sledeći korak). Za sada koristi Terminal.";
+        else Status = _openFile is null ? "Ovde se fajlovi ne otvaraju." : _openFile(row.Entry.FullPath) ?? "";
     }
 
     private Task _reading = Task.CompletedTask;

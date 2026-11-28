@@ -37,10 +37,17 @@ public sealed class WindowViewModel : ViewModelBase
 
         // aplikacija može sama da zatraži zatvaranje (terminal kad ljuska završi)
         if (Content is IClosableContent closable) closable.CloseRequested += () => desktop.Close(this);
+
+        // naslov po sadržaju (ime fajla u uređivaču)
+        if (Content is IWindowTitle titled)
+            titled.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(IWindowTitle.WindowTitle)) Raise(nameof(Title));
+            };
     }
 
     public AppInfo App { get; }
-    public string Title => App.Title;
+    public string Title => (Content as IWindowTitle)?.WindowTitle ?? App.Title;
     public string IconData => App.IconData;
     public object Content { get; }
 
