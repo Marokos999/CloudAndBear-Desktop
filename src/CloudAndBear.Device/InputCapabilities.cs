@@ -5,10 +5,11 @@ public static class InputCapabilities
 {
     private const int KeyA = 30;
 
-    // tasteri za zvuk dolaze i sa uređaja koji nemaju slova (na primer "Consumer Control" USB tastature)
-    private static readonly int[] VolumeKeys = [113, 114, 115];
+    // tasteri za zvuk i svetlinu dolaze i sa uređaja koji nemaju slova (na primer "Consumer Control" USB tastature,
+    // "Video Bus" na laptopu)
+    private static readonly int[] MediaKeys = [113, 114, 115, 224, 225];
 
-    /// <summary>Uređaj čije tastere desktop čita: ima slovo A ili neki taster za zvuk.</summary>
+    /// <summary>Uređaj čije tastere desktop čita: ima slovo A ili neki taster za zvuk ili svetlinu.</summary>
     public static bool IsKeyboard(string capabilities)
     {
         // heksadecimalne reči od po 64 bita, najniža je poslednja
@@ -21,6 +22,6 @@ public static class InputCapabilities
                    && (word & (1UL << (key % 64))) != 0;
         }
 
-        return Has(KeyA) || VolumeKeys.Any(Has);
+        return Has(KeyA) || MediaKeys.Any(Has);
     }
 }

@@ -175,6 +175,15 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
     Directory.Delete(dir, true);
 }
 
+// ---- tasteri za svetlinu ----
+{
+    var (t, _, _) = Make();
+    var darker = K(t, 224);
+    Check(darker.Key == DeviceKeys.BrightnessDown && darker.Text is null && K(t, 225).Key == DeviceKeys.BrightnessUp, "svetlina: tamnije (224) i svetlije (225)");
+    // "Video Bus" na laptopu: samo tasteri za svetlinu (bitovi 224 i 225)
+    Check(InputCapabilities.IsKeyboard("300000000 0 0 0"), "svetlina: uređaj samo sa tasterima za svetlinu se čita");
+}
+
 // ---- tasteri za zvuk i prepoznavanje uređaja ----
 {
     var (t, _, _) = Make();

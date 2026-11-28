@@ -25,6 +25,8 @@ Biblioteke koje DRM stek traži: `libgl1 libfontconfig1 libdrm2 libegl1 libgbm1 
 
 **Zvuk:** nalog `cloudandbear` je u grupi `audio`. Sveže instaliran `alsa-utils` na pokrenutom sistemu ostavlja karticu utišanu do ponovnog pokretanja, pa `postinst` pri prvoj instalaciji (ili nadogradnji sa verzije bez zvuka), kad nema sačuvanog stanja (`/var/lib/alsa/asound.state`), poziva `alsactl init`. Sačuvani nivoi se ne diraju.
 
+**Svetlina (laptop):** desktop čita i upisuje `/sys/class/backlight/*/brightness` (bira uređaj redom firmware, platform, raw). Upis sme grupa `video` (udev pravilo `deploy/cloudandbear-backlight.rules`; `postinst` ga primeni odmah, bez restarta). U traci i prozoru sa klizačima postoji samo kad ekran ima podešavanje svetline; najniže je 5 %. Tasteri za svetlinu (evdev 224 i 225, na laptopu uređaj "Video Bus" ili tastatura) rade i na zaključanom ekranu. Vrednost posle restarta vraća `systemd-backlight`. Provereno headless i na izmišljenom `/sys` folderu (2026-11-28); **na laptopu još nije**.
+
 ## Paket `cloudandbear-desktop` (.deb)
 
 Pravi se iz `package/` (isti fajlovi iz `deploy/` koje koristi `install.sh`). Treba samo `dpkg-deb` (na Windowsu WSL):
@@ -44,7 +46,7 @@ bash package/build-repo.sh                                                      
 - **Skripte:** `postinst` uključuje servis samo pri prvoj instalaciji ili prenosu (ko ga je kasnije isključio, nadogradnja ga ne vraća), pokreće ga stop, pauza, start, a u chroot-u pri izgradnji slike (nema systemd) ne pokreće ništa. `purge` briše `/var/lib/cloudandbear` (podešavanja, raspored), pa se posle ponovne instalacije opet prikazuje ekran prvog pokretanja; nalog i njegova lozinka ostaju.
 - **Provereno (2026-11-28):** `.\tests\linux\probe-package-docker.ps1` (Docker Desktop, kontejner `debian:trixie`, 58 provera, paket `0.2.0+202611271933`) radi pravi `apt install ./paket`: zavisnosti (među njima `alsa-utils`) se razrešavaju iz Debiana 13, nalog `cloudandbear` nastaje (grupe video, input, render, audio, docker; bez lozinke), fajlovi i prava su pravilni (`dpkg -V`), `systemd-analyze verify` nema primedbi na servis, nijedna biblioteka ne nedostaje, program bez ekrana ispiše poruku i izađe sa kodom 1, `set-password` radi sa pravim `chpasswd`, `remove` i `purge` rade, a nadogradnja sa lažnog ranijeg GUI-ja (isto ime paketa, 0.1.x) uklanja njegove fajlove, vezu i pravilo i prenosi uključenost. Uz to postoje 24 provere skripti u izolovanom okruženju (`bash tests/linux/probe-package.sh`, kao root u WSL-u ili VM-u; poslednji put 2026-11-22).
 - **`lintian`:** greške su zbog samostalnog .NET programa u `/opt` (`dir-or-file-in-opt`, ugrađene biblioteke freetype, libjpeg, libpng, zlib u SkiaSharp, neočišćene `.so`) i neće se menjati; upozorenja su zbog `systemctl` u skriptama (umesto `deb-systemd-helper`).
-- **Provereno u VM-u (2026-11-27):** vidi odeljak niže. **Nije probano:** laptop. Kad ekran ne može da se otvori (nema `/dev/dri`, nema dozvole, kartica ne postoji ili je drži drugi program), program ispiše kratku poruku na stderr (u dnevniku servisa) i izađe sa kodom 1; servis ga restartuje i posle tri pada vraća konzolu (`OnFailure=getty`). Greške posle pokretanja i dalje padaju, da se vide. Provereno na Linuxu (WSL) bez `/dev/dri` i sa nepostojećom karticom (2026-11-27) i u kontejneru pri proveri paketa (2026-11-28).
+- **Provereno u VM-u (2026-11-27) i na laptopu (2026-11-28):** vidi odeljke niže. Kad ekran ne može da se otvori (nema `/dev/dri`, nema dozvole, kartica ne postoji ili je drži drugi program), program ispiše kratku poruku na stderr (u dnevniku servisa) i izađe sa kodom 1; servis ga restartuje i posle tri pada vraća konzolu (`OnFailure=getty`). Greške posle pokretanja i dalje padaju, da se vide. Provereno na Linuxu (WSL) bez `/dev/dri` i sa nepostojećom karticom (2026-11-27) i u kontejneru pri proveri paketa (2026-11-28).
 
 ## ISO (živa slika i instalacija)
 
@@ -73,6 +75,8 @@ sudo apt upgrade
 
 `[trusted=yes]` znači da apt ne proverava potpis, pa paket štiti samo HTTPS. Za potpisan repozitorijum dodaj na GitHubu tajnu `APT_SIGNING_KEY_PRIVATE` (tajni GPG ključ bez lozinke); tada se na sajtu pojavi javni ključ `cloudandbear.gpg`, koji se na uređaju snimi u `/usr/share/keyrings/` i navede kao `[signed-by=...]` umesto `[trusted=yes]`.
 
+**Provereno (2026-11-28):** workflow **Paket** na GitHubu objavio je repozitorijum, a laptop je sa ranijeg GUI-ja nadograđen sa `apt upgrade`.
+
 ## Postavljanje na uređaj bez paketa (razvoj)
 
 ```powershell
@@ -92,6 +96,20 @@ sudo bash ~/deploy/install.sh        # program u /opt/cloudandbear-desktop, serv
 **Zaključani ekran na uređaju:** servisni nalog nema lozinku dok je ne postavi ekran prvog pokretanja (ili rukom `sudo passwd cloudandbear`), pa se do tada ekran ne zaključava. Posle toga Ctrl+Alt+L traži tu lozinku. Servis ne sme da dobije `NoNewPrivileges` (PAM zove `unix_chkpwd`). Proveri u VM-u: bez lozinke Ctrl+Alt+L daje obaveštenje; sa lozinkom zaključava, pogrešna lozinka ostaje zaključano, tačna otključava.
 
 **Pazi:** `systemctl restart cloudandbear-desktop` zaglavi servis pre pokretanja programa (trka sa `OnSuccess=getty`). Koristi `stop`, pauzu od par sekundi, pa `start`.
+
+## Šta je provereno na laptopu (Acer Nitro AN517-55, 2026-11-28)
+
+Stari ISO (`iso-20261115-2230`) instaliran na ceo disk, pa nadogradnja na `0.2.0+202611281044` preko apt-a sa GitHub Pages (preko ranijeg GUI-ja). Debian 13, kernel 6.12.117. Marko je potvrdio da sve što je do tada probao radi; iz izveštaja (`tests/linux/laptop-report.sh`):
+
+- desktop je na integrisanoj grafici (`card0`, i915, eDP-1), na koju je priključen ekran; NVIDIA (`card1`, nouveau) nema priključen ekran
+- servis je uključen i aktivan, u njegovom dnevniku nema grešaka; memorija oko 240 MB
+- nalog je u grupama audio, video, input, render, docker
+- zvuk: kartice `NVidia` (HDMI, bez kontrola jačine) i `sofhdadsp` (Master, Speaker, Headphone, uključene); desktop uzima prvu karticu sa kontrolom jačine, dakle `sofhdadsp`
+- Wi-Fi vodi NetworkManager i povezan je (instalater u `/etc/network/interfaces` ostavlja samo `lo`, pa ništa ne treba ručno predavati)
+- na bateriji desktop ne troši procesor (0 % jednog jezgra za 10 s), tj. animacija pozadine staje
+- prepoznati su touchpad (ELAN), bežični USB miš, prekidač poklopca i dugmad za napajanje
+
+Posle izveštaja Marko je potvrdio i: zvuk se čuje na zvučnicima, zatvaranje i otvaranje poklopca (ekran, tastatura, touchpad i Wi-Fi posle buđenja rade), Restart i Isključi iz pokretača, a jačina zvuka ostaje posle restarta.
 
 ## Šta je provereno (VM `cab-debian-test`, paket `.deb`, 2026-11-27)
 

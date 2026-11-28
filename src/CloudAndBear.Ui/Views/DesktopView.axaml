@@ -145,6 +145,18 @@
             <TextBlock Grid.Column="2" Width="64" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding VolumeText}" />
           </Grid>
           <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="{Binding AudioProblem}" IsVisible="{Binding !HasAudio}" />
+
+          <!-- svetlina: samo na ekranu koji je ima (laptop) -->
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" IsVisible="{Binding HasBrightness}">
+            <Panel Width="36" Height="32">
+              <Path Classes="icon" Data="{x:Static vm:Icons.Brightness}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Panel>
+            <Slider x:Name="BrightnessSlider" Grid.Column="1" Minimum="5" Maximum="100" SmallChange="5" LargeChange="10"
+                    Value="{Binding Brightness, Mode=TwoWay}" />
+            <TextBlock Grid.Column="2" Width="64" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding BrightnessText}" />
+          </Grid>
+          <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="{Binding BrightnessProblem}"
+                     IsVisible="{Binding HasBrightnessProblem}" />
         </StackPanel>
       </Border>
     </Grid>

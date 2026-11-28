@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CloudAndBear.Ui;
 using CloudAndBear.Ui.Hosting;
+using CloudAndBear.Ui.Input;
 using CloudAndBear.Ui.Services;
 using Avalonia.Controls;
 using CloudAndBear.Ui.ViewModels;
@@ -1264,6 +1265,84 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Pump();
     Check(slow.Requested.SequenceEqual(new[] { 10, 30 }) && sd.Volume == 30 && applying.IsCompleted, $"Zvuk: međuvrednosti se preskaču ({string.Join(",", slow.Requested)})");
     sWindow.Close();
+}
+
+// ================= Svetlina =================
+{
+    var screen = new FakeBrightnessService();
+    var bView = new DesktopView(DesktopServices.Create() with { Brightness = screen, Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var bWindow = new Window { Width = 1280, Height = 720, Content = bView };
+    bWindow.Show();
+    Pump();
+    var bd = (DesktopViewModel)bView.DataContext!;
+    void BKey(Key key)
+    {
+        bWindow.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+        Pump();
+    }
+
+    var sun = ((Visual)bWindow).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("brightness"));
+    var bSlider = ((Visual)bWindow).GetVisualDescendants().OfType<Slider>().Single(s => s.Name == "BrightnessSlider");
+    var vSlider = ((Visual)bWindow).GetVisualDescendants().OfType<Slider>().Single(s => s.Name == "VolumeSlider");
+    Check(bd.HasBrightness && sun.IsEffectivelyVisible && ToolTip.GetTip(sun)?.ToString() == "Svetlina: 70 %" && ToolTip.GetPlacement(sun) == PlacementMode.Top,
+        $"Svetlina: dugme u traci ('{ToolTip.GetTip(sun)}')");
+
+    bd.ToggleBrightnessCommand.Execute(null);
+    Pump();
+    Check(bd.IsVolumeOpen && bSlider.IsEffectivelyVisible && bSlider.Value == 70 && bSlider.IsFocused, "Svetlina: dugme otvara klizače sa tastaturom na svetlini");
+    BKey(Key.Right);
+    Check(bd.Brightness == 75 && screen.Get().Percent == 75, $"Svetlina: strelica desno posvetljuje za 5 ({bd.Brightness})");
+    bSlider.Value = 30;
+    Pump();
+    Check(screen.Get().Percent == 30 && bd.BrightnessText == "30 %", $"Svetlina: klizač postavlja svetlinu ('{bd.BrightnessText}')");
+    bSlider.Value = 0;
+    Pump();
+    Check(screen.Get().Percent == 5 && bSlider.Value == 5, "Svetlina: ekran se ne gasi (najmanje 5 %)");
+    bSlider.Value = 60;
+    Pump();
+    bWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "26-svetlina.png"), new PngBitmapEncoderOptions());
+    BKey(Key.Escape);
+    Check(!bd.IsVolumeOpen, "Svetlina: Escape zatvara klizače");
+    bd.ToggleVolumeCommand.Execute(null);
+    Pump();
+    Check(vSlider.IsFocused, "Svetlina: dugme za zvuk i dalje stavlja tastaturu na jačinu");
+    bd.IsVolumeOpen = false;
+
+    // tasteri za svetlinu
+    BKey(DeviceKeys.BrightnessUp);
+    Check(screen.Get().Percent == 70 && bd.Notice == "Svetlina: 70 %" && bd.IsNoticeVisible, $"Svetlina: taster svetlije ('{bd.Notice}')");
+    BKey(DeviceKeys.BrightnessDown);
+    BKey(DeviceKeys.BrightnessDown);
+    Check(screen.Get().Percent == 50, $"Svetlina: taster tamnije ({screen.Get().Percent})");
+    bd.OpenApp("Terminal");
+    Pump();
+    BKey(DeviceKeys.BrightnessUp);
+    Check(screen.Get().Percent == 60 && bWindow.FocusManager?.GetFocusedElement() is TerminalControl, "Svetlina: tasteri rade i kad je terminal u fokusu");
+    await bd.LockAsync();
+    Pump();
+    BKey(DeviceKeys.BrightnessDown);
+    Check(bd.Lock.IsLocked && screen.Get().Percent == 50, "Svetlina: tasteri rade i na zaključanom ekranu");
+    bd.Lock.Password = "bear";
+    await bd.Lock.UnlockCommand.ExecuteAsync();
+    Pump();
+
+    // promena van desktopa se primeti pri sledećem čitanju
+    screen.Set(90);
+    bd.RefreshBrightness();
+    Check(bd.Brightness == 90, "Svetlina: promena van desktopa se vidi posle osvežavanja");
+
+    // računar bez podešavanja svetline (stoni monitor, VM)
+    screen.Available = false;
+    bd.RefreshBrightness();
+    Pump();
+    bd.IsVolumeOpen = true;
+    Pump();
+    Check(!bd.HasBrightness && !sun.IsVisible && !bSlider.IsEffectivelyVisible && vSlider.IsEffectivelyVisible, "Svetlina: bez nje nema ni dugmeta ni klizača, zvuk ostaje");
+    bd.IsVolumeOpen = false;
+    bd.DismissNotice();
+    BKey(DeviceKeys.BrightnessUp);
+    Check(!bd.IsNoticeVisible, "Svetlina: taster bez podešavanja ne javlja ništa");
+    bWindow.Close();
 }
 
 // ================= Ikona mreže u traci =================

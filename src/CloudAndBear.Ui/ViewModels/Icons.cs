@@ -28,6 +28,10 @@ public static class Icons
 
     public const string SoundHigh = SoundMedium + " M13.2,2.8 A7.2,7.2 0 0 1 13.2,13.2";
 
+    // svetlina: sunce
+    public const string Brightness =
+        "M11,8 A3,3 0 1 1 5,8 A3,3 0 1 1 11,8 M8,1.5 V3 M8,13 V14.5 M1.5,8 H3 M13,8 H14.5 M3.4,3.4 L4.5,4.5 M11.5,11.5 L12.6,12.6 M12.6,3.4 L11.5,4.5 M4.5,11.5 L3.4,12.6";
+
     public const string Containers =
         "M8,1.5 L14,4.75 L14,11.25 L8,14.5 L2,11.25 L2,4.75 Z M2,4.75 L8,8 L14,4.75 M8,8 L8,14.5";
 

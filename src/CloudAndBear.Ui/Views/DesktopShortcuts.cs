@@ -1,4 +1,5 @@
 using Avalonia.Input;
+using CloudAndBear.Ui.Input;
 using CloudAndBear.Ui.ViewModels;
 
 namespace CloudAndBear.Ui.Views;
@@ -24,6 +25,10 @@ public static class DesktopShortcuts
         new(Key.VolumeUp, KeyModifiers.None, d => _ = d.VolumeStepAsync(5), WhenLocked: true),
         new(Key.VolumeDown, KeyModifiers.None, d => _ = d.VolumeStepAsync(-5), WhenLocked: true),
         new(Key.VolumeMute, KeyModifiers.None, d => _ = d.ToggleMuteAsync(), WhenLocked: true),
+
+        // tasteri za svetlinu (rade i kad je ekran zaključan)
+        new(DeviceKeys.BrightnessUp, KeyModifiers.None, d => d.BrightnessStep(10), WhenLocked: true),
+        new(DeviceKeys.BrightnessDown, KeyModifiers.None, d => d.BrightnessStep(-10), WhenLocked: true),
 
         // zaključavanje ekrana
         new(Key.L, KeyModifiers.Control | Alt, d => d.LockCommand.Execute(null)),

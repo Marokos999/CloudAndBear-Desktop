@@ -17,7 +17,7 @@ deploy=$root/deploy
 
 [ -f "$publish/CloudAndBear.Device" ] || { echo "nema $publish/CloudAndBear.Device: prvo dotnet publish (vidi zaglavlje)"; exit 1; }
 for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam \
-  cloudandbear-desktop.rules cloudandbear-set-password org.cloudandbear.setpassword.policy; do
+  cloudandbear-desktop.rules cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules; do
   [ -f "$deploy/$f" ] || { echo "nema $deploy/$f"; exit 1; }
 done
 command -v dpkg-deb > /dev/null || { echo "treba dpkg-deb (paket dpkg-dev)"; exit 1; }
@@ -49,6 +49,7 @@ put "$deploy/cloudandbear-lock.pam" etc/pam.d/cloudandbear-lock
 put "$deploy/cloudandbear-desktop.rules" usr/share/polkit-1/rules.d/49-cloudandbear-desktop.rules
 put "$deploy/org.cloudandbear.setpassword.policy" usr/share/polkit-1/actions/org.cloudandbear.setpassword.policy
 put "$deploy/cloudandbear-set-password" usr/lib/cloudandbear/set-password 755
+put "$deploy/cloudandbear-backlight.rules" usr/lib/udev/rules.d/90-cloudandbear-backlight.rules
 
 # dokumentacija
 put "$here/copyright" usr/share/doc/cloudandbear-desktop/copyright

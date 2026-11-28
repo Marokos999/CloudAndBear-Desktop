@@ -33,6 +33,7 @@ public sealed class DesktopViewModel : ViewModelBase
     private int? _wantedVolume;
     private Task _applyingVolume = Task.CompletedTask;
     private bool _isVolumeOpen;
+    private BrightnessState _brightness = BrightnessState.Unavailable("");
     private int _tick;
     private DateTime _lastActivity = DateTime.UtcNow;
 
@@ -68,7 +69,8 @@ public sealed class DesktopViewModel : ViewModelBase
         ConfirmPowerCommand = new AsyncRelayCommand(ConfirmPowerAsync);
         OpenNetworkCommand = new RelayCommand(() => OpenApp("Mreža"));
         OpenSystemCommand = new RelayCommand(() => OpenApp("Sistem"));
-        ToggleVolumeCommand = new RelayCommand(() => IsVolumeOpen = !IsVolumeOpen);
+        ToggleVolumeCommand = new RelayCommand(() => TogglePanelPopup(brightness: false));
+        ToggleBrightnessCommand = new RelayCommand(() => TogglePanelPopup(brightness: true));
         MuteCommand = new AsyncRelayCommand(ToggleMuteAsync);
 
         AppInfo[] apps =
@@ -102,6 +104,7 @@ public sealed class DesktopViewModel : ViewModelBase
 
         UpdateClock();
         RefreshBattery();
+        RefreshBrightness();
         _ = RefreshNetworkAsync();
         _ = RefreshAudioAsync();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -111,6 +114,7 @@ public sealed class DesktopViewModel : ViewModelBase
             CheckIdle(DateTime.UtcNow);
             _tick++;
             if (_tick % 5 == 0) RefreshBattery();             // baterija se čita ređe od sata
+            if (_tick % 5 == 0) RefreshBrightness();          // svetlina promenjena van desktopa
             if (_tick % 10 == 0) _ = RefreshNetworkAsync();   // mreža još ređe (pokreće nmcli)
             if (_tick % 10 == 5) _ = RefreshAudioAsync();     // jačina promenjena van desktopa (alsamixer u terminalu)
         };
@@ -224,7 +228,14 @@ public sealed class DesktopViewModel : ViewModelBase
     public ICommand ToggleVolumeCommand { get; }
     public AsyncRelayCommand MuteCommand { get; }
 
-    /// <summary>Mali prozor sa klizačem iznad trake.</summary>
+    /// <summary>Otvara (ili zatvara) mali prozor iz trake, sa tastaturom na klizaču svetline ili jačine.</summary>
+    private void TogglePanelPopup(bool brightness)
+    {
+        IsBrightnessFocused = brightness;
+        IsVolumeOpen = !IsVolumeOpen;
+    }
+
+    /// <summary>Mali prozor sa klizačima (zvuk i, na laptopu, svetlina) iznad trake.</summary>
     public bool IsVolumeOpen
     {
         get => _isVolumeOpen;
@@ -236,6 +247,7 @@ public sealed class DesktopViewModel : ViewModelBase
             {
                 CloseLauncher(restoreFocus: false);
                 DismissNotice();   // obaveštenje o jačini bi prekrilo klizač
+                RefreshBrightness();
                 _ = RefreshAudioAsync();
             }
             else if (!IsLauncherOpen) ActiveWindow?.RequestFocus();   // pokretač zadržava tastaturu
@@ -361,6 +373,63 @@ public sealed class DesktopViewModel : ViewModelBase
         Raise(nameof(VolumeText));
         Raise(nameof(AudioIconData));
         Raise(nameof(AudioTooltip));
+    }
+
+    // ---- svetlina ----
+
+    public ICommand ToggleBrightnessCommand { get; }
+
+    /// <summary>Da li prozor iz trake prima tastaturu na klizaču svetline (otvoren dugmetom za svetlinu).</summary>
+    public bool IsBrightnessFocused { get; private set; }
+
+    /// <summary>Svetlina postoji (laptop): tada se u traci i prozoru vide dugme i klizač.</summary>
+    public bool HasBrightness => _brightness.Available;
+
+    /// <summary>Vrednost klizača; promena se odmah primenjuje.</summary>
+    public double Brightness
+    {
+        get => _brightness.Percent;
+        set
+        {
+            var percent = (int)Math.Round(value);
+            if (percent == _brightness.Percent || !HasBrightness) return;
+            ApplyBrightness(percent);
+        }
+    }
+
+    public string BrightnessText => HasBrightness ? $"{_brightness.Percent} %" : "—";
+
+    public string BrightnessProblem => _brightness.Problem;
+
+    public bool HasBrightnessProblem => _brightness.Problem.Length > 0;
+
+    public string BrightnessTooltip => HasBrightness ? $"Svetlina: {_brightness.Percent} %" : "Svetlina";
+
+    public void RefreshBrightness() => SetBrightness(Services.Brightness.Get());
+
+    /// <summary>Taster za svetlinu: pomera za dati broj procenata i javlja novu vrednost.</summary>
+    public void BrightnessStep(int step)
+    {
+        RefreshBrightness();
+        if (!HasBrightness) return;
+
+        ApplyBrightness(_brightness.Percent + step);
+        if (!IsVolumeOpen) Notify(HasBrightnessProblem ? $"Svetlina nije promenjena: {BrightnessProblem}." : BrightnessTooltip);
+    }
+
+    private void ApplyBrightness(int percent) => SetBrightness(Services.Brightness.Set(percent));
+
+    private void SetBrightness(BrightnessState state)
+    {
+        if (state == _brightness) return;
+
+        _brightness = state;
+        Raise(nameof(HasBrightness));
+        Raise(nameof(Brightness));
+        Raise(nameof(BrightnessText));
+        Raise(nameof(BrightnessProblem));
+        Raise(nameof(HasBrightnessProblem));
+        Raise(nameof(BrightnessTooltip));
     }
 
     /// <summary>Stanje veze za ikonu mreže u traci.</summary>

@@ -72,6 +72,13 @@ configure)
         fi
     fi
 
+    # pravilo za svetlinu (udev) se za već prisutan ekran primenjuje odmah, bez restarta računara
+    if [ -d /run/systemd/system ] && command -v udevadm > /dev/null 2>&1; then
+        udevadm control --reload > /dev/null 2>&1 || true
+        udevadm trigger --subsystem-match=backlight --action=add > /dev/null 2>&1 || true
+        udevadm settle --timeout=5 > /dev/null 2>&1 || true
+    fi
+
     # u chroot-u pri izgradnji slike systemd ne radi, pa se ništa ne pokreće
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload

@@ -41,6 +41,7 @@ getent passwd cloudandbear | grep -q ':/var/lib/cloudandbear:/usr/sbin/nologin$'
 [ -f /usr/lib/systemd/system/cloudandbear-desktop.service ]; check "servis je u /usr/lib/systemd/system" $?
 [ -f /etc/pam.d/cloudandbear-desktop ] && [ -f /etc/pam.d/cloudandbear-lock ]; check "PAM fajlovi su u /etc/pam.d" $?
 [ -f /usr/share/polkit-1/rules.d/49-cloudandbear-desktop.rules ]; check "polkit pravilo je u /usr/share/polkit-1/rules.d" $?
+[ -f /usr/lib/udev/rules.d/90-cloudandbear-backlight.rules ] && udevadm verify /usr/lib/udev/rules.d/90-cloudandbear-backlight.rules > /dev/null 2>&1; check "udev pravilo za svetlinu je ispravno" $?
 xmllint --noout /usr/share/polkit-1/actions/org.cloudandbear.setpassword.policy 2> /dev/null; check "polkit akcija je ispravan XML" $?
 command -v pkexec > /dev/null; check "pkexec je instaliran (zavisnost)" $?
 command -v amixer > /dev/null && command -v alsactl > /dev/null; check "amixer i alsactl su instalirani (zavisnost alsa-utils)" $?

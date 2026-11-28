@@ -191,6 +191,49 @@ else
     Directory.Delete(dir, true);
 }
 
+// ---- svetlina: /sys/class/backlight (ovde izmišljen folder) ----
+{
+    var root = Path.Combine(Path.GetTempPath(), "cab-backlight-" + Environment.ProcessId);
+    if (Directory.Exists(root)) Directory.Delete(root, true);
+    Directory.CreateDirectory(root);
+    string Screen(string name, string type, int max, int current)
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(root, name)).FullName;
+        File.WriteAllText(Path.Combine(dir, "type"), type + "\n");
+        File.WriteAllText(Path.Combine(dir, "max_brightness"), max + "\n");
+        File.WriteAllText(Path.Combine(dir, "brightness"), current + "\n");
+        return Path.Combine(dir, "brightness");
+    }
+
+    var screens = new LinuxBrightnessService(root);
+    Check(!screens.Get().Available && !screens.Set(50).Available, "svetlina: bez uređaja nije dostupna");
+    Check(!new LinuxBrightnessService(Path.Combine(root, "nema")).Get().Available, "svetlina: bez foldera nije dostupna");
+
+    var raw = Screen("intel_backlight", "raw", 1000, 500);
+    var firmware = Screen("acpi_video0", "firmware", 7, 3);
+    Check(screens.Get() is { Available: true, Percent: 43 }, $"svetlina: bira firmware pre raw ({screens.Get().Percent} %)");
+    Check(screens.Set(48).Percent == 57 && File.ReadAllText(firmware) == "4", "svetlina: na ekranu sa 7 stepeni mala promena pomera jedan stepen");
+    Check(screens.Set(52).Percent == 43 && File.ReadAllText(firmware) == "3", "svetlina: i nadole");
+    Check(screens.Set(0).Percent == 14 && File.ReadAllText(firmware) == "1", "svetlina: najniži stepen nije ugašen ekran");
+    Check(screens.Set(300).Percent == 100 && File.ReadAllText(firmware) == "7", "svetlina: najviše 100 %");
+    Check(File.ReadAllText(raw) == "500\n", "svetlina: drugi uređaj se ne dira");
+
+    Directory.Delete(Path.GetDirectoryName(firmware)!, true);
+    var nvidia = Screen("intel_backlight", "raw", 255, 128);
+    Check(screens.Set(60).Percent == 60 && File.ReadAllText(nvidia) == "153", "svetlina: procenat se prevodi u stepene uređaja");
+    Check(screens.Set(1).Percent == 5 && File.ReadAllText(nvidia) == "13", "svetlina: najmanje 5 %");
+
+    File.SetAttributes(nvidia, FileAttributes.ReadOnly);
+    if (!OperatingSystem.IsLinux() || Environment.UserName != "root")
+    {
+        var denied = screens.Set(80);
+        Check(denied is { Available: true, Percent: 5 } && denied.Problem.Contains("dozvol"), $"svetlina: bez dozvole javlja zašto ('{denied.Problem}')");
+    }
+
+    File.SetAttributes(nvidia, FileAttributes.Normal);
+    Directory.Delete(root, true);
+}
+
 // ---- stanje mreže za ikonu u traci ----
 {
     NetDevice Eth(string state, string name = "Žična") => new("eth0", "ethernet", state, name);

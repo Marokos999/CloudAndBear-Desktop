@@ -95,10 +95,20 @@ Odluka (2026-11-21): **svoj emulator**, bez biblioteke. Razlog: nema spoljnih za
 4. ~~Terminal~~ (gotovo).
 5. ~~Kontejneri i Kubernetes~~ (gotovo).
 6. ~~`CloudAndBear.Device`: DRM domaćin (ulaz, kursor, servisi) i provera na Debianu u VM-u~~ (gotovo, vidi `docs/DEVICE.md`).
-7. ~~Izgled "Čuvar oblaka", zaključani ekran, Podešavanja, napajanje u pokretaču, obaveštenja, baterija u traci~~ (gotovo 2026-11-22; provereno headless, PAM u WSL-u i u VM-u na Debianu 13; **na laptopu nije**).
+7. ~~Izgled "Čuvar oblaka", zaključani ekran, Podešavanja, napajanje u pokretaču, obaveštenja, baterija u traci~~ (gotovo 2026-11-22; provereno headless, PAM u WSL-u i u VM-u na Debianu 13; na laptopu pokrenuto 2026-11-28).
 8. ~~Ekran prvog pokretanja (tastatura, lozinka naloga)~~ (gotovo 2026-11-22; `pkexec` i polkit provereni u VM-u 2026-11-27).
 9. ~~Provere u repozitorijum~~ (gotovo 2026-11-22: `tests/`, `run-checks.ps1`, 380 provera: Desktop 244, Terminal 57, Services 36, Device 43, plus probe na Linuxu).
-10. ~~Paket `.deb`~~ (gotovo 2026-11-22: `package/`, vidi `docs/DEVICE.md`; pravi `apt install` proveren u kontejneru `debian:trixie`; instalacija, servis, ponovna instalacija i `purge` provereni u VM-u 2026-11-27; **na laptopu nije**).
+10. ~~Paket `.deb`~~ (gotovo 2026-11-22: `package/`, vidi `docs/DEVICE.md`; pravi `apt install` proveren u kontejneru `debian:trixie`; instalacija, servis, ponovna instalacija i `purge` provereni u VM-u 2026-11-27; na laptopu nadogradnja preko apt-a 2026-11-28).
 11. ~~Miš za programe u terminalu~~ (gotovo 2026-11-22; provereno headless i sa pravim `less --mouse`, `vim` i `nano -m` na pseudo-terminalu u WSL-u; `htop` proveren u VM-u 2026-11-27 pravim mišem: klik na karticu, točkić i klik na F10; `k9s` nije).
-12. ~~Zvuk~~ (gotovo 2026-11-27; provereno headless i u VM-u na virtuelnoj AC97 kartici: tasteri, klizač mišem, utišavanje; da li se zaista čuje, i laptopska SOF kartica, nisu probani).
-13. Još otvoreno: provera na laptopu (Wi-Fi ikona, pauza na bateriji, zvuk), više korisnika.
+12. ~~Zvuk~~ (gotovo 2026-11-27; provereno headless i u VM-u na virtuelnoj AC97 kartici: tasteri, klizač mišem, utišavanje; na laptopu sa SOF karticom `sofhdadsp` zvuk se čuje, potvrđeno 2026-11-28).
+13. Sledeće je "Plan: osnovna upotreba" ispod. Posle toga: više korisnika.
+
+## Plan: osnovna upotreba (dogovoreno 2026-11-28)
+
+Cilj: sve što je potrebno da se Debian sa ovim desktopom koristi svakodnevno. Svu grafiku desktopa pišemo sami. Redom, svaki korak se isporučuje paketom (workflow **Paket**, pa `apt upgrade`):
+
+1. **Hardver laptopa:** ~~svetlina~~ (gotovo 2026-11-28, na laptopu još nije probana), USB diskovi, Bluetooth, po želji štampanje.
+2. **Programi preko apt-a:** nadogradnja i instalacija iz desktopa; terminal kao korisnik sa `sudo`.
+3. **Sistem i fajlovi:** aplikacija Fajlovi, servisi i dnevnici, diskovi, datum i vreme.
+4. **Naši grafički programi:** uređivač teksta, prikaz slika.
+5. **Debianovi grafički programi** (pregledač i drugi): desktop mora da postane Wayland kompozitor (da prima prozore tuđih programa). Najveći posao; pre početka poseban plan.

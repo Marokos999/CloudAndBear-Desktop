@@ -32,7 +32,8 @@ public partial class DesktopView : UserControl
             if (e.PropertyName == nameof(DesktopViewModel.IsLauncherOpen) && _desktop.IsLauncherOpen)
                 Dispatcher.UIThread.Post(() => SearchBox.Focus());
             if (e.PropertyName == nameof(DesktopViewModel.IsVolumeOpen) && _desktop.IsVolumeOpen)
-                Dispatcher.UIThread.Post(() => VolumeSlider.Focus());   // strelice odmah menjaju jačinu
+                // strelice odmah menjaju jačinu, ili svetlinu kad je prozor otvoren njenim dugmetom
+                Dispatcher.UIThread.Post(() => (_desktop.IsBrightnessFocused && _desktop.HasBrightness ? BrightnessSlider : VolumeSlider).Focus());
         };
     }
 

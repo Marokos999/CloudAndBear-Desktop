@@ -174,6 +174,8 @@ public sealed class KeyTranslator
         S(113, Key.VolumeMute, PhysicalKey.AudioVolumeMute);   // tasteri za zvuk (desktop ih hvata)
         S(114, Key.VolumeDown, PhysicalKey.AudioVolumeDown);
         S(115, Key.VolumeUp, PhysicalKey.AudioVolumeUp);
+        S(224, DeviceKeys.BrightnessDown, PhysicalKey.None);   // tasteri za svetlinu (Fn na laptopu)
+        S(225, DeviceKeys.BrightnessUp, PhysicalKey.None);
         S(125, Key.LWin, PhysicalKey.MetaLeft, RawInputModifiers.Meta);
         S(126, Key.RWin, PhysicalKey.MetaRight, RawInputModifiers.Meta);
 

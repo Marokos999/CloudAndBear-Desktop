@@ -47,6 +47,11 @@
           <Path Classes="icon soundicon" Data="{Binding AudioIconData}" />
         </Button>
 
+        <Button Classes="flat tray brightness" IsVisible="{Binding HasBrightness}" Command="{Binding ToggleBrightnessCommand}"
+                ToolTip.Tip="{Binding BrightnessTooltip}">
+          <Path Classes="icon" Data="{x:Static vm:Icons.Brightness}" />
+        </Button>
+
         <Button Classes="flat tray network" Classes.warning="{Binding IsNetworkWarning}" Command="{Binding OpenNetworkCommand}"
                 ToolTip.Tip="{Binding NetworkTooltip}">
           <Panel Width="16" Height="16">
