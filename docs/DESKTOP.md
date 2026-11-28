@@ -128,4 +128,4 @@ Cilj: sve što je potrebno da se Debian sa ovim desktopom koristi svakodnevno. S
 2. ~~**Programi preko apt-a:** nadogradnja i instalacija iz desktopa; terminal kao korisnik sa `sudo`~~ (gotovo 2026-11-28: aplikacija Programi i Terminal (sudo), provereni u VM-u; na laptopu još nisu probani).
 3. ~~**Sistem i fajlovi:** desktop kao korisnik računara, aplikacija Fajlovi, servisi i dnevnici, diskovi, datum i vreme.~~ (gotovo 2026-11-28, provereno u VM-u; na laptopu još nije). Particionisanje i formatiranje diskova nije deo ovog koraka.
 4. ~~**Naši grafički programi:** uređivač teksta, prikaz slika.~~ (gotovo 2026-11-28, provereno u VM-u; na laptopu još nije)
-5. **Debianovi grafički programi** (pregledač i drugi): desktop mora da postane Wayland kompozitor (da prima prozore tuđih programa). Najveći posao; pre početka poseban plan.
+5. **Debianovi grafički programi** (pregledač i drugi): desktop mora da postane Wayland kompozitor (da prima prozore tuđih programa). Najveći posao; predlog je u `docs/KORAK-5.md` (2026-11-28) i čeka odluke.
