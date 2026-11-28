@@ -1,6 +1,8 @@
 using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.LinuxFramebuffer;
 using Avalonia.LinuxFramebuffer.Output;
+using Avalonia.Threading;
 using CloudAndBear.Ui;
 using CloudAndBear.Ui.Input;
 using CloudAndBear.Ui.Services;
@@ -50,14 +52,17 @@ internal static class Program
         {
             var device = CardWait.Open(() => new DrmCard(card), c => CardWait.IsMaster(c.Fd), Console.Error.WriteLine);
             var output = new DrmOutput(device, false, new DrmOutputOptions { Scaling = scale });
+            // monitor na drugoj grafičkoj kartici prikazuje istu sliku
+            var monitor = new ExternalMonitor(card, output.PixelSize, Redraw, Console.Error.WriteLine);
 
             return BuildAvaloniaApp()
                 .AfterSetup(_ =>
                 {
                     started = true;
                     SilenceConsole();   // tek kad ekran radi: pri grešci terminal ostaje kakav je bio
+                    monitor.Start();
                 })
-                .StartLinuxDirect(args, output, new KeyboardInputBackend(layouts));
+                .StartLinuxDirect(args, new MirrorOutput(output, monitor.Capture), new KeyboardInputBackend(layouts));
         }
         catch (Exception e) when (!started)
         {
@@ -66,6 +71,10 @@ internal static class Program
             return DisplayError.ExitCode;
         }
     }
+
+    // iscrtava ceo desktop ponovo, i kad se na njemu ništa nije promenilo
+    private static void Redraw() => Dispatcher.UIThread.Post(() =>
+        (Application.Current?.ApplicationLifetime as ISingleViewApplicationLifetime)?.MainView?.InvalidateVisual());
 
     private static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()

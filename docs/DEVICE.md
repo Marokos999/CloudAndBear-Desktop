@@ -6,6 +6,7 @@
 |---|---|
 | `Program.cs` | bira grafičku karticu na kojoj je ekran (laptop ima dve), pokreće Avaloniju na DRM-u, daje servisima zajednički raspored tastature |
 | `CardWait.cs` | pre otvaranja ekrana čeka do 5 s da grafička kartica bude slobodna |
+| `MirrorOutput.cs`, `ExternalMonitor.cs`, `ExternalScreen.cs` | preslikavanje na monitor druge grafičke kartice (vidi `docs/MONITOR.md`) |
 | `KeyboardInputBackend.cs` | čita tastature iz `/dev/input` (hot-plug na sekundu), gasi tastere virtuelnog terminala iza desktopa (`K_OFF`), vraća ih pri izlasku |
 | `KeyTranslator.cs` | čista logika: evdev kod → Key, tekst, modifikatori, Caps Lock, AltGr, rasporedi, Alt+Shift (proverena običnim testom) |
 | `PointerInput.cs` | miš i touchpad preko libinput-a (hot-plug na sekundu, tap-to-click, točkić i skrol sa dva prsta) |

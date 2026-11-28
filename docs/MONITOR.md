@@ -1,6 +1,6 @@
 # Spoljni monitor
 
-Plan od 2026-11-28. **Faza 0 je prošla** istog dana. U samom desktopu još ništa nije urađeno: crta samo na jedan ekran (na laptopu na ugrađeni), pa na spoljnom monitoru nema slike.
+Plan od 2026-11-28. **Faza 0 je prošla** istog dana, a **faza 1 (preslikavanje) je napisana** za monitor na drugoj grafičkoj kartici (HDMI na ovom laptopu). U VM-u je proverena delimično, a na laptopu se desktop vidi na HDMI monitoru.
 
 ## Cilj
 
@@ -54,14 +54,39 @@ Bez koda desktopa. Sa priključenim monitorom:
 
 ### Faza 1: preslikavanje
 
-- Naš izlaz omotava Avalonijin `DrmOutput`: posle svake slike prenosi je na drugi ekran (isti kernel uređaj: drugi izlaz; druga kartica: put A).
-- Monitor se traži svake sekunde, kao tastature i miševi.
-- Na monitoru se bira 1920x1080. Druge rezolucije: slika u sredini, bez razvlačenja.
-- Greška na spoljnom ekranu ga samo isključuje i upisuje se u dnevnik.
+- `MirrorOutput.cs` omotava Avalonijin `DrmOutput` i pre prikaza na laptopu daje sliku niti za monitor (`ExternalMonitor.cs`), a ona je prikazuje na drugoj kartici preko dumb bafera (`ExternalScreen.cs`, put A).
+- Monitor se traži svake sekunde, kao tastature i miševi. Dok nije priključen, druga kartica se ne otvara.
+- Na monitoru se bira rezolucija laptopa. Ako je monitor nema: ona koju preporučuje, slika u sredini, bez razvlačenja.
+- Greška na spoljnom ekranu ga samo isključuje i upisuje se u dnevnik; ponovo se proba kad se monitor isključi i priključi.
+- **Još nije urađeno:** monitor na istoj kartici kao ekran laptopa (USB-C na Intel grafici).
 
-**Još nije provereno:** da se Avalonijin `DrmOutput` može ovako omotati. To je prvi korak faze; ako ne može, pišemo ceo izlaz sami.
+**Provereno u VM-u** (2026-11-28, paket `+202611281853`): desktop sa omotačem radi kao pre; slika uzeta iz grafike ista je kao na ekranu, i posle promene na desktopu (čitanje oko 10 ms po slici uz softversko crtanje); KMS deo (uključivanje ekrana, boje, uspravna slika, smena bafera) prošao je u probnoj verziji na ekranu VM-a. VM nema drugu karticu (Debianovo jezgro nema `vkms`), pa se prenos na drugu karticu proverava samo na laptopu.
 
-**Prolazi ako:** u VM-u sa dva ekrana i na laptopu monitor prati desktop (Firefox, video, zaključavanje), priključivanje i isključivanje rade, a izmereno opterećenje procesora je prihvatljivo.
+**Na laptopu (2026-11-28, paket `+202611281853`):** desktop se vidi na HDMI monitoru, dakle prenos na NVIDIA karticu radi. **Priključivanje u hodu, glatkoća videa i opterećenje procesora još nisu potvrđeni.**
+
+**Prolazi ako:** na laptopu monitor prati desktop (Firefox, video, zaključavanje), priključivanje i isključivanje rade, a izmereno opterećenje procesora je prihvatljivo.
+
+**Proba na laptopu** (posle workflow-a **Paket**). Nadogradnja, pa priključi monitor:
+
+```powershell
+ssh -t marokos@192.168.1.5 "sudo apt update && sudo apt upgrade"
+```
+
+Šta desktop kaže o monitoru:
+
+```powershell
+ssh -t marokos@192.168.1.5 "sudo journalctl -b -t CloudAndBear.Device | grep -i monitor"
+```
+
+Brzina (desktop se ponovo pokreće; otključaj ga i pusti video, pa posle pola minuta ponovi naredbu iznad; na kraju `merenje kraj`):
+
+```powershell
+scp "D:\CloudAndBear Desktop\tests\linux\laptop-report.sh" marokos@192.168.1.5:
+```
+
+```powershell
+ssh -t marokos@192.168.1.5 "bash laptop-report.sh merenje"
+```
 
 ### Faza 2: prošireni desktop
 
@@ -80,7 +105,7 @@ Kopija preko grafike (put B), samo ako je faza 1 prespora.
 
 ## Gde se proverava
 
-VirtualBox VM sa dva monitora pokriva dva izlaza na istoj kartici i ljusku. Prenos sa kartice na karticu i `nouveau` mogu se proveriti samo na laptopu.
+VirtualBox VM ima jednu grafičku karticu: u njoj se proveravaju čitanje slike, KMS kod i, sa dva monitora, ljuska za prošireni desktop. Prenos na drugu karticu, priključivanje u hodu i `nouveau` mogu se proveriti samo na laptopu.
 
 ## Rizici
 

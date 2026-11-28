@@ -660,7 +660,7 @@ timing() {
     echo "Merenje je isključeno."
   else
     root mkdir -p "$(dirname "$dropin")" || return 1
-    printf '[Service]\nEnvironment=CLOUDANDBEAR_WAYLAND_TIMING=1\n' | root tee "$dropin" > /dev/null
+    printf '[Service]\nEnvironment=CLOUDANDBEAR_WAYLAND_TIMING=1 CLOUDANDBEAR_MONITOR_TIMING=1\n' | root tee "$dropin" > /dev/null
     echo "Merenje je uključeno."
   fi
   echo "Desktop se ponovo pokreće za nekoliko sekundi: otvoreni programi se zatvaraju. Otključaj ga i nastavi."

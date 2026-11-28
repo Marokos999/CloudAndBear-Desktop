@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Avalonia;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using CloudAndBear.Device;
@@ -263,6 +265,84 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
     try { Open(() => { calls++; throw new DirectoryNotFoundException("/dev/dri"); }, () => true); }
     catch (DirectoryNotFoundException) { missingFolder = true; }
     Check(missingFolder && calls == 1 && clock == TimeSpan.Zero, "kartica: bez grafičke kartice se ne čeka");
+}
+
+// ---- spoljni monitor: izbor rezolucije i smeštanje slike ----
+{
+    var full = new PixelSize(1920, 1080);
+    Check(FrameCopy.ChooseMode([(new PixelSize(3840, 2160), true), (full, false)], full) == 1, "monitor: rezolucija kao na laptopu ima prednost");
+    Check(FrameCopy.ChooseMode([(new PixelSize(800, 600), false), (new PixelSize(2560, 1440), true)], full) == 1, "monitor: inače ona koju preporučuje");
+    Check(FrameCopy.ChooseMode([(new PixelSize(800, 600), false), (new PixelSize(640, 480), false)], full) == 0, "monitor: bez preporuke prva");
+
+    // slika kao iz glReadPixels: redovi odozdo nagore, sva 4 bajta tačke = 10*red (odozgo) + kolona + 1
+    byte[] Picture(int width, int height) => Enumerable.Range(0, height).SelectMany(fromBottom =>
+        Enumerable.Range(0, width).SelectMany(x => Enumerable.Repeat((byte)(10 * (height - 1 - fromBottom) + x + 1), 4))).ToArray();
+
+    // ekran kao niz redova (prvi bajt svake tačke); višak u redu mora ostati netaknut
+    string Placed(int sourceWidth, int sourceHeight, int width, int height, int padding = 0)
+    {
+        var pitch = width * 4 + padding;
+        var screen = Marshal.AllocHGlobal(pitch * height);
+        try
+        {
+            Marshal.Copy(new byte[pitch * height], 0, screen, pitch * height);
+            FrameCopy.Place(Picture(sourceWidth, sourceHeight), new PixelSize(sourceWidth, sourceHeight), screen, new PixelSize(width, height), pitch);
+            var bytes = new byte[pitch * height];
+            Marshal.Copy(screen, bytes, 0, bytes.Length);
+            var untouched = Enumerable.Range(0, height).All(y => bytes.Skip(y * pitch + width * 4).Take(padding).All(b => b == 0));
+            return (untouched ? "" : "višak! ") + string.Join(" / ", Enumerable.Range(0, height)
+                .Select(y => string.Join(",", Enumerable.Range(0, width).Select(x => bytes[y * pitch + x * 4]))));
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(screen);
+        }
+    }
+
+    var same = Placed(3, 2, 3, 2, padding: 8);
+    Check(same == "1,2,3 / 11,12,13", $"monitor: slika se okreće uspravno, razmak na kraju reda ostaje ({same})");
+    var centered = Placed(2, 2, 4, 4);
+    Check(centered == "0,0,0,0 / 0,1,2,0 / 0,11,12,0 / 0,0,0,0", $"monitor: manja slika ide u sredinu ({centered})");
+    var cropped = Placed(4, 4, 2, 2);
+    Check(cropped == "12,13 / 22,23", $"monitor: veća slika se seče po ivicama ({cropped})");
+}
+
+// ---- spoljni monitor: koji priključak se prikazuje ----
+{
+    var drm = Directory.CreateTempSubdirectory("cab-drm-").FullName;
+    void Port(string name, bool connected)
+    {
+        Directory.CreateDirectory(Path.Combine(drm, name));
+        File.WriteAllText(Path.Combine(drm, name, "status"), connected ? "connected\n" : "disconnected\n");
+    }
+
+    Port("card0-eDP-1", true);
+    Port("card0-DP-1", true);
+    Port("card1-HDMI-A-1", false);
+    Directory.CreateDirectory(Path.Combine(drm, "card1"));
+    var tracker = new MonitorTracker(drm, "card0");
+    Check(tracker.Choose(null) is null, "monitor: priključci glavne kartice i isključeni se preskaču");
+
+    Port("card1-HDMI-A-1", true);
+    var hdmi = tracker.Choose(null);
+    Check(hdmi == new MonitorTracker.Port("card1", "HDMI-A-1") && hdmi.Device == "/dev/dri/card1", $"monitor: priključen na drugoj kartici ({hdmi})");
+
+    Port("card1-DP-3", true);
+    Check(tracker.Choose(hdmi) == hdmi, "monitor: trenutni ostaje dok je priključen");
+
+    tracker.Failed(hdmi!);
+    var next = tracker.Choose(null);
+    Check(next?.Connector == "DP-3", "monitor: posle greške se uzima drugi");
+    tracker.Failed(next!);
+    Check(tracker.Choose(null) is null, "monitor: neispravni se ne pokušavaju ponovo");
+
+    Port("card1-HDMI-A-1", false);
+    var gone = tracker.Choose(null);
+    Port("card1-HDMI-A-1", true);
+    Check(gone is null && tracker.Choose(null) == hdmi, "monitor: ponovo priključen se pokušava opet");
+
+    Check(new MonitorTracker(Path.Combine(drm, "nema"), "card0").Choose(null) is null, "monitor: bez /sys/class/drm nema monitora");
+    Directory.Delete(drm, true);
 }
 
 // ================= Korisnička sesija =================
