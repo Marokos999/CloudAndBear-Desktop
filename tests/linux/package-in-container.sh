@@ -29,7 +29,7 @@ dpkg -s cloudandbear-desktop 2> /dev/null | grep -q '^Status: install ok install
 
 id cloudandbear > /dev/null 2>&1; check "nalog cloudandbear postoji (sysusers u postinst)" $?
 groups=$(id -nG cloudandbear 2> /dev/null)
-for g in video input render audio docker; do
+for g in video input render audio docker bluetooth netdev; do
   echo " $groups " | grep -q " $g "; check "nalog je u grupi $g" $?
 done
 st=$(passwd -S cloudandbear 2> /dev/null | awk '{print $2}')
@@ -45,6 +45,8 @@ getent passwd cloudandbear | grep -q ':/var/lib/cloudandbear:/usr/sbin/nologin$'
 xmllint --noout /usr/share/polkit-1/actions/org.cloudandbear.setpassword.policy 2> /dev/null; check "polkit akcija je ispravan XML" $?
 command -v pkexec > /dev/null; check "pkexec je instaliran (zavisnost)" $?
 command -v amixer > /dev/null && command -v alsactl > /dev/null; check "amixer i alsactl su instalirani (zavisnost alsa-utils)" $?
+command -v udisksctl > /dev/null && command -v ntfs-3g > /dev/null; check "udisksctl i ntfs-3g su instalirani (zavisnosti za diskove)" $?
+command -v bluetoothctl > /dev/null && command -v rfkill > /dev/null; check "bluetoothctl i rfkill su instalirani (zavisnosti bluez, rfkill)" $?
 dpkg -V cloudandbear-desktop > /tmp/verify.txt 2>&1; check "dpkg -V: fajlovi su kakvi su u paketu" $?
 [ -L /etc/systemd/system/multi-user.target.wants/cloudandbear-desktop.service ]; check "servis je uključen (veza u multi-user.target.wants)" $?
 

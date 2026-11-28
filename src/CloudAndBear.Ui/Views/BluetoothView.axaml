@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             x:Class="CloudAndBear.Ui.Views.BluetoothView"
+             x:DataType="vm:BluetoothViewModel">
+
+  <Grid Margin="24" RowDefinitions="Auto,*" RowSpacing="16">
+
+    <!-- uključivanje -->
+    <Border Classes="card">
+      <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="{Binding PowerText}" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="power-toggle" Content="{Binding PowerAction}" Command="{Binding TogglePower}"
+                  IsVisible="{Binding Available}" />
+        </Grid>
+        <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap"
+                   IsVisible="{Binding HasProblem}" />
+      </StackPanel>
+    </Border>
+
+    <!-- uređaji -->
+    <Border Grid.Row="1" Classes="card">
+      <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="10">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="caption muted" Text="Uređaji" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="scan" Content="Traži uređaje" Command="{Binding Scan}" />
+        </Grid>
+
+        <TextBlock Grid.Row="1" Classes="btstatus" Text="{Binding Status}" TextWrapping="Wrap" />
+
+        <ListBox Grid.Row="2" MinHeight="120" ItemsSource="{Binding Devices}" SelectedItem="{Binding Selected}" Background="Transparent">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:BluetoothRow">
+              <Grid ColumnDefinitions="*,100,150" ColumnSpacing="8">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Classes="muted" Text="{Binding StateText}" />
+                <TextBlock Grid.Column="2" Classes="muted mono" Text="{Binding Address}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <!-- pitanje pri uparivanju: kod za tastaturu, potvrda koda ili PIN -->
+        <Border Grid.Row="3" Classes="card" IsVisible="{Binding HasPrompt}">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="prompt" Text="{Binding Prompt}" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsConfirm}">
+              <Button Classes="accent yes" Content="Da" Command="{Binding AnswerYes}" />
+              <Button Content="Ne" Command="{Binding AnswerNo}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsPin}">
+              <TextBox x:Name="PinBox" Width="200" Text="{Binding Pin}" PlaceholderText="PIN">
+                <TextBox.KeyBindings>
+                  <KeyBinding Gesture="Enter" Command="{Binding SendPin}" />
+                </TextBox.KeyBindings>
+              </TextBox>
+              <Button Classes="accent" Content="Potvrdi" Command="{Binding SendPin}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="12">
+          <Button Classes="accent pair" Content="Upari" Command="{Binding Pair}" />
+          <Button Content="Poveži" Command="{Binding Connect}" />
+          <Button Content="Prekini vezu" Command="{Binding Disconnect}" />
+          <Button Content="Zaboravi" Command="{Binding Forget}" />
+          <Button Content="Otkaži uparivanje" Command="{Binding CancelPairing}" IsVisible="{Binding IsPairing}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+  </Grid>
+</UserControl>

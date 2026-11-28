@@ -25,6 +25,9 @@
     <DataTemplate DataType="vm:NetworkViewModel">
       <views:NetworkView />
     </DataTemplate>
+    <DataTemplate DataType="vm:BluetoothViewModel">
+      <views:BluetoothView />
+    </DataTemplate>
     <DataTemplate DataType="vm:ContainersViewModel">
       <views:ContainersView />
     </DataTemplate>
@@ -157,6 +160,54 @@
           </Grid>
           <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="{Binding BrightnessProblem}"
                      IsVisible="{Binding HasBrightnessProblem}" />
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- prenosivi diskovi: iznad trake desno; klik van ili Escape zatvara -->
+    <Grid IsVisible="{Binding IsUsbOpen}">
+      <Border Background="Transparent" PointerPressed="OnUsbBackdropPressed" />
+
+      <Border x:Name="UsbPopup" Classes="volume usb" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8"
+              KeyDown="OnUsbKeyDown">
+        <StackPanel Spacing="8">
+          <ScrollViewer MaxHeight="420">
+            <ItemsControl ItemsSource="{Binding Usb.Drives}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:UsbDriveViewModel">
+                  <StackPanel Spacing="8" Margin="0,4">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="caption muted" Text="{Binding SizeText}" />
+                      </StackPanel>
+                      <Button Grid.Column="1" Classes="remove" Content="Ukloni bezbedno" Command="{Binding Remove}"
+                              VerticalAlignment="Center" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Volumes}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:UsbVolumeViewModel">
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="12,2,0,2">
+                            <StackPanel VerticalAlignment="Center">
+                              <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{Binding Title}" />
+                                <TextBlock Classes="muted" Text="{Binding Details}" />
+                              </StackPanel>
+                              <TextBlock Classes="caption muted" Text="{Binding Status}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Classes="toggle" Content="{Binding ActionText}" Command="{Binding Toggle}"
+                                    IsVisible="{Binding CanToggle}" VerticalAlignment="Center" />
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <TextBlock x:Name="UsbMessage" Classes="caption" TextWrapping="Wrap" Text="{Binding Usb.Message}"
+                     IsVisible="{Binding Usb.HasMessage}" />
         </StackPanel>
       </Border>
     </Grid>

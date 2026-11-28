@@ -15,7 +15,9 @@ public sealed record DesktopServices(
     ISettingsService Settings,
     IAccountService Account,
     IAudioService Audio,
-    IBrightnessService Brightness)
+    IBrightnessService Brightness,
+    IUsbService Usb,
+    IBluetoothService Bluetooth)
 {
     /// <summary>
     /// Na Linuxu pravi servisi (uređaj), drugde izmišljeni (pregled na PC-u). Raspored tastature deli sa ulazom
@@ -29,12 +31,13 @@ public sealed record DesktopServices(
         if (OperatingSystem.IsLinux())
             return new DesktopServices(new LinuxSystemService(), new NetworkManagerService(), new PtyTerminalService(),
                 new DockerEngineService(), new KubectlService(), keyboard, new PamAuthService(), settings,
-                new LinuxAccountService(), new AlsaAudioService(), new LinuxBrightnessService());
+                new LinuxAccountService(), new AlsaAudioService(), new LinuxBrightnessService(), new LinuxUsbService(),
+                new LinuxBluetoothService());
 
         // pregled na PC-u: isti izmišljeni nalog proverava lozinku i postavlja je; pri prvom pokretanju je nalog bez lozinke
         var account = new FakeAuthService { HasPassword = !settings.IsFirstRun };
         return new DesktopServices(new FakeSystemService(), new FakeNetworkService(), new FakeTerminalService(),
             new FakeContainerService(), new FakeKubeService(), keyboard, account, settings, account, new FakeAudioService(),
-            new FakeBrightnessService());
+            new FakeBrightnessService(), new FakeUsbService(), new FakeBluetoothService());
     }
 }

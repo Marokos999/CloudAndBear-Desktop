@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using CloudAndBear.Ui.Services;
 using CloudAndBear.Ui.ViewModels;
 
@@ -34,6 +35,9 @@ public partial class DesktopView : UserControl
             if (e.PropertyName == nameof(DesktopViewModel.IsVolumeOpen) && _desktop.IsVolumeOpen)
                 // strelice odmah menjaju jačinu, ili svetlinu kad je prozor otvoren njenim dugmetom
                 Dispatcher.UIThread.Post(() => (_desktop.IsBrightnessFocused && _desktop.HasBrightness ? BrightnessSlider : VolumeSlider).Focus());
+            // tastatura ide na prvo dugme prozora sa diskovima (Escape ga zatvara)
+            if (e.PropertyName == nameof(DesktopViewModel.IsUsbOpen) && _desktop.IsUsbOpen)
+                Dispatcher.UIThread.Post(() => UsbPopup.GetVisualDescendants().OfType<Button>().FirstOrDefault()?.Focus());
         };
     }
 
@@ -88,6 +92,17 @@ public partial class DesktopView : UserControl
 
     private void OnVolumeBackdropPressed(object? sender, PointerPressedEventArgs e) =>
         _desktop.IsVolumeOpen = false;
+
+    private void OnUsbBackdropPressed(object? sender, PointerPressedEventArgs e) =>
+        _desktop.IsUsbOpen = false;
+
+    private void OnUsbKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+
+        _desktop.IsUsbOpen = false;
+        e.Handled = true;
+    }
 
     private void OnVolumeKeyDown(object? sender, KeyEventArgs e)
     {

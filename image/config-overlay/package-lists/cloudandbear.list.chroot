@@ -54,6 +54,13 @@ libegl-mesa0
 # zvuk (alsamixer, aplay)
 alsa-utils
 
+# prenosivi diskovi (montiranje iz desktopa, NTFS sa Windows diskova)
+udisks2
+ntfs-3g
+
+# Bluetooth (miš, tastatura; rfkill je niže uz mrežu)
+bluez
+
 # mreža (nmtui/nmcli za Wi-Fi iz konzole)
 network-manager
 wpasupplicant

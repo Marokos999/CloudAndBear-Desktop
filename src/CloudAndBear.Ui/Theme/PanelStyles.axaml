@@ -27,6 +27,10 @@
   <Style Selector="Button.sound.unavailable Path.soundicon">
     <Setter Property="Opacity" Value="0.4" />
   </Style>
+  <!-- isključen Bluetooth: bleda ikona -->
+  <Style Selector="Button.bluetooth.unavailable Path.bticon">
+    <Setter Property="Opacity" Value="0.4" />
+  </Style>
   <Style Selector="Border.volume">
     <Setter Property="Width" Value="340" />
     <Setter Property="Padding" Value="12,8" />
@@ -34,6 +38,10 @@
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{DynamicResource RadiusL}" />
+  </Style>
+  <!-- prozor sa prenosivim diskovima je širi (imena i putanje) -->
+  <Style Selector="Border.volume.usb">
+    <Setter Property="Width" Value="440" />
   </Style>
 
   <!-- mreža: bledi znak iza, a upozorenje (nema veze ili interneta) je žuto -->

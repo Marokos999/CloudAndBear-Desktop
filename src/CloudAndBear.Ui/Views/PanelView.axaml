@@ -42,6 +42,16 @@
 
       <!-- sistemska oblast: mreža i baterija otvaraju svoje aplikacije, katanac zaključava, raspored tastature se menja klikom ili Alt+Shift -->
       <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" Margin="0,0,8,0" VerticalAlignment="Center">
+        <Button Classes="flat tray usb" IsVisible="{Binding Usb.HasDrives}" Command="{Binding ToggleUsbCommand}"
+                ToolTip.Tip="USB diskovi">
+          <Path Classes="icon" Data="{x:Static vm:Icons.Usb}" />
+        </Button>
+
+        <Button Classes="flat tray bluetooth" Classes.unavailable="{Binding IsBluetoothOff}" IsVisible="{Binding HasBluetooth}"
+                Command="{Binding OpenBluetoothCommand}" ToolTip.Tip="{Binding BluetoothTooltip}">
+          <Path Classes="icon bticon" Data="{x:Static vm:Icons.Bluetooth}" />
+        </Button>
+
         <Button Classes="flat tray sound" Classes.unavailable="{Binding !HasAudio}" Command="{Binding ToggleVolumeCommand}"
                 ToolTip.Tip="{Binding AudioTooltip}">
           <Path Classes="icon soundicon" Data="{Binding AudioIconData}" />

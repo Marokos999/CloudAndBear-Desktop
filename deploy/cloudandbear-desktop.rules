@@ -1,5 +1,5 @@
-// CloudAndBear Desktop: nalog cloudandbear sme da restartuje i iskljuci racunar, da upravlja mrezom (Wi-Fi) i da
-// jednom postavi svoju lozinku (org.cloudandbear.setpassword; skripta radi samo dok nalog nema lozinku) bez lozinke.
+// CloudAndBear Desktop: nalog cloudandbear sme da restartuje i iskljuci racunar, da upravlja mrezom (Wi-Fi), da
+// montira i uklanja prenosive diskove i da jednom postavi svoju lozinku (org.cloudandbear.setpassword; skripta radi samo dok nalog nema lozinku) bez lozinke.
 // Ide u /etc/polkit-1/rules.d/49-cloudandbear-desktop.rules. Sesija na tty1 to vec dozvoljava; ovo vazi i kad sesija nije aktivna.
 polkit.addRule(function(action, subject) {
     if (subject.user != "cloudandbear") {
@@ -10,7 +10,11 @@ polkit.addRule(function(action, subject) {
         action.id == "org.freedesktop.login1.reboot" ||
         action.id == "org.freedesktop.login1.reboot-multiple-sessions" ||
         action.id == "org.freedesktop.login1.power-off" ||
-        action.id == "org.freedesktop.login1.power-off-multiple-sessions") {
+        action.id == "org.freedesktop.login1.power-off-multiple-sessions" ||
+        // prenosivi diskovi (udisks2); unutrasnji diskovi traze zasebnu dozvolu (filesystem-mount-system), koja se ne daje
+        action.id == "org.freedesktop.udisks2.filesystem-mount" ||
+        action.id == "org.freedesktop.udisks2.eject-media" ||
+        action.id == "org.freedesktop.udisks2.power-off-drive") {
         return polkit.Result.YES;
     }
     return polkit.Result.NOT_HANDLED;

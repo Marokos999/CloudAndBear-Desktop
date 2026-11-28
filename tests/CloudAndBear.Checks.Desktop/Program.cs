@@ -1345,6 +1345,236 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     bWindow.Close();
 }
 
+// ================= USB diskovi =================
+{
+    var stick = new FakeUsbService { Plugged = false };
+    var uView = new DesktopView(DesktopServices.Create() with { Usb = stick, Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var uWindow = new Window { Width = 1280, Height = 720, Content = uView };
+    uWindow.Show();
+    Pump();
+    var ud = (DesktopViewModel)uView.DataContext!;
+    async Task Read()
+    {
+        await ud.Usb.RefreshAsync();
+        Pump();
+    }
+    List<Button> UsbButtons(string css) => ((Visual)uWindow).GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains(css)).ToList();
+    var usbTray = UsbButtons("usb").Single();
+
+    await Read();
+    Check(!ud.Usb.HasDrives && !usbTray.IsVisible && !ud.IsNoticeVisible, "USB: bez diska nema dugmeta u traci");
+    ud.ToggleUsbCommand.Execute(null);
+    Check(!ud.IsUsbOpen, "USB: prazan prozor se ne otvara");
+
+    stick.Plugged = true;
+    await Read();
+    Check(usbTray.IsVisible && ud.Notice == "USB disk SanDisk Ultra je spreman: /media/cloudandbear/PODACI" && ud.IsNoticeVisible,
+        $"USB: priključen disk se sam montira i javlja ('{ud.Notice}')");
+
+    ud.ToggleUsbCommand.Execute(null);
+    Pump();
+    var toggle = UsbButtons("toggle").Single();
+    var remove = UsbButtons("remove").Single();
+    var texts = () => ((Visual)uWindow).GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+    Check(ud.IsUsbOpen && !ud.IsNoticeVisible && texts().Contains("SanDisk Ultra") && texts().Contains("PODACI") && texts().Contains("exFAT, 30.8 GB")
+          && texts().Contains("/media/cloudandbear/PODACI") && toggle.Content?.ToString() == "Demontiraj" && remove.IsFocused,
+        $"USB: prozor sa diskom ({string.Join(" | ", texts().Where(t => !string.IsNullOrEmpty(t)).Take(12))})");
+    uWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "27-usb.png"), new PngBitmapEncoderOptions());
+
+    await ud.Usb.Drives[0].Volumes[0].Toggle.ExecuteAsync();
+    Pump();
+    await Read();
+    Check(ud.Usb.Message == "Disk je demontiran." && !ud.Usb.Drives[0].Volumes[0].IsMounted && UsbButtons("toggle").Single().Content?.ToString() == "Montiraj" && !ud.IsNoticeVisible,
+        $"USB: demontiran ostaje demontiran, poruka je u prozoru ('{ud.Usb.Message}')");
+    await ud.Usb.Drives[0].Volumes[0].Toggle.ExecuteAsync();
+    Pump();
+    Check(ud.Usb.Drives[0].Volumes[0].IsMounted && ud.Usb.Message == "Fajlovi su u /media/cloudandbear/PODACI", "USB: ručno montiranje");
+
+    stick.Busy = true;
+    await ud.Usb.Drives[0].Remove.ExecuteAsync();
+    Pump();
+    Check(ud.Usb.HasDrives && ud.IsUsbOpen && ud.Usb.Message.StartsWith("Disk nije uklonjen: disk je zauzet"), $"USB: zauzet disk ('{ud.Usb.Message}')");
+    stick.Busy = false;
+    await ud.Usb.Drives[0].Remove.ExecuteAsync();
+    Pump();
+    Check(!ud.Usb.HasDrives && !ud.IsUsbOpen && !usbTray.IsVisible && ud.Notice == "Disk SanDisk Ultra može da se izvuče.", $"USB: bezbedno uklanjanje ('{ud.Notice}')");
+
+    // zaključan ekran: ne montira se dok se ne otključa
+    await ud.LockAsync();
+    Pump();
+    stick.Plugged = true;
+    await Read();
+    Check(ud.Lock.IsLocked && ud.Usb.HasDrives && !ud.Usb.Drives[0].Volumes[0].IsMounted, "USB: na zaključanom ekranu disk se ne montira");
+    ud.Lock.Password = "bear";
+    await ud.Lock.UnlockCommand.ExecuteAsync();
+    Pump();
+    ud.DismissNotice();
+    await Read();
+    Check(ud.Usb.Drives[0].Volumes[0].IsMounted && ud.Notice.Contains("je spreman"), $"USB: posle otključavanja se montira ('{ud.Notice}')");
+
+    // prozori iz trake se ne preklapaju
+    ud.IsUsbOpen = true;
+    Pump();
+    ud.ToggleVolumeCommand.Execute(null);
+    Pump();
+    Check(ud.IsVolumeOpen && !ud.IsUsbOpen, "USB: otvaranje zvuka zatvara diskove");
+    ud.IsUsbOpen = true;
+    Pump();
+    Check(ud.IsUsbOpen && !ud.IsVolumeOpen, "USB: i obrnuto");
+    uWindow.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+    Pump();
+    Check(!ud.IsUsbOpen, "USB: Escape zatvara prozor");
+    ud.IsUsbOpen = true;
+    ud.ToggleLauncherCommand.Execute(null);
+    Check(!ud.IsUsbOpen && ud.IsLauncherOpen, "USB: pokretač zatvara prozor");
+    ud.CloseLauncherCommand.Execute(null);
+
+    // disk izvučen bez uklanjanja, pa vraćen
+    ud.DismissNotice();
+    stick.Plugged = false;
+    await Read();
+    stick.Plugged = true;
+    await Read();
+    Check(ud.Usb.Drives[0].Volumes[0].IsMounted && ud.Notice.Contains("je spreman"), "USB: izvučen pa vraćen disk se opet montira");
+    uWindow.Close();
+
+    // disk zatečen pri pokretanju: montira se, bez obaveštenja
+    var present = new DesktopView(DesktopServices.Create() with { Usb = new FakeUsbService() });
+    var pWindow = new Window { Width = 800, Height = 480, Content = present };
+    pWindow.Show();
+    Pump();
+    var pd = (DesktopViewModel)present.DataContext!;
+    await pd.Usb.RefreshAsync();
+    Pump();
+    Check(pd.Usb.Drives.Single().Volumes.Single().IsMounted && !pd.IsNoticeVisible, "USB: zatečen disk se montira bez obaveštenja");
+    pWindow.Close();
+}
+
+// ================= Bluetooth =================
+{
+    var radio = new FakeBluetoothService { ScanTime = TimeSpan.Zero };
+    var tView = new DesktopView(DesktopServices.Create() with { Bluetooth = radio });
+    var tWindow = new Window { Width = 1280, Height = 800, Content = tView };
+    tWindow.Show();
+    Pump();
+    var td = (DesktopViewModel)tView.DataContext!;
+    await td.RefreshBluetoothAsync();
+    Pump();
+    var icon = ((Visual)tWindow).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("bluetooth"));
+    Check(icon.IsVisible && !icon.Classes.Contains("unavailable") && ToolTip.GetTip(icon)?.ToString() == "Bluetooth: MX Anywhere",
+        $"Bluetooth: ikona u traci ('{ToolTip.GetTip(icon)}')");
+
+    td.OpenBluetoothCommand.Execute(null);
+    Pump();
+    var vm = td.Windows.Select(w => w.Content).OfType<BluetoothViewModel>().Single();
+    await vm.Ready;
+    Pump();
+    List<string?> Texts() => ((Visual)tWindow).GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+    Check(vm.Devices.Single() is { Name: "MX Anywhere", StateText: "povezan" } && vm.PowerText == "Bluetooth je uključen" && Texts().Contains("MX Anywhere") && !vm.Pair.CanExecute(null),
+        "Bluetooth: aplikacija pokazuje uparen miš");
+
+    await vm.Scan.ExecuteAsync();
+    Pump();
+    Check(vm.Devices.Count == 4 && vm.Status.Contains("gotovo") && vm.Devices.Last().StateText == "pronađen", $"Bluetooth: traženje nalazi uređaje ('{vm.Status}')");
+
+    BluetoothRow BtRow(string address) => vm.Devices.Single(d => d.Address == address);
+
+    // tastatura: prikazuje kod
+    vm.Selected = BtRow(FakeBluetoothService.Keyboard);
+    Check(vm.Pair.CanExecute(null) && !vm.Connect.CanExecute(null) && !vm.Forget.CanExecute(null), "Bluetooth: za pronađen uređaj samo uparivanje");
+    await vm.Pair.ExecuteAsync();
+    Pump();
+    Check(vm.Selected is { StateText: "povezan" } && vm.Status == "Tastatura K380 je uparen i povezan." && !vm.HasPrompt && !vm.IsPairing, $"Bluetooth: tastatura uparena ('{vm.Status}')");
+
+    // telefon: potvrda koda dugmetom
+    vm.Selected = BtRow(FakeBluetoothService.Phone);
+    var pairing = vm.Pair.ExecuteAsync();
+    Pump();
+    var yes = ((Visual)tWindow).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("yes"));
+    Check(vm.IsConfirm && vm.Prompt.Contains("135790") && yes.IsEffectivelyVisible && vm.IsPairing && !vm.Scan.CanExecute(null), $"Bluetooth: pitanje za kod ('{vm.Prompt}')");
+    tWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "28-bluetooth.png"), new PngBitmapEncoderOptions());
+    vm.AnswerYes.Execute(null);
+    Pump();
+    await pairing;
+    Pump();
+    Check(vm.Selected is { StateText: "povezan" } && !vm.IsConfirm && !vm.HasPrompt, "Bluetooth: potvrđen kod uparuje");
+
+    // stari uređaj: PIN iz polja za unos
+    vm.Selected = BtRow(FakeBluetoothService.Old);
+    pairing = vm.Pair.ExecuteAsync();
+    Pump();
+    var pinBox = ((Visual)tWindow).GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "PinBox");
+    Check(vm.IsPin && pinBox.IsEffectivelyVisible, "Bluetooth: pitanje za PIN");
+    pinBox.Text = "0000";
+    vm.SendPin.Execute(null);
+    Pump();
+    await pairing;
+    Pump();
+    Check(radio.LastPin == "0000" && vm.Selected is { Device.Paired: true }, "Bluetooth: PIN uparuje");
+
+    await vm.Disconnect.ExecuteAsync();
+    Pump();
+    Check(vm.Selected is { StateText: "uparen" } && vm.Connect.CanExecute(null) && vm.Status == "Veza prekinuta: Stari miš.", $"Bluetooth: prekid veze ('{vm.Status}')");
+    await vm.Connect.ExecuteAsync();
+    Pump();
+    Check(vm.Selected is { StateText: "povezan" }, "Bluetooth: povezivanje");
+    await vm.Forget.ExecuteAsync();
+    Pump();
+    Check(vm.Devices.All(d => d.Address != FakeBluetoothService.Old) && vm.Selected is null && !vm.Connect.CanExecute(null), "Bluetooth: zaboravljen uređaj nestaje");
+
+    // pronađen uređaj koji sistem zaboravi ostaje na spisku do sledećeg traženja
+    await radio.ForgetAsync(FakeBluetoothService.Phone);
+    await vm.Scan.ExecuteAsync();
+    await radio.ForgetAsync(FakeBluetoothService.Phone);
+    await vm.RefreshAsync();
+    Pump();
+    Check(vm.Devices.Any(d => d.Address == FakeBluetoothService.Phone && d.StateText == "pronađen"), "Bluetooth: pronađen uređaj ne nestaje sa spiska");
+
+    // odbijen kod
+    await radio.ForgetAsync(FakeBluetoothService.Phone);
+    await vm.RefreshAsync();
+    await vm.Scan.ExecuteAsync();
+    vm.Selected = BtRow(FakeBluetoothService.Phone);
+    pairing = vm.Pair.ExecuteAsync();
+    Pump();
+    vm.AnswerNo.Execute(null);
+    Pump();
+    await pairing;
+    Check(vm.Status == "Uparivanje nije uspelo: uparivanje odbijeno ili pogrešan kod." && vm.Selected is { StateText: "pronađen" }, $"Bluetooth: odbijen kod ('{vm.Status}')");
+
+    // isključivanje
+    await vm.TogglePower.ExecuteAsync();
+    Pump();
+    await td.RefreshBluetoothAsync();
+    Pump();
+    Check(!vm.Powered && vm.PowerAction == "Uključi" && !vm.Scan.CanExecute(null) && icon.Classes.Contains("unavailable") && ToolTip.GetTip(icon)?.ToString() == "Bluetooth je isključen",
+        "Bluetooth: isključen (aplikacija i traka)");
+
+    // zatvaranje prozora dok se čeka odgovor ne ostavlja uparivanje da visi
+    await vm.TogglePower.ExecuteAsync();
+    await radio.ForgetAsync(FakeBluetoothService.Phone);
+    await vm.RefreshAsync();
+    await vm.Scan.ExecuteAsync();
+    vm.Selected = BtRow(FakeBluetoothService.Phone);
+    pairing = vm.Pair.ExecuteAsync();
+    Pump();
+    td.CloseActive();
+    Pump();
+    Check(pairing.IsCompleted && td.Windows.Count == 0, "Bluetooth: zatvaranje prozora prekida uparivanje");
+
+    radio.Available = false;
+    await td.RefreshBluetoothAsync();
+    Pump();
+    Check(!icon.IsVisible, "Bluetooth: bez njega nema ikone");
+    td.OpenBluetoothCommand.Execute(null);
+    Pump();
+    var empty = td.Windows.Select(w => w.Content).OfType<BluetoothViewModel>().Single();
+    await empty.Ready;
+    Pump();
+    Check(empty.HasProblem && empty.Problem.Contains("nema Bluetooth") && !empty.Scan.CanExecute(null) && Texts().Contains(empty.Problem), $"Bluetooth: bez njega aplikacija piše zašto ('{empty.Problem}')");
+    tWindow.Close();
+}
+
 // ================= Ikona mreže u traci =================
 {
     var net24 = new FakeNetworkService { Delay = TimeSpan.Zero };

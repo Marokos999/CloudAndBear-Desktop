@@ -33,6 +33,7 @@ public sealed class DesktopViewModel : ViewModelBase
     private int? _wantedVolume;
     private Task _applyingVolume = Task.CompletedTask;
     private bool _isVolumeOpen;
+    private bool _isUsbOpen;
     private BrightnessState _brightness = BrightnessState.Unavailable("");
     private int _tick;
     private DateTime _lastActivity = DateTime.UtcNow;
@@ -71,6 +72,12 @@ public sealed class DesktopViewModel : ViewModelBase
         OpenSystemCommand = new RelayCommand(() => OpenApp("Sistem"));
         ToggleVolumeCommand = new RelayCommand(() => TogglePanelPopup(brightness: false));
         ToggleBrightnessCommand = new RelayCommand(() => TogglePanelPopup(brightness: true));
+        ToggleUsbCommand = new RelayCommand(() => IsUsbOpen = !IsUsbOpen);
+        Usb = new UsbViewModel(services.Usb, () => !IsCovered, UsbNotify);
+        Usb.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(UsbViewModel.HasDrives) && !Usb.HasDrives) IsUsbOpen = false;
+        };
         MuteCommand = new AsyncRelayCommand(ToggleMuteAsync);
 
         AppInfo[] apps =
@@ -82,6 +89,12 @@ public sealed class DesktopViewModel : ViewModelBase
                 network.ConnectionChanged += () => _ = RefreshNetworkAsync();
                 return network;
             }, Width: 780, Height: 620),
+            new("Bluetooth", Icons.Bluetooth, () =>
+            {
+                var bluetooth = new BluetoothViewModel(services.Bluetooth);
+                bluetooth.Changed += () => _ = RefreshBluetoothAsync();
+                return bluetooth;
+            }, Width: 720, Height: 620),
             new("Kontejneri", Icons.Containers, () => new ContainersViewModel(services.Containers), Width: 860, Height: 540),
             new("Kubernetes", Icons.Kubernetes, () => new KubernetesViewModel(services.Kube), Width: 960, Height: 580),
             new("Sistem", Icons.System, () => new SystemViewModel(services.System), Width: 720, Height: 620),
@@ -107,6 +120,8 @@ public sealed class DesktopViewModel : ViewModelBase
         RefreshBrightness();
         _ = RefreshNetworkAsync();
         _ = RefreshAudioAsync();
+        _ = RefreshBluetoothAsync();
+        OpenBluetoothCommand = new RelayCommand(() => OpenApp("Bluetooth"));
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += (_, _) =>
         {
@@ -115,8 +130,10 @@ public sealed class DesktopViewModel : ViewModelBase
             _tick++;
             if (_tick % 5 == 0) RefreshBattery();             // baterija se čita ređe od sata
             if (_tick % 5 == 0) RefreshBrightness();          // svetlina promenjena van desktopa
+            if (_tick % 2 == 0) _ = Usb.RefreshAsync();       // priključen ili izvučen disk (jeftino dok nema promene)
             if (_tick % 10 == 0) _ = RefreshNetworkAsync();   // mreža još ređe (pokreće nmcli)
             if (_tick % 10 == 5) _ = RefreshAudioAsync();     // jačina promenjena van desktopa (alsamixer u terminalu)
+            if (_tick % 15 == 7) _ = RefreshBluetoothAsync();
         };
         timer.Start();
 
@@ -245,13 +262,93 @@ public sealed class DesktopViewModel : ViewModelBase
 
             if (value)
             {
+                IsUsbOpen = false;
                 CloseLauncher(restoreFocus: false);
                 DismissNotice();   // obaveštenje o jačini bi prekrilo klizač
                 RefreshBrightness();
                 _ = RefreshAudioAsync();
             }
-            else if (!IsLauncherOpen) ActiveWindow?.RequestFocus();   // pokretač zadržava tastaturu
+            else if (!IsLauncherOpen && !IsUsbOpen) ActiveWindow?.RequestFocus();   // pokretač zadržava tastaturu
         }
+    }
+
+    // ---- Bluetooth ----
+
+    private BluetoothState _bluetooth = BluetoothState.Unavailable("");
+    private bool _readingBluetooth;
+
+    public ICommand OpenBluetoothCommand { get; }
+
+    /// <summary>Računar ima Bluetooth: tada je u traci ikona (bleda kad je isključen).</summary>
+    public bool HasBluetooth => _bluetooth.Available;
+
+    public bool IsBluetoothOff => !_bluetooth.Powered;
+
+    public string BluetoothTooltip
+    {
+        get
+        {
+            if (!_bluetooth.Powered) return "Bluetooth je isključen";
+
+            var connected = _bluetooth.Devices.Where(d => d.Connected).Select(d => d.Name).ToList();
+            return connected.Count == 0 ? "Bluetooth: nema povezanih uređaja" : "Bluetooth: " + string.Join(", ", connected);
+        }
+    }
+
+    public async Task RefreshBluetoothAsync()
+    {
+        if (_readingBluetooth) return;
+        _readingBluetooth = true;
+        try
+        {
+            _bluetooth = await Services.Bluetooth.GetAsync();
+        }
+        catch (Exception e)
+        {
+            _bluetooth = BluetoothState.Unavailable(e.Message);
+        }
+        finally
+        {
+            _readingBluetooth = false;
+        }
+
+        Raise(nameof(HasBluetooth));
+        Raise(nameof(IsBluetoothOff));
+        Raise(nameof(BluetoothTooltip));
+    }
+
+    // ---- prenosivi diskovi ----
+
+    public UsbViewModel Usb { get; }
+
+    public ICommand ToggleUsbCommand { get; }
+
+    /// <summary>Prozor sa prenosivim diskovima iznad trake.</summary>
+    public bool IsUsbOpen
+    {
+        get => _isUsbOpen;
+        set
+        {
+            if (value && !Usb.HasDrives) return;
+            if (!Set(ref _isUsbOpen, value)) return;
+
+            if (value)
+            {
+                IsVolumeOpen = false;
+                CloseLauncher(restoreFocus: false);
+                DismissNotice();
+                Usb.Message = "";
+                _ = Usb.RefreshAsync();
+            }
+            else if (!IsLauncherOpen && !IsVolumeOpen) ActiveWindow?.RequestFocus();
+        }
+    }
+
+    // ishod radnje se vidi u prozoru sa diskovima dok je otvoren, inače kao obaveštenje
+    private void UsbNotify(string text)
+    {
+        if (IsUsbOpen) Usb.Message = text;
+        else Notify(text);
     }
 
     public AudioState Audio => _audio;
@@ -577,6 +674,7 @@ public sealed class DesktopViewModel : ViewModelBase
             if (!value) return;
 
             IsVolumeOpen = false;
+            IsUsbOpen = false;
             PowerPending = null;
             LauncherQuery = "";
             SelectFirst();
@@ -762,6 +860,7 @@ public sealed class DesktopViewModel : ViewModelBase
         DismissNotice();
         CloseLauncher(restoreFocus: false);
         IsVolumeOpen = false;
+        IsUsbOpen = false;
         Lock.Show();
     }
 

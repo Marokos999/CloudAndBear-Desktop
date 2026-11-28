@@ -4,6 +4,8 @@ using CloudAndBear.Ui.Services;
 // isti izvršni fajl služi i kao lažni kubectl
 if (KubectlStub.IsStubCall(args)) return KubectlStub.Run(args);
 if (AmixerStub.IsStubCall(args)) return AmixerStub.Run(args);
+if (UsbStub.IsStubCall(args)) return UsbStub.Run(args);
+if (BluetoothStub.IsStubCall(args)) return BluetoothStub.Run(args);
 
 var failures = 0;
 
@@ -232,6 +234,176 @@ else
 
     File.SetAttributes(nvidia, FileAttributes.Normal);
     Directory.Delete(root, true);
+}
+
+// ---- prenosivi diskovi: lsblk i udisksctl (lažni, isti izvršni fajl) ----
+{
+    var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "cab-usb-" + Environment.ProcessId)).FullName;
+    var stateFile = Path.Combine(dir, "lsblk.json");
+    var partitions = Path.Combine(dir, "partitions");
+    var mounts = Path.Combine(dir, "mounts");
+    File.WriteAllText(partitions, "1");
+    File.WriteAllText(mounts, "1");
+    Environment.SetEnvironmentVariable("CAB_USB_STATE", stateFile);
+
+    // izlaz lsblk 2.41 (skraćen): sistemski NVMe, USB stik sa dve particije, živi USB, prazan čitač kartica,
+    // stik bez particija, šifrovan disk i kartica u čitaču
+    const string json = """
+        {"blockdevices": [
+          {"name":"nvme0n1","path":"/dev/nvme0n1","type":"disk","rm":false,"hotplug":false,"size":512110190592,"fstype":null,"label":null,"mountpoints":[null],"model":"SAMSUNG","tran":"nvme",
+           "children":[{"name":"nvme0n1p2","path":"/dev/nvme0n1p2","type":"part","rm":false,"size":500000000000,"fstype":"ext4","label":null,"mountpoints":["/"]}]},
+          {"name":"sda","path":"/dev/sda","type":"disk","rm":true,"hotplug":true,"size":30752636928,"fstype":null,"label":null,"mountpoints":[null],"model":"Ultra   ","tran":"usb",
+           "children":[
+             {"name":"sda1","path":"/dev/sda1","type":"part","rm":true,"size":30000000000,"fstype":"exfat","label":"PODACI NAŠI","mountpoints":["/media/cloudandbear/PODACI NAŠI"]},
+             {"name":"sda2","path":"/dev/sda2","type":"part","rm":true,"size":500000000,"fstype":"vfat","label":null,"mountpoints":[null]},
+             {"name":"sda3","path":"/dev/sda3","type":"part","rm":true,"size":1000,"fstype":null,"label":null,"mountpoints":[null]}]},
+          {"name":"sdb","path":"/dev/sdb","type":"disk","rm":true,"hotplug":true,"size":8000000000,"fstype":"iso9660","label":"CLOUDANDBEAR","mountpoints":[null],"model":"Live stik","tran":"usb",
+           "children":[{"name":"sdb1","path":"/dev/sdb1","type":"part","rm":true,"size":2000000000,"fstype":"iso9660","label":"CLOUDANDBEAR","mountpoints":["/run/live/medium"]}]},
+          {"name":"sdc","path":"/dev/sdc","type":"disk","rm":true,"hotplug":true,"size":0,"fstype":null,"label":null,"mountpoints":[null],"model":"Card Reader","tran":"usb"},
+          {"name":"sdd","path":"/dev/sdd","type":"disk","rm":"0","hotplug":"1","size":"2000398934016","fstype":"ntfs","label":"Arhiva","mountpoints":[],"model":null,"tran":"usb"},
+          {"name":"sde","path":"/dev/sde","type":"disk","rm":false,"hotplug":true,"size":1000000000000,"fstype":null,"label":null,"mountpoints":[null],"model":"Elements","tran":"usb",
+           "children":[{"name":"sde1","path":"/dev/sde1","type":"part","rm":false,"size":999000000000,"fstype":"crypto_LUKS","label":null,"mountpoints":[null]}]},
+          {"name":"mmcblk0","path":"/dev/mmcblk0","type":"disk","rm":false,"hotplug":true,"size":64000000000,"fstype":null,"label":null,"mountpoints":[null],"model":null,"tran":"mmc",
+           "children":[{"name":"mmcblk0p1","path":"/dev/mmcblk0p1","type":"part","rm":false,"size":63900000000,"fstype":"exfat","label":"FOTO","mountpoints":[null]}]},
+          {"name":"sr0","path":"/dev/sr0","type":"rom","rm":true,"hotplug":true,"size":1073741312,"fstype":null,"label":null,"mountpoints":[null],"model":"DVD","tran":"sata"}
+        ]}
+        """;
+
+    var parsed = LinuxUsbService.Parse(json);
+    var names = string.Join(",", parsed.Drives.Select(d => d.Device));
+    Check(parsed.Available && names == "/dev/sda,/dev/sdd,/dev/sde,/dev/mmcblk0", $"disk: samo prenosivi, bez sistemskog, živog, praznog čitača i DVD-a ({names})");
+    var stick = parsed.Drives[0];
+    Check(stick.Name == "Ultra" && stick.Volumes.Count == 2 && stick.Volumes[0] is { Label: "PODACI NAŠI", FileSystem: "exfat", MountPoint: "/media/cloudandbear/PODACI NAŠI", CanMount: true }
+          && stick.Volumes[1].MountPoint is null, "disk: particije sa fajl sistemom, montirana i nemontirana");
+    Check(parsed.Drives[1] is { Name: "Prenosivi disk", Size: 2000398934016 } && parsed.Drives[1].Volumes.Single() is { Device: "/dev/sdd", FileSystem: "ntfs" }, "disk: bez particija i modela, brojevi kao tekst");
+    Check(!parsed.Drives[2].Volumes.Single().CanMount, "disk: šifrovan deo se ne montira");
+    Check(parsed.Drives[3].Volumes.Single().Label == "FOTO", "disk: kartica u čitaču (mmc)");
+    Check(!LinuxUsbService.Parse("nije json").Available && !LinuxUsbService.Parse("{}").Available, "disk: nerazumljiv izlaz");
+
+    File.WriteAllText(stateFile, json);
+    var usb = new LinuxUsbService(Environment.ProcessPath!, Environment.ProcessPath!, partitions, mounts);
+    int Lsblk() => File.ReadAllLines(stateFile + ".log").Count(l => l.StartsWith("-J"));
+    for (var i = 0; i < 8; i++) await usb.GetAsync();
+    Check(Lsblk() == 3, $"disk: bez promene lsblk se pokreće samo dok se stanje ne slegne ({Lsblk()})");
+    File.WriteAllText(partitions, "2");
+    await usb.GetAsync();
+    Check(Lsblk() == 4, "disk: nova particija odmah pokreće čitanje");
+    Check(File.ReadAllLines(stateFile + ".log")[0] == "-J -b -o NAME,PATH,TYPE,RM,HOTPLUG,SIZE,FSTYPE,LABEL,MOUNTPOINTS,MODEL,TRAN", "disk: argumenti za lsblk");
+
+    var mounted = await usb.MountAsync("/dev/sda2");
+    Check(mounted is { Ok: true, Message: "/media/cloudandbear/PODACI NAŠI" }, $"disk: montiranje vraća folder ('{mounted.Message}')");
+    Check(File.ReadAllLines(stateFile + ".log")[^1] == "mount -b /dev/sda2 --no-user-interaction", "disk: montiranje bez pitanja za lozinku");
+    var removed = await usb.RemoveAsync(stick);
+    Check(removed is { Ok: true, Message: "" } && File.ReadAllLines(stateFile + ".log")[^2..] is ["unmount -b /dev/sda1 --no-user-interaction", "power-off -b /dev/sda --no-user-interaction"],
+        "disk: uklanjanje demontira montirano pa isključuje uređaj");
+
+    File.WriteAllText(stateFile + ".fail", "DeviceBusy: target is busy");
+    var busy = await usb.RemoveAsync(stick);
+    Check(!busy.Ok && busy.Message.Contains("zauzet") && File.ReadAllLines(stateFile + ".log")[^1].StartsWith("unmount"), $"disk: zauzet disk se ne isključuje ('{busy.Message}')");
+    File.WriteAllText(stateFile + ".fail", "NotAuthorizedCanObtain: Not authorized to perform operation");
+    Check((await usb.MountAsync("/dev/sda2")).Message.Contains("dozvolu"), "disk: bez dozvole");
+
+    File.Delete(stateFile);
+    File.WriteAllText(partitions, "3");
+    var broken = await usb.GetAsync();
+    Check(!broken.Available && broken.Problem.Contains("lsblk"), $"disk: greška lsblk-a ('{broken.Problem}')");
+    var none = await new LinuxUsbService(Path.Combine(dir, "nema.exe"), Path.Combine(dir, "nema.exe"), partitions, mounts).MountAsync("/dev/sda1");
+    Check(none.Message == "udisks2 nije instaliran", $"disk: bez udisks2 ('{none.Message}')");
+
+    Environment.SetEnvironmentVariable("CAB_USB_STATE", null);
+    Directory.Delete(dir, true);
+}
+
+// ---- Bluetooth: bluetoothctl (lažni, isti izvršni fajl) i razgovor pri uparivanju ----
+{
+    var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "cab-bt-" + Environment.ProcessId)).FullName;
+    var stateFile = Path.Combine(dir, "state");
+    File.WriteAllText(stateFile, "on");
+    Environment.SetEnvironmentVariable("CAB_BT_STATE", stateFile);
+    string[] Calls() => File.ReadAllLines(stateFile + ".log");
+
+    ScriptedSession? talk = null;
+    var script = new Func<string, string[]>(_ => []);
+    var bt = new LinuxBluetoothService(Environment.ProcessPath!, Environment.ProcessPath!, () => talk = new ScriptedSession(script));
+
+    var state = await bt.GetAsync();
+    var list = string.Join(",", state.Devices.Select(d => d.Name));
+    Check(state is { Available: true, Powered: true } && list == "Miš MX,33-22-33-44-55-66,Abeceda,Zvučnik",
+        $"bluetooth: povezani pa upareni pa ostali po imenu, bezimeni samo ako je uparen ({list})");
+    Check(state.Devices[0] is { Paired: true, Connected: true, Address: "22:22:33:44:55:66" } && !state.Devices[3].Paired, "bluetooth: stanje uređaja");
+    Check(Calls().SequenceEqual(["show", "devices", "devices Paired", "devices Connected"]), "bluetooth: naredbe za stanje");
+
+    Check((await bt.SetPowerAsync(false)).Ok && !(await bt.GetAsync()).Powered, "bluetooth: isključivanje");
+    File.WriteAllText(stateFile, "blocked");
+    Check((await bt.SetPowerAsync(true)).Ok && Calls().Contains("unblock bluetooth") && File.ReadAllText(stateFile) == "on", "bluetooth: blokiran prekidačem se odblokira pa uključi");
+    Check((await bt.ScanAsync(1)).Ok && Calls()[^1] == "--timeout 1 scan on", "bluetooth: traženje uređaja");
+    Check((await bt.ConnectAsync("22:22:33:44:55:66")).Ok && (await bt.DisconnectAsync("22:22:33:44:55:66")).Ok && (await bt.ForgetAsync("22:22:33:44:55:66")).Ok,
+        "bluetooth: povezivanje, prekid, zaboravljanje");
+    var audio = await bt.ConnectAsync("11:22:33:44:55:66");
+    Check(!audio.Ok && audio.Message.Contains("zvuk preko Bluetooth-a"), $"bluetooth: slušalice bez podrške za zvuk ('{audio.Message}')");
+
+    // uparivanje: potvrda koda (telefon), pitanje stiže bez novog reda i u delovima
+    const string address = "55:22:33:44:55:66";
+    script = line => line switch
+    {
+        $"pair {address}" => [$"Attempting to pair with {address}\n", "Request confirmation\n\u001b[1;39m[agent] Confirm pass", "key 135790 (yes/no): "],
+        "yes" => ["yes\n[CHG] Device " + address + " Paired: yes\nPairing successful\n"],
+        "no" => ["Failed to pair: org.bluez.Error.AuthenticationFailed\n"],
+        _ => [],
+    };
+    var ask = new Prompts { Answer = true };
+    var paired = await bt.PairAsync(address, ask);
+    Check(paired.Ok && ask.Log.SequenceEqual(["confirm 135790"]) && talk!.Written.SequenceEqual(["default-agent", "scan on", $"pair {address}", "yes", "quit"]) && talk.Disposed,
+        $"bluetooth: potvrda koda ({paired.Message}; {string.Join(" / ", talk!.Written)})");
+    Check(Calls()[^2] == $"trust {address}" && Calls()[^1] == $"connect {address}", "bluetooth: posle uparivanja pouzdan i povezan");
+    ask = new Prompts { Answer = false };
+    var refused = await bt.PairAsync(address, ask);
+    Check(!refused.Ok && refused.Message.Contains("odbijeno"), $"bluetooth: odbijen kod ('{refused.Message}')");
+
+    // tastatura: kod se prikazuje jednom, iako ga uređaj ponavlja posle svakog znaka
+    script = line => line.StartsWith("pair") ? ["[agent] Passkey: 48", "2913\n", "[agent] Passkey: 482913\n", "Pairing successful\n"] : [];
+    ask = new Prompts();
+    Check((await bt.PairAsync(address, ask)).Ok && ask.Log.SequenceEqual(["code 482913"]), $"bluetooth: kod za tastaturu ({string.Join(",", ask.Log)})");
+
+    // stari uređaj traži PIN; ukucan PIN se ne tumači kao kod za prikaz
+    script = line => line.StartsWith("pair") ? ["[agent] Enter PIN code: "]
+        : line == "0000" ? ["0000\n", "Pairing successful\n"] : [];
+    ask = new Prompts { Pin = "0000" };
+    Check((await bt.PairAsync(address, ask)).Ok && ask.Log.SequenceEqual(["pin"]) && talk!.Written.Contains("0000"), $"bluetooth: PIN ({string.Join(",", ask.Log)})");
+    ask = new Prompts { Pin = null };
+    var gaveUp = await bt.PairAsync(address, ask);
+    Check(!gaveUp.Ok && gaveUp.Message == "uparivanje otkazano" && talk!.Written.Contains($"cancel-pairing {address}"), "bluetooth: odustajanje od PIN-a");
+
+    script = line => line.StartsWith("pair") ? ["Failed to pair: org.bluez.Error.AlreadyExists\n"] : [];
+    Check((await bt.PairAsync(address, new Prompts())).Ok, "bluetooth: već uparen se samo poveže");
+    // sistem je zaboravio pronađen uređaj: traženje ga vrati, pa se uparivanje ponovi
+    var tries = 0;
+    script = line => !line.StartsWith("pair") ? []
+        : ++tries == 1 ? [$"Device {address} not available\n", "[NEW] Device 11:11:11:11:11:11 Tuđi\n", $"[NEW] Device {address} Telefon\n"]
+        : ["Pairing successful\n"];
+    Check((await bt.PairAsync(address, new Prompts())).Ok && tries == 2, $"bluetooth: zaboravljen uređaj se nađe pa upari ({tries})");
+    script = line => line.StartsWith("pair") ? [$"Device {address} not available\n"] : [];
+    bt.FindTimeout = TimeSpan.FromMilliseconds(300);
+    var far = await bt.PairAsync(address, new Prompts());
+    Check(far.Message.Contains("dometu"), $"bluetooth: uređaj van dometa ('{far.Message}')");
+    script = line => line.StartsWith("pair") ? ["<kraj>"] : [];
+    Check((await bt.PairAsync(address, new Prompts())).Message == "bluetoothctl se zatvorio", "bluetooth: program se zatvorio");
+    script = _ => [];
+    bt.PairTimeout = TimeSpan.FromMilliseconds(300);
+    var silent = await bt.PairAsync(address, new Prompts());
+    Check(!silent.Ok && silent.Message.Contains("na vreme") && talk!.Written.Contains($"cancel-pairing {address}"), $"bluetooth: uređaj ne odgovara ('{silent.Message}')");
+    bt.PairTimeout = TimeSpan.FromSeconds(30);
+    using (var stop = new CancellationTokenSource(200))
+        Check((await bt.PairAsync(address, new Prompts(), stop.Token)).Message == "uparivanje otkazano", "bluetooth: korisnik otkazuje");
+
+    File.WriteAllText(stateFile, "none");
+    var none = await bt.GetAsync();
+    Check(!none.Available && none.Problem.Contains("nema Bluetooth"), $"bluetooth: računar bez njega ('{none.Problem}')");
+    var noBluez = await new LinuxBluetoothService(Path.Combine(dir, "nema.exe")).GetAsync();
+    Check(noBluez.Problem == "bluez nije instaliran", $"bluetooth: bez bluez-a ('{noBluez.Problem}')");
+
+    Environment.SetEnvironmentVariable("CAB_BT_STATE", null);
+    Directory.Delete(dir, true);
 }
 
 // ---- stanje mreže za ikonu u traci ----

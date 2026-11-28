@@ -32,6 +32,11 @@ public static class Icons
     public const string Brightness =
         "M11,8 A3,3 0 1 1 5,8 A3,3 0 1 1 11,8 M8,1.5 V3 M8,13 V14.5 M1.5,8 H3 M13,8 H14.5 M3.4,3.4 L4.5,4.5 M11.5,11.5 L12.6,12.6 M12.6,3.4 L11.5,4.5 M4.5,11.5 L3.4,12.6";
 
+    // USB stik
+    public const string Usb = "M5.5,5.5 V1.5 H10.5 V5.5 M4,5.5 H12 V12.5 A2,2 0 0 1 10,14.5 H6 A2,2 0 0 1 4,12.5 Z M7,3 V3.5 M9,3 V3.5";
+
+    public const string Bluetooth = "M4.5,5 L11.5,11 L8,14.5 V1.5 L11.5,5 L4.5,11";
+
     public const string Containers =
         "M8,1.5 L14,4.75 L14,11.25 L8,14.5 L2,11.25 L2,4.75 Z M2,4.75 L8,8 L14,4.75 M8,8 L8,14.5";
 
