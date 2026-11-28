@@ -1,129 +1,122 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
-using Avalonia.Platform;
+using Avalonia.VisualTree;
 using CloudAndBear.Ui.Input;
-using CloudAndBear.Ui.Services;
 using CloudAndBear.Ui.ViewModels;
 
 namespace CloudAndBear.Ui.Views;
 
 /// <summary>
-/// Sadržaj prozora spoljnog programa: crta njegove slojeve, prosleđuje mu tastaturu i miša i javlja mu veličinu.
-/// Prečice desktopa (Alt+Tab...) ostaju desktopu.
+/// Sadržaj prozora spoljnog programa: crta njegove slojeve, prosleđuje mu tastaturu i miša i javlja mu veličinu i
+/// mesto. Meniji se crtaju u <see cref="ClientPopupLayer"/>. Prečice desktopa (Alt+Tab...) ostaju desktopu.
 /// </summary>
 public sealed class ClientSurfaceControl : Control, IWindowFocusTarget
 {
-    private readonly Dictionary<SurfaceImage, (WriteableBitmap Bitmap, long Version)> _bitmaps = [];
-    private readonly List<(SurfaceImage Image, Point At)> _layers = [];
+    private readonly ClientBitmaps _bitmaps = new(popups: false);
     private readonly HashSet<uint> _keys = [];
-    private readonly HashSet<uint> _buttons = [];
+    private readonly ClientPointer _pointer = new();
+    private List<ClientBitmaps.Piece> _pieces = [];
     private ClientWindowViewModel? _vm;
+    private ClientWindowViewModel? _attached;
+    private DesktopView? _desktop;
+    private Point? _origin;
+    private Point? _moving;   // program je zatražio pomeranje prozora: poslednje mesto miša na desktopu
+    private Point _lastOnDesktop;
     private bool _unshown;
 
     static ClientSurfaceControl() => FocusableProperty.OverrideDefaultValue<ClientSurfaceControl>(true);
 
-    public ClientSurfaceControl() => ClipToBounds = true;
+    public ClientSurfaceControl()
+    {
+        ClipToBounds = true;
+        LayoutUpdated += (_, _) => ReportPlace();
+    }
+
+    internal ClientWindowViewModel? Model => _attached;
 
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-
-        if (_vm is not null) _vm.FrameChanged -= Update;
         _vm = DataContext as ClientWindowViewModel;
-        if (_vm is null) return;
-
-        _vm.FrameChanged += Update;
-        Update();
+        if (this.IsAttachedToVisualTree()) Connect();
         ReportSize(Bounds.Size);
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnDetachedFromVisualTree(e);
-        if (_vm is not null) _vm.FrameChanged -= Update;
-        foreach (var (bitmap, _) in _bitmaps.Values) bitmap.Dispose();
-        _bitmaps.Clear();
-        _layers.Clear();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        _desktop = this.FindAncestorOfType<DesktopView>();
+        Connect();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        Disconnect();
+        _desktop = null;
+    }
+
+    private void Connect()
+    {
+        if (_attached == _vm) return;
+
+        Disconnect();
         if (_vm is null) return;
 
-        _vm.FrameChanged -= Update;
+        _attached = _vm;
         _vm.FrameChanged += Update;
+        _vm.CursorChanged += ShowCursor;
+        _vm.MoveRequested += BeginMove;
+        _desktop?.Popups.Add(this);
         Update();
+    }
+
+    private void Disconnect()
+    {
+        if (_attached is { } vm)
+        {
+            vm.FrameChanged -= Update;
+            vm.CursorChanged -= ShowCursor;
+            vm.MoveRequested -= BeginMove;
+            _desktop?.Popups.Remove(this);
+            _desktop?.ClearCursor(this);
+        }
+
+        _attached = null;
+        _origin = null;
+        _pieces = [];
+        _bitmaps.Dispose();
     }
 
     // ---------- slika ----------
 
-    // prekopira nove slike programa u bitmape (pikseli važe samo dok traje čitanje)
     private void Update()
     {
-        if (_vm is null) return;
+        if (_attached is not { } vm) return;
 
-        _layers.Clear();
-        var used = new HashSet<SurfaceImage>();
-        _vm.Window.Read(layers =>
-        {
-            foreach (var layer in layers)
-            {
-                var image = layer.Image;
-                used.Add(image);
-                if (!_bitmaps.TryGetValue(image, out var entry))
-                    entry = (new WriteableBitmap(new PixelSize(image.Width, image.Height), new Vector(96, 96), PixelFormat.Bgra8888,
-                        image.Opaque ? AlphaFormat.Opaque : AlphaFormat.Premul), -1);
-                if (entry.Version != image.Version)
-                {
-                    Copy(image, entry.Bitmap);
-                    entry.Version = image.Version;
-                }
-
-                _bitmaps[image] = entry;
-                _layers.Add((image, new Point(layer.X, layer.Y)));
-            }
-        });
-
-        foreach (var stale in _bitmaps.Keys.Where(k => !used.Contains(k)).ToList())
-        {
-            _bitmaps[stale].Bitmap.Dispose();
-            _bitmaps.Remove(stale);
-        }
-
+        _pieces = _bitmaps.Update(vm.Window);
+        _desktop?.Popups.Refresh(this);
         _unshown = true;
         InvalidateVisual();
-    }
-
-    private static void Copy(SurfaceImage image, WriteableBitmap bitmap)
-    {
-        using var target = bitmap.Lock();
-        var row = image.Width * 4;
-        for (var y = 0; y < image.Height; y++)
-            Marshal.Copy(image.Pixels, y * image.Stride, target.Address + y * target.RowBytes, row);
     }
 
     public override void Render(DrawingContext context)
     {
         // cela površina prima miša, i pre prve slike
         context.DrawRectangle(Brushes.Black, null, new Rect(Bounds.Size));
-        foreach (var (image, at) in _layers)
-            if (_bitmaps.TryGetValue(image, out var entry))
-                context.DrawImage(entry.Bitmap, new Rect(at, new Size(image.Width, image.Height)));
+        foreach (var piece in _pieces) context.DrawImage(piece.Bitmap, piece.Source, piece.Target);
 
         // program crta sledeću sliku tek kad je ova prikazana (skriven prozor ga zaustavlja)
         if (!_unshown || !IsEffectivelyVisible) return;
 
         _unshown = false;
-        _vm?.Window.Shown();
+        _attached?.Window.Shown();
     }
 
-    // ---------- veličina ----------
+    // ---------- veličina i mesto ----------
 
     protected override Size MeasureOverride(Size availableSize) =>
         new(double.IsInfinity(availableSize.Width) ? _vm?.Window.Width ?? 0 : availableSize.Width,
@@ -144,12 +137,22 @@ public sealed class ClientSurfaceControl : Control, IWindowFocusTarget
         if (width != _vm.Window.Width || height != _vm.Window.Height) _vm.Window.Resize(width, height);
     }
 
+    // programu treba mesto na ekranu da meniji ostanu na njemu
+    private void ReportPlace()
+    {
+        if (_attached is null || _desktop is null || this.TranslatePoint(default, _desktop) is not { } origin || origin == _origin) return;
+
+        _origin = origin;
+        _attached.Window.Place((int)Math.Round(origin.X), (int)Math.Round(origin.Y));
+        _desktop.Popups.Invalidate();
+    }
+
     // ---------- tastatura ----------
 
     protected override void OnGotFocus(FocusChangedEventArgs e)
     {
         base.OnGotFocus(e);
-        _vm?.Window.Focus(true);
+        _attached?.Window.Focus(true);
         InvalidateVisual();   // vraćen minimizovan prozor: slika se prikaže i programu javi
     }
 
@@ -157,18 +160,18 @@ public sealed class ClientSurfaceControl : Control, IWindowFocusTarget
     {
         base.OnLostFocus(e);
         _keys.Clear();
-        _vm?.Window.Focus(false);
+        _attached?.Window.Focus(false);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (_vm is null || e.Handled || DesktopShortcuts.IsReserved(e.Key, e.KeyModifiers)) return;
+        if (_attached is null || e.Handled || DesktopShortcuts.IsReserved(e.Key, e.KeyModifiers)) return;
 
         var code = EvdevKeys.CodeOf(e.PhysicalKey);
         if (code == 0) return;
 
-        if (_keys.Add(code)) _vm.Window.Key(code, true);   // ponavljanje radi sam program
+        if (_keys.Add(code)) _attached.Window.Key(code, true);   // ponavljanje radi sam program
         e.Handled = true;
     }
 
@@ -176,16 +179,62 @@ public sealed class ClientSurfaceControl : Control, IWindowFocusTarget
     {
         base.OnKeyUp(e);
         var code = EvdevKeys.CodeOf(e.PhysicalKey);
-        if (_vm is null || !_keys.Remove(code)) return;
+        if (_attached is null || !_keys.Remove(code)) return;
 
-        _vm.Window.Key(code, false);
+        _attached.Window.Key(code, false);
         e.Handled = true;
     }
 
     // tekst program sastavlja sam iz tastera; ne sme da stigne drugoj kontroli
     protected override void OnTextInput(TextInputEventArgs e) => e.Handled = true;
 
+    /// <summary>
+    /// Desktop je iskoristio prečicu sa Alt dok je program imao tastaturu: program dobija odlazak i povratak tastature,
+    /// inače bi puštanje Alt-a shvatio kao sam Alt (Firefox tada otvara meni).
+    /// </summary>
+    internal void Interrupt()
+    {
+        if (_attached is not { } vm || _keys.Count == 0 || !IsFocused) return;
+
+        _keys.Clear();
+        vm.Window.Focus(false);
+        vm.Window.Focus(true);
+    }
+
     // ---------- miš ----------
+
+    private void ShowCursor()
+    {
+        if (_attached is { } vm && (IsPointerOver || _pointer.Pressed)) _desktop?.ShowCursor(this, vm.Window.Cursor);
+    }
+
+    private void Move(PointerEventArgs e)
+    {
+        if (_attached is not { } vm) return;
+
+        if (_desktop is not null) _lastOnDesktop = e.GetPosition(_desktop);
+        ReportPlace();
+        if (_moving is { } from)
+        {
+            _moving = _lastOnDesktop;
+            vm.Drag(_lastOnDesktop.X - from.X, _lastOnDesktop.Y - from.Y);
+            return;
+        }
+
+        var at = e.GetPosition(this);
+        vm.Window.PointerMove(at.X, at.Y);
+        _desktop?.ShowCursor(this, vm.Window.Cursor);
+    }
+
+    // program je počeo prevlačenje svog prozora (svoje trake): dalje ga pomera desktop
+    private void BeginMove()
+    {
+        if (_attached is not { } vm || !_pointer.Pressed) return;
+
+        _moving = _lastOnDesktop;
+        _pointer.ReleaseAll(vm.Window);
+        vm.Window.PointerLeave();
+    }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
@@ -202,64 +251,58 @@ public sealed class ClientSurfaceControl : Control, IWindowFocusTarget
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
-        if (_buttons.Count == 0) _vm?.Window.PointerLeave();
+        if (_pointer.Pressed || _moving is not null) return;
+
+        _attached?.Window.PointerLeave();
+        _desktop?.ClearCursor(this);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (_vm is null || ButtonOf(e.GetCurrentPoint(this).Properties.PointerUpdateKind) is not { } button) return;
+        if (_attached is not { } vm || ClientPointer.ButtonOf(e.GetCurrentPoint(this).Properties.PointerUpdateKind) is not { } button) return;
 
         Focus();
         Move(e);
-        _buttons.Add(button);
+        _pointer.Press(vm.Window, button, e.GetPosition(this));
         e.Pointer.Capture(this);
-        _vm.Window.PointerButton(button, true);
         e.Handled = true;
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (_vm is null || ButtonOf(e.GetCurrentPoint(this).Properties.PointerUpdateKind) is not { } button || !_buttons.Remove(button)) return;
+        if (_attached is not { } vm) return;
 
-        Move(e);
-        _vm.Window.PointerButton(button, false);
-        if (_buttons.Count == 0) e.Pointer.Capture(null);
+        if (_moving is not null)
+        {
+            _moving = null;
+            e.Pointer.Capture(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (ClientPointer.ButtonOf(e.GetCurrentPoint(this).Properties.PointerUpdateKind) is not { } button
+            || !_pointer.Release(vm.Window, button, e.GetPosition(this))) return;
+
+        if (!_pointer.Pressed) e.Pointer.Capture(null);
         e.Handled = true;
     }
 
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
-        foreach (var button in _buttons) _vm?.Window.PointerButton(button, false);
-        _buttons.Clear();
+        _moving = null;
+        _pointer.ReleaseAll(_attached?.Window);
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
-        if (_vm is null) return;
+        if (_attached is not { } vm) return;
 
         Move(e);
-        _vm.Window.PointerScroll(0 - e.Delta.X, 0 - e.Delta.Y);   // 0 - x da ne nastane "minus nula"
+        vm.Window.PointerScroll(0 - e.Delta.X, 0 - e.Delta.Y);   // 0 - x da ne nastane "minus nula"
         e.Handled = true;
     }
-
-    private void Move(PointerEventArgs e)
-    {
-        var at = e.GetPosition(this);
-        _vm?.Window.PointerMove(at.X, at.Y);
-    }
-
-    // Linux kodovi dugmadi miša
-    private static uint? ButtonOf(PointerUpdateKind kind) => kind switch
-    {
-        PointerUpdateKind.LeftButtonPressed or PointerUpdateKind.LeftButtonReleased => 0x110,
-        PointerUpdateKind.RightButtonPressed or PointerUpdateKind.RightButtonReleased => 0x111,
-        PointerUpdateKind.MiddleButtonPressed or PointerUpdateKind.MiddleButtonReleased => 0x112,
-        PointerUpdateKind.XButton1Pressed or PointerUpdateKind.XButton1Released => 0x113,
-        PointerUpdateKind.XButton2Pressed or PointerUpdateKind.XButton2Released => 0x114,
-        _ => null,
-    };
 }

@@ -1,0 +1,102 @@
+using CloudAndBear.Ui.Services;
+
+/// <summary>Čitanje <c>.desktop</c> fajlova za pokretač (izmišljene fascikle podataka).</summary>
+public static class DesktopEntryChecks
+{
+    public static void Run(Action<bool, string> check)
+    {
+        Commands(check);
+        Scan(check);
+    }
+
+    private static void Commands(Action<bool, string> check)
+    {
+        void Is(string exec, params string[] words)
+        {
+            var got = DesktopEntries.Command(exec, "Ime programa");
+            check(got.SequenceEqual(words), $"programi: Exec '{exec}' ({string.Join("|", got)})");
+        }
+
+        Is("firefox-esr %u", "firefox-esr");
+        Is("/usr/bin/foot", "/usr/bin/foot");
+        Is("env  MOZ=1\tgimp-2.10 %F", "env", "MOZ=1", "gimp-2.10");
+        Is("\"/opt/Moj program/bin\" --ime=%c 100%%", "/opt/Moj program/bin", "--ime=Ime programa", "100%");
+        Is("sh -c \"echo \\\"a b\\\" \\$HOME\"", "sh", "-c", "echo \"a b\" $HOME");
+        Is("vlc --file=%f \"\" %i", "vlc", "--file=", "");
+        Is("   ");
+    }
+
+    private static void Scan(Action<bool, string> check)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "cab-programi-" + Guid.NewGuid().ToString("N"));
+        var user = Path.Combine(root, "korisnik");
+        var system = Path.Combine(root, "sistem");
+
+        void Entry(string data, string file, params string[] lines)
+        {
+            var path = Path.Combine(data, "applications", file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllLines(path, lines.Prepend("[Desktop Entry]"));
+        }
+
+        string Icon(string data, params string[] parts)
+        {
+            var path = Path.Combine([data, .. parts]);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, [1]);
+            return path;
+        }
+
+        string[] App(string name, string exec, params string[] more) => ["Type=Application", "Name=" + name, "Exec=" + exec, .. more];
+
+        try
+        {
+            Entry(system, "firefox-esr.desktop", "# komentar", "Type=Application", "Name=Firefox ESR", "Name[sr]=Фајерфокс",
+                "Exec=/usr/lib/firefox-esr/firefox-esr %u", "Icon=firefox-esr", "Terminal=false",
+                "[Desktop Action new-window]", "Name=Novi prozor", "Exec=nema --new-window");
+            Entry(system, "htop.desktop", App("Htop", "htop", "Terminal=true", "Icon=htop"));
+            Entry(system, "gimp.desktop", App("GNU Image Manipulation Program", "gimp %U", "Name[sr@latin]=Gimp na našem", "Icon=gimp.png"));
+            Entry(system, "kde/okular.desktop", App("Okular", "okular", "NotShowIn=GNOME;XFCE;", "Icon=/nema/ikona.png"));
+            Entry(system, "nas.desktop", App("Samo kod nas", "nas", "OnlyShowIn=GNOME;CloudAndBear;"));
+            Entry(system, "razmak.desktop", App("Dve\\sreči", "razmak", "TryExec=razmak"));
+            Entry(system, "skriven.desktop", App("Skriven", "foot", "NoDisplay=true"));
+            Entry(system, "obrisan.desktop", App("Obrisan", "foot", "Hidden=true"));
+            Entry(system, "gnome.desktop", App("Samo GNOME", "foot", "OnlyShowIn=GNOME;"));
+            Entry(system, "ne-kod-nas.desktop", App("Ne kod nas", "foot", "NotShowIn=CloudAndBear;"));
+            Entry(system, "veza.desktop", "Type=Link", "Name=Veza", "URL=https://example.org");
+            Entry(system, "fali.desktop", App("Nije instaliran", "nema-ga"));
+            Entry(system, "fali-tryexec.desktop", App("Nema TryExec", "foot", "TryExec=nema-ga"));
+            Entry(system, "bez-imena.desktop", "Type=Application", "Exec=foot");
+            Entry(system, "bez-komande.desktop", "Type=Application", "Name=Bez komande");
+            File.WriteAllText(Path.Combine(system, "applications", "smece.desktop"), "\0\u0001nije ini\n=\n[Desktop Entry\n");
+            Entry(system, "zamenjen.desktop", App("Sistemski", "foot"));
+            Entry(user, "zamenjen.desktop", App("Korisnikov", "foot -a moj"));
+            Entry(system, "ugasen.desktop", App("Ugašen", "foot"));
+            Entry(user, "ugasen.desktop", App("Ugašen", "foot", "Hidden=true"));
+
+            var firefoxSmall = Icon(system, "icons", "hicolor", "32x32", "apps", "firefox-esr.png");
+            var firefox = Icon(system, "icons", "hicolor", "48x48", "apps", "firefox-esr.png");
+            var gimp = Icon(system, "pixmaps", "gimp.png");
+            Icon(system, "icons", "hicolor", "scalable", "apps", "htop.svg");
+
+            var installed = new HashSet<string> { "/usr/lib/firefox-esr/firefox-esr", "htop", "gimp", "okular", "nas", "razmak", "foot" };
+            var programs = DesktopEntries.Scan([user, system, Path.Combine(root, "nema"), ""], installed.Contains);
+            var names = string.Join(", ", programs.Select(p => p.Name));
+            check(programs.Select(p => p.Name).SequenceEqual(["Dve reči", "Firefox ESR", "Gimp na našem", "Htop", "Korisnikov", "Okular", "Samo kod nas"]),
+                $"programi: samo oni koji se prikazuju, po imenu ({names})");
+            ExternalProgram? Named(string name) => programs.FirstOrDefault(p => p.Name == name);
+            check(Named("Firefox ESR") is { Terminal: false, Command: ["/usr/lib/firefox-esr/firefox-esr"] } f && f.Icon == firefox && f.Icon != firefoxSmall,
+                $"programi: komanda i PNG ikona od 48 tačaka ({Named("Firefox ESR")?.Icon})");
+            check(Named("Htop") is { Terminal: true, Icon: null }, "programi: program za terminal, SVG ikona se preskače");
+            check(Named("Gimp na našem")?.Icon == gimp && Named("Okular")?.Icon is null, "programi: ikona iz pixmaps; nepostojeća putanja se ne uzima");
+            check(Named("Korisnikov") is { Command: ["foot", "-a", "moj"] }, "programi: korisnikov fajl zamenjuje sistemski (i sakriva ga)");
+            check(DesktopEntries.Scan([Path.Combine(root, "nema")]).Count == 0, "programi: bez fascikle nema programa");
+            check(DesktopEntries.IsInstalled(Environment.ProcessPath!) && !DesktopEntries.IsInstalled("cab-nema-ovog-programa")
+                  && !DesktopEntries.IsInstalled(Path.Combine(root, "nema")), "programi: provera da li program postoji");
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+}

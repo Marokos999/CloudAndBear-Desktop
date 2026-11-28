@@ -1,7 +1,16 @@
 namespace CloudAndBear.Ui.Services;
 
-/// <summary>Program koji sam crta svoj prozor (Wayland), a desktop zna da ga pokrene.</summary>
-public sealed record ExternalProgram(string Name, string Command);
+/// <summary>Instaliran program za pokretač (iz <c>.desktop</c> fajla).</summary>
+/// <param name="Command">Program i argumenti.</param>
+/// <param name="Terminal">Program za terminal (pokreće se u našem Terminalu).</param>
+/// <param name="Icon">PNG slika ikone, ako postoji.</param>
+public sealed record ExternalProgram(string Name, IReadOnlyList<string> Command, bool Terminal = false, string? Icon = null)
+{
+    public bool Equals(ExternalProgram? other) =>
+        other is not null && Name == other.Name && Terminal == other.Terminal && Icon == other.Icon && Command.SequenceEqual(other.Command);
+
+    public override int GetHashCode() => HashCode.Combine(Name, Terminal, Icon, Command.Count);
+}
 
 /// <summary>
 /// Slika jednog dela prozora: pikseli u redosledu B, G, R, A (Wayland ARGB8888 i XRGB8888), red dug <see cref="Stride"/>
@@ -28,8 +37,30 @@ public sealed class SurfaceImage
     public long Version { get; set; }
 }
 
-/// <summary>Sloj prozora (glavna površina ili potpovršina) i njegov položaj od gornjeg levog ugla prozora.</summary>
-public readonly record struct SurfaceLayer(SurfaceImage Image, int X, int Y);
+/// <summary>Deo slike u tačkama bafera.</summary>
+public readonly record struct SourceArea(double X, double Y, double Width, double Height);
+
+/// <summary>
+/// Sloj prozora (glavna površina, potpovršina ili meni): slika, položaj od gornjeg levog ugla prozora i veličina na
+/// ekranu. Meniji (<see cref="Popup"/>) smeju da izađu iz prozora.
+/// </summary>
+public readonly record struct SurfaceLayer(SurfaceImage Image, int X, int Y, bool Popup = false)
+{
+    public int Width { get; init; } = Image.Width;
+
+    public int Height { get; init; } = Image.Height;
+
+    public SourceArea Source { get; init; } = new(0, 0, Image.Width, Image.Height);
+}
+
+/// <summary>Kako program želi da izgleda kursor nad njegovim prozorom.</summary>
+public enum CursorKind { Default, Hidden, Image }
+
+/// <summary>Kursor programa; slika se ne menja posle predaje.</summary>
+public readonly record struct ClientCursor(CursorKind Kind, SurfaceImage? Image = null, int HotspotX = 0, int HotspotY = 0);
+
+/// <summary>Šta program traži od svog prozora (dugmad i traka koju sam crta).</summary>
+public enum WindowRequest { Maximize, Restore, Minimize, Move }
 
 /// <summary>
 /// Prozor spoljnog programa. Radnje se smeju zvati sa UI niti (izvršava ih kompozitor), a događaji stižu sa njegove niti.
@@ -46,13 +77,20 @@ public interface IClientWindow
 
     bool IsClosed { get; }
 
+    /// <summary>Kursor koji program traži dok je miš nad prozorom.</summary>
+    ClientCursor Cursor { get; }
+
     /// <summary>Čita trenutne slojeve, od donjeg ka gornjem. Pikseli važe samo dok traje poziv.</summary>
     void Read(Action<IReadOnlyList<SurfaceLayer>> reader);
 
-    /// <summary>Nova slika, veličina ili naslov.</summary>
+    /// <summary>Nova slika, veličina, naslov ili meni.</summary>
     event Action? Changed;
 
     event Action? Closed;
+
+    event Action? CursorChanged;
+
+    event Action<WindowRequest>? Requested;
 
     /// <summary>Poslednja slika je prikazana: program sme da nacrta sledeću.</summary>
     void Shown();
@@ -60,8 +98,16 @@ public interface IClientWindow
     /// <summary>Traži od programa da prozor nacrta u ovoj veličini.</summary>
     void Resize(int width, int height);
 
+    /// <summary>Gde je sadržaj prozora na ekranu: da meniji ostanu na njemu.</summary>
+    void Place(int x, int y);
+
+    void SetMaximized(bool maximized);
+
     /// <summary>Tastatura je (ili više nije) na ovom prozoru.</summary>
     void Focus(bool focused);
+
+    /// <summary>Zatvara otvorene menije (klik van programa).</summary>
+    void DismissPopups();
 
     /// <summary>Učtivo zatvaranje: program može da pita za nesačuvan rad.</summary>
     void Close();
@@ -76,7 +122,7 @@ public interface IClientWindow
     /// <param name="button">Linux kod dugmeta (levo 0x110, desno 0x111, srednje 0x112).</param>
     void PointerButton(uint button, bool pressed);
 
-    /// <summary>Točkić, u podeocima; pozitivno je nadole i udesno.</summary>
+    /// <summary>Točkić ili dva prsta, u podeocima; pozitivno je nadole i udesno.</summary>
     void PointerScroll(double horizontal, double vertical);
 
     /// <param name="code">Linux (evdev) kod tastera; raspored tastature primenjuje sam program.</param>
@@ -86,11 +132,17 @@ public interface IClientWindow
 /// <summary>Spoljni programi na desktopu.</summary>
 public interface IExternalApps
 {
-    /// <summary>Programi ponuđeni u pokretaču.</summary>
+    /// <summary>Instalirani programi za pokretač (spisak se može promeniti posle instalacije).</summary>
     IReadOnlyList<ExternalProgram> Programs { get; }
 
     /// <summary>Program je otvorio prozor (događaj stiže sa niti kompozitora).</summary>
     event Action<IClientWindow>? Opened;
+
+    /// <summary>Program je kopirao tekst u međuspremnik (sa niti kompozitora).</summary>
+    event Action<string>? Copied;
+
+    /// <summary>Desktop je kopirao tekst: programi ga mogu nalepiti.</summary>
+    void SetClipboard(string text);
 
     /// <summary>Pokreće program; vraća poruku kad ne uspe.</summary>
     string? Launch(ExternalProgram program);
@@ -108,6 +160,16 @@ public sealed class NoExternalApps : IExternalApps
     {
         add { }
         remove { }
+    }
+
+    public event Action<string>? Copied
+    {
+        add { }
+        remove { }
+    }
+
+    public void SetClipboard(string text)
+    {
     }
 
     public string? Launch(ExternalProgram program) => "Spoljni programi ovde ne rade.";

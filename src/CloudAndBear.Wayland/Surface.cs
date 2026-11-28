@@ -68,13 +68,69 @@ internal sealed class ShmBuffer(ShmPool pool, int offset, int width, int height,
     }
 }
 
-/// <summary>Površina programa: ono što čeka potvrdu (commit), trenutna slika i potpovršine.</summary>
+/// <summary>Oblast (wl_region): pravougaonici koji se redom dodaju ili oduzimaju.</summary>
+internal sealed class Region
+{
+    private readonly List<(bool Add, int X, int Y, int Width, int Height)> _parts = [];
+
+    public void Add(int x, int y, int width, int height) => _parts.Add((true, x, y, width, height));
+
+    public void Subtract(int x, int y, int width, int height) => _parts.Add((false, x, y, width, height));
+
+    public Region Copy()
+    {
+        var copy = new Region();
+        copy._parts.AddRange(_parts);
+        return copy;
+    }
+
+    public bool Contains(double x, double y)
+    {
+        var inside = false;
+        foreach (var part in _parts)
+            if (x >= part.X && y >= part.Y && x < (long)part.X + part.Width && y < (long)part.Y + part.Height)
+                inside = part.Add;
+        return inside;
+    }
+}
+
+/// <summary>Izmene površine koje čekaju potvrdu (commit).</summary>
+internal sealed class SurfaceState
+{
+    public bool Attached { get; set; }
+    public ShmBuffer? Buffer { get; set; }
+    public List<WlCallback.Server> Callbacks { get; } = [];
+    public (bool Changed, Region? Value) InputRegion { get; set; }
+    public (bool Changed, SourceArea? Value) Source { get; set; }
+    public (bool Changed, (int Width, int Height)? Value) Destination { get; set; }
+
+    /// <summary>Dodaje novije izmene; noviji bafer zamenjuje stari koji nije stigao da se prikaže.</summary>
+    public void Merge(SurfaceState newer)
+    {
+        if (newer.Attached)
+        {
+            if (Attached && Buffer is { } old && old != newer.Buffer) old.Resource?.Release();
+            (Attached, Buffer) = (true, newer.Buffer);
+        }
+
+        Callbacks.AddRange(newer.Callbacks);
+        if (newer.InputRegion.Changed) InputRegion = newer.InputRegion;
+        if (newer.Source.Changed) Source = newer.Source;
+        if (newer.Destination.Changed) Destination = newer.Destination;
+    }
+}
+
+/// <summary>Površina programa: slika, oblast unosa, potpovršine i uloga (prozor, meni, kursor).</summary>
 internal sealed class Surface(Compositor compositor, ClientState client)
 {
-    private ShmBuffer? _pendingBuffer;
-    private bool _attached;
-    private readonly List<WlCallback.Server> _pendingCallbacks = [];
+    private SurfaceState _pending = new();
+    private SurfaceState _committed = new();   // potvrđeno, a sinhronizovana potpovršina čeka roditelja
+    private bool _waiting;
+    private bool _entered;
     private readonly List<WlCallback.Server> _callbacks = [];
+    private Region? _inputRegion;
+    private SourceArea? _source;
+    private (int Width, int Height)? _destination;
 
     public ClientState Client { get; } = client;
 
@@ -85,9 +141,17 @@ internal sealed class Surface(Compositor compositor, ClientState client)
     public Surface? Parent { get; private set; }
 
     /// <summary>Položaj potpovršine u odnosu na roditelja.</summary>
-    public int X { get; set; }
+    public int X { get; private set; }
 
-    public int Y { get; set; }
+    public int Y { get; private set; }
+
+    /// <summary>Novi položaj potpovršine; važi kad roditelj potvrdi.</summary>
+    public (int X, int Y)? PendingPosition { get; set; }
+
+    /// <summary>Potpovršina u sinhronom režimu: njene izmene se primenjuju sa roditeljevim.</summary>
+    public bool Sync { get; set; }
+
+    public bool Synchronized => Parent is not null && (Sync || Parent.Synchronized);
 
     /// <summary>Potpovršine ispod i iznad ove, redom crtanja.</summary>
     public List<Surface> Below { get; } = [];
@@ -97,26 +161,76 @@ internal sealed class Surface(Compositor compositor, ClientState client)
     /// <summary>Uloga u ljusci (prozor ili meni), ako je ima.</summary>
     public ShellSurface? Shell { get; set; }
 
-    /// <summary>Prozor kome površina pripada (preko roditelja).</summary>
-    public ClientWindow? Window => Parent is not null ? Parent.Window : Shell?.Window;
+    /// <summary>Slika kursora miša.</summary>
+    public bool IsCursor { get; set; }
+
+    /// <summary>Prozor kome površina pripada (preko roditelja ili menija).</summary>
+    public ClientWindow? Window => Parent is not null ? Parent.Window : Shell?.Owner;
+
+    /// <summary>Veličina na ekranu (viewporter je menja).</summary>
+    public int Width => _destination?.Width ?? (_source is { } area ? (int)area.Width : Image?.Width ?? 0);
+
+    public int Height => _destination?.Height ?? (_source is { } area ? (int)area.Height : Image?.Height ?? 0);
+
+    public SourceArea SourceArea => _source ?? new SourceArea(0, 0, Image?.Width ?? 0, Image?.Height ?? 0);
+
+    /// <summary>Da li miš na toj tački (u površini) pogađa ovu površinu.</summary>
+    public bool Accepts(double x, double y) =>
+        Image is not null && x >= 0 && y >= 0 && x < Width && y < Height && (_inputRegion?.Contains(x, y) ?? true);
 
     public void Attach(ShmBuffer? buffer)
     {
-        _pendingBuffer = buffer;
-        _attached = true;
+        _pending.Attached = true;
+        _pending.Buffer = buffer;
     }
 
-    public void AddFrameCallback(WlCallback.Server callback) => _pendingCallbacks.Add(callback);
+    public void AddFrameCallback(WlCallback.Server callback) => _pending.Callbacks.Add(callback);
+
+    public void SetInputRegion(Region? region) => _pending.InputRegion = (true, region);
+
+    public void SetSource(SourceArea? area) => _pending.Source = (true, area);
+
+    public void SetDestination((int, int)? size) => _pending.Destination = (true, size);
 
     public void Commit()
     {
-        var window = Parent is null ? Shell?.Window : null;
-        if (window is not null && window.NeedsFirstConfigure && !_attached) window.SendConfigure();
+        // prva potvrda prozora ili menija bez slike: javlja mu se veličina
+        if (Shell is { NeedsFirstConfigure: true } shell && !_pending.Attached) shell.Configure();
 
-        if (_attached)
+        _committed.Merge(_pending);
+        _pending = new SurfaceState();
+        _waiting = true;
+        if (Synchronized) return;
+
+        Apply();
+        Notify();
+    }
+
+    /// <summary>Potpovršina je prešla u nesinhroni režim: ono što je čekalo važi odmah.</summary>
+    public void Desynchronize()
+    {
+        Sync = false;
+        if (Synchronized || !_waiting) return;
+
+        Apply();
+        Notify();
+    }
+
+    private void Apply()
+    {
+        if (!_waiting) return;
+
+        _waiting = false;
+        var state = _committed;
+        _committed = new SurfaceState();
+        Shell?.ApplyGeometry();
+
+        if (state.InputRegion.Changed) _inputRegion = state.InputRegion.Value;
+        if (state.Source.Changed) _source = state.Source.Value;
+        if (state.Destination.Changed) _destination = state.Destination.Value;
+        if (state.Attached)
         {
-            _attached = false;
-            if (_pendingBuffer is not { } buffer) Image = null;
+            if (state.Buffer is not { } buffer) Image = null;
             else
             {
                 if (Image is null || Image.Width != buffer.Width || Image.Height != buffer.Height || Image.Stride != buffer.Stride
@@ -126,15 +240,37 @@ internal sealed class Surface(Compositor compositor, ClientState client)
                 Image.Version = compositor.NextVersion();
                 buffer.Resource?.Release();   // slika je prekopirana: program može odmah da koristi bafer
             }
-
-            _pendingBuffer = null;
         }
 
-        _callbacks.AddRange(_pendingCallbacks);
-        _pendingCallbacks.Clear();
+        _callbacks.AddRange(state.Callbacks);
+        if (Image is not null && !_entered && Window is not null)
+        {
+            _entered = true;
+            foreach (var output in Client.Outputs) Resource.Enter(output);
+        }
 
-        // bez prozora (kursor, još neprikazano) niko neće javiti "prikazano": odgovara se odmah
-        if (Window is { } owner && !owner.IsClosed) owner.Committed(this);
+        foreach (var child in Below.Concat(Above).ToList())
+        {
+            if (child.PendingPosition is { } position)
+            {
+                (child.X, child.Y) = position;
+                child.PendingPosition = null;
+            }
+
+            if (child.Synchronized) child.Apply();
+        }
+    }
+
+    private void Notify()
+    {
+        if (IsCursor)
+        {
+            compositor.Seat.CursorCommitted(this);
+            return;
+        }
+
+        // bez prozora (još neprikazano) niko neće javiti "prikazano": odgovara se odmah
+        if (Window is { IsClosed: false } owner) owner.Committed(this);
         else SendFrameDone();
     }
 
@@ -152,6 +288,7 @@ internal sealed class Surface(Compositor compositor, ClientState client)
     public void AttachToParent(Surface parent)
     {
         Parent = parent;
+        Sync = true;
         parent.Above.Add(this);
     }
 
@@ -185,12 +322,12 @@ internal sealed class Surface(Compositor compositor, ClientState client)
     public void Destroy()
     {
         _callbacks.Clear();
-        _pendingCallbacks.Clear();
+        _pending = new SurfaceState();
         Image = null;
         compositor.Seat.Forget(this);
         foreach (var child in Below.Concat(Above).ToList()) child.DetachFromParent();
         DetachFromParent();
-        Shell?.Window?.MarkClosed();
+        Shell?.Remove();
         Client.Surfaces.Remove(this);
     }
 }

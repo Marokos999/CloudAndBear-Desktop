@@ -37,7 +37,7 @@ dotnet run --project tests/CloudAndBear.Checks.Desktop    # jedna provera; snimc
 |---|---|
 | `Checks.Desktop` | desktop bez prozora (Avalonia.Headless): prozori, prečice, pokretač i napajanje, aplikacije, zaključani ekran, prvo pokretanje, podešavanja, obaveštenja, pozadina |
 | `Checks.Terminal` | emulator terminala (sintetičke i nasumične sekvence, kodiranje miša); sa `--pty`, `--render`, `--logo`, `--shapes` probe na Linuxu i iscrtavanje u PNG |
-| `Checks.Services` | servisi (Docker preko lažnog API-ja na soketu, kubectl i ostali preko lažnih programa), tekst uređivača i upis fajlova, orijentacija slika |
+| `Checks.Services` | servisi (Docker preko lažnog API-ja na soketu, kubectl i ostali preko lažnih programa), tekst uređivača i upis fajlova, orijentacija slika, čitanje `.desktop` fajlova |
 | `Checks.Device` | prevođenje tastera uređaja u slova za US, SR i SR-US, pamćenje rasporeda |
 
 Paket se proverava pravim `apt install` u kontejneru Debian 13: `.\tests\linux\probe-package-docker.ps1` (Docker Desktop mora da radi, posle `package/build-deb.sh`). Skripte paketa (`postinst`, `prerm`, `postrm`) se proveravaju i u izolovanom okruženju: `sudo bash tests/linux/probe-package.sh` (posle `package/build-deb.sh`, kao root u WSL-u ili VM-u), a pomoćna skripta aplikacije Programi sa `sudo bash tests/linux/probe-apt-run.sh`. Izbor naloga desktopa: `sh tests/linux/probe-generator.sh`.

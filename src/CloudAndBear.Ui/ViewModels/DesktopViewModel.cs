@@ -10,7 +10,9 @@ public sealed class DesktopViewModel : ViewModelBase
 {
     private const double KeyboardStep = 32;
 
-    private readonly List<AppEntryViewModel> _entries;
+    private List<AppEntryViewModel> _entries = [];
+    private readonly List<AppEntryViewModel> _builtIn;
+    private IReadOnlyList<ExternalProgram>? _programs;
     private int _zCounter;
     private double _workWidth = 1280;
     private double _workHeight = 720;
@@ -121,13 +123,11 @@ public sealed class DesktopViewModel : ViewModelBase
             new("Servisi", Icons.Services, () => new ServicesViewModel(services.Units, RunPackageCommand), Width: 980, Height: 620),
             new("Podešavanja", Icons.Settings, () => new SettingsViewModel(services.Settings, services.Keyboard, () => _ = LockAsync(), services.Time),
                 Width: 680, Height: 600),
-            // spoljni programi crtaju svoj prozor; ovde se samo pokreću
-            .. services.External.Programs.Select(p => new AppInfo(p.Name, Icons.Program, () => throw new InvalidOperationException(),
-                Launch: () => LaunchExternal(p))),
             new("Stil",Icons.Style, () => new StyleGuideViewModel(), Width: 760, Height: 520),
         ];
 
-        _entries = apps.Select(a => new AppEntryViewModel(a, Open)).ToList();
+        _builtIn = apps.Select(a => new AppEntryViewModel(a, Open)).ToList();
+        RefreshPrograms();
         services.External.Opened += window => Dispatcher.UIThread.Post(() => OpenClientWindow(window));
         services.External.SetScreenSize((int)_workWidth, (int)_workHeight);
         SelectFirst();
@@ -722,6 +722,8 @@ public sealed class DesktopViewModel : ViewModelBase
             if (!Set(ref _isLauncherOpen, value)) return;
             if (!value) return;
 
+            RefreshPrograms();   // možda je nešto instalirano ili uklonjeno
+
             IsVolumeOpen = false;
             IsUsbOpen = false;
             PowerPending = null;
@@ -746,10 +748,27 @@ public sealed class DesktopViewModel : ViewModelBase
             ? _entries
             : _entries.Where(e => e.Title.Contains(_launcherQuery.Trim(), StringComparison.CurrentCultureIgnoreCase));
 
+    /// <summary>Najveća visina spiska u pokretaču (sa instaliranim programima se skroluje).</summary>
+    public double LauncherListHeight => Math.Max(120, _workHeight - 150);
+
+    // instalirani programi dolaze posle naših aplikacija, a "Stil" ostaje poslednji
+    private void RefreshPrograms()
+    {
+        var programs = Services.External.Programs;
+        if (_programs is not null && programs.SequenceEqual(_programs)) return;
+
+        _programs = programs;
+        var installed = programs.Select(p => new AppEntryViewModel(new AppInfo(p.Name, p.Terminal ? Icons.Terminal : Icons.Program,
+            () => throw new InvalidOperationException(), Launch: () => RunProgram(p), IconFile: p.Icon), Open));
+        _entries = [.. _builtIn.SkipLast(1), .. installed, _builtIn[^1]];
+        Raise(nameof(FilteredApps));
+    }
+
     public void SetWorkArea(double width, double height)
     {
         _workWidth = width;
         _workHeight = height;
+        Raise(nameof(LauncherListHeight));
         Services.External.SetScreenSize((int)width, (int)height);
         foreach (var window in Windows) window.RefreshBounds();
     }
@@ -833,9 +852,13 @@ public sealed class DesktopViewModel : ViewModelBase
         return null;
     }
 
-    private void LaunchExternal(ExternalProgram program)
+    private void RunProgram(ExternalProgram program)
     {
-        if (Services.External.Launch(program) is { } error) Notify(error);
+        if (program.Terminal)
+            Open(new AppInfo(program.Name, Icons.Terminal,
+                () => new TerminalViewModel(Services.Terminal, program.Command[0], program.Command.Skip(1).ToList(), 90, 26),
+                Width: 820, Height: 520, AllowMultiple: true));
+        else if (Services.External.Launch(program) is { } error) Notify(error);
     }
 
     // program je otvorio prozor: dobija naš okvir, veličine koju je sam izabrao

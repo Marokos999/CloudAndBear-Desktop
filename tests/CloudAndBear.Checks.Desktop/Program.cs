@@ -2479,6 +2479,17 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     xd.CloseLauncher();
     XPump();
     Check(surfaceControl.IsFocused && client.Log.Contains("focus True"), "Spoljni programi: tastatura se vraća programu");
+    client.Log.Clear();
+    xWindow.KeyPress(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
+    xWindow.KeyPress(Key.Up, RawInputModifiers.Alt, PhysicalKey.ArrowUp, null);
+    xWindow.KeyRelease(Key.Up, RawInputModifiers.Alt, PhysicalKey.ArrowUp, null);
+    xWindow.KeyRelease(Key.LeftAlt, RawInputModifiers.None, PhysicalKey.AltLeft, null);
+    XPump();
+    var seen = client.Log.Where(l => l.StartsWith("key") || l.StartsWith("focus")).ToList();
+    Check(xw.IsMaximized && surfaceControl.IsFocused && seen.SequenceEqual(["key 56 True", "focus False", "focus True"]),
+        $"Spoljni programi: posle Alt prečice program ne vidi sam Alt ({string.Join("; ", seen)})");
+    xd.RestoreOrMinimizeActive();
+    XPump();
 
     // miš
     client.Log.Clear();
@@ -2544,6 +2555,188 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     apps.Open(gone);
     XPump();
     Check(xd.Windows.Count == 0, "Spoljni programi: zatvoren pre prikaza se ne otvara");
+
+    // ---- meniji ----
+    var browser = new FakeClient("Mozilla Firefox", 400, 300, Red);
+    apps.Open(browser);
+    XPump();
+    var bw = xd.Windows.Single();
+    surfaceControl = ((Visual)xWindow).GetVisualDescendants().OfType<ClientSurfaceControl>().Single();
+    var layer = ((Visual)xWindow).GetVisualDescendants().OfType<ClientPopupLayer>().Single();
+    var origin = surfaceControl.TranslatePoint(default, xWindow)!.Value;
+    Check(browser.Log.Contains($"place {bw.Left + 1},{bw.Top + 37}"), $"Meniji: program dobija mesto prozora ({string.Join("; ", browser.Log.Where(l => l.StartsWith("place")))})");
+    (int R, int G, int B) Screen(Point at)
+    {
+        using var frame = xWindow.CaptureRenderedFrame()!;
+        using var locked = frame.Lock();
+        var bytes = new byte[4];
+        System.Runtime.InteropServices.Marshal.Copy(locked.Address + (int)at.Y * locked.RowBytes + (int)at.X * 4, bytes, 0, 4);
+        var bgra = locked.Format == Avalonia.Platform.PixelFormat.Bgra8888;
+        return (bytes[bgra ? 2 : 0], bytes[1], bytes[bgra ? 0 : 2]);
+    }
+    browser.OpenMenu(300, 250, 200, 150, Blue);
+    XPump();
+    var outside = origin + new Point(450, 350);   // van sadržaja prozora
+    Check(layer.Count == 1 && Screen(outside) == (0, 0, 255) && Screen(origin + new Point(350, 280)) == (0, 0, 255) && Screen(origin + new Point(100, 100)) == (255, 0, 0),
+        $"Meniji: crtaju se preko ivice prozora ({layer.Count}, {Screen(outside)})");
+    xWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "37-meni-programa.png"), new PngBitmapEncoderOptions());
+    browser.Log.Clear();
+    xWindow.MouseMove(outside);
+    xWindow.MouseDown(outside, MouseButton.Left);
+    xWindow.MouseUp(outside, MouseButton.Left);
+    XPump();
+    Check(browser.Log.Contains("move 450,350") && browser.Log.Contains("button 272 True") && browser.Log.Contains("button 272 False")
+          && !browser.Log.Contains("dismiss") && surfaceControl.IsFocused, $"Meniji: klik na meni ide programu, tastatura ostaje ({string.Join("; ", browser.Log)})");
+    browser.Log.Clear();
+    xWindow.MouseDown(origin + new Point(50, 50), MouseButton.Left);
+    xWindow.MouseUp(origin + new Point(50, 50), MouseButton.Left);
+    XPump();
+    Check(browser.Log.Contains("button 272 True") && !browser.Log.Contains("dismiss"), "Meniji: klik u prozor program rešava sam");
+    browser.Log.Clear();
+    xWindow.MouseDown(new Point(bw.Left + 100, bw.Top + 15), MouseButton.Left);   // naslovna traka
+    xWindow.MouseUp(new Point(bw.Left + 100, bw.Top + 15), MouseButton.Left);
+    XPump();
+    Check(browser.Log.Contains("dismiss"), "Meniji: klik na naslovnu traku ih zatvara");
+    browser.Log.Clear();
+    xWindow.MouseDown(new Point(1200, 600), MouseButton.Left);
+    xWindow.MouseUp(new Point(1200, 600), MouseButton.Left);
+    XPump();
+    Check(browser.Log.Contains("dismiss"), "Meniji: klik na desktop ih zatvara");
+    bw.MoveBy(100, 20);
+    XPump();
+    origin = surfaceControl.TranslatePoint(default, xWindow)!.Value;
+    Check(Screen(origin + new Point(450, 350)) == (0, 0, 255) && browser.Log.Contains($"place {bw.Left + 1},{bw.Top + 37}"), "Meniji: prate prozor");
+    await xd.LockAsync();
+    XPump();
+    browser.Log.Clear();
+    xWindow.MouseMove(origin + new Point(450, 350));
+    XPump();
+    Check(xd.Lock.IsLocked && Screen(origin + new Point(450, 350)) != (0, 0, 255) && !browser.Log.Any(l => l.StartsWith("move")),
+        "Meniji: na zaključanom ekranu se ne vide i ne primaju miša");
+    xd.Lock.Password = "bear";
+    await xd.Lock.UnlockCommand.ExecuteAsync();
+    browser.CloseMenus();
+    XPump();
+    Check(layer.Count == 0 && Screen(origin + new Point(450, 350)) != (0, 0, 255), "Meniji: zatvoren nestaje");
+
+    // isečak slike i druga veličina (viewporter)
+    var halves = FakeClient.Image(100, 100, Red);
+    for (var y = 0; y < 100; y++)
+    for (var x = 50; x < 100; x++)
+        BitConverter.TryWriteBytes(halves.Pixels.AsSpan(y * halves.Stride + x * 4), Blue);
+    browser.Add(new SurfaceLayer(halves, 10, 10) { Width = 200, Height = 100, Source = new SourceArea(50, 0, 50, 100) });
+    XPump();
+    Check(Screen(origin + new Point(20, 50)) == (0, 0, 255) && Screen(origin + new Point(200, 50)) == (0, 0, 255) && Screen(origin + new Point(230, 50)) == (255, 0, 0),
+        $"Prozor: isečak slike u drugoj veličini ({Screen(origin + new Point(20, 50))})");
+
+    // ---- kursor programa ----
+    var cursorImage = FakeClient.Image(8, 8, Green);
+    xWindow.MouseMove(origin + new Point(100, 200));
+    XPump();
+    browser.SetCursor(new ClientCursor(CursorKind.Image, cursorImage, 2, 3));
+    XPump();
+    Check(xView.PointerCursor is { Kind: CursorKind.Image, HotspotX: 2, HotspotY: 3 }, $"Kursor: slika programa ({xView.PointerCursor.Kind})");
+    browser.SetCursor(new ClientCursor(CursorKind.Hidden));
+    XPump();
+    Check(xView.PointerCursor.Kind == CursorKind.Hidden, "Kursor: sakriven");
+    xWindow.MouseMove(new Point(1200, 600));
+    XPump();
+    Check(xView.PointerCursor.Kind == CursorKind.Default, "Kursor: van programa je naš");
+
+    // ---- zahtevi prozora ----
+    browser.Log.Clear();
+    browser.Ask(WindowRequest.Maximize);
+    XPump();
+    Check(bw.IsMaximized && browser.Log.Contains("maximized True"), "Prozor: program ga uveća");
+    browser.Ask(WindowRequest.Restore);
+    XPump();
+    Check(!bw.IsMaximized && browser.Log.Contains("maximized False"), "Prozor: i vrati");
+    browser.Ask(WindowRequest.Minimize);
+    XPump();
+    Check(bw.IsMinimized, "Prozor: i umanji");
+    xd.Activate(bw);
+    XPump();
+    surfaceControl = ((Visual)xWindow).GetVisualDescendants().OfType<ClientSurfaceControl>().Single();
+    origin = surfaceControl.TranslatePoint(default, xWindow)!.Value;
+    var (left, top) = (bw.Left, bw.Top);
+    var grab = origin + new Point(200, 10);
+    browser.Log.Clear();
+    xWindow.MouseMove(grab);
+    xWindow.MouseDown(grab, MouseButton.Left);
+    XPump();
+    browser.Ask(WindowRequest.Move);
+    XPump();
+    xWindow.MouseMove(grab + new Point(30, 20), RawInputModifiers.LeftMouseButton);
+    XPump();
+    xWindow.MouseMove(grab + new Point(40, 40), RawInputModifiers.LeftMouseButton);
+    xWindow.MouseUp(grab + new Point(40, 40), MouseButton.Left);
+    XPump();
+    Check(bw.Left == left + 40 && bw.Top == top + 40 && browser.Count("button 272 False") == 1 && browser.Log.Contains("leave"),
+        $"Prozor: prevlačenje trake programa ga pomera ({bw.Left - left},{bw.Top - top}; {string.Join("; ", browser.Log)})");
+    xWindow.MouseMove(origin + new Point(200, 300));
+    XPump();
+    Check(bw.Left == left + 40, "Prozor: posle puštanja se ne pomera");
+
+    // ---- međuspremnik ----
+    xd.OpenApp("Uređivač teksta");
+    XPump();
+    var pad = (TextEditorViewModel)xd.ActiveWindow!.Content;
+    xWindow.KeyTextInput("iz desktopa");
+    xWindow.KeyPress(Key.A, RawInputModifiers.Control, PhysicalKey.A, null);
+    xWindow.KeyPress(Key.C, RawInputModifiers.Control, PhysicalKey.C, null);
+    XPump();
+    Check(apps.Clipboard.LastOrDefault() == "iz desktopa", $"Međuspremnik: kopirano u desktopu ide programima ({apps.Clipboard.LastOrDefault()})");
+    var sent = apps.Clipboard.Count;
+    apps.CopyFromProgram("iz programa");
+    XPump();
+    xWindow.KeyPress(Key.End, RawInputModifiers.Control, PhysicalKey.End, null);
+    xWindow.KeyPress(Key.V, RawInputModifiers.Control, PhysicalKey.V, null);
+    XPump();
+    Check(pad.Buffer.Text == "iz desktopaiz programa" && apps.Clipboard.Count == sent, $"Međuspremnik: kopirano u programu se lepi ({pad.Buffer.Text})");
+    while (pad.Buffer.Undo()) { }
+    xd.CloseActive();
+    browser.Exit();
+    XPump();
+
+    // ---- pokretač sa instaliranim programima ----
+    var iconFile = Path.Combine(Path.GetTempPath(), $"cab-ikona-{Guid.NewGuid():N}.png");
+    var icon = new RenderTargetBitmap(new PixelSize(48, 48));
+    using (var c = icon.CreateDrawingContext()) c.DrawRectangle(Avalonia.Media.Brushes.Orange, null, new Rect(0, 0, 48, 48));
+    icon.Save(iconFile, new PngBitmapEncoderOptions());
+    apps.Install(new ExternalProgram("Firefox ESR", ["/usr/lib/firefox-esr/firefox-esr"], Icon: iconFile),
+        new ExternalProgram("Htop", ["htop", "-d", "5"], Terminal: true));
+    xd.IsLauncherOpen = true;
+    XPump();
+    var titles = xd.FilteredApps.Select(a => a.Title).ToList();
+    Check(titles.SkipWhile(t => t != "Podešavanja").SequenceEqual(["Podešavanja", "Foot (proba)", "Firefox ESR", "Htop", "Stil"]),
+        $"Pokretač: instalirani programi posle naših ({string.Join(", ", titles)})");
+    var firefox = xd.FilteredApps.Single(a => a.Title == "Firefox ESR");
+    Check(firefox.HasImage && !xd.FilteredApps.Single(a => a.Title == "Htop").HasImage, "Pokretač: ikona programa");
+    xWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "38-pokretac-programi.png"), new PngBitmapEncoderOptions());
+    apps.Error = null;
+    apps.Launched.Clear();
+    firefox.OpenCommand.Execute(null);
+    XPump();
+    Check(apps.Launched.SequenceEqual(["/usr/lib/firefox-esr/firefox-esr"]) && !xd.IsLauncherOpen && xd.Windows.Count == 0, "Pokretač: program se pokreće");
+    xd.IsLauncherOpen = true;
+    xd.FilteredApps.Single(a => a.Title == "Htop").OpenCommand.Execute(null);
+    XPump();
+    Check(xd.Windows.Single() is { Title: "Htop", Content: TerminalViewModel } && apps.Launched.Count == 1, "Pokretač: program za terminal ide u naš Terminal");
+    xd.CloseActive();
+    apps.Install([.. Enumerable.Range(1, 30).Select(i => new ExternalProgram($"Program {i:00}", ["/bin/true"]))]);
+    xd.IsLauncherOpen = true;
+    XPump();
+    var search = ((Visual)xWindow).GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "SearchBox");
+    var scroll = ((Visual)xWindow).GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "LauncherList").FindAncestorOfType<ScrollViewer>()!;
+    Check(search.TranslatePoint(default, xWindow)!.Value.Y > 0 && scroll.Extent.Height > scroll.Viewport.Height, $"Pokretač: dugačak spisak staje i skroluje ({scroll.Viewport.Height:0}/{scroll.Extent.Height:0})");
+    for (var i = 0; i < xd.FilteredApps.Count() - 1; i++) xWindow.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+    XPump();
+    var selected = ((Visual)xWindow).GetVisualDescendants().OfType<Button>().Single(b => b.DataContext is AppEntryViewModel { IsSelected: true });
+    var inList = selected.TranslatePoint(default, scroll)!.Value.Y;
+    Check(((AppEntryViewModel)selected.DataContext!).Title == "Stil" && inList >= 0 && inList + selected.Bounds.Height <= scroll.Bounds.Height + 0.5,
+        $"Pokretač: izabrana stavka ostaje vidljiva ({inList:0})");
+    xd.CloseLauncher();
+    File.Delete(iconFile);
     xWindow.Close();
     Check(!new DesktopViewModel(DesktopServices.Create()).FilteredApps.Any(a => a.Title.StartsWith("Foot")), "Spoljni programi: bez njih ih nema u pokretaču");
 }

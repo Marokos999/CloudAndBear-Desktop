@@ -1,5 +1,7 @@
+using CloudAndBear.Ui.Services;
 using Microsoft.Win32.SafeHandles;
 using NWayland;
+using NWayland.Protocols.Viewporter;
 using NWayland.Protocols.Wayland;
 using NWayland.Protocols.XdgDecorationUnstableV1;
 using NWayland.Protocols.XdgShell;
@@ -7,8 +9,8 @@ using NWayland.Protocols.XdgShell;
 namespace CloudAndBear.Wayland;
 
 /// <summary>
-/// Zahtevi programa, po protokolima. Ono što još ne podržavamo (meniji, međuspremnik, kursor programa, oblasti)
-/// prima se i ne radi ništa, da programi ne pucaju.
+/// Zahtevi programa, po protokolima. Ono što ne podržavamo (prevlačenje između programa, dodir) prima se i ne radi
+/// ništa, da programi ne pucaju.
 /// </summary>
 internal static class Listeners
 {
@@ -16,7 +18,7 @@ internal static class Listeners
 
     private static Surface? SurfaceOf(WlSurface.Server? resource) => (resource?.Listener as SurfaceListener)?.Surface;
 
-    private static ClientWindow? WindowOf(XdgToplevel.Server? resource) => (resource?.Listener as ToplevelListener)?.Window;
+    private static ToplevelListener? ToplevelOf(XdgToplevel.Server? resource) => resource?.Listener as ToplevelListener;
 
     // ---------- površine ----------
 
@@ -59,6 +61,9 @@ internal static class Listeners
             done.Dispose();
         }
 
+        protected override void SetInputRegion(WlSurface.Server resource, WlRegion.Server? region) =>
+            Surface.SetInputRegion((region?.Listener as RegionListener)?.Region.Copy());
+
         protected override void Damage(WlSurface.Server resource, int x, int y, int width, int height)
         {
         }
@@ -68,10 +73,6 @@ internal static class Listeners
         }
 
         protected override void SetOpaqueRegion(WlSurface.Server resource, WlRegion.Server? region)
-        {
-        }
-
-        protected override void SetInputRegion(WlSurface.Server resource, WlRegion.Server? region)
         {
         }
 
@@ -92,17 +93,15 @@ internal static class Listeners
 
     private sealed class RegionListener : WlRegion.ServerListener
     {
+        public Region Region { get; } = new();
+
         protected override void Destroy(WlRegion.Server resource)
         {
         }
 
-        protected override void Add(WlRegion.Server resource, int x, int y, int width, int height)
-        {
-        }
+        protected override void Add(WlRegion.Server resource, int x, int y, int width, int height) => Region.Add(x, y, width, height);
 
-        protected override void Subtract(WlRegion.Server resource, int x, int y, int width, int height)
-        {
-        }
+        protected override void Subtract(WlRegion.Server resource, int x, int y, int width, int height) => Region.Subtract(x, y, width, height);
     }
 
     public sealed class SubcompositorListener : WlSubcompositor.ServerListener
@@ -134,11 +133,8 @@ internal static class Listeners
     {
         protected override void Destroy(WlSubsurface.Server resource) => surface.DetachFromParent();
 
-        protected override void SetPosition(WlSubsurface.Server resource, int x, int y)
-        {
-            (surface.X, surface.Y) = (x, y);
-            surface.Window?.Redraw();
-        }
+        // položaj i redosled važe kad roditelj potvrdi
+        protected override void SetPosition(WlSubsurface.Server resource, int x, int y) => surface.PendingPosition = (x, y);
 
         protected override void PlaceAbove(WlSubsurface.Server resource, WlSurface.Server? sibling)
         {
@@ -150,12 +146,44 @@ internal static class Listeners
             if (SurfaceOf(sibling) is { } other) surface.Place(other, above: false);
         }
 
-        protected override void SetSync(WlSubsurface.Server resource)
+        protected override void SetSync(WlSubsurface.Server resource) => surface.Sync = true;
+
+        protected override void SetDesync(WlSubsurface.Server resource) => surface.Desynchronize();
+    }
+
+    // ---------- isecanje i skaliranje (viewporter) ----------
+
+    public sealed class ViewporterListener : WpViewporter.ServerListener
+    {
+        protected override void Destroy(WpViewporter.Server resource)
         {
         }
 
-        protected override void SetDesync(WlSubsurface.Server resource)
+        protected override void GetViewport(WpViewporter.Server resource, NewId<WpViewport.Server, WpViewport.ServerListener> id,
+            WlSurface.Server? surface) => id.GetAndConsume(new ViewportListener(SurfaceOf(surface)));
+    }
+
+    private sealed class ViewportListener(Surface? surface) : WpViewport.ServerListener
+    {
+        protected override void SetSource(WpViewport.Server resource, WlFixed x, WlFixed y, WlFixed width, WlFixed height)
         {
+            var area = new SourceArea((double)x, (double)y, (double)width, (double)height);
+            if (area is { X: -1, Y: -1, Width: -1, Height: -1 }) surface?.SetSource(null);
+            else if (area.X >= 0 && area.Y >= 0 && area.Width > 0 && area.Height > 0) surface?.SetSource(area);
+            else resource.PostError(WpViewport.ErrorEnum.BadValue, "neispravan isečak");
+        }
+
+        protected override void SetDestination(WpViewport.Server resource, int width, int height)
+        {
+            if (width == -1 && height == -1) surface?.SetDestination(null);
+            else if (width is > 0 and <= MaxSide && height is > 0 and <= MaxSide) surface?.SetDestination((width, height));
+            else resource.PostError(WpViewport.ErrorEnum.BadValue, "neispravna veličina");
+        }
+
+        protected override void Destroy(WpViewport.Server resource)
+        {
+            surface?.SetSource(null);
+            surface?.SetDestination(null);
         }
     }
 
@@ -241,7 +269,7 @@ internal static class Listeners
                 return;
             }
 
-            var shell = new ShellSurface(target);
+            var shell = new ShellSurface(compositor, target);
             target.Shell = shell;
             shell.Resource = id.GetAndConsume(new ShellSurfaceListener(compositor, shell));
         }
@@ -257,23 +285,32 @@ internal static class Listeners
 
     private sealed class ShellSurfaceListener(Compositor compositor, ShellSurface shell) : XdgSurface.ServerListener
     {
+        public ShellSurface Shell { get; } = shell;
+
         protected override void GetToplevel(XdgSurface.Server resource, NewId<XdgToplevel.Server, XdgToplevel.ServerListener> id)
         {
-            if (shell.Window is not null) return;
+            if (Shell.Window is not null || Shell.Popup is not null) return;
 
-            var window = new ClientWindow(compositor, shell);
-            window.Toplevel = id.GetAndConsume(new ToplevelListener(window));
-            shell.Window = window;
+            var window = new ClientWindow(compositor, Shell);
+            window.Listener = new ToplevelListener(compositor, window);
+            window.Toplevel = id.GetAndConsume(window.Listener);
+            Shell.Window = window;
         }
 
-        // meniji još ne rade: odmah se zatvaraju
         protected override void GetPopup(XdgSurface.Server resource, NewId<XdgPopup.Server, XdgPopup.ServerListener> id,
-            XdgSurface.Server? parent, XdgPositioner.Server? positioner) => id.GetAndConsume(new PopupListener()).PopupDone();
-
-        protected override void SetWindowGeometry(XdgSurface.Server resource, int x, int y, int width, int height)
+            XdgSurface.Server? parent, XdgPositioner.Server? positioner)
         {
-            if (width > 0 && height > 0) shell.Geometry = (x, y, width, height);
+            var above = (parent?.Listener as ShellSurfaceListener)?.Shell;
+            var rules = (positioner?.Listener as PositionerListener)?.State;
+            var popup = new Popup(compositor, Shell, above, rules is null ? new PositionerState() : rules with { });
+            popup.Resource = id.GetAndConsume(new PopupListener(popup));
+            Shell.Popup = popup;
+            if (above is null || rules is null || above == Shell) popup.Dismiss();   // bez roditelja nema gde da se prikaže
+            else above.Popups.Add(popup);
         }
+
+        protected override void SetWindowGeometry(XdgSurface.Server resource, int x, int y, int width, int height) =>
+            Shell.SetGeometry(x, y, width, height);
 
         protected override void AckConfigure(XdgSurface.Server resource, uint serial)
         {
@@ -281,37 +318,48 @@ internal static class Listeners
 
         protected override void Destroy(XdgSurface.Server resource)
         {
-            shell.Window?.MarkClosed();
-            shell.Surface.Shell = null;
+            Shell.Remove();
+            Shell.Surface.Shell = null;
         }
     }
 
-    private sealed class ToplevelListener(ClientWindow window) : XdgToplevel.ServerListener
+    internal sealed class ToplevelListener(Compositor compositor, ClientWindow window) : XdgToplevel.ServerListener
     {
-        public ClientWindow Window { get; } = window;
+        /// <summary>Menja se kad program sakrije prozor pa ga opet prikaže.</summary>
+        public ClientWindow Window { get; set; } = window;
 
-        protected override void Destroy(XdgToplevel.Server resource) => Window.MarkClosed();
+        protected override void Destroy(XdgToplevel.Server resource)
+        {
+            foreach (var popup in Window.Shell.Popups.ToList()) popup.Dismiss();
+            Window.MarkClosed();
+            Window.Shell.Window = null;
+        }
 
         protected override void SetTitle(XdgToplevel.Server resource, string title) => Window.SetTitle(title);
 
         protected override void SetAppId(XdgToplevel.Server resource, string appId) => Window.SetAppId(appId);
 
         // veličinu bira desktop; protokol traži odgovor
-        protected override void SetMaximized(XdgToplevel.Server resource) => Answer();
+        protected override void SetMaximized(XdgToplevel.Server resource) => Ask(WindowRequest.Maximize);
 
-        protected override void UnsetMaximized(XdgToplevel.Server resource) => Answer();
+        protected override void UnsetMaximized(XdgToplevel.Server resource) => Ask(WindowRequest.Restore);
 
-        protected override void SetFullscreen(XdgToplevel.Server resource, WlOutput.Server? output) => Answer();
+        protected override void SetFullscreen(XdgToplevel.Server resource, WlOutput.Server? output) => Ask(WindowRequest.Maximize);
 
-        protected override void UnsetFullscreen(XdgToplevel.Server resource) => Answer();
+        protected override void UnsetFullscreen(XdgToplevel.Server resource) => Ask(WindowRequest.Restore);
 
-        private void Answer()
+        private void Ask(WindowRequest request)
         {
+            Window.Request(request);
             if (!Window.NeedsFirstConfigure) Window.SendConfigure();
         }
 
-        protected override void SetMinimized(XdgToplevel.Server resource)
+        protected override void SetMinimized(XdgToplevel.Server resource) => Window.Request(WindowRequest.Minimize);
+
+        // pomeranje prozora koje program pokreće (prevlačenje njegove trake) važi samo dok je dugme pritisnuto
+        protected override void Move(XdgToplevel.Server resource, WlSeat.Server? seat, uint serial)
         {
+            if (compositor.Seat.IsDragging(Window)) Window.Request(WindowRequest.Move);
         }
 
         protected override void SetParent(XdgToplevel.Server resource, XdgToplevel.Server? parent)
@@ -319,10 +367,6 @@ internal static class Listeners
         }
 
         protected override void ShowWindowMenu(XdgToplevel.Server resource, WlSeat.Server? seat, uint serial, int x, int y)
-        {
-        }
-
-        protected override void Move(XdgToplevel.Server resource, WlSeat.Server? seat, uint serial)
         {
         }
 
@@ -341,33 +385,28 @@ internal static class Listeners
 
     private sealed class PositionerListener : XdgPositioner.ServerListener
     {
+        public PositionerState State { get; } = new();
+
         protected override void Destroy(XdgPositioner.Server resource)
         {
         }
 
         protected override void SetSize(XdgPositioner.Server resource, int width, int height)
         {
+            if (width > 0 && height > 0) State.Size = (width, height);
         }
 
-        protected override void SetAnchorRect(XdgPositioner.Server resource, int x, int y, int width, int height)
-        {
-        }
+        protected override void SetAnchorRect(XdgPositioner.Server resource, int x, int y, int width, int height) =>
+            State.Anchor = (x, y, Math.Max(0, width), Math.Max(0, height));
 
-        protected override void SetAnchor(XdgPositioner.Server resource, XdgPositioner.AnchorEnum anchor)
-        {
-        }
+        protected override void SetAnchor(XdgPositioner.Server resource, XdgPositioner.AnchorEnum anchor) => State.AnchorEdge = anchor;
 
-        protected override void SetGravity(XdgPositioner.Server resource, XdgPositioner.GravityEnum gravity)
-        {
-        }
+        protected override void SetGravity(XdgPositioner.Server resource, XdgPositioner.GravityEnum gravity) => State.Gravity = gravity;
 
-        protected override void SetConstraintAdjustment(XdgPositioner.Server resource, XdgPositioner.ConstraintAdjustmentEnum constraintAdjustment)
-        {
-        }
+        protected override void SetConstraintAdjustment(XdgPositioner.Server resource,
+            XdgPositioner.ConstraintAdjustmentEnum constraintAdjustment) => State.Adjustment = constraintAdjustment;
 
-        protected override void SetOffset(XdgPositioner.Server resource, int x, int y)
-        {
-        }
+        protected override void SetOffset(XdgPositioner.Server resource, int x, int y) => State.Offset = (x, y);
 
         protected override void SetReactive(XdgPositioner.Server resource)
         {
@@ -382,18 +421,15 @@ internal static class Listeners
         }
     }
 
-    private sealed class PopupListener : XdgPopup.ServerListener
+    private sealed class PopupListener(Popup popup) : XdgPopup.ServerListener
     {
-        protected override void Destroy(XdgPopup.Server resource)
-        {
-        }
+        protected override void Destroy(XdgPopup.Server resource) => popup.Remove();
 
-        protected override void Grab(XdgPopup.Server resource, WlSeat.Server? seat, uint serial)
-        {
-        }
+        protected override void Grab(XdgPopup.Server resource, WlSeat.Server? seat, uint serial) => popup.Grabbed = true;
 
         protected override void Reposition(XdgPopup.Server resource, XdgPositioner.Server? positioner, uint token)
         {
+            if ((positioner?.Listener as PositionerListener)?.State is { } rules) popup.Reposition(rules with { }, token);
         }
     }
 
@@ -408,20 +444,20 @@ internal static class Listeners
         protected override void GetToplevelDecoration(ZxdgDecorationManagerV1.Server resource,
             NewId<ZxdgToplevelDecorationV1.Server, ZxdgToplevelDecorationV1.ServerListener> id, XdgToplevel.Server? toplevel)
         {
-            var window = WindowOf(toplevel);
-            var decoration = id.GetAndConsume(new DecorationListener(window));
-            if (window is null) return;
+            var owner = ToplevelOf(toplevel);
+            var decoration = id.GetAndConsume(new DecorationListener(owner));
+            if (owner is null) return;
 
-            window.Decoration = decoration;
-            if (!window.NeedsFirstConfigure) window.SendConfigure();
+            owner.Window.Decoration = decoration;
+            if (!owner.Window.NeedsFirstConfigure) owner.Window.SendConfigure();
         }
     }
 
-    private sealed class DecorationListener(ClientWindow? window) : ZxdgToplevelDecorationV1.ServerListener
+    private sealed class DecorationListener(ToplevelListener? owner) : ZxdgToplevelDecorationV1.ServerListener
     {
         protected override void Destroy(ZxdgToplevelDecorationV1.Server resource)
         {
-            if (window is not null) window.Decoration = null;
+            if (owner is not null) owner.Window.Decoration = null;
         }
 
         protected override void SetMode(ZxdgToplevelDecorationV1.Server resource, ZxdgToplevelDecorationV1.ModeEnum mode) => Answer();
@@ -430,7 +466,7 @@ internal static class Listeners
 
         private void Answer()
         {
-            if (window is { NeedsFirstConfigure: false }) window.SendConfigure();
+            if (owner is { Window.NeedsFirstConfigure: false }) owner.Window.SendConfigure();
         }
     }
 
@@ -470,7 +506,7 @@ internal static class Listeners
         }
 
         protected override void GetPointer(WlSeat.Server resource, NewId<WlPointer.Server, WlPointer.ServerListener> id) =>
-            client.Pointers.Add(id.GetAndConsume(new PointerListener(client)));
+            client.Pointers.Add(id.GetAndConsume(new PointerListener(compositor, client)));
 
         protected override void GetTouch(WlSeat.Server resource, NewId<WlTouch.Server, WlTouch.ServerListener> id) =>
             id.GetAndConsume(new TouchListener());
@@ -485,14 +521,12 @@ internal static class Listeners
         protected override void Release(WlKeyboard.Server resource) => client.Keyboards.Remove(resource);
     }
 
-    private sealed class PointerListener(ClientState client) : WlPointer.ServerListener
+    private sealed class PointerListener(Compositor compositor, ClientState client) : WlPointer.ServerListener
     {
         protected override void Release(WlPointer.Server resource) => client.Pointers.Remove(resource);
 
-        // kursor crta desktop; površina kursora programa se ne prikazuje
-        protected override void SetCursor(WlPointer.Server resource, uint serial, WlSurface.Server? surface, int hotspotX, int hotspotY)
-        {
-        }
+        protected override void SetCursor(WlPointer.Server resource, uint serial, WlSurface.Server? surface, int hotspotX, int hotspotY) =>
+            compositor.Seat.SetCursor(client, SurfaceOf(surface), hotspotX, hotspotY);
     }
 
     private sealed class TouchListener : WlTouch.ServerListener
@@ -502,48 +536,76 @@ internal static class Listeners
         }
     }
 
-    // ---------- međuspremnik (još ne radi: sledeća faza) ----------
+    // ---------- međuspremnik ----------
 
-    public sealed class DataDeviceManagerListener : WlDataDeviceManager.ServerListener
+    public sealed class DataDeviceManagerListener(Compositor compositor, ClientState client) : WlDataDeviceManager.ServerListener
     {
-        protected override void CreateDataSource(WlDataDeviceManager.Server resource,
-            NewId<WlDataSource.Server, WlDataSource.ServerListener> id) => id.GetAndConsume(new DataSourceListener());
+        protected override void CreateDataSource(WlDataDeviceManager.Server resource, NewId<WlDataSource.Server, WlDataSource.ServerListener> id)
+        {
+            var source = new DataSource(client);
+            source.Resource = id.GetAndConsume(new DataSourceListener(compositor, source));
+        }
 
         protected override void GetDataDevice(WlDataDeviceManager.Server resource,
-            NewId<WlDataDevice.Server, WlDataDevice.ServerListener> id, WlSeat.Server? seat) => id.GetAndConsume(new DataDeviceListener());
+            NewId<WlDataDevice.Server, WlDataDevice.ServerListener> id, WlSeat.Server? seat)
+        {
+            var device = id.GetAndConsume(new DataDeviceListener(compositor, client));
+            client.DataDevices.Add(device);
+            if (compositor.Seat.KeyboardClient == client) compositor.Clipboard.Offer(device);
+        }
 
         protected override void Release(WlDataDeviceManager.Server resource)
         {
         }
     }
 
-    private sealed class DataSourceListener : WlDataSource.ServerListener
+    private sealed class DataSourceListener(Compositor compositor, DataSource source) : WlDataSource.ServerListener
     {
+        public DataSource Source { get; } = source;
+
         protected override void Offer(WlDataSource.Server resource, string mimeType)
         {
+            if (Source.Types.Count < 100) Source.Types.Add(mimeType);
         }
 
-        protected override void Destroy(WlDataSource.Server resource)
-        {
-        }
+        protected override void Destroy(WlDataSource.Server resource) => compositor.Clipboard.Destroyed(Source);
 
         protected override void SetActions(WlDataSource.Server resource, WlDataDeviceManager.DndActionEnum dndActions)
         {
         }
     }
 
-    private sealed class DataDeviceListener : WlDataDevice.ServerListener
+    private sealed class DataDeviceListener(Compositor compositor, ClientState client) : WlDataDevice.ServerListener
     {
+        // prevlačenje između programa još ne radi: programu se odmah javi da je prekinuto
         protected override void StartDrag(WlDataDevice.Server resource, WlDataSource.Server? source, WlSurface.Server? origin,
-            WlSurface.Server? icon, uint serial)
+            WlSurface.Server? icon, uint serial) => source?.Cancelled();
+
+        protected override void SetSelection(WlDataDevice.Server resource, WlDataSource.Server? source, uint serial) =>
+            compositor.Clipboard.SetClientSelection(client, (source?.Listener as DataSourceListener)?.Source);
+
+        protected override void Release(WlDataDevice.Server resource) => client.DataDevices.Remove(resource);
+    }
+
+    public sealed class DataOfferListener(Clipboard clipboard, int generation) : WlDataOffer.ServerListener
+    {
+        protected override void Receive(WlDataOffer.Server resource, string mimeType, WaylandFd fd) =>
+            clipboard.Receive(generation, mimeType, fd.Consume());
+
+        protected override void Accept(WlDataOffer.Server resource, uint serial, string? mimeType)
         {
         }
 
-        protected override void SetSelection(WlDataDevice.Server resource, WlDataSource.Server? source, uint serial)
+        protected override void Destroy(WlDataOffer.Server resource)
         {
         }
 
-        protected override void Release(WlDataDevice.Server resource)
+        protected override void Finish(WlDataOffer.Server resource)
+        {
+        }
+
+        protected override void SetActions(WlDataOffer.Server resource, WlDataDeviceManager.DndActionEnum dndActions,
+            WlDataDeviceManager.DndActionEnum preferredAction)
         {
         }
     }

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CloudAndBear.Ui.Services;
@@ -12,6 +13,12 @@ namespace CloudAndBear.Ui.Views;
 public partial class DesktopView : UserControl
 {
     private readonly DesktopViewModel _desktop;
+    private object? _cursorOwner;
+    private ClientCursor _cursor;
+    private WriteableBitmap? _cursorImage;
+    private Point? _pointerAt;
+    private bool _drawsCursor;
+    private Action<string>? _externalCopy;
 
     // na PC-u izmišljeni podaci, na Linuxu pravi (vidi DesktopServices.Create)
     public DesktopView() : this(DesktopServices.Create())
@@ -71,17 +78,90 @@ public partial class DesktopView : UserControl
         top.AddHandler(PointerWheelChangedEvent, Activity, RoutingStrategies.Tunnel, handledEventsToo: true);
         top.AddHandler(KeyDownEvent, Activity, RoutingStrategies.Tunnel, handledEventsToo: true);
 
-        // na uređaju (nije prozor) crtamo sopstveni kursor, jer ga Avalonia ne crta
-        if (top is not Window)
+        // prečica desktopa sa Alt: spoljni program ne sme da ostane u uverenju da je pritisnut samo Alt
+        top.AddHandler(KeyDownEvent, (_, pressed) =>
         {
-            top.AddHandler(PointerMovedEvent, (_, moved) =>
+            if (pressed.Source is ClientSurfaceControl client && (pressed.KeyModifiers & (KeyModifiers.Alt | KeyModifiers.Meta)) != 0
+                && DesktopShortcuts.IsReserved(pressed.Key, pressed.KeyModifiers)) client.Interrupt();
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+
+        // klik van sadržaja spoljnog programa zatvara njegove menije
+        top.AddHandler(PointerPressedEvent, (_, pressed) =>
+        {
+            if (pressed.Source is not (ClientSurfaceControl or ClientPopupLayer)) PopupLayer.DismissAll();
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+
+        // međuspremnik: kopirano u desktopu ide programima, a kopirano u programu pamti desktop
+        var external = _desktop.Services.External;
+        AppClipboard.Copied += external.SetClipboard;
+        _externalCopy = text => Dispatcher.UIThread.Post(() => AppClipboard.Remember(this, text));
+        external.Copied += _externalCopy;
+
+        // na uređaju (nije prozor) crtamo sopstveni kursor, jer ga Avalonia ne crta
+        _drawsCursor = top is not Window;
+        top.AddHandler(PointerMovedEvent, (_, moved) =>
+        {
+            _pointerAt = moved.GetPosition(this);
+            UpdateCursor();
+        }, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        AppClipboard.Copied -= _desktop.Services.External.SetClipboard;
+        if (_externalCopy is not null) _desktop.Services.External.Copied -= _externalCopy;
+        _externalCopy = null;
+    }
+
+    // ---------- spoljni programi ----------
+
+    internal ClientPopupLayer Popups => PopupLayer;
+
+    /// <summary>Kursor koji se trenutno crta umesto našeg (spoljni program ispod miša).</summary>
+    public ClientCursor PointerCursor => _desktop.IsCovered ? default : _cursor;
+
+    internal void ShowCursor(object owner, ClientCursor cursor)
+    {
+        _cursorOwner = owner;
+        if (cursor == _cursor) return;
+
+        if (cursor.Image != _cursor.Image)
+        {
+            _cursorImage?.Dispose();
+            _cursorImage = null;
+            if (cursor is { Kind: CursorKind.Image, Image: { } image })
             {
-                var p = moved.GetPosition(this);
-                Canvas.SetLeft(MouseCursor, p.X);
-                Canvas.SetTop(MouseCursor, p.Y);
-                MouseCursor.IsVisible = true;
-            }, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+                _cursorImage = ClientBitmaps.Create(image);
+                ClientBitmaps.Copy(image, _cursorImage);
+            }
+
+            ClientCursorImage.Source = _cursorImage;
         }
+
+        _cursor = cursor;
+        UpdateCursor();
+    }
+
+    internal void ClearCursor(object owner)
+    {
+        if (_cursorOwner != owner) return;
+
+        ShowCursor(owner, default);
+        _cursorOwner = null;
+    }
+
+    private void UpdateCursor()
+    {
+        if (_pointerAt is not { } at) return;
+
+        var cursor = PointerCursor;
+        MouseCursor.IsVisible = _drawsCursor && cursor.Kind == CursorKind.Default;
+        ClientCursorImage.IsVisible = _drawsCursor && cursor.Kind == CursorKind.Image;
+        Canvas.SetLeft(MouseCursor, at.X);
+        Canvas.SetTop(MouseCursor, at.Y);
+        Canvas.SetLeft(ClientCursorImage, at.X - cursor.HotspotX);
+        Canvas.SetTop(ClientCursorImage, at.Y - cursor.HotspotY);
     }
 
     private void OnBackdropPressed(object? sender, PointerPressedEventArgs e) =>
@@ -112,16 +192,22 @@ public partial class DesktopView : UserControl
         e.Handled = true;
     }
 
+    // izabrana stavka dugačkog spiska ostaje vidljiva
+    private void ShowSelected() => Dispatcher.UIThread.Post(() => LauncherList.GetVisualDescendants().OfType<Button>()
+        .FirstOrDefault(b => b.DataContext is AppEntryViewModel { IsSelected: true })?.BringIntoView());
+
     private void OnSearchKeyDown(object? sender, KeyEventArgs e)
     {
         switch (e.Key)
         {
             case Key.Down:
                 _desktop.MoveSelection(1);
+                ShowSelected();
                 e.Handled = true;
                 break;
             case Key.Up:
                 _desktop.MoveSelection(-1);
+                ShowSelected();
                 e.Handled = true;
                 break;
             case Key.Enter:

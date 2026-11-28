@@ -20,6 +20,8 @@ public sealed class ClientWindowViewModel : ViewModelBase, IWindowTitle, ICloseG
         _now = now ?? (() => DateTime.UtcNow);
         window.Changed += OnChanged;
         window.Closed += OnClosed;
+        window.CursorChanged += OnCursor;
+        window.Requested += OnRequest;
         if (window.IsClosed) OnClosed();
     }
 
@@ -33,10 +35,24 @@ public sealed class ClientWindowViewModel : ViewModelBase, IWindowTitle, ICloseG
     // da li program ima nesačuvan rad desktop ne zna
     public bool HasUnsavedChanges => false;
 
-    /// <summary>Nova slika (na UI niti).</summary>
+    /// <summary>Nova slika (na UI niti, kao i ostali događaji).</summary>
     public event Action? FrameChanged;
 
+    public event Action? CursorChanged;
+
+    /// <summary>Program počinje prevlačenje svog prozora.</summary>
+    public event Action? MoveRequested;
+
+    public event Action<bool>? MaximizeRequested;
+
+    public event Action? MinimizeRequested;
+
+    /// <summary>Prevlačenje koje je program započeo: pomeraj prozora.</summary>
+    public event Action<double, double>? Dragged;
+
     public event Action? CloseRequested;
+
+    public void Drag(double dx, double dy) => Dragged?.Invoke(dx, dy);
 
     /// <summary>
     /// Prozor nestaje tek kad ga zatvori sam program. Prvi pokušaj ga to zamoli; ako ne odgovori, sledeći posle
@@ -77,9 +93,32 @@ public sealed class ClientWindowViewModel : ViewModelBase, IWindowTitle, ICloseG
         CloseRequested?.Invoke();
     });
 
+    private void OnCursor() => Dispatcher.UIThread.Post(() => CursorChanged?.Invoke());
+
+    private void OnRequest(WindowRequest request) => Dispatcher.UIThread.Post(() =>
+    {
+        switch (request)
+        {
+            case WindowRequest.Maximize:
+                MaximizeRequested?.Invoke(true);
+                break;
+            case WindowRequest.Restore:
+                MaximizeRequested?.Invoke(false);
+                break;
+            case WindowRequest.Minimize:
+                MinimizeRequested?.Invoke();
+                break;
+            case WindowRequest.Move:
+                MoveRequested?.Invoke();
+                break;
+        }
+    });
+
     public void Dispose()
     {
         Window.Changed -= OnChanged;
         Window.Closed -= OnClosed;
+        Window.CursorChanged -= OnCursor;
+        Window.Requested -= OnRequest;
     }
 }

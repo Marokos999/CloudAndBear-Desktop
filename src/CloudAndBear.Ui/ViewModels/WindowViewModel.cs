@@ -43,6 +43,14 @@ public sealed class WindowViewModel : ViewModelBase
         // aplikacija može sama da zatraži zatvaranje (terminal kad ljuska završi)
         if (Content is IClosableContent closable) closable.CloseRequested += () => desktop.Close(this);
 
+        // dugmad i traka spoljnog programa: uvećaj, umanji, prevlačenje
+        if (Content is ClientWindowViewModel client)
+        {
+            client.MaximizeRequested += maximized => IsMaximized = maximized;
+            client.MinimizeRequested += () => desktop.Minimize(this);
+            client.Dragged += (dx, dy) => MoveBy(dx, dy);
+        }
+
         // naslov po sadržaju (ime fajla u uređivaču)
         if (Content is IWindowTitle titled)
             titled.PropertyChanged += (_, e) =>
@@ -76,6 +84,7 @@ public sealed class WindowViewModel : ViewModelBase
             if (!Set(ref _isMaximized, value)) return;
             Raise(nameof(MaximizeIconData));
             RefreshBounds();
+            (Content as ClientWindowViewModel)?.Window.SetMaximized(value);
         }
     }
 

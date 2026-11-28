@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net.Sockets;
 using CloudAndBear.Ui.Services;
+using NWayland.Protocols.Viewporter;
 using NWayland.Protocols.Wayland;
 using NWayland.Protocols.XdgDecorationUnstableV1;
 using NWayland.Protocols.XdgShell;
@@ -17,6 +18,12 @@ internal sealed class ClientState(WaylandClient wayland)
     public List<WlOutput.Server> Outputs { get; } = [];
     public List<WlKeyboard.Server> Keyboards { get; } = [];
     public List<WlPointer.Server> Pointers { get; } = [];
+    public List<WlDataDevice.Server> DataDevices { get; } = [];
+
+    /// <summary>Površina koju program koristi kao kursor (null: sakriven).</summary>
+    public Surface? CursorSurface { get; set; }
+
+    public (int X, int Y) CursorHotspot { get; set; }
 }
 
 /// <summary>
@@ -26,11 +33,11 @@ internal sealed class ClientState(WaylandClient wayland)
 /// </summary>
 internal sealed class Compositor : IDisposable
 {
-    // ono što programima nudimo: najmanji skup da terminal (foot) radi
+    // ono što programima nudimo (dovoljno za terminal foot i Firefox)
     private static readonly (string Interface, int Version)[] Globals =
     [
         ("wl_compositor", 5), ("wl_subcompositor", 1), ("wl_shm", 1), ("wl_output", 4), ("wl_seat", 7),
-        ("wl_data_device_manager", 3), ("xdg_wm_base", 3), ("zxdg_decoration_manager_v1", 1),
+        ("wl_data_device_manager", 3), ("xdg_wm_base", 3), ("zxdg_decoration_manager_v1", 1), ("wp_viewporter", 1),
     ];
 
     private readonly WaylandServer _server;
@@ -54,6 +61,7 @@ internal sealed class Compositor : IDisposable
         });
         if (trace) _tracing = true;
         Seat = new Seat(this, new Keymap());
+        Clipboard = new Clipboard(this);
         _thread = new Thread(Run) { IsBackground = true, Name = "wayland" };
         _thread.Start();
     }
@@ -61,6 +69,13 @@ internal sealed class Compositor : IDisposable
     public object Sync { get; } = new();
 
     public Seat Seat { get; }
+
+    public Clipboard Clipboard { get; }
+
+    /// <summary>Program je kopirao tekst.</summary>
+    public event Action<string>? Copied;
+
+    internal void Copy(string text) => Copied?.Invoke(text);
 
     public int ScreenWidth { get; private set; } = 1280;
 
@@ -142,10 +157,25 @@ internal sealed class Compositor : IDisposable
             Listeners.Describe(output, this);
     });
 
-    internal void Mapped(ClientWindow window)
+    internal void Mapped(ClientWindow window) => Opened?.Invoke(window);
+
+    /// <summary>
+    /// Program je sakrio prozor: za desktop je zatvoren. Isti toplevel kasnije može da se pokaže ponovo, kao nov
+    /// prozor.
+    /// </summary>
+    internal void Unmapped(ClientWindow window)
     {
-        foreach (var output in window.Surface.Client.Outputs) window.Surface.Resource.Enter(output);
-        Opened?.Invoke(window);
+        foreach (var popup in window.Shell.Popups.ToList()) popup.Dismiss();
+        var next = new ClientWindow(this, window.Shell)
+        {
+            Toplevel = window.Toplevel, Decoration = window.Decoration, Listener = window.Listener,
+        };
+        next.SetTitle(window.Title);
+        next.SetAppId(window.AppId);
+        window.Shell.Window = next;
+        window.Listener.Window = next;
+        window.Surface.SendFrameDone();
+        window.MarkClosed();
     }
 
     /// <summary>Prekida vezu sa programom uz poruku o grešci.</summary>
@@ -277,7 +307,10 @@ internal sealed class Compositor : IDisposable
                 if (seat.Version >= 2) seat.Name("seat0");
                 break;
             case "wl_data_device_manager":
-                bind.Accept<WlDataDeviceManager.Server>(new Listeners.DataDeviceManagerListener());
+                bind.Accept<WlDataDeviceManager.Server>(new Listeners.DataDeviceManagerListener(this, client));
+                break;
+            case "wp_viewporter":
+                bind.Accept<WpViewporter.Server>(new Listeners.ViewporterListener());
                 break;
             case "xdg_wm_base":
                 bind.Accept<XdgWmBase.Server>(new Listeners.ShellListener(this));
@@ -292,6 +325,7 @@ internal sealed class Compositor : IDisposable
     {
         if (!_clients.Remove(wayland, out var client)) return;
 
+        Clipboard.Gone(client);
         foreach (var surface in client.Surfaces.ToList())
         {
             Seat.Forget(surface);

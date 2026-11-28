@@ -5,14 +5,25 @@ using Avalonia.Input.Platform;
 namespace CloudAndBear.Ui.Views;
 
 /// <summary>
-/// Međuspremnik koji dele terminal i uređivač teksta. Na uređaju nema sistemskog (nema Wayland-a), pa se tekst
-/// pamti i unutar desktopa.
+/// Međuspremnik koji dele terminal, uređivač teksta i spoljni programi. Na uređaju nema sistemskog (nema Wayland-a
+/// sistema), pa se tekst pamti unutar desktopa.
 /// </summary>
 internal static class AppClipboard
 {
     private static string _text = "";
 
+    /// <summary>Kopirano u desktopu (da stigne i do spoljnih programa).</summary>
+    public static event Action<string>? Copied;
+
     public static void Set(Visual owner, string text)
+    {
+        _text = text;
+        _ = SetSystemAsync(owner, text);
+        Copied?.Invoke(text);
+    }
+
+    /// <summary>Kopirano u spoljnom programu: pamti se, a ne vraća se programima.</summary>
+    public static void Remember(Visual owner, string text)
     {
         _text = text;
         _ = SetSystemAsync(owner, text);

@@ -1,6 +1,6 @@
 # Korak 5: Debianovi grafički programi
 
-Plan od 2026-11-28. Prihvaćen je put A (Firefox ESR kao prvi pregledač, bez puta C). **Faza 1 je urađena i prošla u VM-u** istog dana; na laptopu još nije probana.
+Plan od 2026-11-28. Prihvaćen je put A (Firefox ESR kao prvi pregledač, bez puta C). **Faze 1 i 2 su urađene i prošle u VM-u** istog dana; na laptopu još nisu probane.
 
 ## Cilj
 
@@ -68,6 +68,14 @@ Svaka faza se završava paketom i probom u VM-u, pa na laptopu.
 - Svaki program se pokreće u svojoj korisničkoj systemd jedinici.
 
 **Prolazi ako:** Firefox ESR iz pokretača otvara stranice, kartice i menije, kuca i kopira.
+
+**Rezultat (2026-11-28): prošla u VM-u** (Debian 13, Firefox ESR 153.8 iz apt-a, 1280×800).
+
+- Iz pokretača (sa ikonom) se otvara u veličini koju sam izabere. Rade: stranice (i preko HTTPS-a), kartice, glavni meni, desni klik i podmeni, padajući spisak, oblačić, kursor ruke i teksta, kucanje sa č ć š đ ž, kopiranje u naš uređivač i nazad, točkić, uvećanje i vraćanje, pomeranje prevlačenjem trake sa karticama, dijalog "Save As" kao zaseban prozor, zatvaranje i ponovno pokretanje.
+- Kopiranje slike od 1204×714 traje 0,5–1,7 ms; dok se stranica menja desktop prikazuje 12–21 sliku u sekundi (softversko crtanje VM-a), a kad miruje troši oko 1 % procesora.
+- Popravljeno posle prve probe: uz stanja "priljubljen" pre nego što desktop zada veličinu, GTK programi se skupe na najmanju (Firefox 500×304); Firefox je crtao i svoju dugmad za prozor (GTK ne zna za `xdg-decoration`); prečica desktopa sa Alt (na primer Alt+Gore) otvarala je njegov meni.
+- Server sada proverava 117 provera u `tests/CloudAndBear.Probe.Wayland` (i meniji, `viewporter`, oblast unosa, kursor, međuspremnik, zahtevi prozora, sakriven pa ponovo prikazan prozor).
+- Ostaje: GTK dijalozi crtaju svoju naslovnu traku unutar našeg prozora; ikone programa samo u PNG-u; ako je instaliran `gsettings-desktop-schemas`, GTK programi možda ipak pokažu dugmad (nije probano). **Nije probano:** laptop, 1920×1080, preuzimanje fajla, `foot` posle ovih izmena.
 
 ### Faza 3: zvuk i sesija (srednja)
 

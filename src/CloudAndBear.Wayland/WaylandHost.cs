@@ -7,25 +7,27 @@ using CloudAndBear.Ui.Services;
 namespace CloudAndBear.Wayland;
 
 /// <summary>
-/// Spoljni programi na uređaju: Wayland utičnica u <c>XDG_RUNTIME_DIR</c> i pokretanje programa. Posle pokretanja
-/// <c>WAYLAND_DISPLAY</c> važi za sve što desktop pokrene, pa se programi mogu pokrenuti i iz Terminala.
+/// Spoljni programi na uređaju: Wayland utičnica u <c>XDG_RUNTIME_DIR</c>, spisak instaliranih programa i njihovo
+/// pokretanje. Posle pokretanja <c>WAYLAND_DISPLAY</c> važi za sve što desktop pokrene, pa se programi mogu pokrenuti i
+/// iz Terminala.
 /// </summary>
 public sealed class WaylandHost : IExternalApps, IDisposable
 {
-    /// <summary>Programi za probu u pokretaču; nude se samo instalirani.</summary>
-    private static readonly ExternalProgram[] Known = [new("Foot (proba Waylanda)", "/usr/bin/foot")];
-
     private readonly Compositor _compositor;
     private readonly Socket _socket;
+    private readonly string _directory;
     private readonly string _path;
     private volatile bool _disposed;
+    private int _launched;
 
     private WaylandHost(string directory, string name, IKeyboardLayoutService layouts)
     {
+        _directory = directory;
         _path = Path.Combine(directory, name);
         Display = name;
         _compositor = new Compositor();
         _compositor.Opened += window => Opened?.Invoke(window);
+        _compositor.Copied += text => Copied?.Invoke(text);
 
         File.Delete(_path);   // ostatak od prošlog pokretanja (radi samo jedan desktop po korisniku)
         _socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
@@ -58,8 +60,14 @@ public sealed class WaylandHost : IExternalApps, IDisposable
         try
         {
             var host = new WaylandHost(directory, name, layouts);
-            Environment.SetEnvironmentVariable("WAYLAND_DISPLAY", name);
-            Environment.SetEnvironmentVariable("XDG_SESSION_TYPE", "wayland");
+            // programi (i oni iz Terminala) treba da koriste Wayland, ne X11
+            foreach (var (key, value) in new[]
+                     {
+                         ("WAYLAND_DISPLAY", name), ("XDG_SESSION_TYPE", "wayland"), ("XDG_CURRENT_DESKTOP", DesktopEntries.Desktop),
+                         ("GDK_BACKEND", "wayland"), ("QT_QPA_PLATFORM", "wayland"), ("MOZ_ENABLE_WAYLAND", "1"),
+                     })
+                Environment.SetEnvironmentVariable(key, value);
+            HideProgramButtons(directory);
             return host;
         }
         catch (Exception e)
@@ -69,18 +77,69 @@ public sealed class WaylandHost : IExternalApps, IDisposable
         }
     }
 
-    /// <summary>Ime utičnice (<c>WAYLAND_DISPLAY</c>).</summary>
-    public string Display { get; }
-
-    public IReadOnlyList<ExternalProgram> Programs => Known.Where(p => File.Exists(p.Command)).ToList();
-
-    public event Action<IClientWindow>? Opened;
-
-    public string? Launch(ExternalProgram program)
+    // GTK programi (i Firefox) sami crtaju dugmad za prozor i ne pitaju ko crta okvir; dugmad ima naš okvir, pa im se
+    // podešavanjem kaže da ih ne prikazuju. Korisnikov ~/.config/gtk-*/settings.ini i dalje ima prednost.
+    private static void HideProgramButtons(string directory)
     {
         try
         {
-            var start = new ProcessStartInfo(program.Command) { UseShellExecute = false };
+            var config = Path.Combine(directory, "cloudandbear-xdg");
+            foreach (var toolkit in new[] { "gtk-3.0", "gtk-4.0" })
+            {
+                Directory.CreateDirectory(Path.Combine(config, toolkit));
+                File.WriteAllText(Path.Combine(config, toolkit, "settings.ini"), "[Settings]\ngtk-decoration-layout=:\n");
+            }
+
+            var others = Environment.GetEnvironmentVariable("XDG_CONFIG_DIRS");
+            if (string.IsNullOrEmpty(others)) others = "/etc/xdg";
+            if (!others.Split(':').Contains(config)) Environment.SetEnvironmentVariable("XDG_CONFIG_DIRS", $"{config}:{others}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Wayland: GTK podešavanje nije upisano: {e.Message}");
+        }
+    }
+
+    /// <summary>Ime utičnice (<c>WAYLAND_DISPLAY</c>).</summary>
+    public string Display { get; }
+
+    public IReadOnlyList<ExternalProgram> Programs => DesktopEntries.Scan(DataDirectories());
+
+    public event Action<IClientWindow>? Opened;
+
+    public event Action<string>? Copied;
+
+    public void SetClipboard(string text) => _compositor.Post(() => _compositor.Clipboard.SetDesktopText(text));
+
+    private static IEnumerable<string> DataDirectories()
+    {
+        var home = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+        if (string.IsNullOrEmpty(home) && Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } user)
+            home = Path.Combine(user, ".local", "share");
+        var system = Environment.GetEnvironmentVariable("XDG_DATA_DIRS");
+        if (string.IsNullOrEmpty(system)) system = "/usr/local/share:/usr/share";
+        return new[] { home ?? "" }.Concat(system.Split(':'));
+    }
+
+    public string? Launch(ExternalProgram program)
+    {
+        if (program.Command.Count == 0 || !DesktopEntries.IsInstalled(program.Command[0]))
+            return $"{program.Name} više nije instaliran.";
+
+        try
+        {
+            // svaki program u svojoj korisničkoj systemd jedinici (odvojen od desktopa), kad korisnik ima svoj systemd
+            var separate = File.Exists("/usr/bin/systemd-run") && Path.Exists(Path.Combine(_directory, "systemd", "private"));
+            var start = new ProcessStartInfo(separate ? "/usr/bin/systemd-run" : program.Command[0]) { UseShellExecute = false };
+            if (separate)
+            {
+                var unit = $"cab-app-{Slug(program.Command[0])}-{Environment.ProcessId}-{Interlocked.Increment(ref _launched)}";
+                foreach (var argument in new[] { "--user", "--scope", "--collect", "--quiet", "--unit=" + unit, "--" })
+                    start.ArgumentList.Add(argument);
+                start.ArgumentList.Add(program.Command[0]);
+            }
+
+            foreach (var argument in program.Command.Skip(1)) start.ArgumentList.Add(argument);
             if (Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } home) start.WorkingDirectory = home;
             using var process = Process.Start(start);
             return null;
@@ -90,6 +149,9 @@ public sealed class WaylandHost : IExternalApps, IDisposable
             return $"{program.Name} nije pokrenut: {e.Message}";
         }
     }
+
+    private static string Slug(string path) =>
+        new(Path.GetFileName(path).Select(c => char.IsAsciiLetterOrDigit(c) ? c : '_').Take(40).ToArray());
 
     public void SetScreenSize(int width, int height) => _compositor.SetScreenSize(width, height);
 

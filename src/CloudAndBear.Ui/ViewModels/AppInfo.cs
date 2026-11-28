@@ -9,4 +9,5 @@ public sealed record AppInfo(
     double Width = 640,
     double Height = 420,
     bool AllowMultiple = false,
-    Action? Launch = null);
+    Action? Launch = null,
+    string? IconFile = null);

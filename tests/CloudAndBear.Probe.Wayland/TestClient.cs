@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using NWayland;
+using NWayland.Protocols.Viewporter;
 using NWayland.Protocols.Wayland;
 using NWayland.Protocols.XdgDecorationUnstableV1;
 using NWayland.Protocols.XdgShell;
@@ -16,10 +17,22 @@ public sealed class TestClient : IDisposable
     public string Decoration = "";
     public string Keymap = "";
     public (int Width, int Height) Mode;
+    public readonly List<WlPointer.AxisSourceEnum> AxisSources = [];
     public WlSeat.CapabilityEnum Capabilities;
     public bool CloseRequested;
     public int Released;
     public WlSurface? Entered;
+    public WlSurface? KeyboardOn;
+    public uint EnterSerial;
+
+    /// <summary>Vrste koje nudi trenutni izbor (null: međuspremnik je prazan).</summary>
+    public List<string>? Selection => _selection is null ? null : _offers[_selection];
+
+    private readonly Dictionary<WlDataOffer, List<string>> _offers = [];
+    private WlDataOffer? _selection;
+    private WlPointer? _pointer;
+    private WlDataDevice _device = null!;
+    private WlDataDeviceManager _manager = null!;
 
     public WlDisplay Display { get; }
     public WlCompositor Compositor { get; }
@@ -28,6 +41,7 @@ public sealed class TestClient : IDisposable
     public XdgWmBase Shell { get; }
     public WlSeat Seat { get; }
     public ZxdgDecorationManagerV1 Decorations { get; }
+    public WpViewporter Viewporter { get; }
     public WlSurface Surface { get; }
     public XdgSurface? XdgSurface { get; private set; }
     public XdgToplevel? Toplevel { get; private set; }
@@ -46,8 +60,9 @@ public sealed class TestClient : IDisposable
         Seat = Check("wl_seat", (n, v) => WlSeat.Bind(registry, n, v, new SeatEvents(this), null!));
         Check("wl_output", (n, v) => WlOutput.Bind(registry, n, v, new OutputEvents(this), null!));
         Decorations = Check("zxdg_decoration_manager_v1", (n, v) => ZxdgDecorationManagerV1.Bind(registry, n, v, new NoEvents.DecorationManager(), null!));
-        var manager = Check("wl_data_device_manager", (n, v) => WlDataDeviceManager.Bind(registry, n, v, new NoEvents.DataManager(), null!));
-        manager.GetDataDevice(Seat, new NoEvents.DataDevice(), null!);
+        _manager = Check("wl_data_device_manager", (n, v) => WlDataDeviceManager.Bind(registry, n, v, new NoEvents.DataManager(), null!));
+        _device = _manager.GetDataDevice(Seat, new DeviceEvents(this), null!);
+        Viewporter = Check("wp_viewporter", (n, v) => WpViewporter.Bind(registry, n, v, new NoEvents.Viewporter(), null!));
         Surface = Compositor.CreateSurface(new SurfaceEvents(this), null!);
         Display.Roundtrip();
     }
@@ -56,8 +71,61 @@ public sealed class TestClient : IDisposable
     public void UseInput()
     {
         Seat.GetKeyboard(new KeyboardEvents(this), null!);
-        Seat.GetPointer(new PointerEvents(this), null!);
+        _pointer = Seat.GetPointer(new PointerEvents(this), null!);
         Display.Roundtrip();
+    }
+
+    /// <summary>Kursor programa (null ga sakriva).</summary>
+    public void SetCursor(WlSurface? surface, int hotspotX = 0, int hotspotY = 0) => _pointer!.SetCursor(EnterSerial, surface!, hotspotX, hotspotY);
+
+    // ---- meniji ----
+
+    /// <summary>Meni uz roditelja: sidro i smer ka dole desno, uz dozvoljena prilagođavanja.</summary>
+    public XdgPositioner Positioner(int width, int height, (int X, int Y, int Width, int Height) anchor,
+        XdgPositioner.ConstraintAdjustmentEnum adjustment = 0, XdgPositioner.AnchorEnum edge = XdgPositioner.AnchorEnum.BottomLeft,
+        XdgPositioner.GravityEnum gravity = XdgPositioner.GravityEnum.BottomRight)
+    {
+        var positioner = Shell.CreatePositioner(new NoEvents.Positioner(), null!);
+        positioner.SetSize(width, height);
+        positioner.SetAnchorRect(anchor.X, anchor.Y, anchor.Width, anchor.Height);
+        positioner.SetAnchor(edge);
+        positioner.SetGravity(gravity);
+        positioner.SetConstraintAdjustment(adjustment);
+        return positioner;
+    }
+
+    /// <summary>Nov meni uz zadatu površinu; po želji preuzima tastaturu. Sliku dobija tek pozivom <see cref="TestPopup.Show"/>.</summary>
+    public TestPopup Popup(XdgSurface parent, XdgPositioner positioner, bool grab = true)
+    {
+        var popup = new TestPopup(this, NewSurface());
+        popup.XdgSurface = Shell.GetXdgSurface(popup.Surface, new PopupSurfaceEvents(popup), null!);
+        popup.Popup = popup.XdgSurface.GetPopup(parent, positioner, new PopupEvents(popup), null!);
+        if (grab) popup.Popup.Grab(Seat, EnterSerial);
+        popup.Surface.Commit();   // prva potvrda bez slike: stiže položaj
+        Display.Roundtrip();
+        return popup;
+    }
+
+    // ---- međuspremnik ----
+
+    public ClipboardSource Copy(string text, params string[] types)
+    {
+        var source = new ClipboardSource(text);
+        source.Resource = _manager.CreateDataSource(new SourceEvents(source), null!);
+        foreach (var type in types.Length > 0 ? types : ["text/plain;charset=utf-8"]) source.Resource.Offer(type);
+        _device.SetSelection(source.Resource, EnterSerial);
+        Display.Flush();
+        return source;
+    }
+
+    /// <summary>Traži trenutni izbor kao tekst; čita u pozadini dok drugi programi pišu.</summary>
+    public Task<string> Paste(string type = "text/plain;charset=utf-8")
+    {
+        var (read, write) = Memory.Pipe();
+        _selection!.Receive(type, write);
+        Display.Flush();
+        Memory.Close(write);
+        return Task.Run(() => Memory.ReadToEnd(read));
     }
 
     public void MakeWindow(string title)
@@ -87,7 +155,9 @@ public sealed class TestClient : IDisposable
         return (buffer, file);
     }
 
-    public WlCallback Frame(Action done) => Surface.Frame(new CallbackEvents(done), null!);
+    public WlCallback Frame(Action done) => Frame(Surface, done);
+
+    public WlCallback Frame(WlSurface surface, Action done) => surface.Frame(new CallbackEvents(done), null!);
 
     public WlSubsurface Sub(WlSurface child) => Subcompositor.GetSubsurface(child, Surface, new NoEvents.Subsurface(), null!);
 
@@ -170,7 +240,11 @@ public sealed class TestClient : IDisposable
             c.Keymap = System.Text.Encoding.UTF8.GetString(bytes).TrimEnd('\0');
         }
 
-        protected override void Enter(WlKeyboard sender, uint serial, WlSurface? surface, ReadOnlySpan<byte> keys) => c.Events.Add("key enter");
+        protected override void Enter(WlKeyboard sender, uint serial, WlSurface? surface, ReadOnlySpan<byte> keys)
+        {
+            c.KeyboardOn = surface;
+            c.Events.Add("key enter");
+        }
 
         protected override void Leave(WlKeyboard sender, uint serial, WlSurface? surface) => c.Events.Add("key leave");
 
@@ -185,6 +259,7 @@ public sealed class TestClient : IDisposable
         protected override void Enter(WlPointer sender, uint serial, WlSurface? surface, WlFixed x, WlFixed y)
         {
             c.Entered = surface;
+            c.EnterSerial = serial;
             c.Events.Add($"enter {(double)x} {(double)y}");
         }
 
@@ -198,6 +273,59 @@ public sealed class TestClient : IDisposable
         protected override void Axis(WlPointer sender, uint time, WlPointer.AxisEnum axis, WlFixed value) => c.Events.Add($"axis {axis} {(double)value}");
 
         protected override void AxisDiscrete(WlPointer sender, WlPointer.AxisEnum axis, int discrete) => c.Events.Add($"discrete {discrete}");
+
+        protected override void AxisSource(WlPointer sender, WlPointer.AxisSourceEnum source) => c.AxisSources.Add(source);
+    }
+
+    private sealed class PopupSurfaceEvents(TestPopup p) : XdgSurface.Listener
+    {
+        protected override void Configure(XdgSurface sender, uint serial)
+        {
+            p.Configures++;
+            sender.AckConfigure(serial);
+        }
+    }
+
+    private sealed class PopupEvents(TestPopup p) : XdgPopup.Listener
+    {
+        protected override void Configure(XdgPopup sender, int x, int y, int width, int height) => p.Configured = (x, y, width, height);
+
+        protected override void PopupDone(XdgPopup sender) => p.Done = true;
+
+        protected override void Repositioned(XdgPopup sender, uint token) => p.Repositioned = token;
+    }
+
+    private sealed class DeviceEvents(TestClient c) : WlDataDevice.Listener
+    {
+        protected override void DataOffer(WlDataDevice sender, NewId<WlDataOffer, WlDataOffer.Listener> id)
+        {
+            var types = new List<string>();
+            c._offers[id.GetAndConsume(new OfferEvents(types))] = types;
+        }
+
+        protected override void Selection(WlDataDevice sender, WlDataOffer? offer)
+        {
+            c.Events.Add(offer is null ? "selection none" : "selection");
+            c._selection = offer;
+        }
+    }
+
+    private sealed class OfferEvents(List<string> types) : WlDataOffer.Listener
+    {
+        protected override void Offer(WlDataOffer sender, string mimeType) => types.Add(mimeType);
+    }
+
+    private sealed class SourceEvents(ClipboardSource source) : WlDataSource.Listener
+    {
+        protected override void Send(WlDataSource sender, string mimeType, WaylandFd fd)
+        {
+            source.Sent.Add(mimeType);
+            var target = fd.Consume();
+            var bytes = System.Text.Encoding.UTF8.GetBytes(source.Text);
+            new Thread(() => Memory.WriteAndClose(target, bytes)) { IsBackground = true }.Start();
+        }
+
+        protected override void Cancelled(WlDataSource sender) => source.Cancelled = true;
     }
 
     private static class NoEvents
@@ -208,14 +336,92 @@ public sealed class TestClient : IDisposable
         public sealed class Pool : WlShmPool.Listener;
         public sealed class DecorationManager : ZxdgDecorationManagerV1.Listener;
         public sealed class DataManager : WlDataDeviceManager.Listener;
-        public sealed class DataDevice : WlDataDevice.Listener;
+        public sealed class Viewporter : WpViewporter.Listener;
+        public sealed class Viewport : WpViewport.Listener;
+        public sealed class Positioner : XdgPositioner.Listener;
+        public sealed class Region : WlRegion.Listener;
+    }
+
+    public WpViewport Viewport(WlSurface surface) => Viewporter.GetViewport(surface, new NoEvents.Viewport(), null!);
+
+    public WlRegion Region() => Compositor.CreateRegion(new NoEvents.Region(), null!);
+}
+
+/// <summary>Meni programa i ono što mu je server javio.</summary>
+public sealed class TestPopup(TestClient client, WlSurface surface)
+{
+    public (int X, int Y, int Width, int Height) Configured;
+    public int Configures;
+    public bool Done;
+    public uint Repositioned;
+
+    public WlSurface Surface { get; } = surface;
+    public XdgSurface XdgSurface { get; set; } = null!;
+    public XdgPopup Popup { get; set; } = null!;
+
+    /// <summary>Slika menija u veličini koju je dobio.</summary>
+    public void Show(uint color)
+    {
+        var (buffer, _) = client.Buffer(Configured.Width, Configured.Height, color);
+        Surface.Attach(buffer, 0, 0);
+        Surface.Commit();
+        client.Display.Roundtrip();
+    }
+
+    public void Destroy()
+    {
+        Popup.Destroy();
+        XdgSurface.Destroy();
+        Surface.Destroy();
+        client.Display.Roundtrip();
     }
 }
 
-/// <summary>Deljena memorija za probu.</summary>
+/// <summary>Ono što je program kopirao.</summary>
+public sealed class ClipboardSource(string text)
+{
+    public string Text { get; } = text;
+    public WlDataSource Resource { get; set; } = null!;
+    public List<string> Sent { get; } = [];
+    public bool Cancelled;
+}
+
+/// <summary>Deljena memorija i cevi za probu.</summary>
 public static class Memory
 {
     [DllImport("libc", SetLastError = true)] private static extern int memfd_create([MarshalAs(UnmanagedType.LPUTF8Str)] string name, uint flags);
+    [DllImport("libc", SetLastError = true)] private static extern int pipe2([Out] int[] fds, int flags);
+    [DllImport("libc", SetLastError = true)] private static extern nint write(int fd, ref byte buffer, nint count);
+    [DllImport("libc")] private static extern int close(int fd);
+
+    public static (int Read, int Write) Pipe()
+    {
+        var fds = new int[2];
+        if (pipe2(fds, 0x80000) != 0) throw new IOException("pipe2");
+        return (fds[0], fds[1]);
+    }
+
+    public static void Close(int fd) => close(fd);
+
+    public static void WriteAndClose(int fd, byte[] bytes)
+    {
+        for (var done = 0; done < bytes.Length;)
+        {
+            var n = (int)write(fd, ref bytes[done], bytes.Length - done);
+            if (n <= 0) break;
+            done += n;
+        }
+
+        close(fd);
+    }
+
+    public static string ReadToEnd(int fd)
+    {
+        using var stream = new FileStream(new SafeFileHandle(fd, ownsHandle: true), FileAccess.Read, 1);
+        var data = new MemoryStream();
+        stream.CopyTo(data);
+        return System.Text.Encoding.UTF8.GetString(data.ToArray());
+    }
 
     public static SafeFileHandle Create(long size)
     {

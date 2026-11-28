@@ -17,10 +17,13 @@ public sealed class FakeClient : IClientWindow
     public int Width { get; private set; }
     public int Height { get; private set; }
     public bool IsClosed { get; private set; }
+    public ClientCursor Cursor { get; private set; }
     public event Action? Changed;
     public event Action? Closed;
+    public event Action? CursorChanged;
+    public event Action<WindowRequest>? Requested;
 
-    private static SurfaceImage Image(int width, int height, uint color)
+    public static SurfaceImage Image(int width, int height, uint color)
     {
         var image = new SurfaceImage(width, height, width * 4, opaque: true) { Version = 1 };
         for (var i = 0; i < image.Pixels.Length; i += 4) BitConverter.TryWriteBytes(image.Pixels.AsSpan(i), color);
@@ -51,6 +54,33 @@ public sealed class FakeClient : IClientWindow
         Changed?.Invoke();
     }
 
+    /// <summary>Sloj po želji (isečak, druga veličina).</summary>
+    public void Add(SurfaceLayer layer)
+    {
+        _layers.Add(layer);
+        Changed?.Invoke();
+    }
+
+    public void OpenMenu(int x, int y, int width, int height, uint color)
+    {
+        _layers.Add(new SurfaceLayer(Image(width, height, color), x, y, Popup: true));
+        Changed?.Invoke();
+    }
+
+    public void CloseMenus()
+    {
+        _layers.RemoveAll(l => l.Popup);
+        Changed?.Invoke();
+    }
+
+    public void SetCursor(ClientCursor cursor)
+    {
+        Cursor = cursor;
+        CursorChanged?.Invoke();
+    }
+
+    public void Ask(WindowRequest request) => Requested?.Invoke(request);
+
     public void Rename(string title)
     {
         Title = title;
@@ -69,7 +99,10 @@ public sealed class FakeClient : IClientWindow
     public void Read(Action<IReadOnlyList<SurfaceLayer>> reader) => reader(_layers);
     public void Shown() => Log.Add("shown");
     public void Resize(int width, int height) => Log.Add($"resize {width}x{height}");
+    public void Place(int x, int y) => Log.Add($"place {x},{y}");
+    public void SetMaximized(bool maximized) => Log.Add($"maximized {maximized}");
     public void Focus(bool focused) => Log.Add($"focus {focused}");
+    public void DismissPopups() => Log.Add("dismiss");
     public void Close() => Log.Add("close");
     public void Kill() => Log.Add("kill");
     public void PointerMove(double x, double y) => Log.Add($"move {Math.Round(x)},{Math.Round(y)}");
@@ -81,17 +114,27 @@ public sealed class FakeClient : IClientWindow
 
 public sealed class FakeApps : IExternalApps
 {
-    public IReadOnlyList<ExternalProgram> Programs { get; } = [new("Foot (proba)", "/usr/bin/foot")];
+    private List<ExternalProgram> _programs = [new("Foot (proba)", ["/usr/bin/foot"])];
+
+    public IReadOnlyList<ExternalProgram> Programs => _programs.ToList();
     public List<string> Launched { get; } = [];
+    public List<string> Clipboard { get; } = [];
     public string? Error { get; set; }
     public (int W, int H) Screen { get; private set; }
     public event Action<IClientWindow>? Opened;
+    public event Action<string>? Copied;
+
+    public void Install(params ExternalProgram[] programs) => _programs = [.. _programs, .. programs];
 
     public void Open(IClientWindow window) => Opened?.Invoke(window);
 
+    public void CopyFromProgram(string text) => Copied?.Invoke(text);
+
+    public void SetClipboard(string text) => Clipboard.Add(text);
+
     public string? Launch(ExternalProgram program)
     {
-        Launched.Add(program.Command);
+        Launched.Add(string.Join(" ", program.Command));
         return Error;
     }
 

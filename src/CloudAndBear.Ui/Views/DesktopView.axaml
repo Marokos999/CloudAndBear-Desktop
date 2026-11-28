@@ -94,6 +94,8 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      <!-- meniji spoljnih programa, iznad svih prozora -->
+      <views:ClientPopupLayer x:Name="PopupLayer" IsVisible="{Binding !IsCovered}" />
     </Grid>
 
     <!-- pokretač: iznad radne površine, odmah iznad trake (traka ostaje klikabilna) -->
@@ -106,18 +108,23 @@
           <TextBox x:Name="SearchBox" PlaceholderText="Pretraga" Text="{Binding LauncherQuery}"
                    KeyDown="OnSearchKeyDown" />
 
-          <ItemsControl ItemsSource="{Binding FilteredApps}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:AppEntryViewModel">
-                <Button Classes="flat entry" Classes.selected="{Binding IsSelected}" Command="{Binding OpenCommand}">
-                  <StackPanel Orientation="Horizontal" Spacing="12" Margin="12,0" VerticalAlignment="Center">
-                    <Path Classes="icon" Data="{Binding IconData}" />
-                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
-                  </StackPanel>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+          <ScrollViewer MaxHeight="{Binding LauncherListHeight}" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="LauncherList" ItemsSource="{Binding FilteredApps}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AppEntryViewModel">
+                  <Button Classes="flat entry" Classes.selected="{Binding IsSelected}" Command="{Binding OpenCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="12" Margin="12,0" VerticalAlignment="Center">
+                      <Panel Width="16" Height="16">
+                        <Path Classes="icon" Data="{Binding IconData}" IsVisible="{Binding !HasImage}" />
+                        <Image Source="{Binding Image}" IsVisible="{Binding HasImage}" />
+                      </Panel>
+                      <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
 
           <!-- napajanje: zaključaj odmah, restart i isključenje traže potvrdu -->
           <Border Classes="hline" />
@@ -249,6 +256,8 @@
     <Canvas Grid.RowSpan="2" IsHitTestVisible="False">
       <Path x:Name="MouseCursor" IsVisible="False" Fill="White" Stroke="Black" StrokeThickness="1"
             Data="M0,0 L0,17 L4.5,13 L7.5,20 L10,19 L7,12 L12.5,12 Z" />
+      <!-- kursor spoljnog programa dok je miš nad njim -->
+      <Image x:Name="ClientCursorImage" IsVisible="False" Stretch="None" />
     </Canvas>
 
   </Grid>

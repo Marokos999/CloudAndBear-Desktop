@@ -2,7 +2,9 @@ using System.Diagnostics;
 using CloudAndBear.Ui.Input;
 using CloudAndBear.Ui.Services;
 using CloudAndBear.Wayland;
+using NWayland;
 using NWayland.Protocols.Wayland;
+using NWayland.Protocols.XdgShell;
 
 // Wayland server desktopa protiv pravog klijenta. Pokretanje (Linux, bez root prava):
 //   dotnet publish tests/CloudAndBear.Probe.Wayland -r linux-x64 --self-contained -c Release -o publish-wayland
@@ -48,6 +50,10 @@ var layouts = new KeyboardLayoutService();
 var host = WaylandHost.TryStart(layouts, directory)!;
 Check(host is not null && File.Exists(socket), "server: utičnica u zadatom folderu");
 Check(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") == "wayland-cab", "server: WAYLAND_DISPLAY za pokrenute programe");
+var gtk = Environment.GetEnvironmentVariable("XDG_CONFIG_DIRS")?.Split(':')[0] ?? "";
+Check(gtk.StartsWith(directory) && File.ReadAllText(Path.Combine(gtk, "gtk-3.0", "settings.ini")).Contains("gtk-decoration-layout=:")
+      && File.Exists(Path.Combine(gtk, "gtk-4.0", "settings.ini")) && Environment.GetEnvironmentVariable("XDG_CONFIG_DIRS")!.Contains("/etc/xdg"),
+    "server: GTK programi bez svoje dugmadi za prozor");
 var opened = new List<IClientWindow>();
 host!.Opened += window =>
 {
@@ -62,7 +68,8 @@ Thread.Sleep(200);
 using var client = new TestClient(socket);
 Check(client.Globals.Keys.Order().SequenceEqual(new[]
     {
-        "wl_compositor", "wl_data_device_manager", "wl_output", "wl_seat", "wl_shm", "wl_subcompositor", "xdg_wm_base", "zxdg_decoration_manager_v1",
+        "wl_compositor", "wl_data_device_manager", "wl_output", "wl_seat", "wl_shm", "wl_subcompositor", "wp_viewporter", "xdg_wm_base",
+        "zxdg_decoration_manager_v1",
     }) && client.Globals["wl_data_device_manager"].Version == 3 && client.Globals["wl_compositor"].Version == 5,
     $"objave: {string.Join(", ", client.Globals.Select(g => $"{g.Key} {g.Value.Version}"))}");
 Check(Until(client, () => client.Mode == (1280, 800)), $"ekran: veličina ({client.Mode})");
@@ -72,7 +79,7 @@ client.UseInput();
 Check(Until(client, () => client.Keymap.Contains("xkb_keymap") && client.Keymap.Contains("SR-US")), $"tastatura: raspored ({client.Keymap.Length} znakova)");
 
 client.MakeWindow("Proba č ć š");
-Check(client.Configured is (0, 0, Tiled) && client.SurfaceConfigure > 0 && client.Decoration == "ServerSide", $"prozor: prvo podešavanje i naš okvir ({client.Configured}, {client.Decoration})");
+Check(client.Configured is (0, 0, "") && client.SurfaceConfigure > 0 && client.Decoration == "ServerSide", $"prozor: prvo podešavanje bira program sam ({client.Configured}, {client.Decoration})");
 Check(opened.Count == 0, "prozor: bez slike se ne prikazuje");
 
 const uint Red = 0xFFFF0000, Green = 0xFF00FF00, Blue = 0xFF0000FF;
@@ -171,11 +178,89 @@ sub.SetPosition(5, 6);
 var (small, _) = client.Buffer(20, 10, Blue);
 child.Attach(small, 0, 0);
 child.Commit();
+void Settle()
+{
+    client.Display.Roundtrip();
+    Thread.Sleep(50);
+    client.Display.Roundtrip();
+}
+
+SurfaceLayer Layer(int index)
+{
+    SurfaceLayer found = default;
+    window.Read(layers => found = layers[index]);
+    return found;
+}
+
+Settle();
+Check(Layers(window).Count == 1, "potpovršina: sinhrona čeka roditelja");
+client.Surface.Commit();
 Check(Until(client, () => Layers(window).Count == 2) && Layers(window)[1] == (20, 10, 5, 6, Blue), $"potpovršina: iznad prozora ({string.Join("; ", Layers(window))})");
+var released = client.Released;
+var (first, _) = client.Buffer(20, 10, Red);
+var (second, _) = client.Buffer(20, 10, Green);
+child.Attach(first, 0, 0);
+child.Commit();
+child.Attach(second, 0, 0);
+child.Commit();
+Check(Until(client, () => client.Released == released + 1) && Layers(window)[1].Pixel == Blue, "potpovršina: preskočena slika se odmah vraća programu");
+client.Surface.Commit();
+Check(Until(client, () => Layers(window)[1].Pixel == Green && client.Released == released + 2), "potpovršina: uz roditelja stiže poslednja");
+sub.SetPosition(7, 8);
+child.Commit();
+Settle();
+Check(Layers(window)[1] is { X: 5, Y: 6 }, "potpovršina: nov položaj čeka roditelja");
+sub.SetDesync();
+child.Attach(small, 0, 0);
+child.Commit();
+Check(Until(client, () => Layers(window)[1].Pixel == Blue) && Layers(window)[1] is { X: 5, Y: 6 }, "potpovršina: nesinhrona se menja sama");
+sub.SetPosition(5, 6);
+client.Surface.Commit();
+Settle();
 client.Events.Clear();
 client.Entered = null;
 window.PointerMove(8, 9);
 Check(Until(client, () => client.Entered == child) && client.Events.Contains("enter 3 3"), $"potpovršina: miš je pogađa ({string.Join("; ", client.Events)})");
+window.PointerLeave();
+var region = client.Region();
+child.SetInputRegion(region);   // prazna: miš prolazi kroz nju
+child.Commit();
+client.Surface.Commit();
+Settle();
+client.Entered = null;
+window.PointerMove(8, 9);
+Check(Until(client, () => client.Entered == client.Surface), "oblast unosa: prazna propušta miša");
+window.PointerLeave();
+region.Add(0, 0, 10, 10);
+region.Subtract(2, 2, 8, 8);
+child.SetInputRegion(region);
+child.Commit();
+client.Surface.Commit();
+Settle();
+client.Entered = null;
+window.PointerMove(8, 9);
+Check(Until(client, () => client.Entered == client.Surface), "oblast unosa: izuzet deo propušta miša");
+window.PointerLeave();
+client.Entered = null;
+window.PointerMove(6, 7);
+Check(Until(client, () => client.Entered == child), "oblast unosa: dodati deo ga prima");
+window.PointerLeave();
+child.SetInputRegion(null!);
+
+var viewport = client.Viewport(child);
+viewport.SetSource(new WlFixed(5), new WlFixed(0), new WlFixed(10), new WlFixed(10));
+viewport.SetDestination(40, 30);
+child.Commit();
+Check(Until(client, () => Layer(1) is { Width: 40, Height: 30, Source: { X: 5, Y: 0, Width: 10, Height: 10 } }),
+    $"viewporter: isečak i veličina ({Layer(1).Width}x{Layer(1).Height}, {Layer(1).Source})");
+client.Entered = null;
+client.Events.Clear();
+window.PointerMove(40, 31);
+Check(Until(client, () => client.Entered == child) && client.Events.Contains("enter 35 25"), "viewporter: miš prema novoj veličini");
+window.PointerLeave();
+viewport.Destroy();
+child.Commit();
+Check(Until(client, () => Layer(1) is { Width: 20, Height: 10, Source: { X: 0, Width: 20, Height: 10 } }), "viewporter: uklonjen vraća veličinu slike");
 sub.PlaceBelow(client.Surface);
 client.Surface.Commit();
 Check(Until(client, () => Layers(window) is [{ W: 20 }, { W: 300 }]), "potpovršina: ispod prozora");
@@ -185,6 +270,166 @@ window.PointerLeave();
 client.XdgSurface!.SetWindowGeometry(10, 20, 280, 160);
 client.Surface.Commit();
 Check(Until(client, () => window.Width == 280 && window.Height == 160) && Layers(window)[0] is { X: -10, Y: -20 }, "prozor: deo površine bez senki");
+
+// ---- meniji ----
+window.Place(100, 100);
+var popupChanges = changes;
+var menu = client.Popup(client.XdgSurface, client.Positioner(150, 100, (10, 10, 20, 20)));
+Check(menu is { Configured: (10, 30, 150, 100), Configures: > 0, Done: false } && Layers(window).Count == 1, $"meni: položaj uz sidro ({menu.Configured})");
+client.Events.Clear();
+menu.Show(Red);
+Check(Until(client, () => Layers(window).Count == 2) && Layer(1) is { X: 10, Y: 30, Width: 150, Popup: true } && !Layer(0).Popup && changes > popupChanges,
+    $"meni: sloj iznad prozora ({string.Join("; ", Layers(window))})");
+Check(Until(client, () => client.KeyboardOn == menu.Surface) && client.Events.Contains("key leave"), "meni: preuzima tastaturu");
+var menuFrame = false;
+client.Frame(menu.Surface, () => menuFrame = true);
+menu.Surface.Commit();
+Settle();
+Check(!menuFrame, "meni: i on čeka da bude prikazan");
+window.Shown();
+Check(Until(client, () => menuFrame), "meni: posle prikaza sme sledeća slika");
+client.Events.Clear();
+client.Entered = null;
+window.PointerMove(20, 40);
+Check(Until(client, () => client.Entered == menu.Surface) && client.Events.Contains("enter 10 10"), $"meni: miš ga pogađa ({string.Join("; ", client.Events)})");
+window.PointerMove(200, 150);
+Check(Until(client, () => client.Entered == client.Surface) && client.Events.Contains("enter 210 170"), $"meni: van njega je prozor ({string.Join("; ", client.Events)})");
+window.PointerLeave();
+var inner = client.Popup(menu.XdgSurface, client.Positioner(200, 50, (0, 0, 150, 20), edge: XdgPositioner.AnchorEnum.TopRight));
+inner.Show(Green);
+Check(inner.Configured is (150, 0, 200, 50) && Until(client, () => Layers(window).Count == 3) && Layer(2) is { X: 160, Y: 30, Popup: true },
+    $"meni u meniju: položaj od roditelja ({inner.Configured}, {Layer(2).X},{Layer(2).Y})");
+Check(Until(client, () => client.KeyboardOn == inner.Surface), "meni u meniju: tastatura prelazi na njega");
+client.Entered = null;
+window.PointerMove(340, 40);   // van prozora i prvog menija
+Check(Until(client, () => client.Entered == inner.Surface), "meni: i van prozora prima miša");
+window.PointerLeave();
+inner.Destroy();
+Check(Until(client, () => Layers(window).Count == 2 && client.KeyboardOn == menu.Surface), "meni u meniju: zatvoren vraća tastaturu meniju");
+menu.Popup.Reposition(client.Positioner(120, 80, (50, 50, 1, 1)), 7);
+Check(Until(client, () => menu.Repositioned == 7 && menu.Configured is (50, 51, 120, 80)), $"meni: premeštanje ({menu.Configured})");
+window.DismissPopups();
+Check(Until(client, () => menu.Done && Layers(window).Count == 1 && client.KeyboardOn == client.Surface), "meni: desktop ga zatvara, tastatura se vraća");
+menu.Destroy();
+var outer = client.Popup(client.XdgSurface, client.Positioner(100, 60, (0, 0, 1, 1)));
+outer.Show(Red);
+var deeper = client.Popup(outer.XdgSurface, client.Positioner(100, 60, (0, 0, 1, 1)));
+deeper.Show(Green);
+window.Focus(false);
+Check(Until(client, () => outer.Done && deeper.Done && Layers(window).Count == 1), "meni: gubitak fokusa zatvara sve");
+deeper.Destroy();
+outer.Destroy();
+window.Focus(true);
+
+// meni ostaje na ekranu: prozor u donjem desnom uglu
+window.Place(1000, 700);
+foreach (var (adjustment, expected, how) in new (XdgPositioner.ConstraintAdjustmentEnum, (int, int, int, int), string)[]
+         {
+             (0, (100, 40, 200, 150), "bez prilagođavanja"),
+             (XdgPositioner.ConstraintAdjustmentEnum.FlipX | XdgPositioner.ConstraintAdjustmentEnum.FlipY, (-50, -130, 200, 150), "okretanje"),
+             (XdgPositioner.ConstraintAdjustmentEnum.SlideX | XdgPositioner.ConstraintAdjustmentEnum.SlideY, (80, -50, 200, 150), "pomeranje"),
+             (XdgPositioner.ConstraintAdjustmentEnum.ResizeX | XdgPositioner.ConstraintAdjustmentEnum.ResizeY, (100, 40, 180, 60), "smanjivanje"),
+         })
+{
+    var edge = client.Popup(client.XdgSurface, client.Positioner(200, 150, (100, 20, 50, 20), adjustment), grab: false);
+    Check(edge.Configured == expected, $"meni na ivici ekrana: {how} ({edge.Configured})");
+    edge.Destroy();
+}
+
+var orphan = client.Popup(null!, client.Positioner(10, 10, (0, 0, 1, 1)), grab: false);
+Check(Until(client, () => orphan.Done) && Layers(window).Count == 1, "meni: bez roditelja se odmah zatvara");
+orphan.Destroy();
+window.Place(0, 0);
+
+// ---- kursor ----
+var cursorChanges = 0;
+window.CursorChanged += () => Interlocked.Increment(ref cursorChanges);
+client.Entered = null;
+window.PointerMove(100, 100);
+Check(Until(client, () => client.Entered == client.Surface) && window.Cursor.Kind == CursorKind.Default, "kursor: na ulasku naš");
+var cursor = client.NewSurface();
+var (arrow, _) = client.Buffer(16, 16, Green);
+client.SetCursor(cursor, 2, 3);
+cursor.Attach(arrow, 0, 0);
+cursor.Commit();
+Check(Until(client, () => window.Cursor is { Kind: CursorKind.Image, HotspotX: 2, HotspotY: 3, Image.Width: 16 }) && cursorChanges > 0
+      && BitConverter.ToUInt32(window.Cursor.Image!.Pixels, 0) == Green, $"kursor: slika programa ({window.Cursor.Kind})");
+var cursorVersion = window.Cursor.Image!.Version;
+var cursorFrame = false;
+client.Frame(cursor, () => cursorFrame = true);
+var (hand, _) = client.Buffer(16, 16, Red);
+cursor.Attach(hand, 0, 0);
+cursor.Commit();
+Check(Until(client, () => window.Cursor.Image!.Version > cursorVersion), "kursor: nova slika");
+window.Shown();
+Check(Until(client, () => cursorFrame), "kursor: animacija dobija sledeću sliku");
+client.SetCursor(null);
+Check(Until(client, () => window.Cursor.Kind == CursorKind.Hidden), "kursor: program ga sakriva");
+client.SetCursor(cursor, 1, 1);
+Check(Until(client, () => window.Cursor.Kind == CursorKind.Image), "kursor: vraća ga");
+cursor.Destroy();
+Check(Until(client, () => window.Cursor.Kind == CursorKind.Hidden), "kursor: uništena slika");
+window.PointerLeave();
+Check(Until(client, () => window.Cursor.Kind == CursorKind.Default), "kursor: van prozora je opet naš");
+client.SetCursor(null);
+Settle();
+Check(window.Cursor.Kind == CursorKind.Default, "kursor: bez miša ga program ne menja");
+
+// ---- točkić sa razlomcima (dva prsta) ----
+window.PointerMove(100, 100);
+Settle();
+client.Events.Clear();
+client.AxisSources.Clear();
+window.PointerScroll(0, 0.5);
+Check(Until(client, () => client.Events.Contains("axis VerticalScroll 7.5")) && !client.Events.Any(e => e.StartsWith("discrete"))
+      && client.AxisSources.SequenceEqual([WlPointer.AxisSourceEnum.Continuous]), $"miš: pomeraj dva prsta ({string.Join("; ", client.Events)})");
+window.PointerLeave();
+
+// ---- zahtevi prozora ----
+var requests = new List<WindowRequest>();
+window.Requested += request =>
+{
+    lock (requests) requests.Add(request);
+};
+bool Asked(params WindowRequest[] expected)
+{
+    var ok = Until(client, () =>
+    {
+        lock (requests) return requests.SequenceEqual(expected);
+    });
+    Settle();
+    lock (requests)
+    {
+        ok &= requests.SequenceEqual(expected);
+        requests.Clear();
+    }
+
+    return ok;
+}
+
+var configures = client.Configures;
+client.Toplevel!.SetMaximized();
+Check(Asked(WindowRequest.Maximize) && client.Configures > configures, "zahtevi: uvećanje (uz odgovor programu)");
+window.SetMaximized(true);
+Check(Until(client, () => client.Configured.States == "4,1," + Tiled), $"zahtevi: stanje 'uvećan' stiže programu ({client.Configured.States})");
+client.Toplevel!.UnsetMaximized();
+Check(Asked(WindowRequest.Restore), "zahtevi: vraćanje");
+window.SetMaximized(false);
+Check(Until(client, () => client.Configured.States == "4," + Tiled), "zahtevi: više nije uvećan");
+client.Toplevel!.SetFullscreen(null!);
+client.Toplevel!.UnsetFullscreen();
+client.Toplevel!.SetMinimized();
+Check(Asked(WindowRequest.Maximize, WindowRequest.Restore, WindowRequest.Minimize), "zahtevi: ceo ekran (kao uvećanje) i umanjivanje");
+client.Toplevel!.Move(client.Seat, 0);
+Check(Asked(), "zahtevi: bez pritisnutog dugmeta nema pomeranja");
+window.PointerMove(100, 100);
+window.PointerButton(0x110, true);
+Settle();
+client.Toplevel!.Move(client.Seat, 0);
+Check(Asked(WindowRequest.Move), "zahtevi: pomeranje dok se drži dugme");
+window.PointerButton(0x110, false);
+window.PointerLeave();
+Settle();
 
 // ---- pokvarena memorija ----
 var (shrunk, shrunkFile) = client.Buffer(100, 100, Red);
@@ -297,6 +542,128 @@ using (var fast = new TestClient(socket))
     }
 
     Console.WriteLine($"      slika 1920x1080: {watch.Elapsed.TotalMilliseconds / 100:0.0} ms po slici (program -> desktop -> odgovor)");
+}
+
+// ---- sakriven pa ponovo prikazan prozor ----
+(TestClient Client, IClientWindow Window) Show(string title)
+{
+    var program = new TestClient(socket);
+    program.UseInput();
+    program.MakeWindow(title);
+    var (picture, _) = program.Buffer(64, 64, Red);
+    var count = opened.Count;
+    program.Surface.Attach(picture, 0, 0);
+    program.Surface.Commit();
+    Until(program, () => opened.Count > count);
+    return (program, opened[^1]);
+}
+
+{
+    var (hider, hidden) = Show("skriva se");
+    var count = opened.Count;
+    var wasClosed = false;
+    hidden.Closed += () => wasClosed = true;
+    var popup = hider.Popup(hider.XdgSurface!, hider.Positioner(10, 10, (0, 0, 1, 1)));
+    popup.Show(Green);
+    hider.Surface.Attach(null!, 0, 0);
+    hider.Surface.Commit();
+    Check(Until(hider, () => wasClosed && hidden.IsClosed && popup.Done), "sakriven prozor: za desktop je zatvoren, meni takođe");
+    popup.Destroy();
+    var before2 = hider.Configures;
+    hider.Surface.Commit();
+    Check(Until(hider, () => hider.Configures > before2) && opened.Count == count, "sakriven prozor: ponovo dobija veličinu");
+    var (again, _) = hider.Buffer(80, 40, Blue);
+    hider.Surface.Attach(again, 0, 0);
+    hider.Surface.Commit();
+    Check(Until(hider, () => opened.Count == count + 1) && opened[^1] is { Title: "skriva se", Width: 80, IsClosed: false }, "sakriven prozor: vraća se kao nov");
+    var newClose = false;
+    opened[^1].Closed += () => newClose = true;
+    hider.Toplevel!.Destroy();
+    Check(Until(hider, () => newClose), "sakriven prozor: zatvaranje posle povratka");
+    hider.Dispose();
+}
+
+// ---- međuspremnik ----
+{
+    var copied = new List<string>();
+    host.Copied += text =>
+    {
+        lock (copied) copied.Add(text);
+    };
+    bool Got(string text)
+    {
+        lock (copied) return copied.Contains(text);
+    }
+
+    var (writer, writerWindow) = Show("kopira");
+    var (reader, readerWindow) = Show("lepi");
+    writerWindow.Focus(true);
+    Until(writer, () => writer.KeyboardOn == writer.Surface);
+    const string Text = "Zdravo iz programa: č ć š đ ž";
+    var source = writer.Copy(Text);
+    Check(Until(writer, () => Got(Text)) && source.Sent.SequenceEqual(["text/plain;charset=utf-8"]), "međuspremnik: kopirano u programu stiže desktopu");
+    Check(writer.Selection?.Contains("text/plain;charset=utf-8") == true, "međuspremnik: izbor vidi i sam program");
+
+    reader.Events.Clear();
+    readerWindow.Focus(true);
+    Check(Until(reader, () => reader.KeyboardOn == reader.Surface) && reader.Events.IndexOf("selection") is >= 0 and var at
+          && at < reader.Events.IndexOf("key enter"), $"međuspremnik: izbor stiže pre tastature ({string.Join("; ", reader.Events)})");
+    var pasted = reader.Paste();
+    Check(Until(writer, () => pasted.IsCompleted) && pasted.Result == Text, "međuspremnik: drugi program lepi tekst prvog");
+
+    writer.Copy("uljez");
+    Settle();
+    Until(writer, () => false, 100);
+    Check(!Got("uljez") && !source.Cancelled, "međuspremnik: bez tastature program ga ne menja");
+
+    host.SetClipboard("iz desktopa");
+    Check(Until(writer, () => source.Cancelled), "međuspremnik: tekst desktopa zamenjuje izbor programa");
+    Until(reader, () => false, 100);
+    var desktop = reader.Paste();
+    Check(Wait(() => desktop.IsCompleted) && desktop.Result == "iz desktopa", "međuspremnik: program lepi tekst desktopa");
+    var large = string.Concat(Enumerable.Repeat("0123456789abcdef", 200_000));
+    host.SetClipboard(large);
+    Until(reader, () => false, 100);
+    var big = reader.Paste("UTF8_STRING");
+    Check(Wait(() => big.IsCompleted) && big.Result == large, "međuspremnik: 3 MB iz desktopa");
+    var back = reader.Copy(large);
+    Check(Until(reader, () => Got(large), 10000), "međuspremnik: 3 MB iz programa");
+    var count = copied.Count;
+    reader.Copy(new string('x', 11_000_000));
+    Until(reader, () => false, 1500);
+    Check(copied.Count == count && back.Cancelled, "međuspremnik: preveliko se ne prenosi desktopu");
+    reader.Copy("slika", "image/png");
+    Until(reader, () => false, 200);
+    Check(copied.Count == count, "međuspremnik: ono što nije tekst ostaje među programima");
+    var last = reader.Copy("poslednje");
+    Check(Until(reader, () => Got("poslednje")), "međuspremnik: sledeće opet radi");
+
+    Thread.Sleep(200);
+    var filesBefore = OpenFiles();
+    for (var i = 0; i < 20; i++)
+    {
+        reader.Copy("krug " + i);
+        Until(reader, () => Got("krug " + i));
+        var round = reader.Paste();
+        Until(reader, () => round.IsCompleted);
+    }
+
+    Check(Wait(() => OpenFiles() <= filesBefore + 1), $"međuspremnik: cevi se zatvaraju ({filesBefore} -> {OpenFiles()})");
+
+    reader.Dispose();   // vlasnik izbora nestaje
+    Thread.Sleep(200);
+    writer.Events.Clear();
+    writerWindow.Focus(true);
+    Check(Until(writer, () => writer.KeyboardOn == writer.Surface) && writer.Events.Contains("selection none"),
+        $"međuspremnik: prazan kad vlasnik ode ({string.Join("; ", writer.Events)})");
+    writer.Dispose();
+}
+
+// ---- greška u viewporteru ----
+using (var wrong = new TestClient(socket))
+{
+    wrong.Viewport(wrong.Surface).SetDestination(0, 5);
+    Check(Wait(() => wrong.Display.Roundtrip() < 0), "greška: neispravna veličina u viewporteru");
 }
 
 // ---- raspored za programe odgovara rasporedu desktopa ----
