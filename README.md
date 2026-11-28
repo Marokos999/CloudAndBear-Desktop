@@ -46,7 +46,7 @@ Wayland server protiv prave `libwayland-client` (Linux, bez root prava): `dotnet
 
 Na pravom Linuxu (WSL ili VM, kao root) proveravaju se PAM i postavljanje lozinke: `dotnet publish tests/CloudAndBear.Probe.Linux -r linux-x64 --self-contained -c Release -o publish-probe`, pa `sudo bash tests/linux/probe-account.sh publish-probe`. Skripta pravi privremeni nalog `cloudandbear` (ako ga nema) i briše ga. Ne proverava `pkexec` i polkit: to se proverava na uređaju.
 
-Na pravom računaru (laptop) posle provere desktopa: `sudo bash laptop-report.sh` (fajl `tests/linux/laptop-report.sh`, prekopiran na uređaj) skuplja ekran, ulazne uređaje, zvuk, mrežu, napajanje, potrošnju procesora i dnevnik servisa u `cloudandbear-izvestaj.txt`. Samo čita stanje; imena mreža i lozinke ne upisuje, a MAC adrese prekriva.
+Na pravom računaru (laptop) provera po spisku, merenje brzine i izveštaj: `tests/linux/laptop-report.sh`, uputstvo u `docs/LAPTOP.md`.
 
 ## Pravila dizajna
 

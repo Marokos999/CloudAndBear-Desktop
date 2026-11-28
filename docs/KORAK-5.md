@@ -91,7 +91,8 @@ Svaka faza se završava paketom i probom u VM-u, pa na laptopu.
 - `xdg-open` iz Terminala: adresa i HTML u Firefox, tekst u uređivač, slika u Slike, folder u Fajlove, PDF u Firefox. Preuzet fajl iz Firefoxa otvara se u uređivaču, a "prikaži u fascikli" u Fajlovima; PDF iz Fajlova otvara Firefox.
 - Pokrenut Firefox dolazi napred kad dobije novi dokument (protokol `xdg-activation`).
 - Poznato: `xdg-open` iz Terminala, kad Firefox još ne radi, čeka dok se on ne zatvori, a zatvaranje tog Terminala zatvara i Firefox (tako radi `xdg-open` van velikih desktopa; pomaže `&` ili pokretanje iz pokretača).
-- **Nije probano:** laptop, čujan zvuk, Bluetooth slušalice, video fajl u formatu sa kompresijom, `foot` posle faza 2 i 3.
+- `foot` se i posle faza 2 i 3 otvara u našem prozoru, prima kucanje i ispisuje (34 slike u sekundi na 696×494 u VM-u).
+- **Nije probano:** laptop, čujan zvuk, Bluetooth slušalice, video fajl u formatu sa kompresijom. Proba na laptopu: `docs/LAPTOP.md`.
 
 ### Faza 4: grafička kartica (velika)
 
