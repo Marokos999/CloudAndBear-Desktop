@@ -54,6 +54,25 @@ bash package/build-repo.sh                                                      
 - **Na PC-u:** `.\image\build.ps1` (Docker Desktop, 15-30 min), ISO izlazi u `image\out`; `-CheckOnly` proverava samo spisak paketa.
 - **Šta je u slici:** živi sistem se diže pravo u desktop (korisnik `live`, lozinka `live`; Ctrl+Alt+Q vraća konzolu), instalater u boot meniju (ime računara `cloudandbear`, Beograd, prvi korisnik u `sudo` i `docker`), firmver za laptope, NetworkManager, OpenSSH, zvuk, Docker, Podman, Ansible, kubectl, kind, PowerShell i oh-my-posh sa temom.
 
+## Nove verzije na uređaju (apt)
+
+Workflow **Paket** (`.github/workflows/paket.yml`, pokreće se ručno) napravi paket i apt repozitorijum (`package/build-repo.sh`) i objavi ga na GitHub Pages. Jednom na GitHubu: **Settings → Pages → Source: GitHub Actions**.
+
+Na uređaju jednom (i na uređaju sa ranijim GUI-jem, 0.1.x):
+
+```bash
+echo 'deb [trusted=yes] https://marokos999.github.io/CloudAndBear-Desktop/ trixie main' | sudo tee /etc/apt/sources.list.d/cloudandbear.list
+```
+
+Zatim za svaku novu verziju (`apt upgrade` instalira i nove zavisnosti, a `postinst` ponovo pokreće desktop):
+
+```bash
+sudo apt update
+sudo apt upgrade
+```
+
+`[trusted=yes]` znači da apt ne proverava potpis, pa paket štiti samo HTTPS. Za potpisan repozitorijum dodaj na GitHubu tajnu `APT_SIGNING_KEY_PRIVATE` (tajni GPG ključ bez lozinke); tada se na sajtu pojavi javni ključ `cloudandbear.gpg`, koji se na uređaju snimi u `/usr/share/keyrings/` i navede kao `[signed-by=...]` umesto `[trusted=yes]`.
+
 ## Postavljanje na uređaj bez paketa (razvoj)
 
 ```powershell

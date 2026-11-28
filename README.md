@@ -1,6 +1,6 @@
 # CloudAndBear Desktop
 
-Avalonia 12 / .NET 10 desktop za CloudAndBear (Debian, bez ikakvog drugog GUI-ja). Ovde su ceo izgled, paket, servis i ISO slika (`image/`, na GitHubu workflow **ISO**; vidi `docs/DEVICE.md`).
+Avalonia 12 / .NET 10 desktop za CloudAndBear (Debian, bez ikakvog drugog GUI-ja). Ovde su ceo izgled, paket, servis i ISO slika (`image/`, na GitHubu workflow **ISO**). Nove verzije desktopa uređaj povlači preko apt-a (workflow **Paket**); vidi `docs/DEVICE.md`.
 
 ## Struktura
 
