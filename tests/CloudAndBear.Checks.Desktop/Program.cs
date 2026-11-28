@@ -2391,6 +2391,163 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Directory.Delete(root, true);
 }
 
+// ================= Prozori spoljnih programa (Wayland) =================
+{
+    var apps = new FakeApps();
+    var xView = new DesktopView(DesktopServices.Create() with { External = apps, Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var xWindow = new Window { Width = 1280, Height = 800, Content = xView };
+    xWindow.Show();
+    Pump();
+    var xd = (DesktopViewModel)xView.DataContext!;
+    void XPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    Check(apps.Screen == (1280, 752), $"Spoljni programi: radna površina kao ekran ({apps.Screen})");
+    var entry = xd.FilteredApps.Single(a => a.Title == "Foot (proba)");
+    xd.IsLauncherOpen = true;
+    entry.OpenCommand.Execute(null);
+    XPump();
+    Check(apps.Launched.SequenceEqual(["/usr/bin/foot"]) && xd.Windows.Count == 0 && !xd.IsLauncherOpen, "Spoljni programi: stavka pokretača pokreće program");
+    apps.Error = "Foot nije pokrenut.";
+    entry.OpenCommand.Execute(null);
+    XPump();
+    Check(((Visual)xWindow).GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == apps.Error), "Spoljni programi: greška pri pokretanju se javlja");
+    xd.DismissNotice();
+
+    // prozor u našem okviru, veličine programa
+    const uint Red = 0xFFFF0000, Blue = 0xFF0000FF, Green = 0xFF00FF00;
+    var client = new FakeClient("foot", 400, 300, Red);
+    apps.Open(client);
+    XPump();
+    var xw = xd.Windows.Single();
+    var surfaceControl = ((Visual)xWindow).GetVisualDescendants().OfType<ClientSurfaceControl>().Single();
+    Check(xw.Title == "foot" && xw.Width == 402 && xw.Height == 338 && surfaceControl.Bounds.Size == new Size(400, 300) && surfaceControl.IsFocused,
+        $"Spoljni programi: prozor veličine programa ({xw.Width}x{xw.Height}, {surfaceControl.Bounds.Size})");
+    Check(client.Log.Contains("focus True") && !client.Log.Any(l => l.StartsWith("resize")), $"Spoljni programi: fokus, bez nepotrebne promene veličine ({string.Join("; ", client.Log)})");
+
+    (int R, int G, int B) At(double x, double y)
+    {
+        var at = surfaceControl.TranslatePoint(new Point(x, y), xWindow)!.Value;
+        using var frame = xWindow.CaptureRenderedFrame()!;
+        using var locked = frame.Lock();
+        var bytes = new byte[4];
+        System.Runtime.InteropServices.Marshal.Copy(locked.Address + (int)at.Y * locked.RowBytes + (int)at.X * 4, bytes, 0, 4);
+        var bgra = locked.Format == Avalonia.Platform.PixelFormat.Bgra8888;
+        return (bytes[bgra ? 2 : 0], bytes[1], bytes[bgra ? 0 : 2]);
+    }
+    client.Add(20, 30, 50, 40, Blue);
+    XPump();
+    Check(At(10, 10) == (255, 0, 0) && At(40, 50) == (0, 0, 255) && At(100, 100) == (255, 0, 0), $"Spoljni programi: slojevi na ekranu ({At(10, 10)} {At(40, 50)})");
+    var shown = client.Count("shown");
+    client.Repaint(Green);
+    XPump();
+    Check(At(100, 100) == (0, 255, 0) && client.Count("shown") > shown, "Spoljni programi: nova slika se vidi i javlja 'prikazano'");
+    xw.MinimizeCommand.Execute(null);
+    XPump();
+    shown = client.Count("shown");
+    client.Repaint(Red);
+    XPump();
+    Check(client.Count("shown") == shown && client.Log.Contains("focus False"), $"Spoljni programi: minimizovan ne traži nove slike i nema tastaturu (shown {shown}->{client.Count("shown")}, fokus {xWindow.FocusManager?.GetFocusedElement()?.GetType().Name}; {string.Join("; ", client.Log.TakeLast(8))})");
+    xd.Activate(xw);
+    XPump();
+    surfaceControl = ((Visual)xWindow).GetVisualDescendants().OfType<ClientSurfaceControl>().Single();
+    Check(client.Count("shown") > shown && At(100, 100) == (255, 0, 0) && surfaceControl.IsFocused, "Spoljni programi: vraćen prozor crta poslednju sliku");
+    client.Rename("marko@cab: ~");
+    XPump();
+    Check(xw.Title == "marko@cab: ~", "Spoljni programi: naslov prati program");
+
+    // tastatura: kodovi tastera, bez ponavljanja, prečice desktopa ostaju desktopu
+    client.Log.Clear();
+    xWindow.KeyPress(Key.A, RawInputModifiers.None, PhysicalKey.A, "a");
+    xWindow.KeyPress(Key.A, RawInputModifiers.None, PhysicalKey.A, "a");
+    xWindow.KeyTextInput("a");
+    xWindow.KeyRelease(Key.A, RawInputModifiers.None, PhysicalKey.A, "a");
+    xWindow.KeyPress(Key.LeftCtrl, RawInputModifiers.Control, PhysicalKey.ControlLeft, null);
+    xWindow.KeyPress(Key.S, RawInputModifiers.Control, PhysicalKey.S, null);
+    xWindow.KeyRelease(Key.S, RawInputModifiers.Control, PhysicalKey.S, null);
+    xWindow.KeyRelease(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
+    xWindow.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+    xWindow.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+    XPump();
+    Check(client.Log.Where(l => l.StartsWith("key")).SequenceEqual(["key 30 True", "key 30 False", "key 29 True", "key 31 True", "key 31 False", "key 29 False", "key 15 True", "key 15 False"])
+          && surfaceControl.IsFocused, $"Spoljni programi: tasteri ({string.Join("; ", client.Log)})");
+    client.Log.Clear();
+    xWindow.KeyPress(Key.F1, RawInputModifiers.Alt, PhysicalKey.F1, null);
+    XPump();
+    Check(xd.IsLauncherOpen && !client.Log.Any(l => l.StartsWith("key")) && client.Log.Contains("focus False"), "Spoljni programi: Alt+F1 otvara pokretač, program ga ne dobija");
+    xd.CloseLauncher();
+    XPump();
+    Check(surfaceControl.IsFocused && client.Log.Contains("focus True"), "Spoljni programi: tastatura se vraća programu");
+
+    // miš
+    client.Log.Clear();
+    Point Inside(double x, double y) => surfaceControl.TranslatePoint(new Point(x, y), xWindow)!.Value;
+    xWindow.MouseMove(Inside(50, 60));
+    xWindow.MouseDown(Inside(50, 60), MouseButton.Left);
+    xWindow.MouseMove(Inside(500, 400), RawInputModifiers.LeftMouseButton);
+    xWindow.MouseUp(Inside(500, 400), MouseButton.Left);
+    xWindow.MouseDown(Inside(70, 80), MouseButton.Right);
+    xWindow.MouseUp(Inside(70, 80), MouseButton.Right);
+    xWindow.MouseWheel(Inside(70, 80), new Vector(0, -1));
+    XPump();
+    var mouse = client.Log.Where(l => l.StartsWith("move") || l.StartsWith("button") || l.StartsWith("scroll")).Distinct().ToList();
+    Check(mouse.Contains("move 50,60") && mouse.Contains("button 272 True") && mouse.Contains("move 500,400") && mouse.Contains("button 272 False")
+          && mouse.Contains("button 273 True") && mouse.Contains("button 273 False") && mouse.Contains("scroll 0 1"),
+        $"Spoljni programi: miš, prevlačenje van prozora i točkić ({string.Join("; ", mouse)})");
+
+    // veličina, zaključavanje
+    client.Log.Clear();
+    xw.IsMaximized = true;
+    XPump();
+    Check(client.Log.Contains("resize 1280x716"), $"Spoljni programi: maksimizovan javlja veličinu ({string.Join("; ", client.Log.Where(l => l.StartsWith("resize")))})");
+    xw.IsMaximized = false;
+    XPump();
+    client.Log.Clear();
+    await xd.LockAsync();
+    XPump();
+    xWindow.KeyPress(Key.B, RawInputModifiers.None, PhysicalKey.B, "b");
+    xWindow.MouseDown(new Point(100, 100), MouseButton.Left);
+    xWindow.MouseUp(new Point(100, 100), MouseButton.Left);
+    XPump();
+    Check(xd.Lock.IsLocked && client.Log.Contains("focus False") && !client.Log.Any(l => l.StartsWith("key") || l.StartsWith("button")),
+        $"Spoljni programi: zaključan ekran im ne prosleđuje ništa ({string.Join("; ", client.Log)})");
+    xd.Lock.Password = "bear";
+    await xd.Lock.UnlockCommand.ExecuteAsync();
+    XPump();
+    Check(!xd.Lock.IsLocked && surfaceControl.IsFocused, "Spoljni programi: posle otključavanja tastatura se vraća");
+
+    // zatvaranje: prvo molba, posle strpljenja prekid; prozor nestaje kad ga program zatvori
+    client.Log.Clear();
+    xd.CloseActive();
+    xd.CloseActive();
+    XPump();
+    Check(xd.Windows.Count == 1 && client.Count("close") == 2 && !client.Log.Contains("kill"), $"Spoljni programi: zatvaranje moli program ({string.Join("; ", client.Log)})");
+    Thread.Sleep(ClientWindowViewModel.Patience + TimeSpan.FromMilliseconds(100));
+    xd.CloseActive();
+    XPump();
+    Check(xd.Windows.Count == 1 && client.Log.Contains("kill"), "Spoljni programi: ako ne odgovara, prekida se");
+    client.Exit();
+    XPump();
+    Check(xd.Windows.Count == 0, "Spoljni programi: prozor nestaje kad ga program zatvori");
+
+    var huge = new FakeClient("veliki", 3000, 2000, Blue);
+    apps.Open(huge);
+    XPump();
+    var hugeWindow = xd.Windows.Single();
+    Check(hugeWindow is { Width: 1280, Height: 752, Left: 0, Top: 0 } && huge.Log.Contains("resize 1278x714"),
+        $"Spoljni programi: prevelik staje na ekran ({hugeWindow.Width}x{hugeWindow.Height}, {string.Join("; ", huge.Log)})");
+    xWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "36-spoljni-program.png"), new PngBitmapEncoderOptions());
+    huge.Exit();
+    var gone = new FakeClient("već zatvoren", 100, 100, Red);
+    gone.Exit();
+    apps.Open(gone);
+    XPump();
+    Check(xd.Windows.Count == 0, "Spoljni programi: zatvoren pre prikaza se ne otvara");
+    xWindow.Close();
+    Check(!new DesktopViewModel(DesktopServices.Create()).FilteredApps.Any(a => a.Title.StartsWith("Foot")), "Spoljni programi: bez njih ih nema u pokretaču");
+}
+
 // ================= Ikona mreže u traci =================
 {
     var net24 = new FakeNetworkService { Delay = TimeSpan.Zero };

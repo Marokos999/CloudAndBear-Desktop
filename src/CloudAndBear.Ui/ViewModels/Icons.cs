@@ -44,6 +44,9 @@ public static class Icons
 
     public const string File = "M3.5,1.5 H9.5 L12.5,4.5 V14.5 H3.5 Z M9.5,1.5 V4.5 H12.5";
 
+    // prozor spoljnog programa
+    public const string Program = "M1.5,3 H14.5 V13 H1.5 Z M1.5,6 H14.5 M3.5,4.5 H3.6 M5.5,4.5 H5.6";
+
     // olovka (uređivač teksta)
     public const string Edit = "M2.5,13.5 L3.5,10 L10.5,3 L13,5.5 L6,12.5 Z M9,4.5 L11.5,7";
 

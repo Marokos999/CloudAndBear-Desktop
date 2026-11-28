@@ -121,10 +121,15 @@ public sealed class DesktopViewModel : ViewModelBase
             new("Servisi", Icons.Services, () => new ServicesViewModel(services.Units, RunPackageCommand), Width: 980, Height: 620),
             new("Podešavanja", Icons.Settings, () => new SettingsViewModel(services.Settings, services.Keyboard, () => _ = LockAsync(), services.Time),
                 Width: 680, Height: 600),
+            // spoljni programi crtaju svoj prozor; ovde se samo pokreću
+            .. services.External.Programs.Select(p => new AppInfo(p.Name, Icons.Program, () => throw new InvalidOperationException(),
+                Launch: () => LaunchExternal(p))),
             new("Stil",Icons.Style, () => new StyleGuideViewModel(), Width: 760, Height: 520),
         ];
 
         _entries = apps.Select(a => new AppEntryViewModel(a, Open)).ToList();
+        services.External.Opened += window => Dispatcher.UIThread.Post(() => OpenClientWindow(window));
+        services.External.SetScreenSize((int)_workWidth, (int)_workHeight);
         SelectFirst();
 
         ToggleLauncherCommand = new RelayCommand(ToggleLauncher);
@@ -745,6 +750,7 @@ public sealed class DesktopViewModel : ViewModelBase
     {
         _workWidth = width;
         _workHeight = height;
+        Services.External.SetScreenSize((int)width, (int)height);
         foreach (var window in Windows) window.RefreshBounds();
     }
 
@@ -827,6 +833,22 @@ public sealed class DesktopViewModel : ViewModelBase
         return null;
     }
 
+    private void LaunchExternal(ExternalProgram program)
+    {
+        if (Services.External.Launch(program) is { } error) Notify(error);
+    }
+
+    // program je otvorio prozor: dobija naš okvir, veličine koju je sam izabrao
+    private void OpenClientWindow(IClientWindow client)
+    {
+        if (client.IsClosed) return;
+
+        var title = client.Title.Length > 0 ? client.Title : "Program";
+        Open(new AppInfo(title, Icons.Program, () => new ClientWindowViewModel(client),
+            Width: Math.Min(client.Width + WindowViewModel.ChromeWidth, WorkWidth),
+            Height: Math.Min(client.Height + WindowViewModel.ChromeHeight, WorkHeight), AllowMultiple: true));
+    }
+
     /// <summary>Otvara Fajlove u datom folderu (na primer disk iz trake).</summary>
     public void OpenFolder(string folder)
     {
@@ -849,6 +871,13 @@ public sealed class DesktopViewModel : ViewModelBase
 
     public void Open(AppInfo app)
     {
+        if (app.Launch is { } launch)
+        {
+            CloseLauncher();
+            launch();
+            return;
+        }
+
         var existing = Windows.FirstOrDefault(w => w.App == app);
         if (existing is not null && !app.AllowMultiple)
         {
@@ -856,9 +885,10 @@ public sealed class DesktopViewModel : ViewModelBase
             return;
         }
 
-        // novi prozori se kaskadno pomeraju da se ne poklope
+        // novi prozori se kaskadno pomeraju da se ne poklope, ali ostaju na ekranu
         var offset = 32 * (Windows.Count % 8);
-        var window = new WindowViewModel(this, app, 60 + offset, 40 + offset);
+        var window = new WindowViewModel(this, app, Math.Min(60 + offset, Math.Max(0, WorkWidth - app.Width)),
+            Math.Min(40 + offset, Math.Max(0, WorkHeight - app.Height)));
         Windows.Add(window);
         Activate(window);
     }

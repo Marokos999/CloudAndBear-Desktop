@@ -1,6 +1,6 @@
 # Korak 5: Debianovi grafički programi
 
-Predlog od 2026-11-28. **Ništa od ovoga nije počelo**; čeka odluke sa kraja dokumenta.
+Plan od 2026-11-28. Prihvaćen je put A (Firefox ESR kao prvi pregledač, bez puta C). **Faza 1 je urađena i prošla u VM-u** istog dana; na laptopu još nije probana.
 
 ## Cilj
 
@@ -37,7 +37,7 @@ C je privremeno rešenje ako ti pregledač treba odmah. Uglavnom se kasnije baca
 - Avalonia 12.1.6 koju koristimo: `DrmCard` javno daje `Fd`; `drmDropMaster` u biblioteci ne postoji.
 - Debian 13: [`cage`](https://packages.debian.org/trixie/cage) 0.2.0; [`firefox-esr`](https://packages.debian.org/trixie/firefox-esr) traži ALSA; [`chromium`](https://packages.debian.org/trixie/chromium) traži ALSA i `libpulse0`; [`pipewire-audio`](https://packages.debian.org/trixie/pipewire-audio) donosi zamenu za PulseAudio i Bluetooth zvuk.
 
-**Nije provereno:** da li primer radi na našem DRM desktopu, koliko je crtanje brzo i da li pregledači rade bez `linux-dmabuf` (očekujem da rade, sporijim softverskim crtanjem).
+**Još nije provereno:** brzina na laptopu i da li pregledači rade bez `linux-dmabuf` (očekujem da rade, sporijim softverskim crtanjem).
 
 ## Faze (put A)
 
@@ -52,10 +52,17 @@ Svaka faza se završava paketom i probom u VM-u, pa na laptopu.
 **Prolazi ako:** `foot` se otvori u našem prozoru, kuca se, menja veličinu i zatvara; `kill -9` na njemu ne ruši desktop; izmereno je vreme po slici na 1280×800 i 1920×1080 (cilj na laptopu: ispod 16 ms).
 **Ako ne prođe:** popravka u našoj kopiji biblioteke, a ako ni to ne ide, razgovor o putu B.
 
+**Rezultat (2026-11-28): prošla u VM-u** (Debian 13, `foot` 1.21 iz apt-a).
+
+- `foot` se otvara iz pokretača (i iz našeg Terminala) u našem okviru; kucanje, č ć š na SR rasporedu, maksimizovanje, promena veličine mišem, točkić po istoriji, izbor mišem, zatvaranje na X i dva prozora rade. `kill -9` na jednom ne dira desktop ni drugi.
+- Brzina na 1280×800 uz stalan ispis: 37–47 slika u sekundi, od čega kopiranje slike programa oko 1 ms (ostalo je softversko crtanje VM-a). **1920×1080 nije izmereno u VM-u** (nije prešao na tu veličinu); sam put kroz server na toj veličini u WSL-u je oko 1 ms po slici. Meri se na laptopu.
+- Server proverava `tests/CloudAndBear.Probe.Wayland` protiv prave `libwayland-client` (50 provera: protokoli, unos, potpovršine, neispravni i srušeni programi, curenje fajlova, slova po rasporedima).
+- U biblioteci: `AddClient(Socket)` odmah prekida vezu, pa se predaje sam deskriptor; prekinuta veza baca izuzetak pri slanju, koji hvatamo. Zbog toga ne treba njena kopija.
+
 ### Faza 2: pregledač radi (najveća)
 
-- Protokoli koje programi traže: meniji (`xdg_popup`), potpovršine, `viewporter`, ukrasi prozora crtani kod nas, izgled kursora, međuspremnik zajednički sa uređivačem i terminalom.
-- Tastatura preko `libxkbcommon` (US, SR, SR-US); točkić i skrol sa dva prsta.
+- Protokoli koje programi traže: meniji (`xdg_popup`), `viewporter`, izgled kursora, međuspremnik zajednički sa uređivačem i terminalom (potpovršine, naš okvir i tastatura US, SR, SR-US urađeni su u fazi 1).
+- Skrol sa dva prsta (fini pomeraji); ponovno prikazan prozor programa koji ga je sakrio.
 - Prozori: naslov i dugme u traci, maksimizovanje, minimizovanje, Alt+Tab; dok je zaključano programi se ne vide i ne dobijaju unos.
 - Pokretač čita `.desktop` fajlove iz `/usr/share/applications` (ime, ikona, programi za terminal idu u naš terminal).
 - Svaki program se pokreće u svojoj korisničkoj systemd jedinici.
@@ -94,11 +101,3 @@ LibreOffice, GIMP i slično, prevlačenje fajlova, više prozora istog programa.
 ## Van plana
 
 Stari X11 programi (XWayland), deljenje ekrana, više monitora, štampanje (ostalo iz koraka 1).
-
-## Odluke za tebe
-
-1. Put: **A** (preporuka) ili B.
-2. Prvi pregledač: **Firefox ESR** (preporuka: ne traži PulseAudio) ili Chromium.
-3. Privremeni pregledač preko `cage` (put C) pre toga: **ne** (preporuka: prvo faza 1) ili da.
-
-Faza 1 traži preuzimanje na PC sa nuget.org, verzija 0.12.5: `NWayland` (425 kB), `NWayland.Server` (52 kB) i, ako zatreba za `xdg-shell`, `NWayland.Generator` (46 kB). U VM-u se preko apt-a instalira `foot`.

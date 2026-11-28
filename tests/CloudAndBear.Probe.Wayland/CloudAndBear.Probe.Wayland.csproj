@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Wayland server desktopa protiv pravog klijenta (libwayland-client); radi na Linuxu (WSL ili VM) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CloudAndBear.Wayland\CloudAndBear.Wayland.csproj" />
+  </ItemGroup>
+
+</Project>

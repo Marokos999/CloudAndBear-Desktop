@@ -7,6 +7,7 @@ obj/
 snapshots/
 publish/
 publish-probe/
+publish-wayland/
 package/out/
 package/repo/
 image/out/

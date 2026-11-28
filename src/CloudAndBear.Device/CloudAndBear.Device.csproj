@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CloudAndBear.Ui\CloudAndBear.Ui.csproj" />
+    <ProjectReference Include="..\CloudAndBear.Wayland\CloudAndBear.Wayland.csproj" />
   </ItemGroup>
 
 </Project>

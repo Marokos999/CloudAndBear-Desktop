@@ -21,6 +21,16 @@ Od 2026-11-28 (Markova odluka) desktop radi kao **korisnik računara**: njegovi 
 - polkit pravilo daje korisniku iz grupe `sudo`, samo iz lokalne aktivne sesije, isto što i ranije nalogu (restart, isključenje, mreža, prenosivi diskovi, osvežavanje spiska paketa, vremenska zona i vreme preko mreže). Stavka **Terminal (sudo)** u pokretaču se tada ne prikazuje, jer običan Terminal ima `sudo`.
 - Proverava se bez uređaja sa `sh tests/linux/probe-generator.sh`. Provereno u VM-u (2026-11-28, korisnik `live`): desktop radi kao korisnik sa dodatnim grupama, prenos stanja i zaključani ekran sa njegovom lozinkom, terminal (`whoami`, grupe, `docker`, `nmcli`), osvežavanje spiska paketa bez lozinke i Fajlovi u `/home`. **Na laptopu još nije.**
 
+## Spoljni programi (Wayland)
+
+Desktop je i Wayland server (`src/CloudAndBear.Wayland`, biblioteka NWayland.Server): utičnica `wayland-cab` u `XDG_RUNTIME_DIR`, a `WAYLAND_DISPLAY` nasleđuje sve što desktop pokrene, pa program radi i iz našeg Terminala. Prozor programa je naš prozor (okvir, traka, Alt+Tab); prečice desktopa program ne dobija, a dok je ekran zaključan ne dobija ništa. Faza 1 (plan: `docs/KORAK-5.md`): u pokretaču je stavka **Foot (proba Waylanda)** kad je `foot` instaliran.
+
+- **Još ne radi:** meniji programa, međuspremnik između programa i desktopa, izgled kursora, grafička kartica za programe (`linux-dmabuf`), X11 programi.
+- Restart ili nadogradnja desktopa zatvara spoljne programe.
+- Tuđi program ne može da obori desktop: neispravan se odjavljuje, a njegova deljena memorija se čita kao fajl.
+- Traženje grešaka (dodatak servisu): `CLOUDANDBEAR_WAYLAND_TRACE=1` ispisuje sve poruke, `CLOUDANDBEAR_WAYLAND_TIMING=1` broj slika u sekundi. Poruke desktopa su u dnevniku sesije, pa ih `journalctl -u` ne vidi: `journalctl -b | grep Wayland`.
+- Provera servera na Linuxu (WSL ili VM): `dotnet publish tests/CloudAndBear.Probe.Wayland -r linux-x64 --self-contained -c Release -o publish-wayland`, pa `./publish-wayland/CloudAndBear.Probe.Wayland`.
+
 ## Opcije
 
 `CloudAndBear.Device --card=/dev/dri/card1 --scale=1.5` (bez opcija: kartica sa priključenim ekranom, razmera 1.0).
@@ -31,7 +41,7 @@ Ctrl+Alt+L zaključava ekran (vidi niže), Ctrl+Alt+Q izlazi u konzolu (servis v
 
 ## Paketi na Debianu
 
-Biblioteke koje DRM stek traži: `libgl1 libfontconfig1 libdrm2 libegl1 libgbm1 libinput10 libevdev2 libgl1-mesa-dri libegl-mesa0 libpam0g` (PAM za zaključani ekran), **font `fonts-dejavu-core`** (terminal i Kontejneri koriste monospace), `kbd` (`kbd_mode` pri izlasku), `polkitd`, `pkexec`, `systemd`, `alsa-utils` (zvuk), `udisks2` i `ntfs-3g` (prenosivi diskovi), `bluez` i `rfkill` (Bluetooth). Po želji `network-manager` (Mreža), `docker.io` (Kontejneri), `kubectl` (Kubernetes), `firmware-sof-signed` (zvuk na novijim Intel laptopima; non-free-firmware). Sve ovo je u `Depends`/`Recommends` paketa `cloudandbear-desktop` (vidi niže). **Pazi:** slika CloudAndBear ima `APT::Install-Recommends "false"`, pa se `Recommends` ne instaliraju sami: ono bez čega desktop ne radi mora biti u `Depends`, a ostalo u spisku paketa slike.
+Biblioteke koje DRM stek traži: `libgl1 libfontconfig1 libdrm2 libegl1 libgbm1 libinput10 libevdev2 libgl1-mesa-dri libegl-mesa0 libpam0g` (PAM za zaključani ekran), **font `fonts-dejavu-core`** (terminal i Kontejneri koriste monospace), `kbd` (`kbd_mode` pri izlasku), `polkitd`, `pkexec`, `systemd`, `alsa-utils` (zvuk), `udisks2` i `ntfs-3g` (prenosivi diskovi), `bluez` i `rfkill` (Bluetooth), `libxkbcommon0`, `xkb-data` i `libwayland-client0` (spoljni programi). Po želji `network-manager` (Mreža), `docker.io` (Kontejneri), `kubectl` (Kubernetes), `firmware-sof-signed` (zvuk na novijim Intel laptopima; non-free-firmware). Sve ovo je u `Depends`/`Recommends` paketa `cloudandbear-desktop` (vidi niže). **Pazi:** slika CloudAndBear ima `APT::Install-Recommends "false"`, pa se `Recommends` ne instaliraju sami: ono bez čega desktop ne radi mora biti u `Depends`, a ostalo u spisku paketa slike.
 
 **Zvuk:** nalog `cloudandbear` je u grupi `audio`. Sveže instaliran `alsa-utils` na pokrenutom sistemu ostavlja karticu utišanu do ponovnog pokretanja, pa `postinst` pri prvoj instalaciji (ili nadogradnji sa verzije bez zvuka), kad nema sačuvanog stanja (`/var/lib/alsa/asound.state`), poziva `alsactl init`. Sačuvani nivoi se ne diraju.
 

@@ -21,16 +21,18 @@ public sealed record DesktopServices(
     ISoftwareService Software,
     IFileService Files,
     IUnitService Units,
-    ITimeService Time)
+    ITimeService Time,
+    IExternalApps External)
 {
     /// <summary>
     /// Na Linuxu pravi servisi (uređaj), drugde izmišljeni (pregled na PC-u). Raspored tastature deli sa ulazom
     /// uređaja: <c>CloudAndBear.Device</c> daje svoj, a bez njega se raspored ne pamti. Isto važi za podešavanja.
     /// </summary>
-    public static DesktopServices Create(IKeyboardLayoutService? keyboard = null, ISettingsService? settings = null)
+    public static DesktopServices Create(IKeyboardLayoutService? keyboard = null, ISettingsService? settings = null, IExternalApps? external = null)
     {
         keyboard ??= new KeyboardLayoutService();
         settings ??= new SettingsService();
+        external ??= new NoExternalApps();
 
         if (OperatingSystem.IsLinux())
             return new DesktopServices(new LinuxSystemService(), new NetworkManagerService(), new PtyTerminalService(),
@@ -38,7 +40,7 @@ public sealed record DesktopServices(
                 new LinuxAccountService(), new AlsaAudioService(), new LinuxBrightnessService(), new LinuxUsbService(),
                 new LinuxBluetoothService(), new LinuxSoftwareService(),
                 new FileService(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "/media/" + Environment.UserName),
-                new LinuxUnitService(), new LinuxTimeService());
+                new LinuxUnitService(), new LinuxTimeService(), external);
 
         // pregled na PC-u: isti izmišljeni nalog proverava lozinku i postavlja je; pri prvom pokretanju je nalog bez lozinke
         var account = new FakeAuthService { HasPassword = !settings.IsFirstRun };
@@ -53,6 +55,6 @@ public sealed record DesktopServices(
         return new DesktopServices(new FakeSystemService(), new FakeNetworkService(), terminal,
             new FakeContainerService(), new FakeKubeService(), keyboard, account, settings, account, new FakeAudioService(),
             new FakeBrightnessService(), new FakeUsbService(), new FakeBluetoothService(), software, SampleFiles.Create(),
-            units, new FakeTimeService());
+            units, new FakeTimeService(), external);
     }
 }

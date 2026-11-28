@@ -10,7 +10,8 @@ Avalonia 12 / .NET 10 desktop za CloudAndBear (Debian, bez ikakvog drugog GUI-ja
 | `src/CloudAndBear.Preview` | prozor za pregled na PC-u (Windows/Linux) |
 | `tools/CloudAndBear.Snapshot` | iscrtava pogled u PNG bez prozora (za proveru i review) |
 | `src/CloudAndBear.Device` | DRM domaćin za Debian: ulaz (tastatura, miš), raspored tastature, pravi servisi (vidi `docs/DEVICE.md`) |
-| `tests/` | provere (vidi niže): `CloudAndBear.Checks.*` se pokreću na PC-u, `CloudAndBear.Probe.Linux` + `tests/linux/` na pravom Linuxu |
+| `src/CloudAndBear.Wayland` | Wayland server: prozori spoljnih programa u našem desktopu (vidi `docs/KORAK-5.md`) |
+| `tests/` | provere (vidi niže): `CloudAndBear.Checks.*` se pokreću na PC-u, `CloudAndBear.Probe.Linux`, `CloudAndBear.Probe.Wayland` i `tests/linux/` na pravom Linuxu |
 | `package/` | pravljenje paketa `cloudandbear-desktop` (.deb) i apt repozitorijuma (vidi `docs/DEVICE.md`) |
 | `deploy/` | servis, nalog, PAM (sesija i zaključani ekran) i polkit pravila, `install.sh` za uređaj |
 | `image/` | live ISO (live-build u Debian kontejneru): `build.sh`, `build.ps1` za PC, `config-overlay/` (spisak paketa, brend, preseed instalatera, boot meni) |
@@ -40,6 +41,8 @@ dotnet run --project tests/CloudAndBear.Checks.Desktop    # jedna provera; snimc
 | `Checks.Device` | prevođenje tastera uređaja u slova za US, SR i SR-US, pamćenje rasporeda |
 
 Paket se proverava pravim `apt install` u kontejneru Debian 13: `.\tests\linux\probe-package-docker.ps1` (Docker Desktop mora da radi, posle `package/build-deb.sh`). Skripte paketa (`postinst`, `prerm`, `postrm`) se proveravaju i u izolovanom okruženju: `sudo bash tests/linux/probe-package.sh` (posle `package/build-deb.sh`, kao root u WSL-u ili VM-u), a pomoćna skripta aplikacije Programi sa `sudo bash tests/linux/probe-apt-run.sh`. Izbor naloga desktopa: `sh tests/linux/probe-generator.sh`.
+
+Wayland server protiv prave `libwayland-client` (Linux, bez root prava): `dotnet publish tests/CloudAndBear.Probe.Wayland -r linux-x64 --self-contained -c Release -o publish-wayland`, pa `./publish-wayland/CloudAndBear.Probe.Wayland`.
 
 Na pravom Linuxu (WSL ili VM, kao root) proveravaju se PAM i postavljanje lozinke: `dotnet publish tests/CloudAndBear.Probe.Linux -r linux-x64 --self-contained -c Release -o publish-probe`, pa `sudo bash tests/linux/probe-account.sh publish-probe`. Skripta pravi privremeni nalog `cloudandbear` (ako ga nema) i briše ga. Ne proverava `pkexec` i polkit: to se proverava na uređaju.
 

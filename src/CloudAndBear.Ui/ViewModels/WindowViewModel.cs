@@ -6,6 +6,11 @@ namespace CloudAndBear.Ui.ViewModels;
 public sealed class WindowViewModel : ViewModelBase
 {
     public const double TitleBarHeight = 36;
+
+    /// <summary>Koliko je prozor veći od svog sadržaja (ivica i naslovna traka).</summary>
+    public const double ChromeWidth = 2;
+
+    public const double ChromeHeight = TitleBarHeight + 2;
     public const double MinWidth = 320;
     public const double MinHeight = 180;
 

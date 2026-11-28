@@ -7,7 +7,7 @@ Odluka 2026-11-20: **pravi desktop** (više prozora, traka, pokretač), ne jedna
 - Na uređaju crta DRM/KMS: **jedan proces** drži ceo ekran, nema X11 ni Waylanda (pravilo: nikakav drugi GUI). Zato je naš shell sam kompozitor: desktop je jedan korenski `MainView`, a prozori žive unutar njega.
 - Prozori su **Avalonia kontrole** (`WindowFrame` u `WindowHost`-u), ne sistemski prozori. Avalonia `Window` na uređaju ne postoji (`ISingleViewApplicationLifetime`).
 - Aplikacije su **moduli u istom procesu** (View + ViewModel): Terminal, Mreža, Kontejneri, Kubernetes, Sistem, Podešavanja.
-- Tuđe GUI aplikacije (Chrome, VS Code...) ovako ne mogu da rade. Za to bi trebao sopstveni Wayland kompozitor: veliki posao i posebna odluka, ne sada.
+- Tuđe GUI aplikacije rade samo preko našeg Wayland kompozitora (korak 5, od 2026-11-28 u izradi; vidi `docs/KORAK-5.md`).
 - **Terminal** je glavna aplikacija za našu publiku (DevOps). Treba mu VT emulator + PTY; otvoreno je da li biblioteka ili svoj.
 
 ## Slojevi (odozdo naviše)
@@ -128,4 +128,4 @@ Cilj: sve što je potrebno da se Debian sa ovim desktopom koristi svakodnevno. S
 2. ~~**Programi preko apt-a:** nadogradnja i instalacija iz desktopa; terminal kao korisnik sa `sudo`~~ (gotovo 2026-11-28: aplikacija Programi i Terminal (sudo), provereni u VM-u; na laptopu još nisu probani).
 3. ~~**Sistem i fajlovi:** desktop kao korisnik računara, aplikacija Fajlovi, servisi i dnevnici, diskovi, datum i vreme.~~ (gotovo 2026-11-28, provereno u VM-u; na laptopu još nije). Particionisanje i formatiranje diskova nije deo ovog koraka.
 4. ~~**Naši grafički programi:** uređivač teksta, prikaz slika.~~ (gotovo 2026-11-28, provereno u VM-u; na laptopu još nije)
-5. **Debianovi grafički programi** (pregledač i drugi): desktop mora da postane Wayland kompozitor (da prima prozore tuđih programa). Najveći posao; predlog je u `docs/KORAK-5.md` (2026-11-28) i čeka odluke.
+5. **Debianovi grafički programi** (pregledač i drugi): desktop postaje Wayland kompozitor (prima prozore tuđih programa). Plan u `docs/KORAK-5.md`; faza 1 (terminal `foot` u našem prozoru) prošla u VM-u 2026-11-28, sledi pregledač.

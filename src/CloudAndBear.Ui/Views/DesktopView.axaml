@@ -37,6 +37,9 @@
     <DataTemplate DataType="vm:ImageViewModel">
       <views:ImageView />
     </DataTemplate>
+    <DataTemplate DataType="vm:ClientWindowViewModel">
+      <views:ClientSurfaceControl />
+    </DataTemplate>
     <DataTemplate DataType="vm:SoftwareViewModel">
       <views:SoftwareView />
     </DataTemplate>
