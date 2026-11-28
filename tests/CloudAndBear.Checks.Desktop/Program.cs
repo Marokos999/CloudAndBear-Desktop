@@ -27,6 +27,9 @@ AppBuilder.Configure<App>().UseSkia().UseHarfBuzz().WithInterFont()
     .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .SetupWithoutStarting();
 
+var bindingErrors = new BindingErrors();
+Avalonia.Logging.Logger.Sink = bindingErrors;
+
 var window = new PreviewWindow(new PixelSize(1280, 720));
 window.Show();
 
@@ -3004,5 +3007,9 @@ var wallStatic = (WallpaperView)wallStaticWindow.Content!;
 Check(wallStatic.FrameCount == 0 && !wallStatic.IsRunning, "Pozadina: CLOUDANDBEAR_WALLPAPER=static ne učitava sličice i ne animira");
 wallStaticWindow.Close();
 Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
+
+// stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)
+var leaked = bindingErrors.Messages.Where(m => m.Contains("WindowViewModel")).ToList();
+Check(leaked.Count == 0, $"Vezivanje: spiskovi u prozorima ne dobijaju stil prozora ({leaked.Count}: {leaked.FirstOrDefault()})");
 Console.WriteLine(failures == 0 ? "SVE U REDU" : $"GRESAKA: {failures}");
 return failures;

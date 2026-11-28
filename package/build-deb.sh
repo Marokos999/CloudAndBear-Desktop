@@ -91,7 +91,7 @@ Version: $version
 Architecture: amd64
 Maintainer: Marokos999 <Marokos999@users.noreply.github.com>
 Installed-Size: $size
-Depends: libc6 (>= 2.34), libgcc-s1, libstdc++6, zlib1g, libgl1, libfontconfig1, libdrm2, libegl1, libgbm1, libinput10, libevdev2, libgl1-mesa-dri, libegl-mesa0, libpam0g, fonts-dejavu-core, systemd, libpam-systemd, polkitd, pkexec, kbd, alsa-utils, udisks2, ntfs-3g, bluez, rfkill, libxkbcommon0, xkb-data, libwayland-client0, dbus-user-session, pipewire-audio, rtkit, xdg-utils, file, shared-mime-info, desktop-file-utils
+Depends: libc6 (>= 2.34), libgcc-s1, libstdc++6, zlib1g, libgl1, libfontconfig1, libdrm2, libegl1, libgbm1, libinput10, libevdev2, libgl1-mesa-dri, libegl-mesa0, libpam0g, fonts-dejavu-core, systemd, libpam-systemd, polkitd, pkexec, kbd, alsa-utils, udisks2, ntfs-3g, bluez, rfkill, libxkbcommon0, xkb-data, libwayland-client0, dbus-user-session, pipewire-audio, rtkit, alsa-ucm-conf, libavcodec61, xdg-utils, file, shared-mime-info, desktop-file-utils
 Recommends: network-manager, docker.io | docker-ce, kubernetes-client | kubectl, firmware-sof-signed
 Section: admin
 Priority: optional

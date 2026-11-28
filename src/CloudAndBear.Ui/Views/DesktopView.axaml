@@ -77,9 +77,9 @@
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
 
-        <!-- položaj, veličina i redosled prozora dolaze iz ViewModel-a -->
+        <!-- položaj, veličina i redosled prozora dolaze iz ViewModel-a; samo za ovaj spisak, ne i za spiskove u prozorima -->
         <ItemsControl.Styles>
-          <Style Selector="ItemsControl > ContentPresenter" x:DataType="vm:WindowViewModel">
+          <Style Selector="ItemsControl#WindowHost > ContentPresenter" x:DataType="vm:WindowViewModel">
             <Setter Property="Canvas.Left" Value="{Binding Left}" />
             <Setter Property="Canvas.Top" Value="{Binding Top}" />
             <Setter Property="Width" Value="{Binding Width}" />

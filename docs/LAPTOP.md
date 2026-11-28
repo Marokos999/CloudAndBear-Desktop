@@ -46,6 +46,18 @@ scp marokos@192.168.1.5:cloudandbear-izvestaj.txt D:\cabscratch\
 
 Izveštaj ne sadrži imena Wi-Fi mreža ni lozinke, a MAC i lokalne IP adrese i ime korisnika su prekriveni. Ne ide u repozitorijum.
 
+## Dijagnoza: jačina, svetlina i tasteri
+
+Kad nešto od toga ne radi. Traje oko 3 minuta; gledaj i slušaj laptop, a na pitanja odgovaraj sa PC-a. Skripta kratko menja jačinu i svetlinu pa ih vraća, a od tastera beleži samo posebne (zvuk, svetlina i slične), nikad slova.
+
+```powershell
+ssh -t marokos@192.168.1.5 "bash laptop-report.sh dijagnoza"
+```
+
+```powershell
+scp marokos@192.168.1.5:cloudandbear-dijagnoza.txt D:\cabscratch\
+```
+
 ## Ako nešto zapne
 
 - Desktop se zaglavio: `Ctrl+Alt+Q` vraća konzolu; prijavi se i pokreni `bash laptop-report.sh izvestaj`. Ako ni to ne radi, isto uradi sa PC-a preko `ssh marokos@192.168.1.5`.

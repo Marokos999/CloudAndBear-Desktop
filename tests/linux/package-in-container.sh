@@ -51,6 +51,7 @@ command -v amixer > /dev/null && command -v alsactl > /dev/null; check "amixer i
 command -v udisksctl > /dev/null && command -v ntfs-3g > /dev/null; check "udisksctl i ntfs-3g su instalirani (zavisnosti za diskove)" $?
 command -v bluetoothctl > /dev/null && command -v rfkill > /dev/null; check "bluetoothctl i rfkill su instalirani (zavisnosti bluez, rfkill)" $?
 command -v wpctl > /dev/null && command -v pw-dump > /dev/null; check "wpctl i pw-dump su instalirani (zavisnost pipewire-audio)" $?
+[ -d /usr/share/alsa/ucm2 ] && ldconfig -p | grep -q 'libavcodec\.so\.61'; check "UCM profili zvučnih kartica i kodeci (libavcodec61)" $?
 command -v xdg-open > /dev/null && command -v xdg-mime > /dev/null && command -v file > /dev/null; check "xdg-open, xdg-mime i file su instalirani" $?
 for f in editor images files; do
   desktop-file-validate "/usr/share/applications/cloudandbear-$f.desktop"; check "cloudandbear-$f.desktop je ispravan" $?

@@ -5,9 +5,11 @@
 #   bash laptop-report.sh izvestaj     # samo izveštaj
 #   bash laptop-report.sh merenje      # uključi merenje brzine spoljnih programa (ponovo pokreće desktop)
 #   bash laptop-report.sh merenje kraj # isključi ga
-# Odgovori su u ~/cloudandbear-provere.txt, izveštaj u ~/cloudandbear-izvestaj.txt. Za dnevnike traži sudo lozinku.
-# Samo čita stanje (osim merenja). Imena veza i Wi-Fi mreža i lozinke ne upisuje, a MAC i lokalne IP adrese i ime
-# korisnika prekriva.
+#   bash laptop-report.sh dijagnoza    # jačina, svetlina i posebni tasteri: treba gledati i slušati laptop
+# Odgovori su u ~/cloudandbear-provere.txt, izveštaj u ~/cloudandbear-izvestaj.txt, dijagnoza u
+# ~/cloudandbear-dijagnoza.txt. Za dnevnike traži sudo lozinku.
+# Samo čita stanje (osim merenja, i dijagnoze koja posle probe vraća jačinu i svetlinu). Imena veza i Wi-Fi mreža i
+# lozinke ne upisuje, MAC i lokalne IP adrese i ime korisnika prekriva, a od tastera beleži samo posebne.
 export LC_ALL=C.UTF-8
 
 user=${SUDO_USER:-$(id -un)}
@@ -16,6 +18,7 @@ uid=$(id -u "$user")
 answers=${CAB_ODGOVORI:-$home/cloudandbear-provere.txt}
 out=${CAB_IZVESTAJ:-$home/cloudandbear-izvestaj.txt}
 dropin=/etc/systemd/system/cloudandbear-desktop.service.d/90-merenje.conf
+backlight=${CAB_BACKLIGHT:-/sys/class/backlight}   # proba u VM-u zadaje izmišljen folder
 
 root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
 
@@ -141,7 +144,7 @@ report() {
 
   section "paketi i servis"
   dpkg-query -W -f='${Package} ${Version} ${db:Status-Status}\n' cloudandbear-desktop pipewire wireplumber pipewire-pulse \
-    libspa-0.2-bluetooth rtkit xdg-utils firefox-esr alsa-utils network-manager firmware-sof-signed
+    libspa-0.2-bluetooth rtkit xdg-utils firefox-esr alsa-utils alsa-ucm-conf libavcodec61 network-manager firmware-sof-signed
   echo "servis: $(systemctl is-enabled cloudandbear-desktop) / $(systemctl is-active cloudandbear-desktop)"
   id -nG "$user"
 
@@ -244,6 +247,207 @@ write_report() {
   echo "  scp $user@$(hostname -I 2> /dev/null | awk '{print $1}'):$(basename "$out") D:\\cabscratch\\"
 }
 
+# ---- dijagnoza: zašto ne rade jačina, svetlina ili tasteri ----
+
+# pitanje na ekran, odgovor "da" ili "ne"
+yes_no() {
+  local reply
+  printf '  %s (d/n): ' "$1" >&2
+  read -r reply
+  case ${reply,,} in d | da) echo da ;; *) echo ne ;; esac
+}
+
+pause_for() {
+  printf '  %s Zatim pritisni Enter. ' "$1"
+  read -r _
+}
+
+sink_volume() { as_user wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>&1 | grep -v '^W '; }
+
+# sadašnja vrednost ALSA kontrole (sirova), za vraćanje posle probe
+mixer_value() { amixer -c "$1" sget "$2" 2> /dev/null | sed -nE 's/.*Playback ([0-9]+) \[.*/\1/p' | head -n 1; }
+
+backlight_values() {
+  for b in "$backlight"/*; do
+    [ -e "$b/brightness" ] || continue
+    echo "$(basename "$b") ($(cat "$b/type")): $(cat "$b/brightness")/$(cat "$b/max_brightness"), stvarno $(cat "$b/actual_brightness" 2> /dev/null)"
+  done
+}
+
+# stanje pre proba
+facts() {
+  section "paketi"
+  dpkg-query -W -f='${Package} ${Version} ${db:Status-Status}\n' cloudandbear-desktop alsa-ucm-conf libasound2t64 pipewire-alsa libavcodec61
+
+  section "zvučni izlaz"
+  as_user wpctl status 2>&1 | grep -v '^W ' | sed -n '/^Audio/,/Sources:/p'
+  as_user pw-dump --no-colors 2> /dev/null | python3 -c '
+import json, sys
+for item in json.load(sys.stdin):
+    info = item.get("info") or {}
+    props = info.get("props") or {}
+    kind = props.get("media.class", "")
+    if kind not in ("Audio/Sink", "Audio/Device"):
+        continue
+    keys = ("node.name", "node.nick", "device.name", "device.profile.name", "api.alsa.path", "alsa.card", "alsa.card_name",
+            "api.alsa.use-ucm", "node.description", "device.description")
+    print(kind, item["id"], {k: props[k] for k in keys if k in props})
+    params = info.get("params") or {}
+    for p in params.get("Props", []):
+        print("  Props", {k: p[k] for k in ("volume", "mute", "channelVolumes", "softVolumes", "softMute") if k in p})
+    for p in params.get("Profile", []):
+        print("  profil", p.get("name"))
+    for r in params.get("Route", []):
+        print("  put", r.get("name"), r.get("direction"), r.get("available"),
+              {k: (r.get("props") or {}).get(k) for k in ("channelVolumes", "softVolumes", "mute")})
+    names = [p.get("name") for p in params.get("EnumProfile", [])]
+    if names:
+        print("  profili", names)
+' 2>&1
+
+  section "ALSA mikser"
+  for i in $(awk '/^ *[0-9]+ \[/{print $1}' /proc/asound/cards); do
+    echo "-- kartica $i"
+    amixer -c "$i" scontents 2> /dev/null | grep -E "^Simple|Playback [0-9]|Capabilities: .*p(volume|switch)"
+  done
+
+  section "svetlina"
+  backlight_values
+  section "jezgro"
+  cat /proc/cmdline
+  lsmod | grep -E '^(video|nvidia_wmi_ec_backlight|i915|nouveau|acer_wmi|wmi) '
+  root dmesg | grep -iE 'backlight|acpi.*video|nvidia.wmi|acer.wmi' | tail -n 25
+
+  section "uređaji sa tasterima za zvuk ili svetlinu"
+  python3 - << 'EOF'
+import os
+for name in sorted(os.listdir('/sys/class/input')):
+    if not name.startswith('event'):
+        continue
+    base = '/sys/class/input/%s/device/' % name
+    words = open(base + 'capabilities/key').read().split()
+    bits = sum(int(w, 16) << (64 * i) for i, w in enumerate(reversed(words)))
+    found = [c for c in (113, 114, 115, 224, 225) if bits >> c & 1]
+    if found:
+        print(name, open(base + 'name').read().strip(), found)
+EOF
+}
+
+# posebni tasteri 20 sekundi: samo kodovi od 112 naviše (bez Super i Menu), nikad slova i brojevi
+special_keys() {
+  root python3 - << 'EOF'
+import os, select, struct, time
+names = {113: "utišaj", 114: "tiše", 115: "jače", 224: "tamnije", 225: "svetlije", 240: "nepoznat"}
+devices = {}
+for node in sorted(os.listdir('/dev/input')):
+    if node.startswith('event'):
+        fd = os.open('/dev/input/' + node, os.O_RDONLY | os.O_NONBLOCK)
+        devices[fd] = '%s (%s)' % (node, open('/sys/class/input/%s/device/name' % node).read().strip())
+scan, count, end = {}, 0, time.time() + 20
+while time.time() < end:
+    for fd in select.select(list(devices), [], [], 0.5)[0]:
+        try:
+            data = os.read(fd, 24 * 64)
+        except OSError:
+            continue
+        for at in range(0, len(data) - 23, 24):
+            _, _, kind, code, value = struct.unpack_from('qqHHi', data, at)
+            if kind == 4 and code == 4:
+                scan[fd] = value
+            elif kind == 1:
+                if value == 1 and code >= 112 and code not in (125, 126, 127):
+                    print('%s: taster %d %s, sken kod 0x%x' % (devices[fd], code, names.get(code, ''), scan.get(fd, 0)), flush=True)
+                    count += 1
+                scan.pop(fd, None)
+print('posebnih tastera: %d' % count)
+EOF
+}
+
+diagnose() {
+  result=$home/cloudandbear-dijagnoza.txt
+  [ -n "${CAB_DIJAGNOZA:-}" ] && result=$CAB_DIJAGNOZA
+  new=$(mktemp "$result.XXXXXX") || { echo "Ne mogu da pišem u $(dirname "$result")."; return 1; }
+  echo "Dijagnoza (oko 3 minuta). Gledaj i slušaj laptop; za svetlinu i tastere treba tvoja sudo lozinka."
+  root true || echo "Bez sudo lozinke deo proba neće raditi."
+  started=$(date '+%Y-%m-%d %H:%M:%S')
+  facts >> "$new" 2>&1
+
+  echo
+  echo "1. Zvuk"
+  pause_for "Pusti na laptopu video ili muziku sa zvukom (neka stalno svira)."
+  volume=$(sink_volume | awk '/^Volume:/{print $2}')
+  {
+    section "proba: PipeWire jačina"
+    echo "pre: $(sink_volume)"
+    as_user wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.15 2>&1 | grep -v '^W '
+    echo "posle: $(sink_volume)"
+  } >> "$new"
+  answer=$(yes_no "Sada je 15 %. Da li je zvuk postao mnogo tiši?")
+  echo "PipeWire 15 %: tiše: $answer" >> "$new"
+  [ -n "$volume" ] && as_user wpctl set-volume @DEFAULT_AUDIO_SINK@ "$volume" > /dev/null 2>&1
+
+  card=$(as_user wpctl inspect @DEFAULT_AUDIO_SINK@ 2> /dev/null | awk -F'"' '/ alsa\.card = /{print $2; exit}')
+  card=${card:-1}
+  for control in Master Speaker; do
+    before=$(mixer_value "$card" "$control")
+    [ -n "$before" ] || continue
+    amixer -c "$card" sset "$control" 15% > /dev/null 2>&1
+    answer=$(yes_no "ALSA $control (kartica $card) je na 15 %. Da li je zvuk postao mnogo tiši?")
+    echo "ALSA kartica $card $control 15 % (bilo $before): tiše: $answer" >> "$new"
+    amixer -c "$card" sset "$control" "$before" > /dev/null 2>&1
+  done
+
+  pause_for "U desktopu klikni zvučnik u traci i pomeri klizač na oko 30 %."
+  { section "proba: klizač desktopa"; echo "izlaz posle klizača: $(sink_volume)"; } >> "$new"
+  echo "prozor se otvorio i procenat se menjao: $(yes_no "Da li se prozor otvorio i procenat menjao?")" >> "$new"
+  echo "zvuk se menjao: $(yes_no "Da li se zvuk menjao?")" >> "$new"
+  [ -n "$volume" ] && as_user wpctl set-volume @DEFAULT_AUDIO_SINK@ "$volume" > /dev/null 2>&1
+
+  echo
+  echo "2. Svetlina"
+  for b in "$backlight"/*; do
+    [ -e "$b/brightness" ] || continue
+    before=$(cat "$b/brightness")
+    max=$(cat "$b/max_brightness")
+    pause_for "Proba uređaja $(basename "$b"): gledaj ekran."
+    echo $((max / 10)) | root tee "$b/brightness" > /dev/null
+    answer=$(yes_no "Da li se ekran jako zatamnio?")
+    echo "$(basename "$b") na $((max / 10))/$max: tamnije: $answer, stvarno $(cat "$b/actual_brightness" 2> /dev/null)" >> "$new"
+    echo "$max" | root tee "$b/brightness" > /dev/null
+    echo "$(basename "$b") na $max: svetlije: $(yes_no "Da li se ekran posvetlio?")" >> "$new"
+    echo "$before" | root tee "$b/brightness" > /dev/null
+  done
+  pause_for "U desktopu klikni ikonu svetline u traci (ako je ima) i pomeri klizač na oko 20 %."
+  { section "proba: klizač svetline"; backlight_values; } >> "$new"
+  echo "ekran se menjao od klizača: $(yes_no "Da li se ekran menjao?")" >> "$new"
+
+  echo
+  echo "3. Tasteri"
+  pause_for "Posle Entera 20 sekundi pritiskaj na laptopu: jače, tiše, utišaj, tamnije, svetlije (uz Fn ako treba)."
+  section "proba: posebni tasteri" >> "$new"
+  special_keys 2>&1 | tee -a "$new"
+  echo "obaveštenje na ekranu laptopa: $(yes_no "Da li se na laptopu pojavljivalo obaveštenje o zvuku ili svetlini?")" >> "$new"
+
+  {
+    section "stanje posle proba"
+    sink_volume
+    backlight_values
+    section "dnevnik desktopa tokom dijagnoze"
+    root journalctl -t CloudAndBear.Device --since "$started" --no-pager -o short | tail -n 60
+  } >> "$new" 2>&1
+
+  masked=$(mktemp "$result.XXXXXX")
+  mask < "$new" > "$masked"
+  rm -f "$new"
+  chmod 644 "$masked"
+  [ "$(id -u)" = 0 ] && chown "$user:" "$masked"
+  mv -f "$masked" "$result" || { echo "Dijagnoza NIJE upisana u $result; nova je u $masked."; return 1; }
+  echo
+  echo "Dijagnoza je u $result"
+  echo "Sa PC-a je preuzmi (PowerShell):"
+  echo "  scp $user@$(hostname -I 2> /dev/null | awk '{print $1}'):$(basename "$result") D:\\cabscratch\\"
+}
+
 # merenje broja slika u sekundi koje spoljni programi dobijaju prikazano (poruke u dnevniku desktopa)
 timing() {
   if [ "$1" = kraj ]; then
@@ -274,8 +478,9 @@ case ${1:-} in
     ;;
   izvestaj) write_report ;;
   merenje) timing "${2:-}" ;;
+  dijagnoza) diagnose ;;
   *)
-    sed -n '2,10s/^# \{0,1\}//p' "$0"
+    sed -n '2,12s/^# \{0,1\}//p' "$0"
     exit 2
     ;;
 esac

@@ -51,7 +51,7 @@ command -v pkexec > /dev/null || echo "UPOZORENJE: nema pkexec (apt install pkex
 for f in cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-mimeapps.list; do
   install -D -m 644 "$here/$f" "/usr/share/applications/$f"
 done
-command -v wpctl > /dev/null && command -v xdg-open > /dev/null || echo "UPOZORENJE: za zvuk i otvaranje fajlova: apt install pipewire-audio rtkit xdg-utils file shared-mime-info"
+command -v wpctl > /dev/null && command -v xdg-open > /dev/null || echo "UPOZORENJE: za zvuk i otvaranje fajlova: apt install pipewire-audio rtkit alsa-ucm-conf libavcodec61 xdg-utils file shared-mime-info"
 systemd-sysusers /usr/lib/sysusers.d/cloudandbear.conf
 # svetlina ekrana: grupa video sme da je menja (udev pravilo, odmah primenjeno)
 install -D -m 644 "$here/cloudandbear-backlight.rules" /usr/lib/udev/rules.d/90-cloudandbear-backlight.rules
