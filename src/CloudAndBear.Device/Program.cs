@@ -12,6 +12,8 @@ namespace CloudAndBear.Device;
 /// pregledu na PC-u (<c>CloudAndBear.Ui</c>), ovde samo ulaz (tastatura, miš), izbor grafičke kartice i servisi koji
 /// čitaju pravi sistem.
 /// <para>Opcije: <c>--card=/dev/dri/card1</c> (inače se bira ona na kojoj je ekran), <c>--scale=1.5</c>.</para>
+/// <para><c>--open FAJL...</c> ne pokreće desktop, nego traži od pokrenutog da otvori fajl ili folder (tako ga zovu naši
+/// <c>.desktop</c> fajlovi, preko xdg-open-a i drugih programa).</para>
 /// </summary>
 internal static class Program
 {
@@ -23,6 +25,8 @@ internal static class Program
             return 1;
         }
 
+        if (args is ["--open", .. var files]) return OpenRequests.Run(files, Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"), Console.Error);
+
         // kao korisnik računara (prvi put): preuzmi podešavanja ranijeg sistemskog naloga
         var userSession = UserState.IsUserSession(Environment.GetEnvironmentVariable);
         if (userSession) UserState.Adopt(UserState.Folder(), UserState.ServiceDirectory);
@@ -31,6 +35,7 @@ internal static class Program
         var layouts = new KeyboardLayoutService(KeyboardLayoutService.DefaultStateFile());
         // Wayland server za spoljne programe (null kad ne može da se pokrene: desktop radi i bez njega)
         var wayland = WaylandHost.TryStart(layouts);
+        _ = Task.Run(SessionSetup.RunAsync);   // posle Wayland servera, da korisnički servisi dobiju njegovu utičnicu
 
         // kao korisnik, desktop se podrazumevano pokreće zaključan: na njemu su njegovi fajlovi
         App.Services = DesktopServices.Create(layouts,

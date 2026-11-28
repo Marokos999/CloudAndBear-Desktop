@@ -37,7 +37,7 @@ public sealed record DesktopServices(
         if (OperatingSystem.IsLinux())
             return new DesktopServices(new LinuxSystemService(), new NetworkManagerService(), new PtyTerminalService(),
                 new DockerEngineService(), new KubectlService(), keyboard, new PamAuthService(), settings,
-                new LinuxAccountService(), new AlsaAudioService(), new LinuxBrightnessService(), new LinuxUsbService(),
+                new LinuxAccountService(), new PipeWireAudioService(new AlsaAudioService()), new LinuxBrightnessService(), new LinuxUsbService(),
                 new LinuxBluetoothService(), new LinuxSoftwareService(),
                 new FileService(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "/media/" + Environment.UserName),
                 new LinuxUnitService(), new LinuxTimeService(), external);

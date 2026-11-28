@@ -8,6 +8,7 @@ if (UsbStub.IsStubCall(args)) return UsbStub.Run(args);
 if (BluetoothStub.IsStubCall(args)) return BluetoothStub.Run(args);
 if (AptStub.IsStubCall(args)) return AptStub.Run(args);
 if (SystemStub.IsStubCall(args)) return SystemStub.Run(args);
+if (WpctlStub.IsStubCall(args)) return WpctlStub.Run(args);
 
 var failures = 0;
 
@@ -193,6 +194,56 @@ else
 
     Environment.SetEnvironmentVariable("CAB_AMIXER_STATE", null);
     Directory.Delete(dir, true);
+}
+
+// ---- zvuk (PipeWire preko wpctl-a i pw-dump-a) ----
+{
+    Check(PipeWireAudioService.Parse("Volume: 0.35") is { Available: true, Volume: 35, Muted: false, CanMute: true }, "pipewire: jačina");
+    Check(PipeWireAudioService.Parse("Volume: 0.00 [MUTED]") is { Volume: 0, Muted: true }
+          && PipeWireAudioService.Parse("Volume: 1.45") is { Volume: 100 }, "pipewire: utišano, i preko 100 % se prikazuje kao 100");
+    Check(PipeWireAudioService.Parse("Node '9999' not found") is null && PipeWireAudioService.Parse("") is null, "pipewire: drugi ispis nije jačina");
+    Check(PipeWireAudioService.ParseOutputs("nije json").Count == 0 && PipeWireAudioService.ParseOutputs("{}").Count == 0
+          && PipeWireAudioService.ParseOutputs("[1, {\"id\": 3}]").Count == 0, "pipewire: neispravan spisak izlaza ne ruši");
+
+    var stateFile = Path.Combine(Path.GetTempPath(), "cab-wpctl-" + Guid.NewGuid().ToString("N"));
+    File.WriteAllText(stateFile, "0.40;0;55");
+    Environment.SetEnvironmentVariable("CAB_WPCTL_STATE", stateFile);
+    var alsa = new FakeAudioService();
+    var sound = new PipeWireAudioService(alsa, Environment.ProcessPath!, Environment.ProcessPath!);
+    string[] Calls() => File.Exists(stateFile + ".log") ? File.ReadAllLines(stateFile + ".log") : [];
+
+    var now = await sound.GetAsync();
+    Check(now is { Available: true, Volume: 40, Muted: false }, $"pipewire: čita jačinu uz upozorenja na izlazu za greške ({now.Volume}, '{now.Problem}')");
+    Check(now.Outputs.SequenceEqual([new AudioOutput(71, "WH-1000XM4", false), new AudioOutput(55, "Zvučnici laptopa", true)]),
+        $"pipewire: izlazi po imenu, izabran podrazumevani ({string.Join("; ", now.Outputs)})");
+    File.Delete(stateFile + ".log");
+    var set = await sound.SetVolumeAsync(65);
+    Check(set is { Volume: 65, Muted: false } && set.Outputs.Count == 2 && !Calls().Contains("--no-colors")
+          && Calls().Contains("set-volume @DEFAULT_AUDIO_SINK@ 0.65") && Calls().Contains("set-mute @DEFAULT_AUDIO_SINK@ 0"),
+        $"pipewire: postavlja jačinu i vraća zvuk, bez ponovnog čitanja izlaza ({string.Join(" | ", Calls())})");
+    Check((await sound.ToggleMuteAsync()).Muted && !(await sound.ToggleMuteAsync()).Muted, "pipewire: utišaj pa vrati");
+    await sound.ToggleMuteAsync();
+    Check(await sound.SetVolumeAsync(150) is { Volume: 100, Muted: false } && (await sound.SetVolumeAsync(-5)).Volume == 0, "pipewire: granice 0..100");
+    var chosen = await sound.SelectOutputAsync(71);
+    Check(Calls().Contains("set-default 71") && chosen.Outputs.Single(o => o.Selected).Name == "WH-1000XM4", "pipewire: izbor izlaza");
+    Check(alsa.Sets == 0, "pipewire: dok radi, ALSA se ne dira");
+
+    File.WriteAllText(stateFile, "nema-izlaza");
+    var none = await sound.GetAsync();
+    File.Delete(stateFile + ".log");
+    var untouched = await sound.SetVolumeAsync(30);
+    Check(none is { Available: false, Problem: "nema zvučnog izlaza" } && !untouched.Available && alsa.Sets == 0 && !Calls().Any(c => c.StartsWith("set-")),
+        $"pipewire: bez izlaza ('{none.Problem}')");
+    File.WriteAllText(stateFile, "nema-veze");
+    var back = await sound.GetAsync();
+    Check(back.Available && back.Volume == 60 && back.Outputs.Count == 2 && (await sound.SetVolumeAsync(20)).Volume == 20 && alsa.Sets == 1
+          && (await sound.ToggleMuteAsync()).Muted, "pipewire: kad ne radi, koristi se ALSA");
+    var absent = new PipeWireAudioService(alsa, stateFile + "-nema-programa", stateFile + "-nema-programa");
+    Check((await absent.GetAsync()).Volume == 20, "pipewire: kad nije instaliran, koristi se ALSA");
+
+    Environment.SetEnvironmentVariable("CAB_WPCTL_STATE", null);
+    File.Delete(stateFile);
+    File.Delete(stateFile + ".log");
 }
 
 // ---- svetlina: /sys/class/backlight (ovde izmišljen folder) ----
@@ -687,6 +738,9 @@ await EditorChecks.Run(Check);
 
 // ================= Programi za pokretač =================
 DesktopEntryChecks.Run(Check);
+
+// ================= Zahtevi za otvaranje =================
+OpenRequestChecks.Run(Check);
 
 Console.WriteLine(failures == 0 ? "SVE U REDU" : $"GRESAKA: {failures}");
 return failures;

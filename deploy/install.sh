@@ -16,7 +16,8 @@ app=${app:-$here/../cab-device}
 [ "$(id -u)" = 0 ] || { echo "pokreni sa sudo"; exit 1; }
 [ -f "$app/CloudAndBear.Device" ] || { echo "nema $app/CloudAndBear.Device (prvo scp -r publish ...:cab-device)"; exit 1; }
 for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam cloudandbear-desktop.rules \
-  cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-desktop-generator; do
+  cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-desktop-generator \
+  cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-mimeapps.list; do
   [ -f "$here/$f" ] || { echo "nema $here/$f"; exit 1; }
 done
 
@@ -46,6 +47,11 @@ install -D -m 644 "$here/org.cloudandbear.setpassword.policy" /usr/share/polkit-
 install -D -m 755 -o root -g root "$here/cloudandbear-apt-run" /usr/lib/cloudandbear/apt-run
 install -D -m 644 "$here/org.cloudandbear.apt.policy" /usr/share/polkit-1/actions/org.cloudandbear.apt.policy
 command -v pkexec > /dev/null || echo "UPOZORENJE: nema pkexec (apt install pkexec): ekran prvog pokretanja nece moci da postavi lozinku"
+# otvaranje fajlova iz programa i xdg-open-a u nasim aplikacijama (paket instalira i pipewire-audio i xdg-utils)
+for f in cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-mimeapps.list; do
+  install -D -m 644 "$here/$f" "/usr/share/applications/$f"
+done
+command -v wpctl > /dev/null && command -v xdg-open > /dev/null || echo "UPOZORENJE: za zvuk i otvaranje fajlova: apt install pipewire-audio rtkit xdg-utils file shared-mime-info"
 systemd-sysusers /usr/lib/sysusers.d/cloudandbear.conf
 # svetlina ekrana: grupa video sme da je menja (udev pravilo, odmah primenjeno)
 install -D -m 644 "$here/cloudandbear-backlight.rules" /usr/lib/udev/rules.d/90-cloudandbear-backlight.rules

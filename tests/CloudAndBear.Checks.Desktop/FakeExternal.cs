@@ -139,4 +139,22 @@ public sealed class FakeApps : IExternalApps
     }
 
     public void SetScreenSize(int width, int height) => Screen = (width, height);
+
+    public event Action<string>? OpenRequested;
+
+    /// <summary>Kao xdg-open koji traži da desktop otvori putanju.</summary>
+    public void AskToOpen(string path) => OpenRequested?.Invoke(path);
+
+    /// <summary>Program za vrste koje desktop ne otvara (null: nema ga).</summary>
+    public ExternalProgram? Handler { get; set; }
+
+    public List<string> HandlerAsked { get; } = [];
+
+    public Task<(ExternalProgram? Program, string? Problem)> FindHandlerAsync(string path)
+    {
+        HandlerAsked.Add(path);
+        return Task.FromResult<(ExternalProgram?, string?)>(Handler is { } program
+            ? (program with { Command = [.. program.Command, path] }, null)
+            : (null, "Nema instaliranog programa za ovu vrstu fajla (application/pdf)."));
+    }
 }

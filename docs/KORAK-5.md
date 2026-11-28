@@ -1,6 +1,6 @@
 # Korak 5: Debianovi grafički programi
 
-Plan od 2026-11-28. Prihvaćen je put A (Firefox ESR kao prvi pregledač, bez puta C). **Faze 1 i 2 su urađene i prošle u VM-u** istog dana; na laptopu još nisu probane.
+Plan od 2026-11-28. Prihvaćen je put A (Firefox ESR kao prvi pregledač, bez puta C). **Faze 1, 2 i 3 su urađene i prošle u VM-u** istog dana; na laptopu još nisu probane.
 
 ## Cilj
 
@@ -83,6 +83,15 @@ Svaka faza se završava paketom i probom u VM-u, pa na laptopu.
 - Korisnički D-Bus; `xdg-open`, pa linkovi i preuzeti fajlovi otvaraju odgovarajuću aplikaciju (i naše).
 
 **Prolazi ako:** video na stranici ima zvuk, a klizač u traci ga menja.
+
+**Rezultat (2026-11-28): prošla u VM-u** (Debian 13, PipeWire 1.4.2, Firefox ESR 153.8, AC97 kartica bez izlaza na računar).
+
+- Posle instalacije paketa na čist sistem PipeWire radi bez ijednog ručnog koraka (desktop učita jedinice i pokrene zvuk u korisničkom systemd-u).
+- Klizač, tasteri za jačinu i izbor izlaza (druga, probna virtuelna kartica) rade; stranica u Firefoxu pušta ton, snimljen na izlazu (oko 440 Hz), a tokom puštanja prelazi na izabrani izlaz. Pomeranje jačine menja i ALSA mikser kartice.
+- `xdg-open` iz Terminala: adresa i HTML u Firefox, tekst u uređivač, slika u Slike, folder u Fajlove, PDF u Firefox. Preuzet fajl iz Firefoxa otvara se u uređivaču, a "prikaži u fascikli" u Fajlovima; PDF iz Fajlova otvara Firefox.
+- Pokrenut Firefox dolazi napred kad dobije novi dokument (protokol `xdg-activation`).
+- Poznato: `xdg-open` iz Terminala, kad Firefox još ne radi, čeka dok se on ne zatvori, a zatvaranje tog Terminala zatvara i Firefox (tako radi `xdg-open` van velikih desktopa; pomaže `&` ili pokretanje iz pokretača).
+- **Nije probano:** laptop, čujan zvuk, Bluetooth slušalice, video fajl u formatu sa kompresijom, `foot` posle faza 2 i 3.
 
 ### Faza 4: grafička kartica (velika)
 

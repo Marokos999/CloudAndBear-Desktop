@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=CloudAndBear Text Editor
+Name[sr@latin]=Uređivač teksta (CloudAndBear)
+Exec=/opt/cloudandbear-desktop/CloudAndBear.Device --open %f
+NoDisplay=true
+Terminal=false
+MimeType=text/plain;text/markdown;text/x-log;text/csv;text/xml;application/xml;application/json;application/yaml;application/x-yaml;text/x-yaml;application/toml;text/x-shellscript;application/x-shellscript;text/x-python;text/x-script.python;text/x-csrc;text/x-c;text/x-c++;text/x-makefile;text/x-dockerfile;text/x-ini;application/x-wine-extension-ini;application/x-desktop;inode/x-empty;

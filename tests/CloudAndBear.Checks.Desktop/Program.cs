@@ -1212,6 +1212,28 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     slider.Value = 80;
     Pump();
     Check(!ad.IsMuted && ad.Volume == 80 && ad.AudioIconData == Icons.SoundHigh, "Zvuk: pomeranje klizača vraća zvuk");
+
+    // izbor izlaza (zvučnici, slušalice, HDMI)
+    List<Button> OutputButtons() => ((Visual)aWindow).GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("output") && b.IsEffectivelyVisible).ToList();
+    string Outputs() => string.Join(", ", ad.AudioOutputs.Select(o => o.Name + (o.IsSelected ? "*" : "")));
+    Check(ad.HasOutputChoice && Outputs() == "Zvučnici laptopa*, HDMI ekran" && OutputButtons() is [var first, var second] && first.Classes.Contains("selected") && !second.Classes.Contains("selected"),
+        $"Zvuk: izlazi u prozoru sa klizačem ({Outputs()}, {OutputButtons().Count})");
+    var at = OutputButtons()[1].TranslatePoint(new Point(60, 16), aWindow)!.Value;
+    aWindow.MouseDown(at, MouseButton.Left);
+    aWindow.MouseUp(at, MouseButton.Left);
+    Pump();
+    Check(ad.IsVolumeOpen && Outputs() == "Zvučnici laptopa, HDMI ekran*" && OutputButtons()[1].Classes.Contains("selected"), $"Zvuk: klik bira izlaz ({Outputs()})");
+    OutputButtons()[0].Focus(NavigationMethod.Tab);
+    AKey(Key.Enter, PhysicalKey.Enter);
+    Check(ad.IsVolumeOpen && Outputs() == "Zvučnici laptopa*, HDMI ekran", $"Zvuk: Enter bira izlaz, prozor ostaje ({Outputs()})");
+    var listed = ad.AudioOutputs;
+    await ad.RefreshAudioAsync();
+    Check(ReferenceEquals(listed, ad.AudioOutputs), "Zvuk: osvežavanje bez promene ne pravi dugmad ponovo");
+    audio.Outputs.Add((3, "WH-1000XM4"));
+    await ad.RefreshAudioAsync();
+    Pump();
+    Check(OutputButtons().Count == 3 && Outputs().EndsWith("WH-1000XM4"), $"Zvuk: priključene slušalice se pojave ({Outputs()})");
+    slider.Focus();
     ad.DismissNotice();
     aWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "25-zvuk.png"), new PngBitmapEncoderOptions());
     AKey(Key.Escape, PhysicalKey.Escape);
@@ -1226,6 +1248,13 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     ad.ToggleVolumeCommand.Execute(null);
     Pump();
     Check(ad.IsVolumeOpen && !ad.IsLauncherOpen, "Zvuk: otvaranje klizača zatvara pokretač");
+    ad.IsVolumeOpen = false;
+
+    // jedan izlaz: nema šta da se bira
+    audio.Outputs.RemoveRange(1, audio.Outputs.Count - 1);
+    ad.IsVolumeOpen = true;
+    Pump();
+    Check(!ad.HasOutputChoice && OutputButtons().Count == 0 && slider.IsEffectivelyVisible, "Zvuk: sa jednim izlazom nema izbora");
     ad.IsVolumeOpen = false;
 
     // tasteri za zvuk
@@ -1858,7 +1887,8 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Wait(vm.RefreshAsync());
     vm.Selected = vm.Rows.Single(r => r.Name == "arhiva.zip");
     Wait(vm.Open.ExecuteAsync());
-    Check(vm.Status.Contains("još ne otvara") && fdv.Windows.Count == 1, $"Fajlovi: vrsta koju desktop ne otvara ('{vm.Status}')");
+    Pump();
+    Check(fdv.IsNoticeVisible && fdv.Notice.Contains("još ne otvara") && fdv.Windows.Count == 1, $"Fajlovi: vrsta koju desktop ne otvara ('{fdv.Notice}')");
     Wait(vm.GoAsync(Path.Combine(service.Home, "nema-me")));
     Settle();
     Check(vm.HasProblem && vm.Problem.Contains("ne postoji"), $"Fajlovi: nestao folder ('{vm.Problem}')");
@@ -2677,6 +2707,31 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     XPump();
     Check(bw.Left == left + 40, "Prozor: posle puštanja se ne pomera");
 
+    // pokrenut program traži da dođe napred (pregledač dobije nov link)
+    xd.OpenApp("Terminal");
+    XPump();
+    browser.Ask(WindowRequest.Activate);
+    XPump();
+    surfaceControl = ((Visual)xWindow).GetVisualDescendants().OfType<ClientSurfaceControl>().Single();
+    Check(xd.ActiveWindow == bw && surfaceControl.IsFocused, "Prozor: program ga dovodi napred");
+    xd.Minimize(bw);
+    XPump();
+    browser.Ask(WindowRequest.Activate);
+    XPump();
+    Check(!bw.IsMinimized && xd.ActiveWindow == bw, "Prozor: i umanjen");
+    xd.Activate(xd.Windows.First(w => w != bw));
+    await xd.LockAsync();
+    XPump();
+    browser.Log.Clear();
+    browser.Ask(WindowRequest.Activate);
+    XPump();
+    Check(xd.ActiveWindow != bw && !browser.Log.Contains("focus True"), $"Prozor: dok je zaključano ne uzima tastaturu ({string.Join("; ", browser.Log)})");
+    xd.Lock.Password = "bear";
+    await xd.Lock.UnlockCommand.ExecuteAsync();
+    XPump();
+    foreach (var other in xd.Windows.Where(w => w != bw).ToList()) xd.Close(other);
+    XPump();
+
     // ---- međuspremnik ----
     xd.OpenApp("Uređivač teksta");
     XPump();
@@ -2737,6 +2792,46 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
         $"Pokretač: izabrana stavka ostaje vidljiva ({inList:0})");
     xd.CloseLauncher();
     File.Delete(iconFile);
+
+    // ---- otvaranje na zahtev programa (xdg-open) i vrste koje desktop ne otvara ----
+    var openDir = Directory.CreateTempSubdirectory("cab-otvori").FullName;
+    var noteFile = Path.Combine(openDir, "beleška.txt");
+    File.WriteAllText(noteFile, "iz programa\n");
+    var photo = Path.Combine(openDir, "slika.png");
+    var small = new RenderTargetBitmap(new PixelSize(20, 20));
+    small.Save(photo, new PngBitmapEncoderOptions());
+    var paper = Path.Combine(openDir, "izveštaj.pdf");
+    File.WriteAllText(paper, "%PDF-1.4");
+    foreach (var open in xd.Windows.ToList()) xd.Close(open);
+    apps.AskToOpen(noteFile);
+    XPump();
+    Check(xd.Windows is [{ Content: TextEditorViewModel asked }] && asked.Path == noteFile, "Otvaranje: tekst u uređivaču");
+    apps.AskToOpen(photo);
+    XPump();
+    Check(xd.ActiveWindow?.Content is ImageViewModel viewer && viewer.Path == photo, "Otvaranje: slika u prikazu slika");
+    apps.AskToOpen(noteFile);
+    XPump();
+    Check(xd.Windows.Count == 2 && xd.ActiveWindow?.Content is TextEditorViewModel, "Otvaranje: već otvoren fajl dolazi napred");
+    apps.AskToOpen(openDir);
+    XPump();
+    Check(xd.ActiveWindow?.Content is FilesViewModel folder && folder.Path == openDir && xd.Windows.Count == 3, "Otvaranje: folder u Fajlovima");
+    apps.Launched.Clear();
+    apps.HandlerAsked.Clear();
+    apps.AskToOpen(paper);
+    XPump();
+    Check(apps.HandlerAsked.SequenceEqual([paper]) && xd.Notice.StartsWith("Nema instaliranog programa") && xd.IsNoticeVisible && xd.Windows.Count == 3,
+        $"Otvaranje: bez programa za vrstu piše zašto ('{xd.Notice}')");
+    apps.Handler = new ExternalProgram("Firefox ESR", ["/usr/lib/firefox-esr/firefox-esr"]);
+    Check(xd.OpenFile(paper) is null, "Otvaranje: iz Fajlova bez poruke u prozoru");
+    XPump();
+    Check(apps.Launched.SequenceEqual([$"/usr/lib/firefox-esr/firefox-esr {paper}"]), $"Otvaranje: PDF instaliranim programom ({string.Join("; ", apps.Launched)})");
+    apps.Handler = new ExternalProgram("Mp3 u terminalu", ["mpg123"], Terminal: true);
+    apps.AskToOpen(Path.Combine(openDir, "pesma.mp3"));
+    XPump();
+    Check(xd.ActiveWindow is { Title: "Mp3 u terminalu", Content: TerminalViewModel } && apps.Launched.Count == 1, "Otvaranje: program za terminal u našem Terminalu");
+    foreach (var open in xd.Windows.ToList()) xd.Close(open);
+    XPump();
+    Directory.Delete(openDir, true);
     xWindow.Close();
     Check(!new DesktopViewModel(DesktopServices.Create()).FilteredApps.Any(a => a.Title.StartsWith("Foot")), "Spoljni programi: bez njih ih nema u pokretaču");
 }

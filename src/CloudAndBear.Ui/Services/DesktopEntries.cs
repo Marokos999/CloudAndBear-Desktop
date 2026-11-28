@@ -27,7 +27,7 @@ public static class DesktopEntries
             {
                 if (!seen.Add(Path.GetRelativePath(applications, file))) continue;
 
-                if (Read(file) is not { } entry || Program(entry, installed) is not { } program) continue;
+                if (Read(file) is not { } entry || !Shown(entry, installed) || Program(entry, installed) is not { } program) continue;
 
                 programs.Add(program with { Icon = FindIcon(entry.GetValueOrDefault("Icon"), directories) });
             }
@@ -79,15 +79,44 @@ public static class DesktopEntries
         }
     }
 
-    private static ExternalProgram? Program(Dictionary<string, string> entry, Func<string, bool> installed)
+    /// <summary>
+    /// Program iz <c>.desktop</c> fajla sa imenom <paramref name="id"/> (kako ga javlja <c>xdg-mime</c>) koji otvara
+    /// <paramref name="path"/>. Sme biti i skriven iz pokretača.
+    /// </summary>
+    public static ExternalProgram? Handler(IEnumerable<string> dataDirectories, string id, string path, Func<string, bool>? installed = null)
+    {
+        installed ??= IsInstalled;
+        if (id.Length == 0 || id.IndexOfAny(['/', '\\']) >= 0) return null;
+
+        // "kde-okular.desktop" može biti i fajl applications/kde/okular.desktop
+        var names = id.IndexOf('-') is > 0 and var dash ? new[] { id, Path.Combine(id[..dash], id[(dash + 1)..]) } : [id];
+        foreach (var data in dataDirectories.Where(d => d.Length > 0))
+        foreach (var name in names)
+        {
+            var file = Path.Combine(data, "applications", name);
+            if (!File.Exists(file)) continue;
+
+            return Read(file) is { } entry && entry.GetValueOrDefault("Hidden") != "true" ? Program(entry, installed, path) : null;
+        }
+
+        return null;
+    }
+
+    // da li ide u pokretač
+    private static bool Shown(Dictionary<string, string> entry, Func<string, bool> installed)
     {
         bool Yes(string key) => entry.GetValueOrDefault(key) == "true";
         bool Lists(string key) => entry.GetValueOrDefault(key)?.Split(';', StringSplitOptions.RemoveEmptyEntries).Contains(Desktop) == true;
 
-        if (entry.GetValueOrDefault("Type") != "Application" || Yes("NoDisplay") || Yes("Hidden")) return null;
-        if (entry.ContainsKey("OnlyShowIn") && !Lists("OnlyShowIn")) return null;
-        if (Lists("NotShowIn")) return null;
-        if (entry.GetValueOrDefault("TryExec") is { Length: > 0 } check && !installed(Unescape(check))) return null;
+        if (Yes("NoDisplay") || Yes("Hidden")) return false;
+        if (entry.ContainsKey("OnlyShowIn") && !Lists("OnlyShowIn")) return false;
+        if (Lists("NotShowIn")) return false;
+        return entry.GetValueOrDefault("TryExec") is not { Length: > 0 } check || installed(Unescape(check));
+    }
+
+    private static ExternalProgram? Program(Dictionary<string, string> entry, Func<string, bool> installed, string? file = null)
+    {
+        if (entry.GetValueOrDefault("Type") != "Application") return null;
 
         // latinična imena imaju prednost nad engleskim
         var name = new[] { "Name[sr@latin]", "Name[sr@Latn]", "Name[sr_RS@latin]", "Name" }
@@ -95,8 +124,8 @@ public static class DesktopEntries
         if (name is null) return null;
 
         name = Unescape(name);
-        var command = Command(Unescape(entry.GetValueOrDefault("Exec") ?? ""), name);
-        return command.Count == 0 || !installed(command[0]) ? null : new ExternalProgram(name, command, Yes("Terminal"));
+        var command = Command(Unescape(entry.GetValueOrDefault("Exec") ?? ""), name, file);
+        return command.Count == 0 || !installed(command[0]) ? null : new ExternalProgram(name, command, entry.GetValueOrDefault("Terminal") == "true");
     }
 
     private static string Unescape(string value)
@@ -121,14 +150,16 @@ public static class DesktopEntries
 
     /// <summary>
     /// <c>Exec</c> kao program i argumenti: reči odvojene razmacima ili u navodnicima. Polja za fajlove i adrese
-    /// (<c>%f</c>, <c>%u</c>...) se izostavljaju, <c>%c</c> je ime, a <c>%%</c> znak %.
+    /// (<c>%f</c>, <c>%u</c>...) zamenjuje <paramref name="file"/> (bez njega se izostavljaju; ako takvog polja nema, fajl
+    /// se dodaje na kraj), <c>%c</c> je ime, a <c>%%</c> znak %.
     /// </summary>
-    public static IReadOnlyList<string> Command(string exec, string name)
+    public static IReadOnlyList<string> Command(string exec, string name, string? file = null)
     {
         var words = new List<string>();
         var word = new StringBuilder();
         var started = false;
         var quoted = false;
+        var placed = false;
 
         void End()
         {
@@ -161,6 +192,11 @@ public static class DesktopEntries
                     word.Append(name);
                     started = true;
                 }
+                else if (file is not null && code is 'f' or 'F' or 'u' or 'U')
+                {
+                    word.Append(file);
+                    started = placed = true;
+                }
             }
             else
             {
@@ -170,6 +206,7 @@ public static class DesktopEntries
         }
 
         End();
+        if (file is not null && !placed && words.Count > 0) words.Add(file);
         return words;
     }
 

@@ -3,6 +3,7 @@ using Microsoft.Win32.SafeHandles;
 using NWayland;
 using NWayland.Protocols.Viewporter;
 using NWayland.Protocols.Wayland;
+using NWayland.Protocols.XdgActivationV1;
 using NWayland.Protocols.XdgDecorationUnstableV1;
 using NWayland.Protocols.XdgShell;
 
@@ -33,6 +34,7 @@ public sealed class TestClient : IDisposable
     private WlPointer? _pointer;
     private WlDataDevice _device = null!;
     private WlDataDeviceManager _manager = null!;
+    private WlRegistry _registry = null!;
 
     public WlDisplay Display { get; }
     public WlCompositor Compositor { get; }
@@ -49,7 +51,7 @@ public sealed class TestClient : IDisposable
     public TestClient(string socket)
     {
         Display = WlDisplay.Connect(socket, new WlDisplayOptions());
-        var registry = Display.GetRegistry(new Registry(this), null!);
+        var registry = _registry = Display.GetRegistry(new Registry(this), null!);
         Display.Roundtrip();
         T Check<T>(string name, Func<uint, uint, T> bind) =>
             Globals.TryGetValue(name, out var g) ? bind(g.Name, g.Version) : throw new InvalidOperationException("nema " + name);
@@ -104,6 +106,31 @@ public sealed class TestClient : IDisposable
         popup.Surface.Commit();   // prva potvrda bez slike: stiže položaj
         Display.Roundtrip();
         return popup;
+    }
+
+    // ---- aktiviranje (xdg-activation) ----
+
+    /// <summary>Traži žeton, pa njime da površina dođe napred (kao pregledač koji dobije nov link). Vraća žeton.</summary>
+    public string Activate(WlSurface surface)
+    {
+        var activation = XdgActivationV1.Bind(_registry, Globals["xdg_activation_v1"].Name, 1, new NoEvents.Activation(), null!);
+        var token = "";
+        var request = activation.GetActivationToken(new ActivationEvents(done => token = done), null!);
+        request.SetSerial(EnterSerial, Seat);
+        request.SetSurface(surface);
+        request.SetAppId("cab.probe");
+        request.Commit();
+        Display.Roundtrip();
+        request.Destroy();
+        activation.Activate(token, surface);
+        activation.Destroy();
+        Display.Flush();
+        return token;
+    }
+
+    private sealed class ActivationEvents(Action<string> done) : XdgActivationTokenV1.Listener
+    {
+        protected override void Done(XdgActivationTokenV1 sender, string token) => done(token);
     }
 
     // ---- međuspremnik ----
@@ -340,6 +367,7 @@ public sealed class TestClient : IDisposable
         public sealed class Viewport : WpViewport.Listener;
         public sealed class Positioner : XdgPositioner.Listener;
         public sealed class Region : WlRegion.Listener;
+        public sealed class Activation : XdgActivationV1.Listener;
     }
 
     public WpViewport Viewport(WlSurface surface) => Viewporter.GetViewport(surface, new NoEvents.Viewport(), null!);

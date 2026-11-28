@@ -44,6 +44,23 @@
     <Setter Property="Width" Value="440" />
   </Style>
 
+  <!-- izlaz zvuka: kružić ispred imena, popunjen kod izabranog -->
+  <Style Selector="Button.output">
+    <Setter Property="Height" Value="32" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Button.output Ellipse">
+    <Setter Property="Width" Value="10" />
+    <Setter Property="Height" Value="10" />
+    <Setter Property="StrokeThickness" Value="1.5" />
+    <Setter Property="Stroke" Value="{DynamicResource TextMutedBrush}" />
+  </Style>
+  <Style Selector="Button.output.selected Ellipse">
+    <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+  </Style>
+
   <!-- mreža: bledi znak iza, a upozorenje (nema veze ili interneta) je žuto -->
   <Style Selector="Path.networkbase">
     <Setter Property="Opacity" Value="0.4" />

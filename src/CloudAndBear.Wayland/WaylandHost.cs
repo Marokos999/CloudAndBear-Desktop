@@ -15,6 +15,7 @@ public sealed class WaylandHost : IExternalApps, IDisposable
 {
     private readonly Compositor _compositor;
     private readonly Socket _socket;
+    private readonly OpenRequests _open;
     private readonly string _directory;
     private readonly string _path;
     private volatile bool _disposed;
@@ -34,6 +35,8 @@ public sealed class WaylandHost : IExternalApps, IDisposable
         _socket.Bind(new UnixDomainSocketEndPoint(_path));
         _socket.Listen(16);
         new Thread(Accept) { IsBackground = true, Name = "wayland-accept" }.Start();
+        _open = new OpenRequests(OpenRequests.SocketPath(directory));
+        _open.Requested += file => OpenRequested?.Invoke(file);
 
         void Layout()
         {
@@ -111,6 +114,24 @@ public sealed class WaylandHost : IExternalApps, IDisposable
 
     public void SetClipboard(string text) => _compositor.Post(() => _compositor.Clipboard.SetDesktopText(text));
 
+    public event Action<string>? OpenRequested;
+
+    public async Task<(ExternalProgram? Program, string? Problem)> FindHandlerAsync(string path)
+    {
+        // xdg-mime poštuje korisnikov izbor i naš spisak podrazumevanih programa (cloudandbear-mimeapps.list)
+        var type = await ProcessRunner.RunAsync("xdg-mime", ["query", "filetype", path], timeoutSeconds: 10);
+        if (!type.Ok || type.Output.Length == 0) return (null, $"Vrsta fajla nije prepoznata: {ProcessRunner.FirstLine(type)}.");
+
+        var chosen = await ProcessRunner.RunAsync("xdg-mime", ["query", "default", type.Output], timeoutSeconds: 10);
+        var id = chosen.Output.Split('\n')[0].Trim();
+        var program = DesktopEntries.Handler(DataDirectories(), id, path);
+        // naš .desktop fajl bi vratio isti zahtev desktopu, koji ovu vrstu ne otvara
+        if (program is null || Path.GetFileName(program.Command[0]) == "CloudAndBear.Device")
+            return (null, $"Nema instaliranog programa za ovu vrstu fajla ({type.Output}).");
+
+        return (program, null);
+    }
+
     private static IEnumerable<string> DataDirectories()
     {
         var home = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
@@ -175,6 +196,7 @@ public sealed class WaylandHost : IExternalApps, IDisposable
         if (_disposed) return;
 
         _disposed = true;
+        _open.Dispose();
         _socket.Dispose();
         File.Delete(_path);
         _compositor.Dispose();

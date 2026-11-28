@@ -54,8 +54,20 @@ var gtk = Environment.GetEnvironmentVariable("XDG_CONFIG_DIRS")?.Split(':')[0] ?
 Check(gtk.StartsWith(directory) && File.ReadAllText(Path.Combine(gtk, "gtk-3.0", "settings.ini")).Contains("gtk-decoration-layout=:")
       && File.Exists(Path.Combine(gtk, "gtk-4.0", "settings.ini")) && Environment.GetEnvironmentVariable("XDG_CONFIG_DIRS")!.Contains("/etc/xdg"),
     "server: GTK programi bez svoje dugmadi za prozor");
+var requested = new List<string>();
+host!.OpenRequested += path =>
+{
+    lock (requested) requested.Add(path);
+};
+var toOpen = Path.Combine(directory, "za otvaranje č.txt");
+File.WriteAllText(toOpen, "x");
+Check(OpenRequests.Run([toOpen], directory, Console.Out) == 0 && Wait(() =>
+{
+    lock (requested) return requested.SequenceEqual([toOpen]);
+}), "server: --open stiže desktopu");
+File.Delete(toOpen);
 var opened = new List<IClientWindow>();
-host!.Opened += window =>
+host.Opened += window =>
 {
     lock (opened) opened.Add(window);
 };
@@ -68,8 +80,8 @@ Thread.Sleep(200);
 using var client = new TestClient(socket);
 Check(client.Globals.Keys.Order().SequenceEqual(new[]
     {
-        "wl_compositor", "wl_data_device_manager", "wl_output", "wl_seat", "wl_shm", "wl_subcompositor", "wp_viewporter", "xdg_wm_base",
-        "zxdg_decoration_manager_v1",
+        "wl_compositor", "wl_data_device_manager", "wl_output", "wl_seat", "wl_shm", "wl_subcompositor", "wp_viewporter", "xdg_activation_v1",
+        "xdg_wm_base", "zxdg_decoration_manager_v1",
     }) && client.Globals["wl_data_device_manager"].Version == 3 && client.Globals["wl_compositor"].Version == 5,
     $"objave: {string.Join(", ", client.Globals.Select(g => $"{g.Key} {g.Value.Version}"))}");
 Check(Until(client, () => client.Mode == (1280, 800)), $"ekran: veličina ({client.Mode})");
@@ -430,6 +442,10 @@ Check(Asked(WindowRequest.Move), "zahtevi: pomeranje dok se drži dugme");
 window.PointerButton(0x110, false);
 window.PointerLeave();
 Settle();
+var token = client.Activate(client.Surface);
+Check(token.Length > 0 && Asked(WindowRequest.Activate), $"zahtevi: aktiviranje žetonom (da dođe napred) ({token.Length} znakova)");
+client.Activate(client.NewSurface());
+Check(Asked(), "zahtevi: površina koja nije prozor se ne aktivira");
 
 // ---- pokvarena memorija ----
 var (shrunk, shrunkFile) = client.Buffer(100, 100, Red);

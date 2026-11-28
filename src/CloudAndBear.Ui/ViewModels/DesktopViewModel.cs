@@ -129,6 +129,7 @@ public sealed class DesktopViewModel : ViewModelBase
         _builtIn = apps.Select(a => new AppEntryViewModel(a, Open)).ToList();
         RefreshPrograms();
         services.External.Opened += window => Dispatcher.UIThread.Post(() => OpenClientWindow(window));
+        services.External.OpenRequested += path => Dispatcher.UIThread.Post(() => OpenRequest(path));
         services.External.SetScreenSize((int)_workWidth, (int)_workHeight);
         SelectFirst();
 
@@ -502,9 +503,38 @@ public sealed class DesktopViewModel : ViewModelBase
         NotifyVolume();
     }
 
+    private IReadOnlyList<AudioOutputViewModel> _audioOutputs = [];
+
+    /// <summary>Izlazi zvuka za izbor (zvučnici, slušalice, HDMI).</summary>
+    public IReadOnlyList<AudioOutputViewModel> AudioOutputs => _audioOutputs;
+
+    /// <summary>Izbor se nudi tek kad ih ima više.</summary>
+    public bool HasOutputChoice => HasAudio && _audioOutputs.Count > 1;
+
+    public async Task SelectOutputAsync(int id)
+    {
+        try
+        {
+            SetAudio(await Services.Audio.SelectOutputAsync(id));
+        }
+        catch (Exception e)
+        {
+            SetAudio(AudioState.Unavailable(e.Message));
+        }
+    }
+
     private void SetAudio(AudioState state)
     {
+        // dugmad se prave ponovo samo kad se spisak promeni, da izabrano ne izgubi tastaturu pri osvežavanju
+        var changed = !state.Outputs.SequenceEqual(_audio.Outputs);
         _audio = state;
+        if (changed)
+        {
+            _audioOutputs = state.Outputs
+                .Select(o => new AudioOutputViewModel(o.Name, o.Selected, new AsyncRelayCommand(() => SelectOutputAsync(o.Id)))).ToList();
+            Raise(nameof(AudioOutputs));
+        }
+
         RaiseAudio();
     }
 
@@ -519,6 +549,7 @@ public sealed class DesktopViewModel : ViewModelBase
         Raise(nameof(VolumeText));
         Raise(nameof(AudioIconData));
         Raise(nameof(AudioTooltip));
+        Raise(nameof(HasOutputChoice));
     }
 
     // ---- svetlina ----
@@ -844,12 +875,31 @@ public sealed class DesktopViewModel : ViewModelBase
     /// </summary>
     public string? OpenFile(string path)
     {
-        if (ImageFiles.IsUnsupported(path)) return "Ovu vrstu fajla desktop još ne otvara (probaj iz Terminala).";
+        if (ImageFiles.IsUnsupported(path))
+        {
+            _ = OpenWithProgramAsync(path);
+            return null;
+        }
 
         var open = Windows.FirstOrDefault(w => (w.Content as TextEditorViewModel)?.Path == path || (w.Content as ImageViewModel)?.Path == path);
         if (open is not null) Activate(open);
         else Open(ImageFiles.IsImage(path) ? ImageApp(path) : TextApp(path));
         return null;
+    }
+
+    // fajl koji naše aplikacije ne otvaraju (PDF, video...): instaliran program za tu vrstu
+    private async Task OpenWithProgramAsync(string path)
+    {
+        var (program, problem) = await Services.External.FindHandlerAsync(path);
+        if (program is not null) RunProgram(program);
+        else Notify(problem ?? "Nema programa za ovu vrstu fajla.");
+    }
+
+    // xdg-open i drugi programi traže otvaranje: folder u Fajlovima, fajl u odgovarajućoj aplikaciji
+    private void OpenRequest(string path)
+    {
+        if (Directory.Exists(path)) OpenFolder(path);
+        else if (OpenFile(path) is { } problem) Notify(problem);
     }
 
     private void RunProgram(ExternalProgram program)

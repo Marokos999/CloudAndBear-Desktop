@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using CloudAndBear.Ui.Services;
 using NWayland.Protocols.Viewporter;
 using NWayland.Protocols.Wayland;
+using NWayland.Protocols.XdgActivationV1;
 using NWayland.Protocols.XdgDecorationUnstableV1;
 using NWayland.Protocols.XdgShell;
 using NWayland.Server;
@@ -38,6 +39,7 @@ internal sealed class Compositor : IDisposable
     [
         ("wl_compositor", 5), ("wl_subcompositor", 1), ("wl_shm", 1), ("wl_output", 4), ("wl_seat", 7),
         ("wl_data_device_manager", 3), ("xdg_wm_base", 3), ("zxdg_decoration_manager_v1", 1), ("wp_viewporter", 1),
+        ("xdg_activation_v1", 1),
     ];
 
     private readonly WaylandServer _server;
@@ -311,6 +313,9 @@ internal sealed class Compositor : IDisposable
                 break;
             case "wp_viewporter":
                 bind.Accept<WpViewporter.Server>(new Listeners.ViewporterListener());
+                break;
+            case "xdg_activation_v1":
+                bind.Accept<XdgActivationV1.Server>(new Listeners.ActivationListener());
                 break;
             case "xdg_wm_base":
                 bind.Accept<XdgWmBase.Server>(new Listeners.ShellListener(this));

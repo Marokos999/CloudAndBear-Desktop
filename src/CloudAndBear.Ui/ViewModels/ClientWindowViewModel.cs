@@ -47,6 +47,8 @@ public sealed class ClientWindowViewModel : ViewModelBase, IWindowTitle, ICloseG
 
     public event Action? MinimizeRequested;
 
+    public event Action? ActivateRequested;
+
     /// <summary>Prevlačenje koje je program započeo: pomeraj prozora.</summary>
     public event Action<double, double>? Dragged;
 
@@ -110,6 +112,9 @@ public sealed class ClientWindowViewModel : ViewModelBase, IWindowTitle, ICloseG
                 break;
             case WindowRequest.Move:
                 MoveRequested?.Invoke();
+                break;
+            case WindowRequest.Activate:
+                ActivateRequested?.Invoke();
                 break;
         }
     });

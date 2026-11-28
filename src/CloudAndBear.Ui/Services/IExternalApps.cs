@@ -59,8 +59,11 @@ public enum CursorKind { Default, Hidden, Image }
 /// <summary>Kursor programa; slika se ne menja posle predaje.</summary>
 public readonly record struct ClientCursor(CursorKind Kind, SurfaceImage? Image = null, int HotspotX = 0, int HotspotY = 0);
 
-/// <summary>Šta program traži od svog prozora (dugmad i traka koju sam crta).</summary>
-public enum WindowRequest { Maximize, Restore, Minimize, Move }
+/// <summary>
+/// Šta program traži od svog prozora (dugmad i traka koju sam crta; <see cref="Activate"/> da dođe napred, na primer
+/// kad pokrenut pregledač dobije nov link).
+/// </summary>
+public enum WindowRequest { Maximize, Restore, Minimize, Move, Activate }
 
 /// <summary>
 /// Prozor spoljnog programa. Radnje se smeju zvati sa UI niti (izvršava ih kompozitor), a događaji stižu sa njegove niti.
@@ -147,6 +150,14 @@ public interface IExternalApps
     /// <summary>Pokreće program; vraća poruku kad ne uspe.</summary>
     string? Launch(ExternalProgram program);
 
+    /// <summary>
+    /// Program (ili <c>xdg-open</c>) traži da desktop otvori fajl ili folder u svojoj aplikaciji (sa pozadinske niti).
+    /// </summary>
+    event Action<string>? OpenRequested;
+
+    /// <summary>Instaliran program za otvaranje fajla koji desktop sam ne otvara, sa tim fajlom u komandi; ili razlog.</summary>
+    Task<(ExternalProgram? Program, string? Problem)> FindHandlerAsync(string path);
+
     /// <summary>Veličina radne površine, koju programi vide kao ekran.</summary>
     void SetScreenSize(int width, int height);
 }
@@ -173,6 +184,15 @@ public sealed class NoExternalApps : IExternalApps
     }
 
     public string? Launch(ExternalProgram program) => "Spoljni programi ovde ne rade.";
+
+    public event Action<string>? OpenRequested
+    {
+        add { }
+        remove { }
+    }
+
+    public Task<(ExternalProgram? Program, string? Problem)> FindHandlerAsync(string path) =>
+        Task.FromResult<(ExternalProgram?, string?)>((null, "Ovu vrstu fajla desktop još ne otvara (probaj iz Terminala)."));
 
     public void SetScreenSize(int width, int height)
     {

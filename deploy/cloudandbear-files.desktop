@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=CloudAndBear Files
+Name[sr@latin]=Fajlovi (CloudAndBear)
+Exec=/opt/cloudandbear-desktop/CloudAndBear.Device --open %f
+NoDisplay=true
+Terminal=false
+MimeType=inode/directory;

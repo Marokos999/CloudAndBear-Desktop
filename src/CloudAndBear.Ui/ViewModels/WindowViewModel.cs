@@ -49,6 +49,11 @@ public sealed class WindowViewModel : ViewModelBase
             client.MaximizeRequested += maximized => IsMaximized = maximized;
             client.MinimizeRequested += () => desktop.Minimize(this);
             client.Dragged += (dx, dy) => MoveBy(dx, dy);
+            // dok je ekran prekriven program ne sme da uzme tastaturu
+            client.ActivateRequested += () =>
+            {
+                if (!desktop.IsCovered) desktop.Activate(this);
+            };
         }
 
         // naslov po sadržaju (ime fajla u uređivaču)

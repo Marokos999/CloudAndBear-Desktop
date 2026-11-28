@@ -91,6 +91,18 @@ public static class DesktopEntryChecks
             check(Named("Gimp na našem")?.Icon == gimp && Named("Okular")?.Icon is null, "programi: ikona iz pixmaps; nepostojeća putanja se ne uzima");
             check(Named("Korisnikov") is { Command: ["foot", "-a", "moj"] }, "programi: korisnikov fajl zamenjuje sistemski (i sakriva ga)");
             check(DesktopEntries.Scan([Path.Combine(root, "nema")]).Count == 0, "programi: bez fascikle nema programa");
+
+            ExternalProgram? Handler(string id) => DesktopEntries.Handler([user, system], id, "/tmp/izveštaj o radu.pdf", installed.Contains);
+            Entry(system, "citac.desktop", App("Čitač", "foot --open-file=%f %i", "NoDisplay=true"));
+            Entry(system, "bez-polja.desktop", App("Bez polja", "gimp -n", "Terminal=true"));
+            check(Handler("citac.desktop") is { Name: "Čitač", Command: ["foot", "--open-file=/tmp/izveštaj o radu.pdf"] },
+                $"programi: otvaranje fajla, i skrivenim programom ({string.Join("|", Handler("citac.desktop")?.Command ?? [])})");
+            check(Handler("bez-polja.desktop") is { Terminal: true, Command: ["gimp", "-n", "/tmp/izveštaj o radu.pdf"] }, "programi: bez %f fajl ide na kraj");
+            check(Handler("firefox-esr.desktop") is { Command: ["/usr/lib/firefox-esr/firefox-esr", "/tmp/izveštaj o radu.pdf"] }, "programi: %u dobija putanju");
+            check(Handler("kde-okular.desktop") is { Name: "Okular" }, "programi: ime sa crticom iz podfascikle");
+            check(Handler("zamenjen.desktop") is { Name: "Korisnikov" } && Handler("ugasen.desktop") is null, "programi: korisnikov fajl ima prednost i pri otvaranju");
+            check(Handler("nema.desktop") is null && Handler("") is null && Handler("../sistem/applications/htop.desktop") is null
+                  && Handler("fali.desktop") is null && Handler("veza.desktop") is null, "programi: nepostojeći, neinstaliran i sumnjiv naziv");
             check(DesktopEntries.IsInstalled(Environment.ProcessPath!) && !DesktopEntries.IsInstalled("cab-nema-ovog-programa")
                   && !DesktopEntries.IsInstalled(Path.Combine(root, "nema")), "programi: provera da li program postoji");
         }

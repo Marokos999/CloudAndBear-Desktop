@@ -50,6 +50,16 @@ command -v pkexec > /dev/null; check "pkexec je instaliran (zavisnost)" $?
 command -v amixer > /dev/null && command -v alsactl > /dev/null; check "amixer i alsactl su instalirani (zavisnost alsa-utils)" $?
 command -v udisksctl > /dev/null && command -v ntfs-3g > /dev/null; check "udisksctl i ntfs-3g su instalirani (zavisnosti za diskove)" $?
 command -v bluetoothctl > /dev/null && command -v rfkill > /dev/null; check "bluetoothctl i rfkill su instalirani (zavisnosti bluez, rfkill)" $?
+command -v wpctl > /dev/null && command -v pw-dump > /dev/null; check "wpctl i pw-dump su instalirani (zavisnost pipewire-audio)" $?
+command -v xdg-open > /dev/null && command -v xdg-mime > /dev/null && command -v file > /dev/null; check "xdg-open, xdg-mime i file su instalirani" $?
+for f in editor images files; do
+  desktop-file-validate "/usr/share/applications/cloudandbear-$f.desktop"; check "cloudandbear-$f.desktop je ispravan" $?
+done
+default() { XDG_CURRENT_DESKTOP=CloudAndBear xdg-mime query default "$1"; }
+[ "$(default text/plain)" = cloudandbear-editor.desktop ] && [ "$(default image/png)" = cloudandbear-images.desktop ] \
+  && [ "$(default inode/directory)" = cloudandbear-files.desktop ]; check "xdg-mime: tekst, slike i folderi idu u naše aplikacije" $?
+out=$(runuser -u cloudandbear -- env XDG_RUNTIME_DIR=/tmp /opt/cloudandbear-desktop/CloudAndBear.Device --open /etc/hostname 2>&1)
+[ $? = 1 ] && echo "$out" | grep -q "Desktop nije pokrenut"; check "--open bez pokrenutog desktopa kaže zašto" $?
 dpkg -V cloudandbear-desktop > /tmp/verify.txt 2>&1; check "dpkg -V: fajlovi su kakvi su u paketu" $?
 [ -L /etc/systemd/system/multi-user.target.wants/cloudandbear-desktop.service ]; check "servis je uključen (veza u multi-user.target.wants)" $?
 

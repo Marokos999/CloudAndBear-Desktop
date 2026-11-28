@@ -3,6 +3,7 @@ using Microsoft.Win32.SafeHandles;
 using NWayland;
 using NWayland.Protocols.Viewporter;
 using NWayland.Protocols.Wayland;
+using NWayland.Protocols.XdgActivationV1;
 using NWayland.Protocols.XdgDecorationUnstableV1;
 using NWayland.Protocols.XdgShell;
 
@@ -430,6 +431,44 @@ internal static class Listeners
         protected override void Reposition(XdgPopup.Server resource, XdgPositioner.Server? positioner, uint token)
         {
             if ((positioner?.Listener as PositionerListener)?.State is { } rules) popup.Reposition(rules with { }, token);
+        }
+    }
+
+    // ---------- aktiviranje prozora (xdg-activation) ----------
+
+    public sealed class ActivationListener : XdgActivationV1.ServerListener
+    {
+        protected override void GetActivationToken(XdgActivationV1.Server resource,
+            NewId<XdgActivationTokenV1.Server, XdgActivationTokenV1.ServerListener> id) => id.GetAndConsume(new ActivationTokenListener());
+
+        // program traži da njegov prozor dođe napred (pokrenut pregledač dobije nov link); programe pokreće sam korisnik,
+        // pa se zahtev prihvata i bez provere žetona
+        protected override void Activate(XdgActivationV1.Server resource, string token, WlSurface.Server? surface) =>
+            SurfaceOf(surface)?.Shell?.Window?.Request(WindowRequest.Activate);
+
+        protected override void Destroy(XdgActivationV1.Server resource)
+        {
+        }
+    }
+
+    private sealed class ActivationTokenListener : XdgActivationTokenV1.ServerListener
+    {
+        protected override void Commit(XdgActivationTokenV1.Server resource) => resource.Done(Guid.NewGuid().ToString("N"));
+
+        protected override void SetSerial(XdgActivationTokenV1.Server resource, uint serial, WlSeat.Server? seat)
+        {
+        }
+
+        protected override void SetAppId(XdgActivationTokenV1.Server resource, string appId)
+        {
+        }
+
+        protected override void SetSurface(XdgActivationTokenV1.Server resource, WlSurface.Server? surface)
+        {
+        }
+
+        protected override void Destroy(XdgActivationTokenV1.Server resource)
+        {
         }
     }
 
