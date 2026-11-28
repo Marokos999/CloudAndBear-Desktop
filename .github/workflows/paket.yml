@@ -21,12 +21,9 @@ concurrency:
 
 jobs:
   paket:
-    name: napravi paket i objavi apt repozitorijum
+    name: napravi paket i apt repozitorijum
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    environment:
-      name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -58,10 +55,33 @@ jobs:
           sudo apt-get install -y -qq apt-utils
           bash package/build-repo.sh
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: package/repo
 
-      - name: objavi na GitHub Pages
+  # Zaseban posao: GitHub ponekad ne vidi artefakt odmah posle otpremanja ("No artifacts named github-pages",
+  # actions/deploy-pages#451), pa se objavljuje posle kratke pauze i po potrebi pokušava još jednom.
+  objavi:
+    name: objavi na GitHub Pages
+    needs: paket
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url || steps.pages2.outputs.page_url }}
+    steps:
+      - run: sleep 20
+
+      - name: objavi
         id: pages
-        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+
+      - name: sačekaj pre drugog pokušaja
+        if: steps.pages.outcome == 'failure'
+        run: sleep 60
+
+      - name: objavi (drugi pokušaj)
+        id: pages2
+        if: steps.pages.outcome == 'failure'
+        uses: actions/deploy-pages@v5
