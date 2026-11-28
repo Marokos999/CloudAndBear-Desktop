@@ -14,11 +14,14 @@ public sealed class PtyTerminalService : ITerminalService
 {
     public ITerminalSession Create(int cols, int rows) => new PtySession(cols, rows);
 
+    public ITerminalSession Run(int cols, int rows, string program, IReadOnlyList<string> arguments) =>
+        new PtySession(cols, rows, program, arguments);
+
     /// <summary>
-    /// Program koji očekuje terminal (na primer <c>bluetoothctl</c> kad pita za potvrdu), umesto ljuske. Bez boja i
-    /// posebnih sekvenci koliko program to dozvoljava (TERM=dumb).
+    /// Program čiji izlaz čita sam desktop (na primer <c>bluetoothctl</c> kad pita za potvrdu): bez boja i posebnih
+    /// sekvenci koliko program to dozvoljava (TERM=dumb).
     /// </summary>
-    public ITerminalSession Run(string program, params string[] args) => new PtySession(200, 50, program, args);
+    public ITerminalSession RunPlain(string program, params string[] arguments) => new PtySession(200, 50, program, arguments, "dumb");
 }
 
 internal sealed class PtySession : ITerminalSession
@@ -65,7 +68,7 @@ internal sealed class PtySession : ITerminalSession
     private volatile bool _disposed;
     private int _exitReported;
 
-    public PtySession(int cols, int rows, string? program = null, string[]? args = null)
+    public PtySession(int cols, int rows, string? program = null, IReadOnlyList<string>? args = null, string term = "xterm-256color")
     {
         _master = posix_openpt(ORdwr | ONoctty);
         if (_master < 0) throw new IOException($"posix_openpt nije uspeo (errno {Marshal.GetLastPInvokeError()})");
@@ -82,7 +85,7 @@ internal sealed class PtySession : ITerminalSession
             var slave = Encoding.UTF8.GetString(name, 0, Array.IndexOf(name, (byte)0));
 
             Resize(cols, rows);
-            _process = StartProgram(slave, program, args ?? []);
+            _process = StartProgram(slave, program, args ?? [], term);
         }
         catch
         {
@@ -130,7 +133,7 @@ internal sealed class PtySession : ITerminalSession
     }
 
     // bez zadatog programa pokreće se ljuska naloga (kao prijava)
-    private static Process StartProgram(string slave, string? program, string[] args)
+    private static Process StartProgram(string slave, string? program, IReadOnlyList<string> args, string term)
     {
         var shell = ResolveShell();
         var home = Environment.GetEnvironmentVariable("HOME");
@@ -158,7 +161,7 @@ internal sealed class PtySession : ITerminalSession
         }
 
         psi.Environment["SHELL"] = shell;   // nalog bez prijave inače daje SHELL=/usr/sbin/nologin
-        psi.Environment["TERM"] = program is null ? "xterm-256color" : "dumb";
+        psi.Environment["TERM"] = term;
         psi.Environment["COLORTERM"] = "truecolor";
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LANG"))) psi.Environment["LANG"] = "C.UTF-8";
 

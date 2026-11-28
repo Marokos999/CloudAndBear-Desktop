@@ -25,6 +25,9 @@
     <DataTemplate DataType="vm:NetworkViewModel">
       <views:NetworkView />
     </DataTemplate>
+    <DataTemplate DataType="vm:SoftwareViewModel">
+      <views:SoftwareView />
+    </DataTemplate>
     <DataTemplate DataType="vm:BluetoothViewModel">
       <views:BluetoothView />
     </DataTemplate>

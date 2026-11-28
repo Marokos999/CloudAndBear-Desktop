@@ -6,6 +6,7 @@ if (KubectlStub.IsStubCall(args)) return KubectlStub.Run(args);
 if (AmixerStub.IsStubCall(args)) return AmixerStub.Run(args);
 if (UsbStub.IsStubCall(args)) return UsbStub.Run(args);
 if (BluetoothStub.IsStubCall(args)) return BluetoothStub.Run(args);
+if (AptStub.IsStubCall(args)) return AptStub.Run(args);
 
 var failures = 0;
 
@@ -403,6 +404,57 @@ else
     Check(noBluez.Problem == "bluez nije instaliran", $"bluetooth: bez bluez-a ('{noBluez.Problem}')");
 
     Environment.SetEnvironmentVariable("CAB_BT_STATE", null);
+    Directory.Delete(dir, true);
+}
+
+// ---- paketi: apt-get -s, apt-cache, dpkg-query (lažni, isti izvršni fajl) ----
+{
+    var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "cab-apt-" + Environment.ProcessId)).FullName;
+    var log = Path.Combine(dir, "log");
+    Environment.SetEnvironmentVariable("CAB_APT_LOG", log);
+    var self = Environment.ProcessPath!;
+    var apt = new LinuxSoftwareService(self, self, self);
+
+    var (updates, error) = await apt.UpdatesAsync();
+    Check(error is null && string.Join(",", updates.Select(u => u.Name)) == "cloudandbear-desktop,libnew1,openssl", $"paketi: nadogradnje po imenu ({string.Join(",", updates.Select(u => u.Name))})");
+    Check(updates.Single(u => u.Name == "openssl") is { OldVersion: "3.5.1-1", NewVersion: "3.5.4-1~deb13u1" } && updates.Single(u => u.Name == "libnew1").OldVersion == "", "paketi: stara i nova verzija, novi paket bez stare");
+    Check(File.ReadAllLines(log)[0] == "-s upgrade --with-new-pkgs", "paketi: proba nadogradnje ne menja ništa");
+
+    var (found, searchError) = await apt.SearchAsync("htop");
+    Check(searchError is null && string.Join(",", found.Select(p => p.Name)) == "htop,htop-doc,libhtop-dev,aha", $"paketi: tačno ime prvo, pogodak samo u opisu poslednji ({string.Join(",", found.Select(p => p.Name))})");
+    Check(found[0].Installed && !found[1].Installed, "paketi: instaliran je samo onaj sa stanjem installed");
+    await apt.SearchAsync("-o Dpkg::x=1 g++");
+    Check(File.ReadAllLines(log).Contains(@"search o Dpkg::x=1 g\+\+"), "paketi: upit ne može da postane opcija, znakovi obrasca su zaštićeni");
+    Check((await apt.SearchAsync("   ")).Results.Count == 0, "paketi: prazan upit");
+
+    var details = await apt.DetailsAsync("htop");
+    Check(details is { Version: "3.4.1-5", InstalledVersion: "3.4.1-5", DownloadBytes: 152340, InstalledKb: 434 }
+          && details.Description == "interactive processes viewer\nHtop is an ncursed-based process viewer.\n\nIt can be scrolled.", $"paketi: opis ({details?.Description.Replace("\n", "|")})");
+    Check(await apt.DetailsAsync("nepostoji") is null, "paketi: nepoznat paket nema opis");
+    var plan = await apt.PlanAsync("mc", remove: false);
+    Check(plan is { Error: null } && plan.Install.SequenceEqual(["mc-data", "mc"]) && plan.Remove.Count == 0, "paketi: proba instalacije sa zavisnostima");
+    Check((await apt.PlanAsync("mc", remove: true)).Remove.SequenceEqual(["mc", "mc-plugins"]), "paketi: proba uklanjanja");
+    Check((await apt.PlanAsync("nema", remove: false)).Error == "Unable to locate package nema", "paketi: greška probe");
+
+    Check(apt.Upgrade() is { Program: "pkexec" } up && up.Arguments.SequenceEqual(["/usr/lib/cloudandbear/apt-run", "upgrade"])
+          && apt.Install("g++").Arguments.SequenceEqual(["/usr/lib/cloudandbear/apt-run", "install", "g++"])
+          && apt.Refresh().Arguments[^1] == "update", "paketi: izmene idu preko pkexec i pomoćne skripte");
+    foreach (var bad in new[] { "-y", "mc;reboot", "../x", "Mc", "a b", "" })
+        Check(await Catch(() => Task.FromResult(apt.Remove(bad))) is ArgumentException, $"paketi: ime '{bad}' se odbija");
+
+    var group = Path.Combine(dir, "group");
+    var passwd = Path.Combine(dir, "passwd");
+    File.WriteAllText(group, "root:x:0:\nsudo:x:27:drugi,marko,sistem,bezljuske\n");
+    File.WriteAllText(passwd, "root:x:0:0::/root:/bin/bash\nsistem:x:900:900::/:/bin/bash\nbezljuske:x:1000:1000::/h:/usr/sbin/nologin\ndrugi:x:1002:1002::/home/drugi:/bin/bash\nmarko:x:1001:1001::/home/marko:/bin/bash\n");
+    string? Admin() => OperatingSystem.IsLinux() ? new LinuxAccountService(group: group, users: passwd).AdminUser : AdminOnAnyOs(group, passwd);
+#pragma warning disable CA1416 // čitanje spiskova ne zavisi od sistema
+    static string? AdminOnAnyOs(string group, string passwd) => new LinuxAccountService(group: group, users: passwd).AdminUser;
+#pragma warning restore CA1416
+    Check(Admin() == "marko", $"paketi: administrator je prvi običan korisnik iz grupe sudo ({Admin()})");
+    File.WriteAllText(group, "sudo:x:27:\n");
+    Check(Admin() is null, "paketi: prazna grupa sudo = nema administratora");
+
+    Environment.SetEnvironmentVariable("CAB_APT_LOG", null);
     Directory.Delete(dir, true);
 }
 

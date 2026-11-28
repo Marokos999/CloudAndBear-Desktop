@@ -24,7 +24,7 @@ public sealed partial class LinuxBluetoothService : IBluetoothService
     {
         _bluetoothctl = bluetoothctl;
         _rfkill = rfkill;
-        _session = session ?? (() => new PtyTerminalService().Run(bluetoothctl, "--agent", "KeyboardDisplay"));
+        _session = session ?? (() => new PtyTerminalService().RunPlain(bluetoothctl, "--agent", "KeyboardDisplay"));
     }
 
     public async Task<BluetoothState> GetAsync()

@@ -16,7 +16,7 @@ app=${app:-$here/../cab-device}
 [ "$(id -u)" = 0 ] || { echo "pokreni sa sudo"; exit 1; }
 [ -f "$app/CloudAndBear.Device" ] || { echo "nema $app/CloudAndBear.Device (prvo scp -r publish ...:cab-device)"; exit 1; }
 for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam cloudandbear-desktop.rules \
-  cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules; do
+  cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules cloudandbear-apt-run org.cloudandbear.apt.policy; do
   [ -f "$here/$f" ] || { echo "nema $here/$f"; exit 1; }
 done
 
@@ -42,6 +42,9 @@ install -D -m 644 "$here/cloudandbear-desktop.rules" /etc/polkit-1/rules.d/49-cl
 # postavljanje lozinke naloga iz ekrana prvog pokretanja: skripta (root, 755) + polkit akcija; zove se preko pkexec
 install -D -m 755 -o root -g root "$here/cloudandbear-set-password" /usr/lib/cloudandbear/set-password
 install -D -m 644 "$here/org.cloudandbear.setpassword.policy" /usr/share/polkit-1/actions/org.cloudandbear.setpassword.policy
+# aplikacija Programi: instalacija i nadogradnja paketa (pkexec + lozinka administratora)
+install -D -m 755 -o root -g root "$here/cloudandbear-apt-run" /usr/lib/cloudandbear/apt-run
+install -D -m 644 "$here/org.cloudandbear.apt.policy" /usr/share/polkit-1/actions/org.cloudandbear.apt.policy
 command -v pkexec > /dev/null || echo "UPOZORENJE: nema pkexec (apt install pkexec): ekran prvog pokretanja nece moci da postavi lozinku"
 systemd-sysusers /usr/lib/sysusers.d/cloudandbear.conf
 # svetlina ekrana: grupa video sme da je menja (udev pravilo, odmah primenjeno)

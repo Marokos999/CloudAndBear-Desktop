@@ -20,14 +20,45 @@ public sealed class LinuxAccountService : IAccountService
     /// <param name="pkexec">Program koji pokreće skriptu kao root (test zadaje svoj).</param>
     /// <param name="helper">Pomoćna skripta.</param>
     /// <param name="passwd">Program za stanje naloga.</param>
-    public LinuxAccountService(string pkexec = "pkexec", string helper = "/usr/lib/cloudandbear/set-password", string passwd = "passwd")
+    /// <param name="group">Spisak grupa.</param>
+    /// <param name="users">Spisak naloga.</param>
+    public LinuxAccountService(string pkexec = "pkexec", string helper = "/usr/lib/cloudandbear/set-password", string passwd = "passwd",
+        string group = "/etc/group", string users = "/etc/passwd")
     {
         _pkexec = pkexec;
         _helper = helper;
         _passwd = passwd;
+        AdminUser = FindAdmin(group, users);
     }
 
     public string UserName { get; } = Environment.UserName;
+
+    public string? AdminUser { get; }
+
+    // prvi (po uid-u) običan korisnik iz grupe sudo koji može da se prijavi
+    private static string? FindAdmin(string group, string users)
+    {
+        try
+        {
+            // /etc/group: sudo:x:27:ime1,ime2
+            var members = File.ReadLines(group).FirstOrDefault(l => l.StartsWith("sudo:", StringComparison.Ordinal))
+                ?.Split(':').ElementAtOrDefault(3)?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (members is null or { Length: 0 }) return null;
+
+            // /etc/passwd: ime:x:uid:gid:opis:home:ljuska
+            return File.ReadLines(users).Select(l => l.Split(':'))
+                .Where(p => p.Length >= 7 && members.Contains(p[0]) && !p[6].EndsWith("nologin") && !p[6].EndsWith("/false"))
+                .Select(p => (Name: p[0], Uid: int.TryParse(p[2], out var uid) ? uid : 0))
+                .Where(u => u.Uid >= 1000)
+                .OrderBy(u => u.Uid)
+                .Select(u => u.Name)
+                .FirstOrDefault();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     public async Task<bool> HasPasswordAsync()
     {

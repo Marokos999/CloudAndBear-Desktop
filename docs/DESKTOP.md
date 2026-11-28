@@ -108,7 +108,7 @@ Odluka (2026-11-21): **svoj emulator**, bez biblioteke. Razlog: nema spoljnih za
 Cilj: sve što je potrebno da se Debian sa ovim desktopom koristi svakodnevno. Svu grafiku desktopa pišemo sami. Redom, svaki korak se isporučuje paketom (workflow **Paket**, pa `apt upgrade`):
 
 1. **Hardver laptopa:** ~~svetlina, USB diskovi, Bluetooth~~ (gotovo 2026-11-28; diskovi i Bluetooth provereni u VM-u, ništa od toga još nije probano na laptopu; zvuk preko Bluetooth-a traži PipeWire i nije urađen), po želji štampanje.
-2. **Programi preko apt-a:** nadogradnja i instalacija iz desktopa; terminal kao korisnik sa `sudo`.
+2. ~~**Programi preko apt-a:** nadogradnja i instalacija iz desktopa; terminal kao korisnik sa `sudo`~~ (gotovo 2026-11-28: aplikacija Programi i Terminal (sudo), provereni u VM-u; na laptopu još nisu probani).
 3. **Sistem i fajlovi:** aplikacija Fajlovi, servisi i dnevnici, diskovi, datum i vreme.
 4. **Naši grafički programi:** uređivač teksta, prikaz slika.
 5. **Debianovi grafički programi** (pregledač i drugi): desktop mora da postane Wayland kompozitor (da prima prozore tuđih programa). Najveći posao; pre početka poseban plan.

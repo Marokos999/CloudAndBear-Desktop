@@ -19,6 +19,9 @@ public sealed class FakeAuthService : IAuthService, IAccountService
 
     public string UserName { get; }
 
+    /// <summary>Test može da glumi računar bez administratora.</summary>
+    public string? AdminUser { get; set; } = "marko";
+
     /// <summary>Dok korisnik ne postavi svoju lozinku, pregled kaže koja je (da se na PC-u može otključati).</summary>
     public string? Hint => _changed ? null : $"Pregled na PC-u: lozinka je {_password}";
 

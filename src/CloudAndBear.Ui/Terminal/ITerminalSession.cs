@@ -23,5 +23,9 @@ public interface ITerminalSession : IDisposable
 
 public interface ITerminalService
 {
+    /// <summary>Ljuska.</summary>
     ITerminalSession Create(int cols, int rows);
+
+    /// <summary>Zadati program umesto ljuske (na primer instalacija paketa); sesija se završava kad on završi.</summary>
+    ITerminalSession Run(int cols, int rows, string program, IReadOnlyList<string> arguments);
 }

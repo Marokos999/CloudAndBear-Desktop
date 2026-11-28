@@ -31,6 +31,12 @@ Biblioteke koje DRM stek traži: `libgl1 libfontconfig1 libdrm2 libegl1 libgbm1 
 
 **Bluetooth:** aplikacija Bluetooth (uključivanje, traženje, uparivanje sa kodom ili PIN-om, povezivanje, zaboravljanje) i ikona u traci koriste `bluetoothctl`; uparivanje vodi razgovor sa programom na pseudo-terminalu. Nalog je u grupama `bluetooth` i `netdev` (odblokiranje `rfkill`-om). Provereno u VM-u (2026-11-28) sa pravim bluez-om 5.82 i virtuelnim adapterima (`modprobe hci_vhci`, `btvirt -l2` iz paketa `bluez-test-tools`): traženje, uparivanje sa potvrdom koda i pamćenje uređaja. **Na laptopu i sa pravim mišem ili tastaturom još nije.** Zvuk preko Bluetooth-a (slušalice) nije podržan: treba PipeWire.
 
+**Programi (apt):** aplikacija pokazuje nadogradnje (`apt-get -s upgrade`), traži pakete (`apt-cache`), a pre instalacije ili uklanjanja ispisuje šta se dodaje i uklanja. Izmene idu preko `pkexec /usr/lib/cloudandbear/apt-run` u prozoru terminala, gde polkit (`pkttyagent`) traži **lozinku administratora** (korisnik iz grupe `sudo`; nalog `cloudandbear` to nije). Bez lozinke prolazi samo "Proveri" (`apt-get update`). `apt-run` (`deploy/cloudandbear-apt-run`) pokreće `apt-get` u zasebnoj systemd jedinici `cloudandbear-apt`, pa se radnja **nastavlja i kad se desktop ponovo pokrene** (to radi nadogradnja samog desktopa) ili se zatvori prozor; ispis je u `/var/log/cloudandbear-apt.log`. Prima samo tačno ime postojećeg paketa i ne uklanja pakete bez kojih sistem ne radi, ni kao zavisnost. Nadogradnja ne pita za izmenjene konfiguracione fajlove (zadržava tvoje).
+
+**Terminal (sudo):** druga stavka u pokretaču pokreće `su -l` za prvog korisnika iz grupe `sudo`; posle njegove lozinke to je puna ljuska sa `sudo`. Obična stavka Terminal i dalje radi kao nalog `cloudandbear`, bez `sudo`.
+
+Provereno u VM-u (2026-11-28): "Proveri" bez lozinke, instalacija paketa iz aplikacije sa lozinkom administratora, nadogradnja desktopa pokrenuta iz njegovog terminala (desktop se ponovo pokrenuo, `apt` je završio, `dpkg --audit` čist) i Terminal (sudo). Odbijanja pomoćne skripte proverava `sudo bash tests/linux/probe-apt-run.sh` (30 provera, bez izmena sistema). **Na laptopu još nije probano.**
+
 ## Paket `cloudandbear-desktop` (.deb)
 
 Pravi se iz `package/` (isti fajlovi iz `deploy/` koje koristi `install.sh`). Treba samo `dpkg-deb` (na Windowsu WSL):

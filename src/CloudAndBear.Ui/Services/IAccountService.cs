@@ -8,6 +8,9 @@ public interface IAccountService
 {
     string UserName { get; }
 
+    /// <summary>Korisnik računara sa pravima administratora (grupa sudo), za terminal sa <c>sudo</c>; null kad ga nema.</summary>
+    string? AdminUser { get; }
+
     /// <summary>Da li nalog već ima lozinku (tada se korak sa lozinkom preskače).</summary>
     Task<bool> HasPasswordAsync();
 

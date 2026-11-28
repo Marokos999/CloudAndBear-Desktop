@@ -1,0 +1,72 @@
+#!/bin/sh
+# apt-run: nadogradnja i instalacija paketa iz desktopa. Ide u /usr/lib/cloudandbear/apt-run; zove se preko pkexec, a polkit
+# traži lozinku administratora (osim za "update", koji samo osvežava spiskove).
+#   apt-run update | upgrade | install PAKET | remove PAKET
+# apt radi u zasebnoj systemd jedinici (cloudandbear-apt), pa se nastavlja i kad se zatvori prozor ili se desktop ponovo
+# pokrene usred nadogradnje (to radi i sama nadogradnja desktopa). Ispis je u /var/log/cloudandbear-apt.log.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C.UTF-8
+
+action=${1:-}
+package=${2:-}
+log=/var/log/cloudandbear-apt.log
+# bez ovih paketa sistem ili desktop prestaju da rade: iz desktopa se ne uklanjaju (ni posredno, kao zavisnost)
+protected='cloudandbear-desktop|systemd|systemd-sysv|apt|dpkg|sudo|polkitd|pkexec|network-manager|linux-image-amd64'
+
+usage() { echo "upotreba: apt-run update | upgrade | install PAKET | remove PAKET" >&2; exit 2; }
+
+# Samo tačno ime paketa: ništa što bi apt-get shvatio kao opciju, putanju ili obrazac. Provera da paket postoji
+# isključuje i imena sa "+" ili "-" na kraju koja bi apt-get tumačio kao "instaliraj" ili "ukloni" nekog drugog paketa.
+exists() {
+    case $2 in '' | -* | *[!a-z0-9+.-]*) return 1 ;; esac
+    if [ "$1" = remove ]; then
+        [ "$(dpkg-query -W -f='${db:Status-Status}' "$2" 2> /dev/null | head -c 9)" = installed ]
+    else
+        apt-cache policy "$2" 2> /dev/null | grep -q '^ *Candidate: [^(]'
+    fi
+}
+
+keep="-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
+case "$action" in
+update) [ $# = 1 ] || usage; set -- apt-get update ;;
+# shellcheck disable=SC2086
+upgrade) [ $# = 1 ] || usage; set -- apt-get -y $keep upgrade --with-new-pkgs ;;
+install | remove)
+    [ $# = 2 ] || usage
+    exists "$action" "$package" || { echo "nema takvog paketa: $package" >&2; exit 2; }
+    if [ "$action" = remove ]; then
+        # proba pre prave radnje; ako ni proba ne uspe (na primer bitan paket), ne ide se dalje
+        refuse() { echo "ne uklanja se, jer bi otišao i: $1" >&2; exit 4; }
+        printf '%s\n' "$package" | grep -qxE "$protected" && refuse "$package"
+        plan=$(apt-get -s remove "$package" 2>&1) || { printf '%s\n' "$plan" | tail -n 5 >&2; exit 4; }
+        blocked=$(printf '%s\n' "$plan" | awk '$1 == "Remv" { print $2 }' | sed 's/:.*//' | grep -xE "$protected" || true)
+        [ -z "$blocked" ] || refuse "$(echo $blocked)"
+    fi
+    # shellcheck disable=SC2086
+    set -- apt-get -y $keep "$action" "$package"
+    ;;
+*) usage ;;
+esac
+
+if systemctl is-active --quiet cloudandbear-apt.service; then
+    echo "druga radnja sa paketima je još u toku, sačekaj da se završi (ispis: $log)" >&2
+    exit 3
+fi
+
+install -m 644 /dev/null "$log"
+echo "Radnja se nastavlja i ako zatvoriš prozor."
+tail -n +1 -f "$log" &
+tail=$!
+status=0
+systemd-run --quiet --wait --collect --unit=cloudandbear-apt --setenv=DEBIAN_FRONTEND=noninteractive \
+    -p "StandardOutput=append:$log" -p StandardError=inherit "$@" || status=$?
+sleep 1
+kill "$tail" 2> /dev/null || true
+echo
+if [ "$status" = 0 ]; then
+    echo "Gotovo."
+else
+    echo "Nije uspelo (kod $status). Ceo ispis je u $log."
+fi
+exit "$status"

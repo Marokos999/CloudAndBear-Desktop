@@ -9,7 +9,66 @@ namespace CloudAndBear.Ui.Terminal;
 /// </summary>
 public sealed class FakeTerminalService : ITerminalService
 {
+    /// <summary>Izvršena (uspela) naredba: program i argumenti. Pregled na PC-u po njoj menja izmišljene pakete.</summary>
+    public event Action<string, IReadOnlyList<string>>? CommandDone;
+
     public ITerminalSession Create(int cols, int rows) => new FakeTerminalSession();
+
+    // "su" daje izmišljenu ljusku, a ostale naredbe traže lozinku (osim osvežavanja spiska paketa), ispišu i završe
+    public ITerminalSession Run(int cols, int rows, string program, IReadOnlyList<string> arguments) =>
+        program == "su"
+            ? new FakeTerminalSession()
+            : new FakeCommandSession(program, arguments, () => CommandDone?.Invoke(program, arguments));
+}
+
+internal sealed class FakeCommandSession(string program, IReadOnlyList<string> arguments, Action done) : ITerminalSession
+{
+    private bool _finished;
+    private bool NeedsPassword => !(arguments is [.., "update"]);
+
+    public event Action<byte[]>? Output;
+
+    public event Action<int>? Exited;
+
+    public void Start()
+    {
+        Emit($"$ {program} {string.Join(' ', arguments)}\r\n");
+        if (NeedsPassword)
+            Emit("==== Za izmene paketa potrebna je lozinka administratora ====\r\n(pregled na PC-u: bilo šta, pa Enter; Ctrl+C odustaje)\r\nPassword: ");
+        else
+            Finish(0);
+    }
+
+    public void Write(ReadOnlySpan<byte> data)
+    {
+        foreach (var b in data)
+        {
+            if (_finished) return;
+            if (b == '\r') Finish(0);
+            else if (b == 0x03) Finish(126);
+        }
+    }
+
+    public void Resize(int cols, int rows)
+    {
+    }
+
+    public void Dispose() => _finished = true;
+
+    private void Finish(int code)
+    {
+        _finished = true;
+        if (code == 0)
+        {
+            Emit("\r\nRadnja se nastavlja i ako zatvoriš prozor.\r\n...\r\n\r\nGotovo.\r\n");
+            done();
+        }
+        else Emit("\r\nOtkazano.\r\n");
+
+        Exited?.Invoke(code);
+    }
+
+    private void Emit(string text) => Output?.Invoke(Encoding.UTF8.GetBytes(text));
 }
 
 internal sealed class FakeTerminalSession : ITerminalSession

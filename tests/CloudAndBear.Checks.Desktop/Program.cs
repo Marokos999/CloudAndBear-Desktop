@@ -8,6 +8,7 @@ using CloudAndBear.Ui;
 using CloudAndBear.Ui.Hosting;
 using CloudAndBear.Ui.Input;
 using CloudAndBear.Ui.Services;
+using CloudAndBear.Ui.Terminal;
 using Avalonia.Controls;
 using CloudAndBear.Ui.ViewModels;
 using CloudAndBear.Ui.Views;
@@ -1573,6 +1574,134 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Pump();
     Check(empty.HasProblem && empty.Problem.Contains("nema Bluetooth") && !empty.Scan.CanExecute(null) && Texts().Contains(empty.Problem), $"Bluetooth: bez njega aplikacija piše zašto ('{empty.Problem}')");
     tWindow.Close();
+}
+
+// ================= Programi (apt) i terminal kao korisnik =================
+{
+    var packages = new FakeSoftwareService();
+    var shell = new FakeTerminalService();
+    shell.CommandDone += (_, arguments) => packages.Apply(arguments);
+    var pView = new DesktopView(DesktopServices.Create() with { Software = packages, Terminal = shell });
+    var pWindow = new Window { Width = 1280, Height = 800, Content = pView };
+    pWindow.Show();
+    Pump();
+    var pd = (DesktopViewModel)pView.DataContext!;
+    void PKey(Key key, PhysicalKey physical)
+    {
+        pWindow.KeyPress(key, RawInputModifiers.None, physical, null);
+        Pump();
+    }
+    List<string?> Texts() => ((Visual)pWindow).GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+    Button Find(string css) => ((Visual)pWindow).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains(css));
+
+    pd.OpenApp("Programi");
+    Pump();
+    var vm = pd.Windows.Select(w => w.Content).OfType<SoftwareViewModel>().Single();
+    await vm.Ready;
+    Pump();
+    Check(!vm.HasUpdates && !vm.UpgradeAll.CanExecute(null) && vm.UpdatesText.StartsWith("Nema nadogradnji"), $"Programi: bez spiska nema nadogradnji ('{vm.UpdatesText}')");
+
+    // osvežavanje spiska ne traži lozinku
+    await vm.CheckUpdates.ExecuteAsync();
+    Pump();
+    await vm.Ready;
+    Pump();
+    Check(packages.Refreshed && vm.Updates.Count == 2 && vm.UpgradeAll.CanExecute(null) && Texts().Contains("0.2.0 → 0.2.1") && vm.UpdatesText == "Za nadogradnju: 2.",
+        $"Programi: osvežen spisak ('{vm.UpdatesText}')");
+    var refreshWindow = pd.Windows.Single(w => w.Title == "Programi: osvežavanje spiska");
+    pd.Close(refreshWindow);
+    Pump();
+
+    // pretraga i opis
+    vm.Query = "manager";
+    await vm.Search.ExecuteAsync();
+    Pump();
+    vm.Selected = vm.Results.Single(r => r.Name == "mc");
+    Pump();
+    Check(vm.Install.CanExecute(null) && !vm.Remove.CanExecute(null) && vm.DetailsHeader.StartsWith("mc 4.8.33-1, preuzimanje 412 kB") && Find("install").IsEffectivelyVisible,
+        $"Programi: izabran paket ('{vm.DetailsHeader}')");
+
+    // instalacija: prvo plan, pa lozinka u terminalu
+    await vm.Install.ExecuteAsync();
+    Pump();
+    Check(vm.HasPlan && vm.Plan == "Instalira se (2): mc, mc-data" && Find("confirm").IsEffectivelyVisible && !pd.Windows.Any(w => w.Content is TerminalViewModel),
+        $"Programi: plan pre instalacije ('{vm.Plan}')");
+    pWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "29-programi.png"), new PngBitmapEncoderOptions());
+    vm.Cancel.Execute(null);
+    Check(!vm.HasPlan, "Programi: odustajanje");
+    await vm.Install.ExecuteAsync();
+    await vm.Confirm.ExecuteAsync();
+    Pump();
+    var commandWindow = pd.Windows.Single(w => w.Title == "Programi: instalacija mc");
+    var commandTerminal = (TerminalViewModel)commandWindow.Content;
+    string Screen() => commandTerminal.Emulator.Screen.ScreenText();
+    Check(commandWindow.IsActive && !commandTerminal.IsExited && Screen().Contains("pkexec /usr/lib/cloudandbear/apt-run install mc") && Screen().Contains("Password:"),
+        "Programi: otvara terminal koji traži lozinku");
+    Check(pWindow.FocusManager?.GetFocusedElement() is TerminalControl, "Programi: tastatura je u terminalu (lozinka se odmah kuca)");
+    PKey(Key.Enter, PhysicalKey.Enter);
+    await vm.Ready;
+    Pump();
+    Check(commandTerminal.IsExited && Screen().Contains("Gotovo.") && vm.Results.Single(r => r.Name == "mc").StateText == "instaliran" && vm.Status == "Radnja je završena; spisak je osvežen.",
+        $"Programi: posle instalacije spisak pokazuje 'instaliran' ('{vm.Status}')");
+    PKey(Key.Enter, PhysicalKey.Enter);
+    Check(!pd.Windows.Contains(commandWindow), "Programi: Enter zatvara završen terminal");
+
+    // uklanjanje zaštićenog nije moguće, a ni posredno
+    pd.Activate(pd.Windows.Single(w => w.Content == vm));
+    vm.Query = "apt";
+    await vm.Search.ExecuteAsync();
+    vm.Selected = vm.Results.Single(r => r.Name == "apt");
+    Pump();
+    Check(vm.IsProtected && !vm.Remove.CanExecute(null) && Texts().Contains("Ovaj paket drži sistem i ne uklanja se."), "Programi: paket sistema se ne uklanja");
+
+    vm.Query = "mc";
+    await vm.Search.ExecuteAsync();
+    vm.Selected = vm.Results.Single(r => r.Name == "mc-data");
+    await vm.Remove.ExecuteAsync();
+    Pump();
+    Check(vm.Plan == "Uklanja se (2): mc-data, mc", $"Programi: plan pokazuje i šta odlazi uz paket ('{vm.Plan}')");
+    vm.Selected = vm.Results.Single(r => r.Name == "mc");
+    Check(!vm.HasPlan, "Programi: drugi izbor poništava plan");
+
+    // nadogradnja sve
+    await vm.UpgradeAll.ExecuteAsync();
+    Pump();
+    var upgrade = pd.Windows.Single(w => w.Title == "Programi: nadogradnja");
+    pd.Activate(upgrade);
+    Pump();
+    PKey(Key.Enter, PhysicalKey.Enter);
+    await vm.Ready;
+    Pump();
+    Check(!vm.HasUpdates, "Programi: posle nadogradnje nema šta da se nadogradi");
+
+    // Ctrl+C (odustajanje od lozinke) ne menja ništa
+    vm.Query = "tree";
+    await vm.Search.ExecuteAsync();
+    vm.Selected = vm.Results.Single(r => r.Name == "tree");
+    await vm.Install.ExecuteAsync();
+    await vm.Confirm.ExecuteAsync();
+    Pump();
+    pWindow.KeyPress(Key.C, RawInputModifiers.Control, PhysicalKey.C, null);
+    Pump();
+    await vm.Ready;
+    Check(vm.Results.Single(r => r.Name == "tree").StateText == "", "Programi: odustajanje u terminalu ne instalira");
+
+    // terminal kao korisnik sa sudo
+    var recorder = new RecordingService();
+    var rView = new DesktopView(DesktopServices.Create() with { Terminal = recorder });
+    var rd = (DesktopViewModel)rView.DataContext!;
+    rd.LauncherQuery = "terminal";
+    string Found(DesktopViewModel d) => string.Join(",", d.FilteredApps.Select(e => e.Title));
+    Check(Found(rd) == "Terminal,Terminal (sudo)", $"Terminal: u pokretaču i terminal administratora ({Found(rd)})");
+    rd.OpenApp("Terminal (sudo)");
+    var adminTerminal = rd.Windows.Select(w => w.Content).OfType<TerminalViewModel>().Single();
+    Check(recorder.Command == "su -l marko" && adminTerminal.Emulator.Screen.ScreenText().StartsWith("Prijava kao korisnik marko"),
+        $"Terminal: pokreće su za administratora i kaže čiju lozinku traži ('{recorder.Command}')");
+    var noAdmin = new DesktopView(DesktopServices.Create() with { Account = new FakeAuthService { AdminUser = null } });
+    var nd2 = (DesktopViewModel)noAdmin.DataContext!;
+    nd2.LauncherQuery = "terminal";
+    Check(Found(nd2) == "Terminal", "Terminal: bez administratora samo običan");
+    pWindow.Close();
 }
 
 // ================= Ikona mreže u traci =================

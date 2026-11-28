@@ -1,0 +1,81 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             x:Class="CloudAndBear.Ui.Views.SoftwareView"
+             x:DataType="vm:SoftwareViewModel">
+
+  <Grid Margin="24" RowDefinitions="Auto,*" RowSpacing="16">
+
+    <!-- nadogradnje -->
+    <Border Classes="card">
+      <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <TextBlock Classes="updates-text" Text="{Binding UpdatesText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="check" Content="Proveri" Command="{Binding CheckUpdates}" />
+          <Button Grid.Column="2" Classes="accent upgrade" Content="Nadogradi sve" Command="{Binding UpgradeAll}" />
+        </Grid>
+        <ScrollViewer MaxHeight="96" IsVisible="{Binding HasUpdates}">
+          <ItemsControl ItemsSource="{Binding Updates}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:UpdateRow">
+                <Grid ColumnDefinitions="260,*" Margin="0,2">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Versions}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </StackPanel>
+    </Border>
+
+    <!-- pretraga i izabrani paket -->
+    <Border Grid.Row="1" Classes="card">
+      <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <TextBox x:Name="PackageSearch" Text="{Binding Query}" PlaceholderText="ime ili opis programa">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding Search}" />
+            </TextBox.KeyBindings>
+          </TextBox>
+          <Button Grid.Column="1" Classes="search" Content="Traži" Command="{Binding Search}" />
+        </Grid>
+
+        <TextBlock Grid.Row="1" Classes="caption muted" Text="{Binding Status}" TextWrapping="Wrap" />
+
+        <ListBox Grid.Row="2" MinHeight="80" ItemsSource="{Binding Results}" SelectedItem="{Binding Selected}" Background="Transparent">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:PackageRow">
+              <Grid ColumnDefinitions="200,*,90" ColumnSpacing="8">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Text="{Binding StateText}" Foreground="{DynamicResource SuccessBrush}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <StackPanel Grid.Row="3" Spacing="8" IsVisible="{Binding HasSelection}">
+          <TextBlock Classes="details-header" Text="{Binding DetailsHeader}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <ScrollViewer MaxHeight="72">
+            <TextBlock Classes="caption muted" Text="{Binding DetailsText}" TextWrapping="Wrap" />
+          </ScrollViewer>
+          <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding !HasPlan}">
+            <Button Classes="accent install" Content="Instaliraj" Command="{Binding Install}" />
+            <Button Classes="uninstall" Content="Ukloni" Command="{Binding Remove}" />
+            <TextBlock Classes="caption muted" Text="Ovaj paket drži sistem i ne uklanja se." IsVisible="{Binding IsProtected}"
+                       VerticalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Spacing="8" IsVisible="{Binding HasPlan}">
+            <TextBlock Classes="plan" Text="{Binding Plan}" TextWrapping="Wrap" MaxHeight="64" />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Classes="accent confirm" Content="Nastavi (traži lozinku)" Command="{Binding Confirm}" />
+              <Button Content="Odustani" Command="{Binding Cancel}" />
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+  </Grid>
+</UserControl>

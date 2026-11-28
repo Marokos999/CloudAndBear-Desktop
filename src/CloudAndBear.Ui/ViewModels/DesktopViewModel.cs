@@ -80,6 +80,16 @@ public sealed class DesktopViewModel : ViewModelBase
         };
         MuteCommand = new AsyncRelayCommand(ToggleMuteAsync);
 
+        // terminal kao korisnik sa sudo: "su" pita za njegovu lozinku, pa je u njemu sve što i u konzoli
+        var admin = services.Account.AdminUser;
+        AppInfo[] asAdmin = admin is null ? [] :
+        [
+            // ime naloga nije u nazivu, da pretraga pokretača po slovima ne nalazi i njega
+            new("Terminal (sudo)", Icons.Terminal, () => new TerminalViewModel(services.Terminal, "su", ["-l", admin], 90, 26,
+                    intro: $"Prijava kao korisnik {admin} (ima sudo). Unesi njegovu lozinku."),
+                Width: 820, Height: 520, AllowMultiple: true),
+        ];
+
         AppInfo[] apps =
         [
             new("Terminal", Icons.Terminal, () => new TerminalViewModel(services.Terminal, 90, 26), Width: 820, Height: 520, AllowMultiple: true),
@@ -95,6 +105,8 @@ public sealed class DesktopViewModel : ViewModelBase
                 bluetooth.Changed += () => _ = RefreshBluetoothAsync();
                 return bluetooth;
             }, Width: 720, Height: 620),
+            new("Programi", Icons.Software, () => new SoftwareViewModel(services.Software, RunPackageCommand), Width: 760, Height: 640),
+            .. asAdmin,
             new("Kontejneri", Icons.Containers, () => new ContainersViewModel(services.Containers), Width: 860, Height: 540),
             new("Kubernetes", Icons.Kubernetes, () => new KubernetesViewModel(services.Kube), Width: 960, Height: 580),
             new("Sistem", Icons.System, () => new SystemViewModel(services.System), Width: 720, Height: 620),
@@ -752,6 +764,17 @@ public sealed class DesktopViewModel : ViewModelBase
     {
         var entry = _entries.FirstOrDefault(e => e.Title == title);
         if (entry is not null) Open(entry.App);
+    }
+
+    // izmene paketa idu u svoj prozor terminala: tu se unosi lozinka i vidi ispis
+    private void RunPackageCommand(PackageCommand command, Action finished)
+    {
+        Open(new AppInfo(command.Title, Icons.Software, () =>
+        {
+            var terminal = new TerminalViewModel(Services.Terminal, command.Program, command.Arguments);
+            terminal.Finished += _ => finished();
+            return terminal;
+        }, Width: 860, Height: 520, AllowMultiple: true));
     }
 
     public void Open(AppInfo app)

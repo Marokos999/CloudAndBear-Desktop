@@ -18,16 +18,33 @@ public sealed class TerminalViewModel : ViewModelBase, IDisposable, IClosableCon
     private string _title = "";
 
     public TerminalViewModel(ITerminalService service, int cols = 80, int rows = 24)
+        : this(() => service.Create(cols, rows), cols, rows)
+    {
+    }
+
+    /// <summary>Terminal sa jednim programom umesto ljuske.</summary>
+    /// <param name="intro">Red koji se ispiše pre programa (na primer čija se lozinka traži).</param>
+    public TerminalViewModel(ITerminalService service, string program, IReadOnlyList<string> arguments, int cols = 100, int rows = 30,
+        string intro = "")
+        : this(() => service.Run(cols, rows, program, arguments), cols, rows, intro)
+    {
+    }
+
+    private TerminalViewModel(Func<ITerminalSession> start, int cols, int rows, string intro = "")
     {
         Emulator = new TerminalEmulator(cols, rows);
         Emulator.Response += bytes => _session?.Write(bytes);
         Emulator.TitleChanged += title => Title = title;
+        if (intro.Length > 0) Emulator.Feed(intro + "\r\n");
 
-        _session = service.Create(cols, rows);
+        _session = start();
         _session.Output += OnOutput;
         _session.Exited += OnExited;
         _session.Start();
     }
+
+    /// <summary>Program je završio (kod izlaza); zove se na UI niti.</summary>
+    public event Action<int>? Finished;
 
     public TerminalEmulator Emulator { get; }
 
@@ -102,6 +119,7 @@ public sealed class TerminalViewModel : ViewModelBase, IDisposable, IClosableCon
         Emulator.Feed($"\r\n\x1b[2m[proces je završen, kod {code}; Enter zatvara prozor]\x1b[0m\r\n");
         IsExited = true;
         ScreenChanged?.Invoke();
+        Finished?.Invoke(code);
     });
 
     /// <summary>Obrađuje sve što je stiglo (ili prvih 256 KB, pa se vraća na red). Javna zbog testova.</summary>

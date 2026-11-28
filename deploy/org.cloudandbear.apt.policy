@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- CloudAndBear Desktop: instalacija i nadogradnja paketa (aplikacija Programi, pomoćna skripta apt-run).
+     Ide u /usr/share/polkit-1/actions/org.cloudandbear.apt.policy.
+     Uvek traži lozinku administratora (grupa sudo); pravilo iz cloudandbear-desktop.rules pušta bez nje samo "update". -->
+<policyconfig>
+  <action id="org.cloudandbear.apt">
+    <description>Instalacija i nadogradnja paketa</description>
+    <message>Za izmene paketa potrebna je lozinka administratora</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/cloudandbear/apt-run</annotate>
+  </action>
+</policyconfig>

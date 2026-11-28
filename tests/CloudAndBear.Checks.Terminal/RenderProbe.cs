@@ -14,6 +14,7 @@ public static class RenderProbe
     private sealed class ReplayService(byte[] data) : ITerminalService
     {
         public ITerminalSession Create(int cols, int rows) => new ReplaySession(data);
+        public ITerminalSession Run(int cols, int rows, string program, IReadOnlyList<string> arguments) => new ReplaySession(data);
     }
 
     private sealed class ReplaySession(byte[] data) : ITerminalSession

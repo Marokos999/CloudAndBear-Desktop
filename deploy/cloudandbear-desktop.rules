@@ -5,6 +5,10 @@ polkit.addRule(function(action, subject) {
     if (subject.user != "cloudandbear") {
         return polkit.Result.NOT_HANDLED;
     }
+    // aplikacija Programi: osvezavanje spiskova paketa ne menja sistem; sve ostalo trazi lozinku administratora
+    if (action.id == "org.cloudandbear.apt" && action.lookup("command_line") == "/usr/lib/cloudandbear/apt-run update") {
+        return polkit.Result.YES;
+    }
     if (action.id.indexOf("org.freedesktop.NetworkManager.") == 0 ||
         action.id == "org.cloudandbear.setpassword" ||
         action.id == "org.freedesktop.login1.reboot" ||

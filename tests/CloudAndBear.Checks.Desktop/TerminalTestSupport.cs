@@ -7,6 +7,15 @@ public sealed class RecordingService : ITerminalService
     public RecordingSession? Last { get; private set; }
 
     public ITerminalSession Create(int cols, int rows) => Last = new RecordingSession(cols, rows);
+
+    /// <summary>Poslednji pokrenut program sa argumentima (za terminal sa naredbom).</summary>
+    public string Command { get; private set; } = "";
+
+    public ITerminalSession Run(int cols, int rows, string program, IReadOnlyList<string> arguments)
+    {
+        Command = program + " " + string.Join(' ', arguments);
+        return Last = new RecordingSession(cols, rows);
+    }
 }
 
 public sealed class RecordingSession : ITerminalSession
