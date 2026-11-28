@@ -1,6 +1,6 @@
 # Spoljni monitor
 
-Plan od 2026-11-28. **Ništa od ovoga još nije urađeno:** desktop crta samo na jedan ekran (na laptopu na ugrađeni), pa na spoljnom monitoru nema slike.
+Plan od 2026-11-28. **Faza 0 je prošla** istog dana. U samom desktopu još ništa nije urađeno: crta samo na jedan ekran (na laptopu na ugrađeni), pa na spoljnom monitoru nema slike.
 
 ## Cilj
 
@@ -18,6 +18,7 @@ Priključen monitor prikazuje desktop, prvo istu sliku kao laptop (preslikavanje
 - HDMI priključak vodi NVIDIA, a desktop crta Intel grafikom. Slika zato mora da pređe sa jedne kartice na drugu.
 - `DP-1` i `DP-2` su na Intel grafici. Pretpostavka je da su to USB-C priključci; to treba proveriti monitorom ili adapterom.
 - U dnevniku jezgra `nouveau` je imao greške pri buđenju iz spavanja.
+- Sa monitorom na HDMI-ju (2026-11-28) `HDMI-A-1` je `connected`, 1920x1080, kao i ekran laptopa. NVIDIA je AD107, a `nouveau` je pri priključivanju napravio `/dev/fb1` za taj ekran.
 
 **Avalonia 12.1.6** (pročitan izvorni kod `Avalonia.LinuxFramebuffer`):
 
@@ -44,10 +45,12 @@ Na priključku Intel grafike kopija ne treba: ista slika se postavlja na drugi i
 
 Bez koda desktopa. Sa priključenim monitorom:
 
-1. Koji priključak postaje `connected` i koje rezolucije daje (HDMI, a po mogućstvu i USB-C).
-2. Dok desktop stoji, probna slika preko `modetest` (paket `libdrm-tests`) na tom priključku.
+1. Koji priključak postaje `connected` i koje rezolucije daje (HDMI, a po mogućstvu i USB-C). **HDMI je prošao**, USB-C nije probano.
+2. Probna slika preko KMS-a: `modetest -M nouveau -s HDMI-A-1:1920x1080` (paket `libdrm-tests`) pokazuje obojene trake dok se ne pritisne Enter. Desktop tu karticu ne koristi, pa može da radi. Upis u `/dev/fb1` nije uspeo („Operation not permitted“): jezgro ga tako odbija dok je taj bafer suspendovan, verovatno jer NVIDIA tada spava.
 
 **Prolazi ako:** monitor je prepoznat i `nouveau` na njemu prikaže probnu sliku. Ako `nouveau` to ne može, HDMI ostaje bez slike uz slobodne upravljačke programe, a ostaje put preko USB-C.
+
+**Prošlo (2026-11-28, laptop):** na HDMI monitoru su se videle probne trake, dok je desktop radio na ekranu laptopa.
 
 ### Faza 1: preslikavanje
 
