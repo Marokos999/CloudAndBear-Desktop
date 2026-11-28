@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.LinuxFramebuffer;
+using Avalonia.LinuxFramebuffer.Output;
 using CloudAndBear.Ui;
 using CloudAndBear.Ui.Input;
 using CloudAndBear.Ui.Services;
@@ -47,14 +48,16 @@ internal static class Program
         var started = false;
         try
         {
+            var device = CardWait.Open(() => new DrmCard(card), c => CardWait.IsMaster(c.Fd), Console.Error.WriteLine);
+            var output = new DrmOutput(device, false, new DrmOutputOptions { Scaling = scale });
+
             return BuildAvaloniaApp()
                 .AfterSetup(_ =>
                 {
                     started = true;
                     SilenceConsole();   // tek kad ekran radi: pri grešci terminal ostaje kakav je bio
                 })
-                .StartLinuxDrm(args, card: card, options: new DrmOutputOptions { Scaling = scale },
-                    inputBackend: new KeyboardInputBackend(layouts));
+                .StartLinuxDirect(args, output, new KeyboardInputBackend(layouts));
         }
         catch (Exception e) when (!started)
         {

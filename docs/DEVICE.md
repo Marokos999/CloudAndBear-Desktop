@@ -5,6 +5,7 @@
 | Fajl | Šta radi |
 |---|---|
 | `Program.cs` | bira grafičku karticu na kojoj je ekran (laptop ima dve), pokreće Avaloniju na DRM-u, daje servisima zajednički raspored tastature |
+| `CardWait.cs` | pre otvaranja ekrana čeka do 5 s da grafička kartica bude slobodna |
 | `KeyboardInputBackend.cs` | čita tastature iz `/dev/input` (hot-plug na sekundu), gasi tastere virtuelnog terminala iza desktopa (`K_OFF`), vraća ih pri izlasku |
 | `KeyTranslator.cs` | čista logika: evdev kod → Key, tekst, modifikatori, Caps Lock, AltGr, rasporedi, Alt+Shift (proverena običnim testom) |
 | `PointerInput.cs` | miš i touchpad preko libinput-a (hot-plug na sekundu, tap-to-click, točkić i skrol sa dva prsta) |
@@ -164,7 +165,9 @@ Posle izveštaja Marko je potvrdio i: zvuk se čuje na zvučnicima, zatvaranje i
 
 **Dijagnoza (2026-11-28, posle `apt install alsa-ucm-conf libavcodec61`):** PipeWire koristi UCM izlaze (Speaker i tri HDMI), a promena jačine preko `wpctl` i ALSA `Master` se čuje. Klizač desktopa i Fn tasteri nisu potvrđeni (za 20 s nije stigao nijedan taster za zvuk ni svetlinu). Svetlina: upis u `nvidia_wmi_ec_backlight` menja vrednost u kontroleru, ali ne i ekran (panel vodi Intel grafika, `intel_backlight` jezgro preskače); sledi proba `acpi_backlight=native`.
 
-**Proba uživo (2026-11-28, paket `+202611281727`, jezgro sa `acpi_backlight=native`):** klizač jačine menja jačinu u PipeWire-u i čuje se, klizač svetline menja `intel_backlight` i ekran, a taster za utišavanje radi i pokazuje obaveštenje. Tasteri za jače, tiše i svetlinu nisu potvrđeni (u tim koracima su stigli samo `F7` i utišavanje). Posle restarta je prvi start desktopa pao (`drmModeSetCrtc failed`), a drugi uspeo; uzrok nije ispitan.
+**Proba uživo (2026-11-28, paket `+202611281727`, jezgro sa `acpi_backlight=native`):** rade klizači jačine i svetline i tasteri za jače, tiše, utišaj, tamnije i svetlije. Jačina se menja u PipeWire-u i čuje se, svetlina na `intel_backlight` i na ekranu, a tasteri pokazuju obaveštenje. Tasteri za zvuk stižu sa `AT Translated Set 2 keyboard`, a za svetlinu sa uređaja `Video Bus`. Time su otklonjena oba kvara sa spiska (jačina uz `alsa-ucm-conf`, svetlina uz parametar jezgra). Posle restarta je prvi start desktopa pao (`drmModeSetCrtc failed`), a drugi uspeo.
+
+**Pad pri pokretanju (2026-11-28):** u VM-u ista poruka nastaje kad drugi program drži grafičku karticu (errno 13): stari paket posle tri pada ostaje na konzoli. Desktop sada pre otvaranja ekrana čeka do 5 s da kartica bude slobodna (`CardWait.cs`), a uz grešku piše errno. Provereno u VM-u: zauzeće od 3 s prolazi bez pada, od 7 s uz jedno ponovno pokretanje, trajno posle tri pokušaja (oko 25 s) vraća konzolu. Avalonijin `DrmOutput` se pravi samo jednom: ponovljeno pravljenje posle neuspeha oborilo je desktop nekoliko sekundi kasnije. **Na laptopu još nije probano**, a nije potvrđeno ni da je tamo karticu držao drugi program.
 
 ## Šta je provereno (VM `cab-debian-test`, paket `.deb`, 2026-11-27)
 

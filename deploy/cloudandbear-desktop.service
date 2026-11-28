@@ -8,7 +8,8 @@ ConditionPathExists=/dev/tty0
 # konzolna prijava se vraca kad desktop cisto izadje (Ctrl+Alt+Q), kad se zaustavi, i kad padne vise puta zaredom
 OnSuccess=getty@tty1.service
 OnFailure=getty@tty1.service
-StartLimitIntervalSec=30
+# interval mora da obuhvati tri pokretanja i kad desktop pre odustajanja nekoliko sekundi čeka ekran
+StartLimitIntervalSec=60
 StartLimitBurst=3
 
 [Service]

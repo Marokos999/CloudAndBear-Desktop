@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using CloudAndBear.Device;
@@ -217,6 +218,51 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
     var other = DisplayError.Describe(new InvalidOperationException("Unable to find connected DRM connector"), null);
     Check(other.Contains("Unable to find connected DRM connector"), "ekran: ostale greške prenose svoju poruku");
     Check(DisplayError.ExitCode == 1, "ekran: izlazni kod 1 (servis ga broji kao pad)");
+    var modeset = DisplayError.Describe(new Win32Exception(-13, "drmModeSetCrtc failed"), "/dev/dri/card0");
+    Check(modeset.Contains("drmModeSetCrtc failed (errno 13)"), "ekran: uz grešku grafičke kartice ide errno");
+}
+
+// ---- čekanje da grafička kartica bude slobodna (umesto kartice: MemoryStream, zatvoren = CanRead false) ----
+{
+    var log = new List<string>();
+    var clock = TimeSpan.Zero;
+    var cards = new List<MemoryStream>();
+    MemoryStream Card() { cards.Add(new MemoryStream()); return cards[^1]; }
+    MemoryStream Open(Func<MemoryStream> open, Func<bool> ready) =>
+        CardWait.Open(open, _ => ready(), log.Add, () => clock, pause => clock += pause);
+    void Reset() { clock = TimeSpan.Zero; log.Clear(); cards.Clear(); }
+
+    var card = Open(Card, () => true);
+    Check(card.CanRead && cards.Count == 1 && clock == TimeSpan.Zero && log.Count == 0, "kartica: slobodna se uzima odmah, bez poruka");
+
+    Reset();
+    card = Open(Card, () => cards.Count == 4);
+    Check(card == cards[3] && card.CanRead && cards.Take(3).All(c => !c.CanRead) && clock == 3 * CardWait.Pause,
+        "kartica: zauzeta se zatvara i otvara ponovo dok ne bude naša");
+    Check(log.Count == 2 && log[0].Contains("drži ga drugi program") && log[1].Contains("750 ms"),
+        $"kartica: čekanje se javlja jednom, pa uspeh ({string.Join(" | ", log)})");
+
+    Reset();
+    card = Open(Card, () => false);
+    Check(card.CanRead && card == cards[^1] && cards.Count == 21 && clock == CardWait.Budget && log.Count == 1,
+        $"kartica: posle roka se vraća i zauzeta, da pravljenje ekrana javi grešku ({cards.Count} pokušaja)");
+
+    Reset();
+    var calls = 0;
+    card = Open(() => ++calls < 3 ? throw new Win32Exception(13, "Couldn't open /dev/dri/card0") : Card(), () => true);
+    Check(calls == 3 && card.CanRead && log.Count == 2 && log[0].Contains("errno 13"), "kartica: greška otvaranja se ponavlja i javlja sa errno");
+
+    Reset();
+    var thrown = false;
+    try { Open(() => throw new Win32Exception(13, "Couldn't open /dev/dri/card0"), () => true); }
+    catch (Win32Exception) { thrown = true; }
+    Check(thrown && clock == CardWait.Budget, "kartica: trajna greška otvaranja se posle roka prosleđuje dalje");
+
+    Reset(); calls = 0;
+    var missingFolder = false;
+    try { Open(() => { calls++; throw new DirectoryNotFoundException("/dev/dri"); }, () => true); }
+    catch (DirectoryNotFoundException) { missingFolder = true; }
+    Check(missingFolder && calls == 1 && clock == TimeSpan.Zero, "kartica: bez grafičke kartice se ne čeka");
 }
 
 // ================= Korisnička sesija =================
