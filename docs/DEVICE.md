@@ -46,6 +46,14 @@ bash package/build-repo.sh                                                      
 - **`lintian`:** greške su zbog samostalnog .NET programa u `/opt` (`dir-or-file-in-opt`, ugrađene biblioteke freetype, libjpeg, libpng, zlib u SkiaSharp, neočišćene `.so`) i neće se menjati; upozorenja su zbog `systemctl` u skriptama (umesto `deb-systemd-helper`).
 - **Provereno u VM-u (2026-11-27):** vidi odeljak niže. **Nije probano:** laptop. Kad ekran ne može da se otvori (nema `/dev/dri`, nema dozvole, kartica ne postoji ili je drži drugi program), program ispiše kratku poruku na stderr (u dnevniku servisa) i izađe sa kodom 1; servis ga restartuje i posle tri pada vraća konzolu (`OnFailure=getty`). Greške posle pokretanja i dalje padaju, da se vide. Provereno na Linuxu (WSL) bez `/dev/dri` i sa nepostojećom karticom (2026-11-27) i u kontejneru pri proveri paketa (2026-11-28).
 
+## ISO (živa slika i instalacija)
+
+`image/` pravi CloudAndBear (Debian 13) live ISO sa instalaterom i ovim desktopom (preneto iz starog repozitorijuma `CloudAndBearLinux`, folder `debian/`). `image/build.sh` radi u kontejneru `debian:trixie`: od `publish/` napravi paket `cloudandbear-desktop` (`package/build-deb.sh`), live-build ga instalira u sliku zajedno sa paketima iz `image/config-overlay/package-lists`, pa se proverava da su u slici program, servis, nalog sa grupama, PAM i polkit fajlovi.
+
+- **Na GitHubu:** Actions → **ISO** → *Run workflow*. ISO je artefakt pokretanja (7 dana); sa opcijom *objavi* ide i u izdanje `iso-DATUM`. Workflow proverava i da u slici nema tuđeg GUI-ja.
+- **Na PC-u:** `.\image\build.ps1` (Docker Desktop, 15-30 min), ISO izlazi u `image\out`; `-CheckOnly` proverava samo spisak paketa.
+- **Šta je u slici:** živi sistem se diže pravo u desktop (korisnik `live`, lozinka `live`; Ctrl+Alt+Q vraća konzolu), instalater u boot meniju (ime računara `cloudandbear`, Beograd, prvi korisnik u `sudo` i `docker`), firmver za laptope, NetworkManager, OpenSSH, zvuk, Docker, Podman, Ansible, kubectl, kind, PowerShell i oh-my-posh sa temom.
+
 ## Postavljanje na uređaj bez paketa (razvoj)
 
 ```powershell
