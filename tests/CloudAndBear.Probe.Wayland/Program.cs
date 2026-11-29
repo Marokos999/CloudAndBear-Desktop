@@ -459,9 +459,15 @@ Check(Asked(WindowRequest.Restore), "zahtevi: vraćanje");
 window.SetMaximized(false);
 Check(Until(client, () => client.Configured.States == "4," + Tiled), "zahtevi: više nije uvećan");
 client.Toplevel!.SetFullscreen(null!);
+Check(Asked(WindowRequest.Fullscreen) && window.WantsFullscreen, "zahtevi: ceo ekran");
+window.SetFullscreen(true);
+Check(Until(client, () => client.Configured.States == "4,2," + Tiled), $"zahtevi: stanje 'ceo ekran' stiže programu ({client.Configured.States})");
 client.Toplevel!.UnsetFullscreen();
+Check(Asked(WindowRequest.ExitFullscreen) && !window.WantsFullscreen, "zahtevi: izlaz sa celog ekrana");
+window.SetFullscreen(false);
+Check(Until(client, () => client.Configured.States == "4," + Tiled), $"zahtevi: više nije preko celog ekrana ({client.Configured.States})");
 client.Toplevel!.SetMinimized();
-Check(Asked(WindowRequest.Maximize, WindowRequest.Restore, WindowRequest.Minimize), "zahtevi: ceo ekran (kao uvećanje) i umanjivanje");
+Check(Asked(WindowRequest.Minimize), "zahtevi: umanjivanje");
 client.Toplevel!.Move(client.Seat, 0);
 Check(Asked(), "zahtevi: bez pritisnutog dugmeta nema pomeranja");
 window.PointerMove(100, 100);
@@ -588,6 +594,19 @@ using (var fast = new TestClient(socket))
     }
 
     Console.WriteLine($"      slika 1920x1080: {watch.Elapsed.TotalMilliseconds / 100:0.0} ms po slici (program -> desktop -> odgovor)");
+}
+
+// ---- ceo ekran zatražen pre prve slike (igre, video programi) ----
+{
+    using var early = new TestClient(socket);
+    early.UseInput();
+    early.MakeWindow("odmah preko celog");
+    early.Toplevel!.SetFullscreen(null!);
+    var (picture, _) = early.Buffer(64, 64, Red);
+    var count = opened.Count;
+    early.Surface.Attach(picture, 0, 0);
+    early.Surface.Commit();
+    Check(Until(early, () => opened.Count > count) && opened[^1].WantsFullscreen, "zahtevi: ceo ekran pre prve slike se pamti");
 }
 
 // ---- sakriven pa ponovo prikazan prozor ----

@@ -8,6 +8,11 @@
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
   </Style>
+  <!-- program preko celog ekrana: traka ostaje u rasporedu (radna površina se ne menja), ali se ne vidi i ne hvata miša -->
+  <Style Selector="Panel.taskbarhost.covered">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
   <Style Selector="Border.separator">
     <Setter Property="Width" Value="1" />
     <Setter Property="Height" Value="24" />

@@ -54,33 +54,36 @@
 
       <!-- desno: skrivene ikone, raspored tastature, brza podešavanja i sat -->
       <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,8,0" VerticalAlignment="Center">
-        <Button Classes="flat tray overflow" Classes.open="{Binding IsOverflowOpen}" IsVisible="{Binding HasOverflow}"
-                Command="{Binding ToggleOverflowCommand}" ToolTip.Tip="Skrivene ikone">
-          <Path Classes="icon" Data="{x:Static vm:Icons.ChevronUp}" />
-        </Button>
+        <StackPanel x:Name="Tray" Orientation="Horizontal" Spacing="2">
+          <Button Classes="flat tray overflow" Classes.open="{Binding IsOverflowOpen}" IsVisible="{Binding HasOverflow}"
+                  Command="{Binding ToggleOverflowCommand}" ToolTip.Tip="Skrivene ikone">
+            <Path Classes="icon" Data="{x:Static vm:Icons.ChevronUp}" />
+          </Button>
 
-        <Button Classes="flat tray layout" Command="{Binding NextLayoutCommand}" ToolTip.Tip="Raspored tastature (Alt+Shift)">
-          <TextBlock Classes="muted" Text="{Binding LayoutName}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-        </Button>
+          <Button Classes="flat tray layout" Command="{Binding NextLayoutCommand}" ToolTip.Tip="Raspored tastature (Alt+Shift)">
+            <TextBlock Classes="muted" Text="{Binding LayoutName}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Button>
 
-        <!-- jedno dugme za mrežu, zvuk i bateriju: otvara brza podešavanja -->
-        <Button Classes="flat tray quick" Classes.open="{Binding IsQuickOpen}"
-                Classes.netwarning="{Binding IsNetworkWarning}" Classes.silent="{Binding !HasAudio}"
-                Classes.low="{Binding IsBatteryLow}" Classes.critical="{Binding IsBatteryCritical}"
-                Command="{Binding ToggleQuickCommand}" ToolTip.Tip="{Binding QuickTooltip}">
-          <StackPanel Orientation="Horizontal" Spacing="12">
-            <Panel Width="16" Height="16">
-              <Path Classes="icon networkbase" IsVisible="{Binding HasNetworkBase}"
-                    Data="M2,6 A8,8 0 0 1 14,6 M4.2,8.6 A5,5 0 0 1 11.8,8.6 M6.4,11.2 A2,2 0 0 1 9.6,11.2 M8,13.4 L8,13.5" />
-              <Path Classes="icon networkicon" IsVisible="{Binding HasNetworkIcon}" Data="{Binding NetworkIconData}" />
-            </Panel>
-            <Path Classes="icon soundicon" Data="{Binding AudioIconData}" />
-            <StackPanel Orientation="Horizontal" IsVisible="{Binding HasBattery}">
-              <Path Classes="icon batteryicon" Data="{x:Static vm:Icons.Battery}" />
-              <Path Classes="icon batteryicon" Data="{x:Static vm:Icons.Bolt}" IsVisible="{Binding IsCharging}" Margin="-4,0,0,0" />
+          <!-- jedno dugme za mrežu, zvuk i bateriju: otvara brza podešavanja -->
+          <Button Classes="flat tray quick" Classes.open="{Binding IsQuickOpen}"
+                  Classes.netwarning="{Binding IsNetworkWarning}" Classes.silent="{Binding !HasAudio}"
+                  Classes.low="{Binding IsBatteryLow}" Classes.critical="{Binding IsBatteryCritical}"
+                  Command="{Binding ToggleQuickCommand}" ToolTip.Tip="{Binding QuickTooltip}">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Panel Width="16" Height="16">
+                <Path Classes="icon networkbase" IsVisible="{Binding HasNetworkBase}"
+                      Data="M2,6 A8,8 0 0 1 14,6 M4.2,8.6 A5,5 0 0 1 11.8,8.6 M6.4,11.2 A2,2 0 0 1 9.6,11.2 M8,13.4 L8,13.5" />
+                <Path Classes="icon networkicon" IsVisible="{Binding HasNetworkIcon}" Data="{Binding NetworkIconData}" />
+              </Panel>
+              <Path Classes="icon soundicon" Data="{Binding AudioIconData}" />
+              <StackPanel Orientation="Horizontal" IsVisible="{Binding HasBattery}">
+                <Path Classes="icon batteryicon" Data="{x:Static vm:Icons.Battery}" />
+                <Path Classes="icon batteryicon" Data="{x:Static vm:Icons.Bolt}" IsVisible="{Binding IsCharging}" Margin="-4,0,0,0" />
+              </StackPanel>
             </StackPanel>
-          </StackPanel>
-        </Button>
+          </Button>
+
+        </StackPanel>
 
         <!-- sat i datum: obaveštenja i kalendar; broj kaže koliko obaveštenja nije viđeno -->
         <Button Classes="flat tray clock" Classes.open="{Binding IsCalendarOpen}" Command="{Binding ToggleCalendarCommand}"

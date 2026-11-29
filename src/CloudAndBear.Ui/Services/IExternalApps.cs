@@ -74,7 +74,7 @@ public readonly record struct ClientCursor(CursorKind Kind, SurfaceImage? Image 
 /// Šta program traži od svog prozora (dugmad i traka koju sam crta; <see cref="Activate"/> da dođe napred, na primer
 /// kad pokrenut pregledač dobije nov link).
 /// </summary>
-public enum WindowRequest { Maximize, Restore, Minimize, Move, Activate }
+public enum WindowRequest { Maximize, Restore, Minimize, Move, Activate, Fullscreen, ExitFullscreen }
 
 /// <summary>
 /// Prozor spoljnog programa. Radnje se smeju zvati sa UI niti (izvršava ih kompozitor), a događaji stižu sa njegove niti.
@@ -116,6 +116,12 @@ public interface IClientWindow
     void Place(int x, int y);
 
     void SetMaximized(bool maximized);
+
+    /// <summary>Program je tražio ceo ekran (i pre prve slike).</summary>
+    bool WantsFullscreen { get; }
+
+    /// <summary>Javlja programu da je (ili više nije) preko celog ekrana.</summary>
+    void SetFullscreen(bool fullscreen);
 
     /// <summary>Tastatura je (ili više nije) na ovom prozoru.</summary>
     void Focus(bool focused);

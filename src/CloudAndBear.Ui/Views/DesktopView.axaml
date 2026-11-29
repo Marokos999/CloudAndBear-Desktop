@@ -103,198 +103,210 @@
       <views:ClientPopupLayer x:Name="PopupLayer" IsVisible="{Binding !IsCovered}" />
     </Grid>
 
-    <!-- sve ostalo stoji na glavnom ekranu: pokretač, prozori iz trake, traka i zaključani ekran -->
+    <!-- traka drugog ekrana (pravi je kod dok je radna površina proširena) -->
+    <Grid x:Name="SecondScreen" RowDefinitions="*,Auto" IsVisible="False">
+      <Panel Grid.Row="1" Classes="taskbarhost" Classes.covered="{Binding IsSecondTaskbarCovered}">
+        <Panel x:Name="SecondTaskbarHost" Opacity="{Binding ShellOpacity}" />
+      </Panel>
+    </Grid>
+
     <Grid x:Name="PrimaryScreen" RowDefinitions="*,Auto">
-
-    <!-- mera radne površine glavnog ekrana (sve iznad trake) -->
-    <Border x:Name="Workspace" IsHitTestVisible="False" />
-
-    <!-- pokretač: iznad radne površine, odmah iznad trake (traka ostaje klikabilna) -->
-    <Grid IsVisible="{Binding IsLauncherOpen}">
-      <!-- klik van pokretača ga zatvara -->
-      <Border Background="Transparent" PointerPressed="OnBackdropPressed" />
-
-      <Border x:Name="Launcher" Classes="launcher" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12">
-        <StackPanel Spacing="8">
-          <TextBox x:Name="SearchBox" PlaceholderText="Pretraga" Text="{Binding LauncherQuery}"
-                   KeyDown="OnSearchKeyDown" />
-
-          <ScrollViewer MaxHeight="{Binding LauncherListHeight}" HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl x:Name="LauncherList" ItemsSource="{Binding FilteredApps}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:AppEntryViewModel">
-                  <!-- desni klik: kačenje na traku -->
-                  <Button Classes="flat entry" Classes.selected="{Binding IsSelected}" Command="{Binding OpenCommand}"
-                          PointerReleased="OnEntryReleased">
-                    <StackPanel Orientation="Horizontal" Spacing="12" Margin="12,0" VerticalAlignment="Center">
-                      <Panel Width="16" Height="16">
-                        <Path Classes="icon" Data="{Binding IconData}" IsVisible="{Binding !HasImage}" />
-                        <Image Source="{Binding Image}" IsVisible="{Binding HasImage}" />
-                      </Panel>
-                      <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
-                    </StackPanel>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
-
-          <!-- napajanje: zaključaj odmah, restart i isključenje traže potvrdu -->
-          <Border Classes="hline" />
-          <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4" IsVisible="{Binding !IsPowerPending}">
-            <Button Classes="flat power" Command="{Binding LockCommand}">
-              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                <Path Classes="icon" Data="M3.5,7.5 H12.5 V13.5 H3.5 Z M5.5,7.5 V5.5 A2.5,2.5 0 0 1 10.5,5.5 V7.5" />
-                <TextBlock Classes="caption" Text="Zaključaj" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Grid.Column="1" Classes="flat power" Command="{Binding RestartCommand}">
-              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                <Path Classes="icon" Data="M13,8 A5,5 0 1 1 11.5,4.5 M13,2.5 V5.5 H10" />
-                <TextBlock Classes="caption" Text="Restartuj" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Grid.Column="2" Classes="flat power" Command="{Binding ShutdownCommand}">
-              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                <Path Classes="icon" Data="M8,2 V7.5 M4.6,4.6 A5,5 0 1 0 11.4,4.6" />
-                <TextBlock Classes="caption" Text="Isključi" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-          </Grid>
-          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="8,0" IsVisible="{Binding IsPowerPending}">
-            <TextBlock Classes="powerquestion" Text="{Binding PowerQuestion}" TextWrapping="Wrap" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Classes="accent" Content="Da" Command="{Binding ConfirmPowerCommand}" />
-            <Button Grid.Column="2" Content="Ne" Command="{Binding CancelPowerCommand}" />
-          </Grid>
-        </StackPanel>
-      </Border>
+      <!-- mera radne površine glavnog ekrana (sve iznad trake) -->
+      <Border x:Name="Workspace" IsHitTestVisible="False" />
+      <Panel Grid.Row="1" Classes="taskbarhost" Classes.covered="{Binding IsPrimaryTaskbarCovered}">
+        <views:PanelView x:Name="Taskbar" Opacity="{Binding ShellOpacity}" />
+      </Panel>
     </Grid>
 
-    <!-- ono što se otvara iznad trake (najviše jedno): klik van ili Escape ga zatvara -->
-    <Grid x:Name="Flyouts" IsVisible="{Binding IsFlyoutOpen}">
-      <Border Background="Transparent" PointerPressed="OnFlyoutBackdropPressed" />
+    <!-- ono što se otvara iznad trake, na ekranu na kom se radi -->
+    <Grid x:Name="Overlay" RowDefinitions="*,Auto">
+      <Border Grid.Row="1" Height="{Binding #Taskbar.Bounds.Height}" />
 
-      <views:QuickSettingsView x:Name="Quick" IsVisible="{Binding IsQuickOpen}" HorizontalAlignment="Right"
-                               VerticalAlignment="Bottom" Margin="12" />
+      <!-- pokretač: iznad radne površine, odmah iznad trake (traka ostaje klikabilna) -->
+      <Grid IsVisible="{Binding IsLauncherOpen}">
+        <!-- klik van pokretača ga zatvara -->
+        <Border Background="Transparent" PointerPressed="OnBackdropPressed" />
 
-      <views:CalendarFlyoutView x:Name="CalendarPopup" IsVisible="{Binding IsCalendarOpen}" HorizontalAlignment="Right"
-                                VerticalAlignment="Bottom" Margin="12" />
+        <Border x:Name="Launcher" Classes="launcher" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12">
+          <StackPanel Spacing="8">
+            <TextBox x:Name="SearchBox" PlaceholderText="Pretraga" Text="{Binding LauncherQuery}"
+                     KeyDown="OnSearchKeyDown" />
 
-      <!-- skrivene ikone -->
-      <Border x:Name="OverflowPopup" Classes="flyout overflowicons" IsVisible="{Binding IsOverflowOpen}"
-              HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12">
-        <StackPanel Orientation="Horizontal" Spacing="4">
-          <Button Classes="flat tray usb" IsVisible="{Binding Usb.HasDrives}" Command="{Binding ToggleUsbCommand}"
-                  ToolTip.Tip="USB diskovi">
-            <Path Classes="icon" Data="{x:Static vm:Icons.Usb}" />
-          </Button>
-          <Button Classes="flat tray bluetooth" Classes.unavailable="{Binding IsBluetoothOff}" IsVisible="{Binding HasBluetooth}"
-                  Command="{Binding OpenBluetoothCommand}" ToolTip.Tip="{Binding BluetoothTooltip}">
-            <Path Classes="icon bticon" Data="{x:Static vm:Icons.Bluetooth}" />
-          </Button>
-        </StackPanel>
-      </Border>
-
-      <!-- prenosivi diskovi -->
-      <Border x:Name="UsbPopup" Classes="flyout usbdrives" IsVisible="{Binding IsUsbOpen}"
-              HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12">
-        <StackPanel Spacing="8">
-          <ScrollViewer MaxHeight="420">
-            <ItemsControl ItemsSource="{Binding Usb.Drives}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:UsbDriveViewModel">
-                  <StackPanel Spacing="8" Margin="0,4">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                      <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Classes="caption muted" Text="{Binding SizeText}" />
+            <ScrollViewer MaxHeight="{Binding LauncherListHeight}" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl x:Name="LauncherList" ItemsSource="{Binding FilteredApps}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:AppEntryViewModel">
+                    <!-- desni klik: kačenje na traku -->
+                    <Button Classes="flat entry" Classes.selected="{Binding IsSelected}" Command="{Binding OpenCommand}"
+                            PointerReleased="OnEntryReleased">
+                      <StackPanel Orientation="Horizontal" Spacing="12" Margin="12,0" VerticalAlignment="Center">
+                        <Panel Width="16" Height="16">
+                          <Path Classes="icon" Data="{Binding IconData}" IsVisible="{Binding !HasImage}" />
+                          <Image Source="{Binding Image}" IsVisible="{Binding HasImage}" />
+                        </Panel>
+                        <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
                       </StackPanel>
-                      <Button Grid.Column="1" Classes="remove" Content="Ukloni bezbedno" Command="{Binding Remove}"
-                              VerticalAlignment="Center" />
-                    </Grid>
-                    <ItemsControl ItemsSource="{Binding Volumes}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:UsbVolumeViewModel">
-                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="12,2,0,2">
-                            <StackPanel VerticalAlignment="Center">
-                              <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="{Binding Title}" />
-                                <TextBlock Classes="muted" Text="{Binding Details}" />
-                              </StackPanel>
-                              <TextBlock Classes="caption muted" Text="{Binding Status}" TextWrapping="Wrap" />
-                            </StackPanel>
-                            <Button Grid.Column="1" Classes="open" Content="Otvori" Command="{Binding Open}"
-                                    IsVisible="{Binding IsMounted}" VerticalAlignment="Center" />
-                            <Button Grid.Column="2" Classes="toggle" Content="{Binding ActionText}" Command="{Binding Toggle}"
-                                    IsVisible="{Binding CanToggle}" VerticalAlignment="Center" />
-                          </Grid>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
-          <TextBlock x:Name="UsbMessage" Classes="caption" TextWrapping="Wrap" Text="{Binding Usb.Message}"
-                     IsVisible="{Binding Usb.HasMessage}" />
-        </StackPanel>
-      </Border>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
 
-      <!-- meni aplikacije na traci (i stavke pokretača) -->
-      <Border x:Name="TaskMenuPopup" Classes="flyout taskmenu" IsVisible="{Binding IsMenuOpen}" HorizontalAlignment="Left"
-              VerticalAlignment="Bottom">
-        <ContentControl Content="{Binding TaskMenu}">
-          <ContentControl.ContentTemplate>
-            <DataTemplate x:DataType="vm:TaskMenuViewModel">
-              <StackPanel Spacing="2">
-                <TextBlock Classes="caption muted" Text="{Binding Title}" Margin="10,4" TextTrimming="CharacterEllipsis" />
-                <ItemsControl ItemsSource="{Binding Windows}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:TaskMenuEntry">
-                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
-                        <Button Classes="flat menuentry window" Classes.current="{Binding IsActive}" Command="{Binding Command}">
-                          <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
-                        </Button>
-                        <Button Grid.Column="1" Classes="flat small close" Command="{Binding Close}" ToolTip.Tip="Zatvori">
-                          <Path Classes="icon" Data="{x:Static vm:Icons.Close}" />
-                        </Button>
+            <!-- napajanje: zaključaj odmah, restart i isključenje traže potvrdu -->
+            <Border Classes="hline" />
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4" IsVisible="{Binding !IsPowerPending}">
+              <Button Classes="flat power" Command="{Binding LockCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                  <Path Classes="icon" Data="M3.5,7.5 H12.5 V13.5 H3.5 Z M5.5,7.5 V5.5 A2.5,2.5 0 0 1 10.5,5.5 V7.5" />
+                  <TextBlock Classes="caption" Text="Zaključaj" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Grid.Column="1" Classes="flat power" Command="{Binding RestartCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                  <Path Classes="icon" Data="M13,8 A5,5 0 1 1 11.5,4.5 M13,2.5 V5.5 H10" />
+                  <TextBlock Classes="caption" Text="Restartuj" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Grid.Column="2" Classes="flat power" Command="{Binding ShutdownCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                  <Path Classes="icon" Data="M8,2 V7.5 M4.6,4.6 A5,5 0 1 0 11.4,4.6" />
+                  <TextBlock Classes="caption" Text="Isključi" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="8,0" IsVisible="{Binding IsPowerPending}">
+              <TextBlock Classes="powerquestion" Text="{Binding PowerQuestion}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Classes="accent" Content="Da" Command="{Binding ConfirmPowerCommand}" />
+              <Button Grid.Column="2" Content="Ne" Command="{Binding CancelPowerCommand}" />
+            </Grid>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- ono što se otvara iznad trake (najviše jedno): klik van ili Escape ga zatvara -->
+      <Grid x:Name="Flyouts" IsVisible="{Binding IsFlyoutOpen}">
+        <Border Background="Transparent" PointerPressed="OnFlyoutBackdropPressed" />
+
+        <views:QuickSettingsView x:Name="Quick" IsVisible="{Binding IsQuickOpen}" HorizontalAlignment="Right"
+                                 VerticalAlignment="Bottom" Margin="12" />
+
+        <views:CalendarFlyoutView x:Name="CalendarPopup" IsVisible="{Binding IsCalendarOpen}" HorizontalAlignment="Right"
+                                  VerticalAlignment="Bottom" Margin="12" />
+
+        <!-- skrivene ikone -->
+        <Border x:Name="OverflowPopup" Classes="flyout overflowicons" IsVisible="{Binding IsOverflowOpen}"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <Button Classes="flat tray usb" IsVisible="{Binding Usb.HasDrives}" Command="{Binding ToggleUsbCommand}"
+                    ToolTip.Tip="USB diskovi">
+              <Path Classes="icon" Data="{x:Static vm:Icons.Usb}" />
+            </Button>
+            <Button Classes="flat tray bluetooth" Classes.unavailable="{Binding IsBluetoothOff}" IsVisible="{Binding HasBluetooth}"
+                    Command="{Binding OpenBluetoothCommand}" ToolTip.Tip="{Binding BluetoothTooltip}">
+              <Path Classes="icon bticon" Data="{x:Static vm:Icons.Bluetooth}" />
+            </Button>
+          </StackPanel>
+        </Border>
+
+        <!-- prenosivi diskovi -->
+        <Border x:Name="UsbPopup" Classes="flyout usbdrives" IsVisible="{Binding IsUsbOpen}"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12">
+          <StackPanel Spacing="8">
+            <ScrollViewer MaxHeight="420">
+              <ItemsControl ItemsSource="{Binding Usb.Drives}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:UsbDriveViewModel">
+                    <StackPanel Spacing="8" Margin="0,4">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <StackPanel VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Classes="caption muted" Text="{Binding SizeText}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="remove" Content="Ukloni bezbedno" Command="{Binding Remove}"
+                                VerticalAlignment="Center" />
                       </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Border Classes="hline" IsVisible="{Binding HasSeparator}" />
-                <ItemsControl ItemsSource="{Binding Actions}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:TaskMenuEntry">
-                      <Button Classes="flat menuentry action" Content="{Binding Text}" Command="{Binding Command}" />
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </DataTemplate>
-          </ContentControl.ContentTemplate>
-        </ContentControl>
+                      <ItemsControl ItemsSource="{Binding Volumes}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:UsbVolumeViewModel">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="12,2,0,2">
+                              <StackPanel VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                  <TextBlock Text="{Binding Title}" />
+                                  <TextBlock Classes="muted" Text="{Binding Details}" />
+                                </StackPanel>
+                                <TextBlock Classes="caption muted" Text="{Binding Status}" TextWrapping="Wrap" />
+                              </StackPanel>
+                              <Button Grid.Column="1" Classes="open" Content="Otvori" Command="{Binding Open}"
+                                      IsVisible="{Binding IsMounted}" VerticalAlignment="Center" />
+                              <Button Grid.Column="2" Classes="toggle" Content="{Binding ActionText}" Command="{Binding Toggle}"
+                                      IsVisible="{Binding CanToggle}" VerticalAlignment="Center" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            <TextBlock x:Name="UsbMessage" Classes="caption" TextWrapping="Wrap" Text="{Binding Usb.Message}"
+                       IsVisible="{Binding Usb.HasMessage}" />
+          </StackPanel>
+        </Border>
+
+        <!-- meni aplikacije na traci (i stavke pokretača) -->
+        <Border x:Name="TaskMenuPopup" Classes="flyout taskmenu" IsVisible="{Binding IsMenuOpen}" HorizontalAlignment="Left"
+                VerticalAlignment="Bottom">
+          <ContentControl Content="{Binding TaskMenu}">
+            <ContentControl.ContentTemplate>
+              <DataTemplate x:DataType="vm:TaskMenuViewModel">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="caption muted" Text="{Binding Title}" Margin="10,4" TextTrimming="CharacterEllipsis" />
+                  <ItemsControl ItemsSource="{Binding Windows}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:TaskMenuEntry">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                          <Button Classes="flat menuentry window" Classes.current="{Binding IsActive}" Command="{Binding Command}">
+                            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                          </Button>
+                          <Button Grid.Column="1" Classes="flat small close" Command="{Binding Close}" ToolTip.Tip="Zatvori">
+                            <Path Classes="icon" Data="{x:Static vm:Icons.Close}" />
+                          </Button>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Border Classes="hline" IsVisible="{Binding HasSeparator}" />
+                  <ItemsControl ItemsSource="{Binding Actions}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:TaskMenuEntry">
+                        <Button Classes="flat menuentry action" Content="{Binding Text}" Command="{Binding Command}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </ContentControl.ContentTemplate>
+          </ContentControl>
+        </Border>
+      </Grid>
+
+      <!-- obaveštenje: iznad trake, nestaje samo ili na klik -->
+      <Border Classes="toast" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12"
+              IsVisible="{Binding IsNoticeVisible}" PointerPressed="OnNoticePressed">
+        <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
       </Border>
-    </Grid>
-
-    <!-- obaveštenje: iznad trake, nestaje samo ili na klik -->
-    <Border Classes="toast" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12"
-            IsVisible="{Binding IsNoticeVisible}" PointerPressed="OnNoticePressed">
-      <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
-    </Border>
-
-    <!-- traka -->
-    <views:PanelView x:Name="Taskbar" Grid.Row="1" Opacity="{Binding ShellOpacity}" />
-
-    <!-- ekran prvog pokretanja i zaključani ekran: iznad svega osim kursora miša -->
-    <views:FirstRunView Grid.RowSpan="2" />
-    <views:LockView Grid.RowSpan="2" />
 
     </Grid>
 
     <!-- drugi ekran dok je desktop prekriven: zatamnjen i ne prima klik -->
     <Border x:Name="SecondCover" Background="{DynamicResource LockDimBrush}" IsVisible="False" />
+
+    <!-- ekran prvog pokretanja i zaključani ekran na glavnom ekranu: iznad svega osim kursora miša -->
+    <Grid x:Name="PrimaryCover">
+      <views:FirstRunView />
+      <views:LockView />
+    </Grid>
 
     <!-- kursor miša: na uređaju ga Avalonia ne crta, pa ga crtamo sami (u prozoru na PC-u ostaje skriven) -->
     <Canvas IsHitTestVisible="False">

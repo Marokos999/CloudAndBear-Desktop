@@ -22,6 +22,7 @@ public sealed class WindowViewModel : ViewModelBase
     private double _width;
     private double _height;
     private bool _isMaximized;
+    private bool _isFullscreen;
     private bool _isMinimized;
     private bool _isActive;
     private int _zIndex;
@@ -50,6 +51,8 @@ public sealed class WindowViewModel : ViewModelBase
         {
             client.MaximizeRequested += maximized => IsMaximized = maximized;
             client.MinimizeRequested += () => desktop.Minimize(this);
+            client.FullscreenRequested += fullscreen => IsFullscreen = fullscreen;
+            IsFullscreen = client.Window.WantsFullscreen;   // zatraženo pre prve slike
             client.Dragged += (dx, dy) => MoveBy(dx, dy);
             // dok je ekran prekriven program ne sme da uzme tastaturu
             client.ActivateRequested += () =>
@@ -82,16 +85,18 @@ public sealed class WindowViewModel : ViewModelBase
     public ICommand ToggleMaximizeCommand { get; }
     public ICommand CloseCommand { get; }
 
-    // stvarni položaj: maksimizovan prozor prati radnu površinu ekrana na kom je
-    public double Left => IsMaximized ? Screen.X : _x;
-    public double Top => IsMaximized ? Screen.Y : _y;
-    public double Width => IsMaximized ? Screen.Width : _width;
-    public double Height => IsMaximized ? Screen.Height : _height;
+    // stvarni položaj: maksimizovan prozor prati radnu površinu ekrana na kom je, a preko celog ekrana ceo ekran
+    public double Left => Filled?.X ?? _x;
+    public double Top => Filled?.Y ?? _y;
+    public double Width => Filled?.Width ?? _width;
+    public double Height => Filled?.Height ?? _height;
+
+    private Rect? Filled => IsFullscreen ? _desktop.ScreenAreaAt(Center) : IsMaximized ? Screen : null;
 
     /// <summary>Radna površina ekrana na kom je prozor (po njegovoj sredini).</summary>
     private Rect Screen => _desktop.WorkAreaAt(Center);
 
-    private Point Center => new(_x + _width / 2, _y + _height / 2);
+    internal Point Center => new(_x + _width / 2, _y + _height / 2);
 
     public bool IsMaximized
     {
@@ -100,10 +105,31 @@ public sealed class WindowViewModel : ViewModelBase
         {
             if (!Set(ref _isMaximized, value)) return;
             Raise(nameof(MaximizeIconData));
+            Raise(nameof(CanResize));
             RefreshBounds();
             (Content as ClientWindowViewModel)?.Window.SetMaximized(value);
         }
     }
+
+    /// <summary>Preko celog ekrana, bez okvira i preko trake (video, prezentacija); to traži sam program.</summary>
+    public bool IsFullscreen
+    {
+        get => _isFullscreen;
+        set
+        {
+            if (!Set(ref _isFullscreen, value)) return;
+
+            Raise(nameof(HasTitleBar));
+            Raise(nameof(CanResize));
+            RefreshBounds();
+            (Content as ClientWindowViewModel)?.Window.SetFullscreen(value);
+        }
+    }
+
+    public bool HasTitleBar => !IsFullscreen;
+
+    /// <summary>Pomeranje i promena veličine rade samo na običnom prozoru.</summary>
+    public bool CanResize => !IsMaximized && !IsFullscreen;
 
     public bool IsMinimized
     {
@@ -144,7 +170,7 @@ public sealed class WindowViewModel : ViewModelBase
 
     public void MoveTo(double x, double y)
     {
-        if (IsMaximized) return;
+        if (!CanResize) return;
 
         // naslovna traka uvek ostaje dohvatljiva: vodoravno preko svih ekrana, uspravno na ekranu pod njom
         var areas = _desktop.WorkAreas;
@@ -177,7 +203,7 @@ public sealed class WindowViewModel : ViewModelBase
     /// <summary>Promena veličine sa ivice ili ugla ("N", "SE", ...), računa se od početnih mera.</summary>
     public void Resize(string edge, double startX, double startY, double startWidth, double startHeight, double dx, double dy)
     {
-        if (IsMaximized) return;
+        if (!CanResize) return;
 
         double x = startX, y = startY, w = startWidth, h = startHeight;
 

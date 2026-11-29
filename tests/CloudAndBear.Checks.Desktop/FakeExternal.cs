@@ -101,6 +101,8 @@ public sealed class FakeClient : IClientWindow
     public void Resize(int width, int height) => Log.Add($"resize {width}x{height}");
     public void Place(int x, int y) => Log.Add($"place {x},{y}");
     public void SetMaximized(bool maximized) => Log.Add($"maximized {maximized}");
+    public bool WantsFullscreen { get; set; }
+    public void SetFullscreen(bool fullscreen) => Log.Add($"fullscreen {fullscreen}");
     public void Focus(bool focused) => Log.Add($"focus {focused}");
     public void DismissPopups() => Log.Add("dismiss");
     public void Close() => Log.Add("close");

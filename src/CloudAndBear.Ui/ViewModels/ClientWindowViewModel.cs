@@ -45,6 +45,8 @@ public sealed class ClientWindowViewModel : ViewModelBase, IWindowTitle, ICloseG
 
     public event Action<bool>? MaximizeRequested;
 
+    public event Action<bool>? FullscreenRequested;
+
     public event Action? MinimizeRequested;
 
     public event Action? ActivateRequested;
@@ -106,6 +108,12 @@ public sealed class ClientWindowViewModel : ViewModelBase, IWindowTitle, ICloseG
                 break;
             case WindowRequest.Restore:
                 MaximizeRequested?.Invoke(false);
+                break;
+            case WindowRequest.Fullscreen:
+                FullscreenRequested?.Invoke(true);
+                break;
+            case WindowRequest.ExitFullscreen:
+                FullscreenRequested?.Invoke(false);
                 break;
             case WindowRequest.Minimize:
                 MinimizeRequested?.Invoke();

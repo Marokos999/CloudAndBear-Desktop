@@ -8,11 +8,12 @@
   <Grid>
 
     <!-- okvir prozora -->
-    <Border Classes="window" Classes.active="{Binding IsActive}" Classes.maximized="{Binding IsMaximized}">
+    <Border Classes="window" Classes.active="{Binding IsActive}" Classes.maximized="{Binding IsMaximized}"
+            Classes.fullscreen="{Binding IsFullscreen}">
       <Grid RowDefinitions="Auto,*">
 
         <!-- naslovna traka: prevlačenje, dvoklik = maksimizuj -->
-        <Border x:Name="TitleBar" Classes="titlebar"
+        <Border x:Name="TitleBar" Classes="titlebar" IsVisible="{Binding HasTitleBar}"
                 PointerPressed="OnTitlePressed"
                 PointerMoved="OnPointerMoved"
                 PointerReleased="OnPointerReleased"
@@ -41,7 +42,7 @@
     </Border>
 
     <!-- hvataljke za promenu veličine (ivice i uglovi) -->
-    <Grid x:Name="Grips" IsVisible="{Binding !IsMaximized}"
+    <Grid x:Name="Grips" IsVisible="{Binding CanResize}"
           PointerPressed="OnGripPressed"
           PointerMoved="OnPointerMoved"
           PointerReleased="OnPointerReleased">

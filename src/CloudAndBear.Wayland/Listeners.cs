@@ -345,13 +345,27 @@ internal static class Listeners
 
         protected override void UnsetMaximized(XdgToplevel.Server resource) => Ask(WindowRequest.Restore);
 
-        protected override void SetFullscreen(XdgToplevel.Server resource, WlOutput.Server? output) => Ask(WindowRequest.Maximize);
+        // ceo ekran je onaj na kom je prozor (željeni izlaz se ne gleda)
+        protected override void SetFullscreen(XdgToplevel.Server resource, WlOutput.Server? output)
+        {
+            Window.AskFullscreen(true);
+            Answer();
+        }
 
-        protected override void UnsetFullscreen(XdgToplevel.Server resource) => Ask(WindowRequest.Restore);
+        protected override void UnsetFullscreen(XdgToplevel.Server resource)
+        {
+            Window.AskFullscreen(false);
+            Answer();
+        }
 
         private void Ask(WindowRequest request)
         {
             Window.Request(request);
+            Answer();
+        }
+
+        private void Answer()
+        {
             if (!Window.NeedsFirstConfigure) Window.SendConfigure();
         }
 

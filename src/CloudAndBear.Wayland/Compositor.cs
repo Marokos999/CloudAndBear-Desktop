@@ -223,6 +223,7 @@ internal sealed class Compositor : IDisposable
         };
         next.SetTitle(window.Title);
         next.SetAppId(window.AppId);
+        next.AskFullscreen(window.WantsFullscreen);
         window.Shell.Window = next;
         window.Listener.Window = next;
         window.Surface.SendFrameDone();

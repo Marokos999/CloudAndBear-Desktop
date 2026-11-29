@@ -84,8 +84,12 @@ public sealed partial class DesktopViewModel
                 {
                     if (changed.PropertyName is nameof(WindowViewModel.IsActive) or nameof(WindowViewModel.IsMinimized)
                         or nameof(WindowViewModel.Title)) RefreshTaskbar();
+                    // šta prekriva traku: ceo ekran, redosled i ekran na kom je prozor
+                    if (changed.PropertyName is nameof(WindowViewModel.IsFullscreen) or nameof(WindowViewModel.IsMinimized)
+                        or nameof(WindowViewModel.ZIndex) or nameof(WindowViewModel.Left) or nameof(WindowViewModel.Top)) RefreshCovered();
                 };
             RefreshTaskbar();
+            RefreshCovered();
         };
     }
 

@@ -21,6 +21,7 @@ public partial class DesktopView : UserControl
     private Point? _pointerAt;
     private bool _drawsCursor;
     private Action<string>? _externalCopy;
+    private IReadOnlyList<Rect> _clip = [];
 
     // na PC-u izmišljeni podaci, na Linuxu pravi (vidi DesktopServices.Create)
     public DesktopView() : this(DesktopServices.Create())
@@ -35,12 +36,14 @@ public partial class DesktopView : UserControl
 
         // maksimizovan prozor popunjava radnu površinu (sve iznad trake)
         Workspace.SizeChanged += (_, e) => _desktop.SetWorkArea(e.NewSize.Width, e.NewSize.Height);
+        Taskbar.SizeChanged += (_, e) => _desktop.SetPanelHeight(e.NewSize.Height);
         ApplyScreens();
 
         // kad se pokretač otvori, kursor ide u polje za pretragu
         _desktop.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(DesktopViewModel.WorkAreas) or nameof(DesktopViewModel.IsCovered)) ApplyScreens();
+            if (e.PropertyName is nameof(DesktopViewModel.WorkAreas) or nameof(DesktopViewModel.WindowAreas)
+                or nameof(DesktopViewModel.IsCovered) or nameof(DesktopViewModel.OnSecondScreen)) ApplyScreens();
             if (e.PropertyName == nameof(DesktopViewModel.IsLauncherOpen) && _desktop.IsLauncherOpen)
                 Dispatcher.UIThread.Post(() => SearchBox.Focus());
             if (e.PropertyName == nameof(DesktopViewModel.TaskMenu)) PlaceMenu();
@@ -88,9 +91,10 @@ public partial class DesktopView : UserControl
     private void PlaceOverflow()
     {
         if (Taskbar.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("overflow")) is not { } arrow
-            || arrow.TranslatePoint(new Point(arrow.Bounds.Width / 2, 0), PrimaryScreen) is not { } center) return;
+            || arrow.TranslatePoint(new Point(arrow.Bounds.Width / 2, 0), this) is not { } center) return;
 
-        var right = PrimaryScreen.Bounds.Width - center.X - OverflowPopup.Bounds.Width / 2;
+        var screen = CurrentScreen;
+        var right = screen.Right - center.X - OverflowPopup.Bounds.Width / 2;
         OverflowPopup.Margin = new Thickness(0, 0, Math.Max(8, right), 12);
     }
 
@@ -101,39 +105,62 @@ public partial class DesktopView : UserControl
 
         const double width = 280;
         double left = 0, bottom = 12;
-        if (menu.Item is { } item && Taskbar.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.DataContext == item) is { } button
-            && button.TranslatePoint(new Point(button.Bounds.Width / 2, 0), PrimaryScreen) is { } center)
-            left = center.X - width / 2;
+        var screen = CurrentScreen;
+        var bar = _desktop.OnSecondScreen ? SecondTaskbar : Taskbar;
+        if (menu.Item is { } item && bar?.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.DataContext == item) is { } button
+            && button.TranslatePoint(new Point(button.Bounds.Width / 2, 0), this) is { } center)
+            left = center.X - screen.X - width / 2;
         else if (menu.At is { } at)
         {
+            var workspace = screen.Height - Taskbar.Bounds.Height;
             left = at.X;
-            bottom = Math.Clamp(Workspace.Bounds.Height - at.Y, 12, Math.Max(12, Workspace.Bounds.Height - 160));
+            bottom = Math.Clamp(workspace - at.Y, 12, Math.Max(12, workspace - 160));
         }
 
-        TaskMenuPopup.Margin = new Thickness(Math.Clamp(left, 8, Math.Max(8, PrimaryScreen.Bounds.Width - width - 8)), 0, 0, bottom);
+        TaskMenuPopup.Margin = new Thickness(Math.Clamp(left, 8, Math.Max(8, screen.Width - width - 8)), 0, 0, bottom);
     }
 
     private void OnEntryReleased(object? sender, PointerReleasedEventArgs e)
     {
         if (e.InitialPressMouseButton != MouseButton.Right || sender is not Control { DataContext: AppEntryViewModel entry }) return;
 
-        _desktop.OpenEntryMenu(entry, e.GetPosition(PrimaryScreen));
+        var at = e.GetPosition(this) - CurrentScreen.Position;
+        _desktop.OpenEntryMenu(entry, at);
         e.Handled = true;
     }
 
-    // dva ekrana: glavni dobija traku i sve uz nju, drugi samo pozadinu i prozore; prozori se vide samo iznad trake
+    // ekran na kom se radi (poslednji klik), u merama pogleda
+    private Rect CurrentScreen => _desktop.Services.Screens.Layout is { } screens
+        ? _desktop.OnSecondScreen ? screens.Secondary : screens.Primary
+        : new Rect(Bounds.Size);
+
+    private PanelView? SecondTaskbar => SecondTaskbarHost.Children.OfType<PanelView>().FirstOrDefault();
+
+    // dva ekrana: svaki ima traku, a pokretač i prozori iz trake stoje na onom na kom se radi; zaključan ekran je na
+    // glavnom. Prozori se vide iznad trake, a preko celog ekrana samo kad je program to tražio.
     private void ApplyScreens()
     {
         var screens = _desktop.Services.Screens.Layout;
         Place(PrimaryScreen, screens?.Primary);
+        Place(PrimaryCover, screens?.Primary);
+        Place(Overlay, screens is null ? null : CurrentScreen);
+        Place(SecondScreen, screens?.Secondary);
+        SecondScreen.IsVisible = screens is not null;
+        if (screens is null) SecondTaskbarHost.Children.Clear();
+        else if (SecondTaskbar is null) SecondTaskbarHost.Children.Add(new PanelView { IsSecondary = true });
         Place(Wallpaper, screens?.Primary);
         Place(SecondWallpaper, screens?.Secondary);
         Place(SecondCover, screens?.Secondary);
         SecondWallpaper.IsVisible = screens is not null;
         SecondCover.IsVisible = screens is not null && _desktop.IsCovered;
 
+        // nova maska samo kad se promeni: pomeranje prozora ne sme da iscrtava sve ispočetka
+        var areas = _desktop.WindowAreas;
+        if (areas.SequenceEqual(_clip)) return;
+
+        _clip = areas;
         var visible = new GeometryGroup { FillRule = FillRule.NonZero };
-        foreach (var area in _desktop.WorkAreas) visible.Children.Add(new RectangleGeometry(area));
+        foreach (var area in areas) visible.Children.Add(new RectangleGeometry(area));
         WindowArea.Clip = visible;
     }
 
@@ -189,14 +216,10 @@ public partial class DesktopView : UserControl
             if (pressed.Source is not (ClientSurfaceControl or ClientPopupLayer)) PopupLayer.DismissAll();
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
 
-        // pokretač i prozori iz trake su na glavnom ekranu: klik na drugom ih zatvara i ide dalje
-        top.AddHandler(PointerPressedEvent, (_, pressed) =>
-        {
-            if (_desktop.Services.Screens.Layout is not { } screens || !screens.Secondary.Contains(pressed.GetPosition(this))) return;
-
-            _desktop.CloseLauncher(restoreFocus: false);
-            _desktop.CloseFlyouts();
-        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        // pokretač i prozori iz trake otvaraju se na ekranu na kom se klikće; klik na drugom ih zatvara i ide dalje
+        top.AddHandler(PointerPressedEvent, (_, pressed) => _desktop.UseScreen(
+                _desktop.Services.Screens.Layout is { } screens && screens.Secondary.Contains(pressed.GetPosition(this))),
+            RoutingStrategies.Tunnel, handledEventsToo: true);
 
         // međuspremnik: kopirano u desktopu ide programima, a kopirano u programu pamti desktop
         var external = _desktop.Services.External;

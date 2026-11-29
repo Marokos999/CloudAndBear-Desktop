@@ -65,7 +65,7 @@ public partial class WindowFrame : UserControl
 
     private void Begin(PointerPressedEventArgs e, Control owner, string edge)
     {
-        if (Vm is not { IsMaximized: false } vm || Host is not { } host) return;
+        if (Vm is not { CanResize: true } vm || Host is not { } host) return;
         if (!e.GetCurrentPoint(host).Properties.IsLeftButtonPressed) return;
 
         _dragging = true;

@@ -69,7 +69,7 @@ Bez koda desktopa. Sa priključenim monitorom:
 Podrazumevano kad se priključi monitor; u Podešavanjima se bira preslikavanje, i da li je monitor levo ili desno.
 
 - Desktop se crta na veću površinu u grafici (`OffscreenSurface.cs`, traži OpenGL ES 3): ekran laptopa dobija svoj deo, a monitor, u svojoj preporučenoj rezoluciji, svoj. Novu veličinu Avaloniji javljamo sami. Ako veća površina ne uspe, slika se preslikava.
-- Traka, pokretač, obaveštenja i zaključana kartica su na ekranu laptopa. Prozori se prevlače između ekrana i uvećavaju na onom na kom su; novi se otvaraju na laptopu.
+- Oba ekrana imaju traku (od 2026-11-29; na monitoru Start, aplikacije i sat). Pokretač, kalendar, meniji i poruke stoje na ekranu na kom se poslednji put kliknulo, i tamo se otvaraju novi prozori; zaključana kartica je na laptopu. Prozori se prevlače između ekrana, a uvećavaju (i idu preko celog ekrana, na zahtev programa) na onom na kom su.
 - Miš ostaje na ekranima (i kad su različite visine). Zaključavanje zatamnjuje i drugi ekran. Posle isključivanja monitora njegovi prozori prelaze na laptop.
 - Na monitoru je statična pozadina, da animacija ne troši procesor dva puta.
 - Wayland programi (Firefox) vide oba ekrana (`wl_output`: `CAB-1` laptop, `CAB-2` monitor) i znaju na kom im je prozor (`wl_surface.enter`/`leave`; prozor je na ekranu na kom mu je sredina). Meniji ostaju na ekranu na kom se otvaraju. Kad se monitor isključi, `CAB-2` nestaje, a programi rade dalje.
@@ -80,6 +80,8 @@ Podrazumevano kad se priključi monitor; u Podešavanjima se bira preslikavanje,
 **Programi i drugi ekran** (2026-11-29): pravim protokolom (`tests/CloudAndBear.Probe.Wayland`) i u VM-u, paketom `+202611290653` i istom probnom verzijom monitora, sa Firefoxom ESR: prevlačenje na monitor, meni na monitoru (koristi i visinu preko one koju ima ekran laptopa), uvećanje, isključivanje (običan i uvećan prozor prelaze na laptop, meni tamo radi) i ponovno priključivanje; Firefox i desktop se nisu rušili.
 
 **Na laptopu (2026-11-29, paket `+202611281920`):** prošireni desktop radi na HDMI monitoru (potvrđeno ručno). Brzina nije izmerena, a prijava drugog ekrana programima još nije probana.
+
+**Traka na monitoru i ceo ekran** (2026-11-29, paket `+202611291035`): provere ljuske i protokola, i u VM-u sa istom probnom verzijom monitora i malim probnim Wayland programom: traka na monitoru, kalendar sa njenog sata, ceo ekran na monitoru i na ekranu računara (traka drugog ostaje), pokretač iznad programa preko celog ekrana i povratak u prozor. **Sa videom u Firefoxu i na laptopu još nije.**
 
 **Prolazi ako:** na laptopu prozor ide na monitor i tamo radi (i Firefox), isključivanje vraća sve na laptop, a brzina je prihvatljiva.
 

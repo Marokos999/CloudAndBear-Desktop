@@ -33,6 +33,13 @@ public partial class PanelView : UserControl
         }, RoutingStrategies.Tunnel);
     }
 
+    /// <summary>Traka na drugom ekranu: Start, aplikacije i sat, bez ikona i brzih podešavanja (kao u Windows-u).</summary>
+    public bool IsSecondary
+    {
+        get => !Tray.IsVisible;
+        set => Tray.IsVisible = !value;
+    }
+
     private static TaskbarItemViewModel? TaskAt(object? source) =>
         (source as Avalonia.Visual)?.GetSelfAndVisualAncestors().OfType<Button>().FirstOrDefault()?.DataContext as TaskbarItemViewModel;
 }

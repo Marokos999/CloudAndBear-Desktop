@@ -15,6 +15,8 @@ internal sealed class ClientWindow(Compositor compositor, ShellSurface shell) : 
     private bool _mapped;
     private bool _focused;
     private bool _maximized;
+    private bool _fullscreen;
+    private volatile bool _wantsFullscreen;
     private (int Width, int Height) _requested;
     private ClientCursor _cursor;
 
@@ -40,6 +42,8 @@ internal sealed class ClientWindow(Compositor compositor, ShellSurface shell) : 
     public bool IsClosed => _closed;
 
     public bool NeedsFirstConfigure => !_configured;
+
+    public bool WantsFullscreen => _wantsFullscreen;
 
     /// <summary>Gde je sadržaj prozora na ekranu (javlja desktop).</summary>
     public (int X, int Y) ScreenPosition { get; private set; }
@@ -81,6 +85,13 @@ internal sealed class ClientWindow(Compositor compositor, ShellSurface shell) : 
         if (_mapped && !_closed) Requested?.Invoke(request);
     }
 
+    /// <summary>Program traži (ili napušta) ceo ekran; može i pre prve slike, pa se pamti.</summary>
+    public void AskFullscreen(bool wanted)
+    {
+        _wantsFullscreen = wanted;
+        Request(wanted ? WindowRequest.Fullscreen : WindowRequest.ExitFullscreen);
+    }
+
     /// <summary>Javlja programu veličinu i stanje; on odgovara novom slikom.</summary>
     public void SendConfigure()
     {
@@ -91,10 +102,11 @@ internal sealed class ClientWindow(Compositor compositor, ShellSurface shell) : 
         // "priljubljen" sa svih strana: program popunjava tačno zadatu veličinu (terminal je ne zaokružuje na cela polja)
         // i ne crta senke oko prozora. Dok desktop ne zada veličinu bira je program, pa tada bez toga: GTK programi bi
         // se inače skupili na najmanju veličinu.
-        Span<uint> states = stackalloc uint[6];
+        Span<uint> states = stackalloc uint[7];
         var count = 0;
         if (_focused) states[count++] = (uint)XdgToplevel.StateEnum.Activated;
         if (_maximized) states[count++] = (uint)XdgToplevel.StateEnum.Maximized;
+        if (_fullscreen) states[count++] = (uint)XdgToplevel.StateEnum.Fullscreen;
         if (Toplevel.Version >= 2 && _requested.Width > 0)
         {
             states[count++] = (uint)XdgToplevel.StateEnum.TiledLeft;
@@ -269,6 +281,15 @@ internal sealed class ClientWindow(Compositor compositor, ShellSurface shell) : 
         if (_maximized == maximized) return;
 
         _maximized = maximized;
+        if (_configured) SendConfigure();
+    });
+
+    public void SetFullscreen(bool fullscreen) => compositor.Post(() =>
+    {
+        if (!fullscreen) _wantsFullscreen = false;   // i kad ga desktop vrati (Alt+Dole)
+        if (_fullscreen == fullscreen) return;
+
+        _fullscreen = fullscreen;
         if (_configured) SendConfigure();
     });
 

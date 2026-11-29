@@ -3089,15 +3089,18 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Pump();
 
     Rect Bounds(Visual visual) => new(visual.TranslatePoint(default, xView)!.Value, visual.Bounds.Size);
-    var panel = ((Visual)xWindow).GetVisualDescendants().OfType<PanelView>().Single();
-    Check(Bounds(panel) == new Rect(0, 672, 1280, 48), $"Dva ekrana: traka ostaje na glavnom ({Bounds(panel)})");
-    Check(xd.WorkAreas.SequenceEqual([new Rect(0, 0, 1280, 672), new Rect(1280, 0, 1600, 900)]),
+    var bars = ((Visual)xWindow).GetVisualDescendants().OfType<PanelView>().ToList();
+    var panel = bars.Single(p => !p.IsSecondary);
+    var other = bars.Single(p => p.IsSecondary);
+    Check(Bounds(panel) == new Rect(0, 672, 1280, 48) && Bounds(other) == new Rect(1280, 852, 1600, 48),
+        $"Dva ekrana: svaki ima traku ({Bounds(panel)} | {Bounds(other)})");
+    Check(xd.WorkAreas.SequenceEqual([new Rect(0, 0, 1280, 672), new Rect(1280, 0, 1600, 852)]),
         $"Dva ekrana: radne površine ({string.Join(" | ", xd.WorkAreas)})");
     var walls = ((Visual)xWindow).GetVisualDescendants().OfType<WallpaperView>().ToList();
     Check(walls.Count == 2 && Bounds(walls[0]) == right.Primary && Bounds(walls[1]) == right.Secondary && !walls[1].IsRunning,
         $"Dva ekrana: pozadina na svakom, na drugom statična ({string.Join(" | ", walls.Select(Bounds))})");
     Check(stays.Left == homeLeft && stays.Top == homeTop, "Dva ekrana: otvoreni prozor ostaje na svom mestu");
-    Check(programs.Screens.SequenceEqual([new ScreenArea(0, 0, 1280, 672), new ScreenArea(1280, 0, 1600, 900)]),
+    Check(programs.Screens.SequenceEqual([new ScreenArea(0, 0, 1280, 672), new ScreenArea(1280, 0, 1600, 852)]),
         $"Dva ekrana: programi vide oba ({string.Join(" | ", programs.Screens)})");
 
     xd.OpenApp("Sistem");
@@ -3116,8 +3119,8 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
 
     travels.IsMaximized = true;
     Pump();
-    Check(travels.Left == 1280 && travels.Top == 0 && travels.Width == 1600 && travels.Height == 900,
-        $"Dva ekrana: uvećan popunjava drugi ekran ({travels.Left},{travels.Top} {travels.Width}x{travels.Height})");
+    Check(travels.Left == 1280 && travels.Top == 0 && travels.Width == 1600 && travels.Height == 852,
+        $"Dva ekrana: uvećan popunjava drugi ekran iznad njegove trake ({travels.Left},{travels.Top} {travels.Width}x{travels.Height})");
     travels.IsMaximized = false;
     Pump();
     Check(travels.Left == 1800 && travels.Top == 800, "Dva ekrana: vraćen prozor je gde je bio");
@@ -3137,6 +3140,96 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     xWindow.MouseUp(new Point(2700, 700), MouseButton.Left);
     Pump();
     Check(!xd.IsLauncherOpen, "Dva ekrana: klik na drugom zatvara pokretač");
+
+    // traka na drugom ekranu: Start, aplikacije i sat; ono što se sa nje otvori stoji na tom ekranu
+    Button On(PanelView bar, Func<Button, bool> which) => bar.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && which(b));
+    void Tap(Visual target, MouseButton button = MouseButton.Left)
+    {
+        var at = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), xWindow)!.Value;
+        xWindow.MouseDown(at, button);
+        xWindow.MouseUp(at, button);
+        Pump();
+    }
+    Check(!other.FindControl<StackPanel>("Tray")!.IsEffectivelyVisible && panel.FindControl<StackPanel>("Tray")!.IsEffectivelyVisible,
+        "Dva ekrana: na drugoj traci nema ikona i brzih podešavanja");
+
+    Tap(On(other, b => b.Classes.Contains("start")));
+    var menuCard = xView.FindControl<Border>("Launcher")!;
+    Check(xd.IsLauncherOpen && xd.OnSecondScreen && right.Secondary.Contains(Bounds(menuCard)) && Bounds(menuCard).Bottom == 840,
+        $"Dva ekrana: Start na drugom otvara pokretač tamo ({Bounds(menuCard)})");
+    xd.OpenApp("Fajlovi");
+    Pump();
+    var there = xd.ActiveWindow!;
+    Check(!xd.IsLauncherOpen && there.Left >= 1280, $"Dva ekrana: program pokrenut sa drugog ekrana otvara se na njemu ({there.Left},{there.Top})");
+
+    Tap(On(other, b => b.Classes.Contains("clock")));
+    var days = ((Visual)xWindow).GetVisualDescendants().OfType<CalendarFlyoutView>().Single();
+    Check(xd.IsCalendarOpen && right.Secondary.Contains(Bounds(days)), $"Dva ekrana: sat na drugom otvara kalendar tamo ({Bounds(days)})");
+    xd.CloseFlyouts();
+    Pump();
+
+    var task = On(other, b => b.DataContext is TaskbarItemViewModel { Title: "Fajlovi" });
+    Tap(task, MouseButton.Right);
+    var choices = xView.FindControl<Border>("TaskMenuPopup")!;
+    var off = Bounds(choices).Center.X - Bounds(task).Center.X;
+    Check(xd.IsMenuOpen && right.Secondary.Contains(Bounds(choices)) && Math.Abs(off) < 2, $"Dva ekrana: meni stoji iznad dugmeta na drugoj traci ({Bounds(choices)}; {off:0.#})");
+    xd.CloseFlyouts();
+    Pump();
+
+    Tap(On(panel, b => b.Classes.Contains("start")));
+    Check(xd.IsLauncherOpen && !xd.OnSecondScreen && right.Primary.Contains(Bounds(menuCard)), $"Dva ekrana: Start na glavnom otvara pokretač na glavnom ({Bounds(menuCard)})");
+    xd.CloseLauncher();
+
+    // ceo ekran (video): ceo monitor bez okvira i trake
+    xd.UseScreen(true);
+    var film = new FakeClient("Film", 640, 360, 0xFF3366CCu);
+    programs.Open(film);
+    Pump();
+    var video = xd.ActiveWindow!;
+    var frameOfVideo = ((Visual)xWindow).GetVisualDescendants().OfType<WindowFrame>().Single(f => f.DataContext == video);
+    var normal = new Rect(video.Left, video.Top, video.Width, video.Height);
+    Rect Place(WindowViewModel w) => new(w.Left, w.Top, w.Width, w.Height);
+    film.Ask(WindowRequest.Fullscreen);
+    Pump();
+    Check(video.IsFullscreen && Place(video) == right.Secondary && !frameOfVideo.FindControl<Border>("TitleBar")!.IsEffectivelyVisible
+          && film.Log.Contains("fullscreen True") && film.Log.Contains("resize 1600x900"),
+        $"Ceo ekran: video preko celog monitora, bez okvira ({Place(video)}; {string.Join("; ", film.Log.TakeLast(4))})");
+    Check(xd.IsSecondTaskbarCovered && !xd.IsPrimaryTaskbarCovered, "Ceo ekran: prekrivena je samo traka tog ekrana");
+    film.Log.Clear();
+    xWindow.MouseMove(new Point(2000, 880));
+    Pump();
+    Check(film.Log.Contains("move 720,880"), $"Ceo ekran: miš pri dnu ide videu, ne skrivenoj traci ({string.Join("; ", film.Log)})");
+    xWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "26-ceo-ekran-na-monitoru.png"), new PngBitmapEncoderOptions());
+
+    xd.IsLauncherOpen = true;   // Alt+F1: pokretač i traka su iznad videa
+    Pump();
+    Check(!xd.IsSecondTaskbarCovered, "Ceo ekran: pokretač vraća traku");
+    xd.CloseLauncher();
+    xd.Activate(there);
+    Pump();
+    Check(!xd.IsSecondTaskbarCovered && video.IsFullscreen, "Ceo ekran: drugi prozor na istom ekranu dolazi preko videa, traka se vidi");
+    xd.Activate(video);
+    xd.Activate(stays);
+    Pump();
+    Check(xd.IsSecondTaskbarCovered && !xd.IsPrimaryTaskbarCovered, "Ceo ekran: rad na drugom ekranu ne dira video");
+    video.MoveBy(-50, 0);
+    Check(Place(video) == right.Secondary, "Ceo ekran: video se ne pomera");
+
+    xd.Activate(video);
+    xd.RestoreOrMinimizeActive();
+    Pump();
+    Check(!video.IsFullscreen && Place(video) == normal && !xd.IsSecondTaskbarCovered && film.Log.Contains("fullscreen False"),
+        $"Ceo ekran: Alt+Dole vraća prozor ({Place(video)})");
+    video.IsMaximized = true;
+    film.Ask(WindowRequest.Fullscreen);
+    Pump();
+    film.Ask(WindowRequest.ExitFullscreen);
+    Pump();
+    Check(video.IsMaximized && !video.IsFullscreen && video.Height == 852 && frameOfVideo.FindControl<Border>("TitleBar")!.IsEffectivelyVisible,
+        $"Ceo ekran: izlaz vraća uvećan prozor ({video.Height})");
+    video.IsMaximized = false;
+    film.Ask(WindowRequest.Fullscreen);
+    Pump();
 
     // zaključano: kartica na glavnom, drugi zatamnjen, prozori se ne vide
     await xd.LockAsync();
@@ -3165,8 +3258,26 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Pump();
     Check(xd.WorkAreas.Count == 1 && stays.Left == homeLeft && travels.Left == 120 && travels.Top == 0 + Math.Min(120, 672 - travels.Height),
         $"Dva ekrana: posle isključivanja svi prozori su na ekranu računara ({stays.Left}; {travels.Left},{travels.Top})");
-    Check(Bounds(panel) == new Rect(0, 672, 1280, 48) && !walls[1].IsEffectivelyVisible, "Dva ekrana: posle isključivanja sve je kao pre");
+    Check(Bounds(panel) == new Rect(0, 672, 1280, 48) && !walls[1].IsEffectivelyVisible
+          && ((Visual)xWindow).GetVisualDescendants().OfType<PanelView>().Single() == panel && !xd.OnSecondScreen, "Dva ekrana: posle isključivanja sve je kao pre");
     Check(programs.Screens.SequenceEqual([new ScreenArea(0, 0, 1280, 672)]), $"Dva ekrana: programi posle vide jedan ({string.Join(" | ", programs.Screens)})");
+
+    // video sa isključenog monitora ostaje preko celog preostalog ekrana
+    xd.Activate(video);
+    Pump();
+    Check(video.IsFullscreen && Place(video) == new Rect(0, 0, 1280, 720) && xd.IsPrimaryTaskbarCovered,
+        $"Ceo ekran: bez monitora video prelazi na ekran računara ({Place(video)})");
+    xWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "27-ceo-ekran.png"), new PngBitmapEncoderOptions());
+    film.Ask(WindowRequest.ExitFullscreen);
+    Pump();
+    Check(!xd.IsPrimaryTaskbarCovered && video.Width <= 1280 && video.Height <= 672, $"Ceo ekran: posle izlaza traka je opet tu ({Place(video)})");
+    var early = new FakeClient("Igra", 640, 360, 0xFF22AA55u) { WantsFullscreen = true };   // ceo ekran pre prve slike
+    programs.Open(early);
+    Pump();
+    Check(xd.ActiveWindow is { IsFullscreen: true, Width: 1280, Height: 720 } && xd.IsPrimaryTaskbarCovered, "Ceo ekran: program koji odmah traži ceo ekran");
+    early.Exit();
+    Pump();
+    Check(!xd.IsPrimaryTaskbarCovered, "Ceo ekran: zatvoren program vraća traku");
 
     // Podešavanja: proširenje i strana
     xd.OpenApp("Podešavanja");

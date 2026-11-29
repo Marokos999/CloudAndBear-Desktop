@@ -18,6 +18,8 @@ public sealed partial class DesktopViewModel : ViewModelBase
     private double _workWidth = 1280;
     private double _workHeight = 720;
     private ScreenLayout? _screens;
+    private bool _onSecondScreen;
+    private double _panelHeight = 48;   // dok je pogled ne izmeri
     private bool _isLauncherOpen;
     private string _launcherQuery = "";
     private string _clockText = "";
@@ -148,6 +150,11 @@ public sealed partial class DesktopViewModel : ViewModelBase
 
         _screens = services.Screens.Layout;
         services.Screens.Changed += ApplyScreens;
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(IsLauncherOpen) or nameof(OpenFlyout) or nameof(IsCovered) or nameof(WorkAreas)
+                or nameof(OnSecondScreen)) RefreshCovered();
+        };
 
         UpdateClock();
         RefreshBattery();
@@ -705,10 +712,86 @@ public sealed partial class DesktopViewModel : ViewModelBase
 
     public double WorkHeight => _workHeight;
 
-    /// <summary>Radne površine ekrana u merama pogleda: prvo glavni (bez trake), pa drugi kad je radna površina proširena.</summary>
-    public IReadOnlyList<Rect> WorkAreas => _screens is { } screens ? [PrimaryWork, screens.Secondary] : [PrimaryWork];
+    /// <summary>Radne površine ekrana (sve iznad trake) u merama pogleda: prvo glavni, pa drugi kad je radna površina proširena.</summary>
+    public IReadOnlyList<Rect> WorkAreas => _screens is null ? [PrimaryWork] : [PrimaryWork, SecondaryWork];
 
     private Rect PrimaryWork => new(_screens?.Primary.X ?? 0, _screens?.Primary.Y ?? 0, _workWidth, _workHeight);
+
+    private Rect SecondaryWork => _screens is { Secondary: var screen }
+        ? screen.WithHeight(Math.Max(0, screen.Height - _panelHeight))
+        : PrimaryWork;
+
+    // celi ekrani, istim redom kao radne površine
+    private IReadOnlyList<Rect> ScreenAreas => _screens is { } screens
+        ? [screens.Primary, screens.Secondary]
+        : [new Rect(0, 0, _workWidth, _workHeight + _panelHeight)];
+
+    /// <summary>Ceo ekran (sa trakom) na kom je tačka.</summary>
+    public Rect ScreenAreaAt(Point point) => ScreenAreas[WorkAreas.ToList().IndexOf(WorkAreaAt(point))];
+
+    /// <summary>Radi se na drugom ekranu (poslednji klik): tamo se otvaraju pokretač, prozori iz trake i novi prozori.</summary>
+    public bool OnSecondScreen => _onSecondScreen;
+
+    private Rect CurrentWork => _onSecondScreen ? SecondaryWork : PrimaryWork;
+
+    /// <summary>Klik je na ovom ekranu; ono što je otvoreno iznad trake na drugom se zatvara.</summary>
+    public void UseScreen(bool second)
+    {
+        second &= _screens is not null;
+        if (second == _onSecondScreen) return;
+
+        CloseLauncher(restoreFocus: false);
+        CloseFlyouts();
+        SetScreen(second);
+    }
+
+    private void SetScreen(bool second)
+    {
+        if (second == _onSecondScreen) return;
+
+        _onSecondScreen = second;
+        Raise(nameof(OnSecondScreen));
+        Raise(nameof(LauncherListHeight));
+        Raise(nameof(NotificationListHeight));
+    }
+
+    /// <summary>Visina trake (javlja je pogled); traka na drugom ekranu je ista.</summary>
+    public void SetPanelHeight(double height)
+    {
+        if (height <= 0 || height == _panelHeight) return;
+
+        _panelHeight = height;
+        Raise(nameof(WorkAreas));
+        ReportScreens();
+        foreach (var window in Windows) window.RefreshBounds();
+    }
+
+    // ---- program preko celog ekrana ----
+
+    /// <summary>Traku glavnog ekrana prekriva program preko celog ekrana.</summary>
+    public bool IsPrimaryTaskbarCovered => IsTaskbarCovered(second: false);
+
+    public bool IsSecondTaskbarCovered => _screens is not null && IsTaskbarCovered(second: true);
+
+    /// <summary>Gde se prozori vide: iznad trake, a na ekranu sa prekrivenom trakom ceo ekran.</summary>
+    public IReadOnlyList<Rect> WindowAreas => WorkAreas.Select((area, i) =>
+        (i == 0 ? IsPrimaryTaskbarCovered : IsSecondTaskbarCovered) ? ScreenAreas[i] : area).ToList();
+
+    // prekriva je kad je najgornji prozor tog ekrana preko celog; pokretač i prozori iz trake je vraćaju
+    private bool IsTaskbarCovered(bool second)
+    {
+        if (IsCovered || (IsLauncherOpen || IsFlyoutOpen) && _onSecondScreen == second) return false;
+
+        var area = second ? SecondaryWork : PrimaryWork;
+        return Windows.Where(w => !w.IsMinimized && WorkAreaAt(w.Center) == area).MaxBy(w => w.ZIndex) is { IsFullscreen: true };
+    }
+
+    private void RefreshCovered()
+    {
+        Raise(nameof(IsPrimaryTaskbarCovered));
+        Raise(nameof(IsSecondTaskbarCovered));
+        Raise(nameof(WindowAreas));
+    }
 
     /// <summary>Radna površina ekrana na kom je tačka; tačka van svih pripada najbližem (ekrani su jedan pored drugog).</summary>
     public Rect WorkAreaAt(Point point) => WorkAreas.MinBy(a =>
@@ -721,11 +804,12 @@ public sealed partial class DesktopViewModel : ViewModelBase
         var oldSecondary = _screens?.Secondary;
         var onSecondary = oldSecondary is { } was ? Windows.Where(w => w.IsOn(was)).ToList() : [];
         _screens = Services.Screens.Layout;
+        if (_screens is null) SetScreen(false);
 
         var shift = PrimaryWork.Position - oldPrimary.Position;
         foreach (var window in Windows)
         {
-            if (onSecondary.Contains(window)) window.MoveToScreen(oldSecondary!.Value, _screens?.Secondary ?? PrimaryWork);
+            if (onSecondary.Contains(window)) window.MoveToScreen(oldSecondary!.Value, _screens is null ? PrimaryWork : SecondaryWork);
             else window.Shift(shift);
         }
 
@@ -795,10 +879,10 @@ public sealed partial class DesktopViewModel : ViewModelBase
             : _entries.Where(e => e.Title.Contains(_launcherQuery.Trim(), StringComparison.CurrentCultureIgnoreCase));
 
     /// <summary>Najveća visina spiska u pokretaču (sa instaliranim programima se skroluje).</summary>
-    public double LauncherListHeight => Math.Max(120, _workHeight - 150);
+    public double LauncherListHeight => Math.Max(120, CurrentWork.Height - 150);
 
     /// <summary>Najveća visina spiska obaveštenja: ispod njega mora da stane i kalendar.</summary>
-    public double NotificationListHeight => Math.Max(80, _workHeight - 490);
+    public double NotificationListHeight => Math.Max(80, CurrentWork.Height - 490);
 
     // instalirani programi dolaze posle naših aplikacija, a "Stil" ostaje poslednji
     private void RefreshPrograms()
@@ -973,8 +1057,8 @@ public sealed partial class DesktopViewModel : ViewModelBase
         var program = Services.External.Identify(client.AppId);
         var title = program.Name ?? (client.Title.Length > 0 ? client.Title : "Program");
         Open(new AppInfo(title, Icons.Program, () => new ClientWindowViewModel(client),
-            Width: Math.Min(client.Width + WindowViewModel.ChromeWidth, WorkWidth),
-            Height: Math.Min(client.Height + WindowViewModel.ChromeHeight, WorkHeight), AllowMultiple: true,
+            Width: Math.Min(client.Width + WindowViewModel.ChromeWidth, CurrentWork.Width),
+            Height: Math.Min(client.Height + WindowViewModel.ChromeHeight, CurrentWork.Height), AllowMultiple: true,
             IconFile: program.Icon, Key: program.Id));
     }
 
@@ -1020,9 +1104,9 @@ public sealed partial class DesktopViewModel : ViewModelBase
 
         // novi prozori se kaskadno pomeraju da se ne poklope, ali ostaju na ekranu
         var offset = 32 * (Windows.Count % 8);
-        var primary = PrimaryWork;   // novi prozori se otvaraju na glavnom ekranu, gde je i pokretač
-        var window = new WindowViewModel(this, app, primary.X + Math.Min(60 + offset, Math.Max(0, WorkWidth - app.Width)),
-            primary.Y + Math.Min(40 + offset, Math.Max(0, WorkHeight - app.Height)));
+        var screen = CurrentWork;   // novi prozori se otvaraju na ekranu na kom se radi, gde je i pokretač
+        var window = new WindowViewModel(this, app, screen.X + Math.Min(60 + offset, Math.Max(0, screen.Width - app.Width)),
+            screen.Y + Math.Min(40 + offset, Math.Max(0, screen.Height - app.Height)));
         Windows.Add(window);
         Activate(window);
     }
@@ -1086,15 +1170,16 @@ public sealed partial class DesktopViewModel : ViewModelBase
 
     public void MaximizeActive()
     {
-        if (ActiveWindow is { } window) window.IsMaximized = true;
+        if (ActiveWindow is { IsFullscreen: false } window) window.IsMaximized = true;
     }
 
-    /// <summary>Alt+Dole: maksimizovan se vraća, a običan se minimizuje.</summary>
+    /// <summary>Alt+Dole: sa celog ekrana ili maksimizovan se vraća, a običan se minimizuje.</summary>
     public void RestoreOrMinimizeActive()
     {
         if (ActiveWindow is not { } window) return;
 
-        if (window.IsMaximized) window.IsMaximized = false;
+        if (window.IsFullscreen) window.IsFullscreen = false;
+        else if (window.IsMaximized) window.IsMaximized = false;
         else Minimize(window);
     }
 

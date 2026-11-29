@@ -16,6 +16,10 @@
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="BorderThickness" Value="0" />
   </Style>
+  <Style Selector="Border.window.fullscreen">
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
 
   <!-- Naslovna traka: aktivan prozor je svetliji i ima tanku narandžastu liniju na vrhu -->
   <Style Selector="Border.titlebar">
