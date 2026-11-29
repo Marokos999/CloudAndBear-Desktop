@@ -24,6 +24,9 @@ public sealed record DesktopServices(
     ITimeService Time,
     IExternalApps External)
 {
+    /// <summary>Raspored ekrana; uređaj daje svoj kad se priključi monitor.</summary>
+    public IScreenService Screens { get; init; } = new ScreenService();
+
     /// <summary>
     /// Na Linuxu pravi servisi (uređaj), drugde izmišljeni (pregled na PC-u). Raspored tastature deli sa ulazom
     /// uređaja: <c>CloudAndBear.Device</c> daje svoj, a bez njega se raspored ne pamti. Isto važi za podešavanja.

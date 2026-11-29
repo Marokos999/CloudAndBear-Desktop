@@ -273,6 +273,7 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
     Check(FrameCopy.ChooseMode([(new PixelSize(3840, 2160), true), (full, false)], full) == 1, "monitor: rezolucija kao na laptopu ima prednost");
     Check(FrameCopy.ChooseMode([(new PixelSize(800, 600), false), (new PixelSize(2560, 1440), true)], full) == 1, "monitor: inače ona koju preporučuje");
     Check(FrameCopy.ChooseMode([(new PixelSize(800, 600), false), (new PixelSize(640, 480), false)], full) == 0, "monitor: bez preporuke prva");
+    Check(FrameCopy.ChooseMode([(full, false), (new PixelSize(2560, 1440), true)], null) == 1, "monitor: za proširenje svoja preporučena rezolucija");
 
     // slika kao iz glReadPixels: redovi odozdo nagore, sva 4 bajta tačke = 10*red (odozgo) + kolona + 1
     byte[] Picture(int width, int height) => Enumerable.Range(0, height).SelectMany(fromBottom =>
@@ -305,6 +306,26 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
     Check(centered == "0,0,0,0 / 0,1,2,0 / 0,11,12,0 / 0,0,0,0", $"monitor: manja slika ide u sredinu ({centered})");
     var cropped = Placed(4, 4, 2, 2);
     Check(cropped == "12,13 / 22,23", $"monitor: veća slika se seče po ivicama ({cropped})");
+}
+
+// ---- proširena radna površina: raspored dva ekrana i miš na njima ----
+{
+    var panel = new PixelSize(1920, 1080);
+    var right = ScreenArrangement.SideBySide(panel, new PixelSize(2560, 1440), monitorOnLeft: false);
+    Check(right.Total == new PixelSize(4480, 1440) && right.Panel == new PixelRect(0, 0, 1920, 1080)
+          && right.Monitor == new PixelRect(1920, 0, 2560, 1440), $"proširenje: monitor desno ({right.Total}, {right.Monitor})");
+    var left = ScreenArrangement.SideBySide(panel, new PixelSize(1280, 720), monitorOnLeft: true);
+    Check(left.Total == new PixelSize(3200, 1080) && left.Monitor == new PixelRect(0, 0, 1280, 720)
+          && left.Panel == new PixelRect(1280, 0, 1920, 1080), $"proširenje: monitor levo ({left.Total}, {left.Panel})");
+    var scaled = right.ToLayout(2);
+    Check(scaled.Primary == new Rect(0, 0, 960, 540) && scaled.Secondary == new Rect(960, 0, 1280, 720), $"proširenje: mere pogleda po razmeri ({scaled})");
+
+    Rect[] screens = [new(0, 0, 1920, 1080), new(1920, 0, 1280, 720)];
+    Check(ScreenArrangement.Clamp(new Point(500, 900), screens) == new Point(500, 900)
+          && ScreenArrangement.Clamp(new Point(2500, 100), screens) == new Point(2500, 100), "proširenje: miš na bilo kom ekranu ostaje gde je");
+    Check(ScreenArrangement.Clamp(new Point(2500, 900), screens) == new Point(2500, 719), "proširenje: ispod nižeg ekrana miš staje na njegovoj ivici");
+    Check(ScreenArrangement.Clamp(new Point(1930, 1000), screens) == new Point(1919, 1000), "proširenje: u praznini bliži je viši ekran");
+    Check(ScreenArrangement.Clamp(new Point(9000, -50), screens) == new Point(3199, 0), "proširenje: van svega miš staje na uglu");
 }
 
 // ---- spoljni monitor: koji priključak se prikazuje ----

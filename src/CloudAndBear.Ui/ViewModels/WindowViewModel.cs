@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using Avalonia;
 
 namespace CloudAndBear.Ui.ViewModels;
 
@@ -75,11 +76,16 @@ public sealed class WindowViewModel : ViewModelBase
     public ICommand CloseCommand { get; }
     public ICommand PanelCommand { get; }
 
-    // stvarni položaj: maksimizovan prozor prati radnu površinu
-    public double Left => IsMaximized ? 0 : _x;
-    public double Top => IsMaximized ? 0 : _y;
-    public double Width => IsMaximized ? _desktop.WorkWidth : _width;
-    public double Height => IsMaximized ? _desktop.WorkHeight : _height;
+    // stvarni položaj: maksimizovan prozor prati radnu površinu ekrana na kom je
+    public double Left => IsMaximized ? Screen.X : _x;
+    public double Top => IsMaximized ? Screen.Y : _y;
+    public double Width => IsMaximized ? Screen.Width : _width;
+    public double Height => IsMaximized ? Screen.Height : _height;
+
+    /// <summary>Radna površina ekrana na kom je prozor (po njegovoj sredini).</summary>
+    private Rect Screen => _desktop.WorkAreaAt(Center);
+
+    private Point Center => new(_x + _width / 2, _y + _height / 2);
 
     public bool IsMaximized
     {
@@ -134,12 +140,33 @@ public sealed class WindowViewModel : ViewModelBase
     {
         if (IsMaximized) return;
 
-        // naslovna traka uvek ostaje dohvatljiva
-        var minX = 80 - _width;
-        _x = Math.Clamp(x, minX, Math.Max(minX, _desktop.WorkWidth - 80));
-        _y = Math.Clamp(y, 0, Math.Max(0, _desktop.WorkHeight - TitleBarHeight));
+        // naslovna traka uvek ostaje dohvatljiva: vodoravno preko svih ekrana, uspravno na ekranu pod njom
+        var areas = _desktop.WorkAreas;
+        var minX = areas.Min(a => a.Left) + 80 - _width;
+        _x = Math.Clamp(x, minX, Math.Max(minX, areas.Max(a => a.Right) - 80));
+        var screen = _desktop.WorkAreaAt(new Point(_x + _width / 2, y));
+        _y = Math.Clamp(y, screen.Top, Math.Max(screen.Top, screen.Bottom - TitleBarHeight));
         RefreshBounds();
     }
+
+    /// <summary>Raspored ekrana se promenio, a prozor ostaje na svom: pomera se zajedno sa njim.</summary>
+    internal void Shift(Vector by)
+    {
+        _x += by.X;
+        _y += by.Y;
+        RefreshBounds();
+    }
+
+    /// <summary>Ekran sa prozorom je nestao: prozor se ceo (koliko staje) prebacuje na dati, na isto mesto.</summary>
+    internal void MoveToScreen(Rect from, Rect to)
+    {
+        _x = to.X + Math.Clamp(_x - from.X, 0, Math.Max(0, to.Width - _width));
+        _y = to.Y + Math.Clamp(_y - from.Y, 0, Math.Max(0, to.Height - _height));
+        RefreshBounds();
+    }
+
+    /// <summary>Da li je prozor (po sredini) na datoj površini.</summary>
+    internal bool IsOn(Rect area) => area.Contains(Center);
 
     /// <summary>Promena veličine sa ivice ili ugla ("N", "SE", ...), računa se od početnih mera.</summary>
     public void Resize(string edge, double startX, double startY, double startWidth, double startHeight, double dx, double dy)

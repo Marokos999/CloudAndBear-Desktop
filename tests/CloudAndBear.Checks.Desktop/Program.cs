@@ -3008,6 +3008,117 @@ Check(wallStatic.FrameCount == 0 && !wallStatic.IsRunning, "Pozadina: CLOUDANDBE
 wallStaticWindow.Close();
 Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
 
+// ================= Prošireni desktop: dva ekrana =================
+{
+    var screens = new ScreenService();
+    var xView = new DesktopView(DesktopServices.Create() with { Screens = screens, Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var xWindow = new Window { Width = 1280, Height = 720, Content = xView };
+    xWindow.Show();
+    Pump();
+    var xd = (DesktopViewModel)xView.DataContext!;
+    xd.OpenApp("Stil");
+    Pump();
+    var stays = xd.Windows.Single();
+    var (homeLeft, homeTop) = (stays.Left, stays.Top);
+
+    // monitor desno, viši od ekrana računara
+    var right = new ScreenLayout(new Rect(0, 0, 1280, 720), new Rect(1280, 0, 1600, 900));
+    screens.Set(right);
+    xWindow.Width = 2880;
+    xWindow.Height = 900;
+    Pump();
+
+    Rect Bounds(Visual visual) => new(visual.TranslatePoint(default, xView)!.Value, visual.Bounds.Size);
+    var panel = ((Visual)xWindow).GetVisualDescendants().OfType<PanelView>().Single();
+    Check(Bounds(panel) == new Rect(0, 672, 1280, 48), $"Dva ekrana: traka ostaje na glavnom ({Bounds(panel)})");
+    Check(xd.WorkAreas.SequenceEqual([new Rect(0, 0, 1280, 672), new Rect(1280, 0, 1600, 900)]),
+        $"Dva ekrana: radne površine ({string.Join(" | ", xd.WorkAreas)})");
+    var walls = ((Visual)xWindow).GetVisualDescendants().OfType<WallpaperView>().ToList();
+    Check(walls.Count == 2 && Bounds(walls[0]) == right.Primary && Bounds(walls[1]) == right.Secondary && !walls[1].IsRunning,
+        $"Dva ekrana: pozadina na svakom, na drugom statična ({string.Join(" | ", walls.Select(Bounds))})");
+    Check(stays.Left == homeLeft && stays.Top == homeTop, "Dva ekrana: otvoreni prozor ostaje na svom mestu");
+
+    xd.OpenApp("Sistem");
+    Pump();
+    var travels = xd.Windows.Single(w => w.Title == "Sistem");
+    Check(travels.Left < 1280, "Dva ekrana: novi prozor se otvara na glavnom");
+
+    // prevlačenje mišem za naslovnu traku na drugi ekran
+    var from = new Point(travels.Left + 100, travels.Top + 18);
+    xWindow.MouseDown(from, MouseButton.Left);
+    xWindow.MouseMove(from + new Vector(600, 40), RawInputModifiers.LeftMouseButton);
+    xWindow.MouseMove(new Point(1900, 818), RawInputModifiers.LeftMouseButton);
+    xWindow.MouseUp(new Point(1900, 818), MouseButton.Left);
+    Pump();
+    Check(travels.Left == 1800 && travels.Top == 800, $"Dva ekrana: prozor se prevlači na drugi i niže nego što glavni dopušta ({travels.Left},{travels.Top})");
+
+    travels.IsMaximized = true;
+    Pump();
+    Check(travels.Left == 1280 && travels.Top == 0 && travels.Width == 1600 && travels.Height == 900,
+        $"Dva ekrana: uvećan popunjava drugi ekran ({travels.Left},{travels.Top} {travels.Width}x{travels.Height})");
+    travels.IsMaximized = false;
+    Pump();
+    Check(travels.Left == 1800 && travels.Top == 800, "Dva ekrana: vraćen prozor je gde je bio");
+
+    travels.MoveTo(1400, 120);
+    stays.IsMaximized = true;
+    Pump();
+    Check(stays.Width == 1280 && stays.Height == 672, "Dva ekrana: uvećan na glavnom staje iznad trake");
+    stays.IsMaximized = false;
+    Pump();
+    xWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "24-dva-ekrana.png"), new PngBitmapEncoderOptions());
+
+    // klik na drugom ekranu zatvara pokretač
+    xd.IsLauncherOpen = true;
+    Pump();
+    xWindow.MouseDown(new Point(2700, 700), MouseButton.Left);
+    xWindow.MouseUp(new Point(2700, 700), MouseButton.Left);
+    Pump();
+    Check(!xd.IsLauncherOpen, "Dva ekrana: klik na drugom zatvara pokretač");
+
+    // zaključano: kartica na glavnom, drugi zatamnjen, prozori se ne vide
+    await xd.LockAsync();
+    Pump();
+    var cover = xView.FindControl<Border>("SecondCover")!;
+    var lockScreen = ((Visual)xWindow).GetVisualDescendants().OfType<LockView>().Single();
+    Check(xd.Lock.IsLocked && cover.IsVisible && Bounds(cover) == right.Secondary && Bounds(lockScreen) == right.Primary && xd.ShellOpacity == 0,
+        $"Dva ekrana: zaključavanje pokriva oba ({Bounds(cover)} | {Bounds(lockScreen)})");
+    xWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "25-dva-ekrana-zakljucano.png"), new PngBitmapEncoderOptions());
+    xd.Lock.Password = "bear";
+    await xd.Lock.UnlockCommand.ExecuteAsync();
+    Pump();
+    Check(!xd.Lock.IsLocked && !cover.IsVisible, "Dva ekrana: otključavanje sklanja i zatamnjenje");
+
+    // monitor levo: glavni ekran se pomera udesno, a prozori sa njim i sa svojim ekranom
+    screens.Set(new ScreenLayout(new Rect(1600, 0, 1280, 720), new Rect(0, 0, 1600, 900)));
+    Pump();
+    Check(stays.Left == homeLeft + 1600 && travels.Left == 120 && travels.Top == 120,
+        $"Dva ekrana: monitor levo, svaki prozor ostaje na svom ekranu ({stays.Left}; {travels.Left},{travels.Top})");
+    Check(Bounds(panel) == new Rect(1600, 672, 1280, 48), $"Dva ekrana: traka prati glavni ekran ({Bounds(panel)})");
+
+    // monitor isključen
+    screens.Set(null);
+    xWindow.Width = 1280;
+    xWindow.Height = 720;
+    Pump();
+    Check(xd.WorkAreas.Count == 1 && stays.Left == homeLeft && travels.Left == 120 && travels.Top == 0 + Math.Min(120, 672 - travels.Height),
+        $"Dva ekrana: posle isključivanja svi prozori su na ekranu računara ({stays.Left}; {travels.Left},{travels.Top})");
+    Check(Bounds(panel) == new Rect(0, 672, 1280, 48) && !walls[1].IsEffectivelyVisible, "Dva ekrana: posle isključivanja sve je kao pre");
+
+    // Podešavanja: proširenje i strana
+    xd.OpenApp("Podešavanja");
+    Pump();
+    var extend = ((Visual)xWindow).GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "ExtendSwitch");
+    var left = ((Visual)xWindow).GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "LeftSwitch");
+    Check(extend.IsChecked == true && left.IsChecked == false && left.IsEffectivelyEnabled, "Dva ekrana: podrazumevano proširenje, monitor desno");
+    left.IsChecked = true;
+    extend.IsChecked = false;
+    Pump();
+    Check(!xd.Services.Settings.Current.ExtendDesktop && xd.Services.Settings.Current.MonitorOnLeft && !left.IsEffectivelyEnabled,
+        "Dva ekrana: izbor se pamti, a bez proširenja strana nije aktivna");
+    xWindow.Close();
+}
+
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)
 var leaked = bindingErrors.Messages.Where(m => m.Contains("WindowViewModel")).ToList();
 Check(leaked.Count == 0, $"Vezivanje: spiskovi u prozorima ne dobijaju stil prozora ({leaked.Count}: {leaked.FirstOrDefault()})");

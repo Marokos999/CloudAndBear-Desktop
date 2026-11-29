@@ -63,13 +63,15 @@
     </DataTemplate>
   </UserControl.DataTemplates>
 
-  <Grid RowDefinitions="*,Auto">
+  <Panel>
 
-    <!-- pozadina preko celog ekrana (ispod trake se ne vidi, ali zaključani ekran sakriva traku) -->
-    <views:WallpaperView Grid.RowSpan="2" Animated="{Binding AnimatedWallpaper}" />
+    <!-- pozadina po ekranima (ispod trake se ne vidi, ali zaključani ekran sakriva traku). Na drugom je uvek statična,
+         da animacija ne troši procesor dva puta. Položaj ekrana zadaje kod (ApplyScreens). -->
+    <views:WallpaperView x:Name="Wallpaper" Animated="{Binding AnimatedWallpaper}" />
+    <views:WallpaperView x:Name="SecondWallpaper" Animated="False" IsVisible="False" />
 
-    <!-- radna površina: prozori -->
-    <Grid x:Name="Workspace" ClipToBounds="True">
+    <!-- radne površine: prozori, preko svih ekrana (isečeni na delove iznad trake) -->
+    <Grid x:Name="WindowArea">
       <ItemsControl x:Name="WindowHost" ItemsSource="{Binding Windows}" Opacity="{Binding ShellOpacity}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
@@ -97,6 +99,12 @@
       <!-- meniji spoljnih programa, iznad svih prozora -->
       <views:ClientPopupLayer x:Name="PopupLayer" IsVisible="{Binding !IsCovered}" />
     </Grid>
+
+    <!-- sve ostalo stoji na glavnom ekranu: pokretač, prozori iz trake, traka i zaključani ekran -->
+    <Grid x:Name="PrimaryScreen" RowDefinitions="*,Auto">
+
+    <!-- mera radne površine glavnog ekrana (sve iznad trake) -->
+    <Border x:Name="Workspace" IsHitTestVisible="False" />
 
     <!-- pokretač: iznad radne površine, odmah iznad trake (traka ostaje klikabilna) -->
     <Grid IsVisible="{Binding IsLauncherOpen}">
@@ -268,13 +276,18 @@
     <views:FirstRunView Grid.RowSpan="2" />
     <views:LockView Grid.RowSpan="2" />
 
+    </Grid>
+
+    <!-- drugi ekran dok je desktop prekriven: zatamnjen i ne prima klik -->
+    <Border x:Name="SecondCover" Background="{DynamicResource LockDimBrush}" IsVisible="False" />
+
     <!-- kursor miša: na uređaju ga Avalonia ne crta, pa ga crtamo sami (u prozoru na PC-u ostaje skriven) -->
-    <Canvas Grid.RowSpan="2" IsHitTestVisible="False">
+    <Canvas IsHitTestVisible="False">
       <Path x:Name="MouseCursor" IsVisible="False" Fill="White" Stroke="Black" StrokeThickness="1"
             Data="M0,0 L0,17 L4.5,13 L7.5,20 L10,19 L7,12 L12.5,12 Z" />
       <!-- kursor spoljnog programa dok je miš nad njim -->
       <Image x:Name="ClientCursorImage" IsVisible="False" Stretch="None" />
     </Canvas>
 
-  </Grid>
+  </Panel>
 </UserControl>

@@ -5,8 +5,10 @@ namespace CloudAndBear.Ui.Services;
 /// <param name="AutoLockMinutes">Posle koliko minuta mirovanja se ekran zaključava; 0 = nikad.</param>
 /// <param name="LockOnStart">Desktop se pokreće zaključan (kao prijava).</param>
 /// <param name="PauseWallpaperOnBattery">Dok računar radi na bateriji animacija stoji (vidi se statična slika).</param>
+/// <param name="ExtendDesktop">Spoljni monitor proširuje radnu površinu; isključeno = prikazuje istu sliku.</param>
+/// <param name="MonitorOnLeft">Pri proširenju monitor je levo od ekrana računara, a inače desno.</param>
 public sealed record DesktopSettings(bool AnimatedWallpaper = true, int AutoLockMinutes = 0, bool LockOnStart = false,
-    bool PauseWallpaperOnBattery = true);
+    bool PauseWallpaperOnBattery = true, bool ExtendDesktop = true, bool MonitorOnLeft = false);
 
 public interface ISettingsService
 {

@@ -1,6 +1,6 @@
 # Spoljni monitor
 
-Plan od 2026-11-28. **Faza 0 je prošla** istog dana, a **faza 1 (preslikavanje) je napisana** za monitor na drugoj grafičkoj kartici (HDMI na ovom laptopu). U VM-u je proverena delimično, a na laptopu se desktop vidi na HDMI monitoru.
+Plan od 2026-11-28. Istog dana **faze 0 i 1 (preslikavanje) su prošle na laptopu**, a **faza 2 (prošireni desktop) je napisana** i proverena u VM-u; na laptopu još nije. Radi sa monitorom na drugoj grafičkoj kartici (HDMI na ovom laptopu).
 
 ## Cilj
 
@@ -54,7 +54,7 @@ Bez koda desktopa. Sa priključenim monitorom:
 
 ### Faza 1: preslikavanje
 
-- `MirrorOutput.cs` omotava Avalonijin `DrmOutput` i pre prikaza na laptopu daje sliku niti za monitor (`ExternalMonitor.cs`), a ona je prikazuje na drugoj kartici preko dumb bafera (`ExternalScreen.cs`, put A).
+- `ScreenOutput.cs` omotava Avalonijin `DrmOutput` i pre prikaza na laptopu daje sliku niti za monitor (`ExternalMonitor.cs`), a ona je prikazuje na drugoj kartici preko dumb bafera (`ExternalScreen.cs`, put A).
 - Monitor se traži svake sekunde, kao tastature i miševi. Dok nije priključen, druga kartica se ne otvara.
 - Na monitoru se bira rezolucija laptopa. Ako je monitor nema: ona koju preporučuje, slika u sredini, bez razvlačenja.
 - Greška na spoljnom ekranu ga samo isključuje i upisuje se u dnevnik; ponovo se proba kad se monitor isključi i priključi.
@@ -62,9 +62,21 @@ Bez koda desktopa. Sa priključenim monitorom:
 
 **Provereno u VM-u** (2026-11-28, paket `+202611281853`): desktop sa omotačem radi kao pre; slika uzeta iz grafike ista je kao na ekranu, i posle promene na desktopu (čitanje oko 10 ms po slici uz softversko crtanje); KMS deo (uključivanje ekrana, boje, uspravna slika, smena bafera) prošao je u probnoj verziji na ekranu VM-a. VM nema drugu karticu (Debianovo jezgro nema `vkms`), pa se prenos na drugu karticu proverava samo na laptopu.
 
-**Na laptopu (2026-11-28, paket `+202611281853`):** desktop se vidi na HDMI monitoru, dakle prenos na NVIDIA karticu radi. **Priključivanje u hodu, glatkoća videa i opterećenje procesora još nisu potvrđeni.**
+**Na laptopu (2026-11-28, paket `+202611281853`):** desktop se vidi na HDMI monitoru, a priključivanje u hodu i video rade (potvrđeno ručno). Opterećenje procesora nije izmereno.
 
-**Prolazi ako:** na laptopu monitor prati desktop (Firefox, video, zaključavanje), priključivanje i isključivanje rade, a izmereno opterećenje procesora je prihvatljivo.
+### Faza 2: prošireni desktop
+
+Podrazumevano kad se priključi monitor; u Podešavanjima se bira preslikavanje, i da li je monitor levo ili desno.
+
+- Desktop se crta na veću površinu u grafici (`OffscreenSurface.cs`, traži OpenGL ES 3): ekran laptopa dobija svoj deo, a monitor, u svojoj preporučenoj rezoluciji, svoj. Novu veličinu Avaloniji javljamo sami. Ako veća površina ne uspe, slika se preslikava.
+- Traka, pokretač, obaveštenja i zaključana kartica su na ekranu laptopa. Prozori se prevlače između ekrana i uvećavaju na onom na kom su; novi se otvaraju na laptopu.
+- Miš ostaje na ekranima (i kad su različite visine). Zaključavanje zatamnjuje i drugi ekran. Posle isključivanja monitora njegovi prozori prelaze na laptop.
+- Na monitoru je statična pozadina, da animacija ne troši procesor dva puta.
+- **Još nije urađeno:** Wayland programima (Firefox) prijavljen je samo jedan ekran, a prečica za premeštanje prozora na drugi ekran ne postoji.
+
+**Provereno** (2026-11-28): provere ljuske i uređaja; u VM-u, probnom verzijom koja sliku „monitora“ od 1600x900 upisuje u fajl: proširenje, prevlačenje mišem i uvećanje na drugom ekranu, isključivanje i ponovno priključivanje, prelaz na preslikavanje i monitor levo iz Podešavanja, zaključavanje.
+
+**Prolazi ako:** na laptopu prozor ide na monitor i tamo radi (i Firefox), isključivanje vraća sve na laptop, a brzina je prihvatljiva.
 
 **Proba na laptopu** (posle workflow-a **Paket**). Nadogradnja, pa priključi monitor:
 
@@ -78,43 +90,22 @@ ssh -t marokos@192.168.1.5 "sudo apt update && sudo apt upgrade"
 ssh -t marokos@192.168.1.5 "sudo journalctl -b -t CloudAndBear.Device | grep -i monitor"
 ```
 
-Brzina (desktop se ponovo pokreće; otključaj ga i pusti video, pa posle pola minuta ponovi naredbu iznad; na kraju `merenje kraj`):
-
-```powershell
-scp "D:\CloudAndBear Desktop\tests\linux\laptop-report.sh" marokos@192.168.1.5:
-```
-
-```powershell
-ssh -t marokos@192.168.1.5 "bash laptop-report.sh merenje"
-```
-
-### Faza 2: prošireni desktop
-
-- Naš izlaz crta veću radnu površinu i svakom ekranu daje njegov deo.
-- Ljuska dobija spisak ekrana: traka i pokretač na glavnom, uvećanje i ceo ekran po ekranu, miš prelazi između ekrana, zaključavanje pokriva oba.
-- Wayland programima se prijavljuju oba ekrana.
-- Podešavanja: preslikavanje ili proširenje, monitor levo ili desno.
-
-**Još nije provereno:** da li Avalonia preuređuje prozor kad se veličina promeni u hodu. Ako ne može, promena rasporeda tražiće ponovno pokretanje desktopa, uz upozorenje.
-
-**Prolazi ako:** prozor se prevlači na monitor i tamo uveličava, a posle isključivanja monitora svi prozori su na ekranu laptopa.
-
 ### Faza 3: po potrebi
 
 Kopija preko grafike (put B), samo ako je faza 1 prespora.
 
 ## Gde se proverava
 
-VirtualBox VM ima jednu grafičku karticu: u njoj se proveravaju čitanje slike, KMS kod i, sa dva monitora, ljuska za prošireni desktop. Prenos na drugu karticu, priključivanje u hodu i `nouveau` mogu se proveriti samo na laptopu.
+VirtualBox VM ima jednu grafičku karticu, a Debianovo jezgro nema `vkms`: drugi ekran se u VM-u glumi probnom verzijom koja njegovu sliku upisuje u fajl (nije u repozitorijumu). Prenos na drugu karticu i `nouveau` mogu se proveriti samo na laptopu.
 
 ## Rizici
 
 | Rizik | Šta radimo |
 |---|---|
 | `nouveau` ne radi pouzdano na ovoj kartici | faza 0 pre ostalog posla; spoljni ekran se pri grešci isključuje, desktop radi dalje |
-| Sporo kopiranje | merenje u fazi 1; zaustavljena animacija pozadine; put B |
+| Sporo kopiranje | merenje (`bash laptop-report.sh merenje`); zaustavljena animacija pozadine; put B |
 | NVIDIA troši bateriju dok je monitor priključen | kartica se otvara samo dok je monitor tu |
-| Greška u našem izlazu ostavlja crn ekran | u fazi 1 ekran laptopa i dalje crta Avalonijin kod; `Ctrl+Alt+Q` vraća konzolu |
+| Greška u našem izlazu ostavlja crn ekran | ekran laptopa prikazuje Avalonijin `DrmOutput`; ako veća površina ne uspe, prelazi se na preslikavanje; `Ctrl+Alt+Q` vraća konzolu |
 
 ## Van plana
 

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
+using Avalonia;
 using Avalonia.Threading;
 using CloudAndBear.Ui.Services;
 
@@ -16,6 +17,7 @@ public sealed class DesktopViewModel : ViewModelBase
     private int _zCounter;
     private double _workWidth = 1280;
     private double _workHeight = 720;
+    private ScreenLayout? _screens;
     private bool _isLauncherOpen;
     private string _launcherQuery = "";
     private string _clockText = "";
@@ -142,6 +144,9 @@ public sealed class DesktopViewModel : ViewModelBase
 
         // pozadina prati podešavanje (Podešavanja ga menjaju na UI niti)
         services.Settings.Changed += () => Dispatcher.UIThread.Post(() => Raise(nameof(AnimatedWallpaper)));
+
+        _screens = services.Screens.Layout;
+        services.Screens.Changed += ApplyScreens;
 
         UpdateClock();
         RefreshBattery();
@@ -727,10 +732,37 @@ public sealed class DesktopViewModel : ViewModelBase
 
     public WindowViewModel? ActiveWindow => Windows.FirstOrDefault(w => w.IsActive);
 
-    /// <summary>Površina iznad trake: u njoj žive prozori (maksimizovan prozor popunjava baš nju).</summary>
+    /// <summary>Površina iznad trake na glavnom ekranu (maksimizovan prozor na njemu popunjava baš nju).</summary>
     public double WorkWidth => _workWidth;
 
     public double WorkHeight => _workHeight;
+
+    /// <summary>Radne površine ekrana u merama pogleda: prvo glavni (bez trake), pa drugi kad je radna površina proširena.</summary>
+    public IReadOnlyList<Rect> WorkAreas => _screens is { } screens ? [PrimaryWork, screens.Secondary] : [PrimaryWork];
+
+    private Rect PrimaryWork => new(_screens?.Primary.X ?? 0, _screens?.Primary.Y ?? 0, _workWidth, _workHeight);
+
+    /// <summary>Radna površina ekrana na kom je tačka; tačka van svih pripada najbližem (ekrani su jedan pored drugog).</summary>
+    public Rect WorkAreaAt(Point point) => WorkAreas.MinBy(a =>
+        (Math.Max(0, Math.Max(a.Left - point.X, point.X - a.Right)), Math.Max(0, Math.Max(a.Top - point.Y, point.Y - a.Bottom))));
+
+    // priključen, isključen ili premešten monitor: prozori ostaju na svom ekranu, a sa nestalog prelaze na preostali
+    private void ApplyScreens()
+    {
+        var oldPrimary = PrimaryWork;
+        var oldSecondary = _screens?.Secondary;
+        var onSecondary = oldSecondary is { } was ? Windows.Where(w => w.IsOn(was)).ToList() : [];
+        _screens = Services.Screens.Layout;
+
+        var shift = PrimaryWork.Position - oldPrimary.Position;
+        foreach (var window in Windows)
+        {
+            if (onSecondary.Contains(window)) window.MoveToScreen(oldSecondary!.Value, _screens?.Secondary ?? PrimaryWork);
+            else window.Shift(shift);
+        }
+
+        Raise(nameof(WorkAreas));
+    }
 
     public string ClockText
     {
@@ -800,6 +832,7 @@ public sealed class DesktopViewModel : ViewModelBase
         _workWidth = width;
         _workHeight = height;
         Raise(nameof(LauncherListHeight));
+        Raise(nameof(WorkAreas));
         Services.External.SetScreenSize((int)width, (int)height);
         foreach (var window in Windows) window.RefreshBounds();
     }
@@ -960,8 +993,9 @@ public sealed class DesktopViewModel : ViewModelBase
 
         // novi prozori se kaskadno pomeraju da se ne poklope, ali ostaju na ekranu
         var offset = 32 * (Windows.Count % 8);
-        var window = new WindowViewModel(this, app, Math.Min(60 + offset, Math.Max(0, WorkWidth - app.Width)),
-            Math.Min(40 + offset, Math.Max(0, WorkHeight - app.Height)));
+        var primary = PrimaryWork;   // novi prozori se otvaraju na glavnom ekranu, gde je i pokretač
+        var window = new WindowViewModel(this, app, primary.X + Math.Min(60 + offset, Math.Max(0, WorkWidth - app.Width)),
+            primary.Y + Math.Min(40 + offset, Math.Max(0, WorkHeight - app.Height)));
         Windows.Add(window);
         Activate(window);
     }

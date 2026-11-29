@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -33,10 +35,12 @@ public partial class DesktopView : UserControl
 
         // maksimizovan prozor popunjava radnu površinu (sve iznad trake)
         Workspace.SizeChanged += (_, e) => _desktop.SetWorkArea(e.NewSize.Width, e.NewSize.Height);
+        ApplyScreens();
 
         // kad se pokretač otvori, kursor ide u polje za pretragu
         _desktop.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName is nameof(DesktopViewModel.WorkAreas) or nameof(DesktopViewModel.IsCovered)) ApplyScreens();
             if (e.PropertyName == nameof(DesktopViewModel.IsLauncherOpen) && _desktop.IsLauncherOpen)
                 Dispatcher.UIThread.Post(() => SearchBox.Focus());
             if (e.PropertyName == nameof(DesktopViewModel.IsVolumeOpen) && _desktop.IsVolumeOpen)
@@ -46,6 +50,31 @@ public partial class DesktopView : UserControl
             if (e.PropertyName == nameof(DesktopViewModel.IsUsbOpen) && _desktop.IsUsbOpen)
                 Dispatcher.UIThread.Post(() => UsbPopup.GetVisualDescendants().OfType<Button>().FirstOrDefault()?.Focus());
         };
+    }
+
+    // dva ekrana: glavni dobija traku i sve uz nju, drugi samo pozadinu i prozore; prozori se vide samo iznad trake
+    private void ApplyScreens()
+    {
+        var screens = _desktop.Services.Screens.Layout;
+        Place(PrimaryScreen, screens?.Primary);
+        Place(Wallpaper, screens?.Primary);
+        Place(SecondWallpaper, screens?.Secondary);
+        Place(SecondCover, screens?.Secondary);
+        SecondWallpaper.IsVisible = screens is not null;
+        SecondCover.IsVisible = screens is not null && _desktop.IsCovered;
+
+        var visible = new GeometryGroup { FillRule = FillRule.NonZero };
+        foreach (var area in _desktop.WorkAreas) visible.Children.Add(new RectangleGeometry(area));
+        WindowArea.Clip = visible;
+    }
+
+    private static void Place(Control control, Rect? area)
+    {
+        control.HorizontalAlignment = area is null ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+        control.VerticalAlignment = area is null ? VerticalAlignment.Stretch : VerticalAlignment.Top;
+        control.Margin = area is { } at ? new Thickness(at.X, at.Y, 0, 0) : default;
+        control.Width = area?.Width ?? double.NaN;
+        control.Height = area?.Height ?? double.NaN;
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -89,6 +118,16 @@ public partial class DesktopView : UserControl
         top.AddHandler(PointerPressedEvent, (_, pressed) =>
         {
             if (pressed.Source is not (ClientSurfaceControl or ClientPopupLayer)) PopupLayer.DismissAll();
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+
+        // pokretač i prozori iz trake su na glavnom ekranu: klik na drugom ih zatvara i ide dalje
+        top.AddHandler(PointerPressedEvent, (_, pressed) =>
+        {
+            if (_desktop.Services.Screens.Layout is not { } screens || !screens.Secondary.Contains(pressed.GetPosition(this))) return;
+
+            _desktop.CloseLauncher(restoreFocus: false);
+            _desktop.IsVolumeOpen = false;
+            _desktop.IsUsbOpen = false;
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
 
         // međuspremnik: kopirano u desktopu ide programima, a kopirano u programu pamti desktop

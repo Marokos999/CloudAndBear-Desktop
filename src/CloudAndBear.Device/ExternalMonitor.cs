@@ -6,11 +6,13 @@ using Avalonia.OpenGL;
 namespace CloudAndBear.Device;
 
 /// <summary>
-/// Preslikavanje na spoljni monitor: posebna nit svake sekunde traži priključen monitor na drugoj grafičkoj kartici i
-/// prikazuje mu svaku nacrtanu sliku. Nit koja crta samo prepiše sliku iz grafike (<see cref="Capture"/>), a sve ostalo
-/// radi ova nit, pa spor ili neispravan monitor ne zaustavlja desktop: greška ga samo isključi i ode u dnevnik.
+/// Spoljni monitor na drugoj grafičkoj kartici: posebna nit svake sekunde traži priključen monitor, uključuje ga po
+/// Podešavanjima (proširena radna površina ili ista slika) i prikazuje mu slike. Nit koja crta samo prepiše njegov deo
+/// slike iz grafike (<see cref="Capture"/>), a sve ostalo radi ova nit, pa spor ili neispravan monitor ne zaustavlja
+/// desktop: greška ga samo isključi i ode u dnevnik.
 /// </summary>
-internal sealed class ExternalMonitor(string? primaryDevice, PixelSize picture, Action redraw, Action<string> log)
+internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Func<(bool Extend, bool OnLeft)> settings,
+    Action<ScreenArrangement?> arranged, Action redraw, Action<string> log)
 {
     private static readonly bool Timing = Environment.GetEnvironmentVariable("CLOUDANDBEAR_MONITOR_TIMING") == "1";
 
@@ -22,12 +24,13 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize picture, 
     private PixelSize _latestSize;
     private bool _fresh;
 
-    private volatile bool _wanted;        // monitor je uključen i čeka slike
-    private volatile string? _problem;    // greška pri čitanju slike, javlja se iz niti koja crta
+    private volatile bool _wanted;                // monitor je uključen i čeka slike
+    private volatile string? _problem;            // greška pri čitanju slike, javlja se iz niti koja crta
+    private volatile string? _extensionProblem;   // grafika ne može da crta veću površinu
     private GlReader? _reader;
 
     private double _readMs, _showMs;
-    private int _shown;
+    private int _read, _shown;   // pročitanih slika ume da bude više od prikazanih (spor monitor preskače)
 
     public void Start()
     {
@@ -37,23 +40,29 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize picture, 
         new Thread(() => Run(tracker)) { IsBackground = true, Name = "monitor" }.Start();
     }
 
-    /// <summary>Zove nit koja crta, dok je slika još u grafici (pre prikaza na glavnom ekranu).</summary>
-    public void Capture(IGlContext context, PixelSize size)
+    /// <summary>
+    /// Zove nit koja crta, dok je slika još u grafici (pre prikaza na ekranu računara): čita dati deo (mere od gornjeg
+    /// levog ugla) iz okvira <paramref name="framebuffer"/> visine <paramref name="height"/>.
+    /// </summary>
+    public void Capture(IGlContext context, int framebuffer, PixelRect part, int height)
     {
         if (!_wanted) return;
 
         try
         {
             var clock = Stopwatch.StartNew();
-            if (_drawing.Length != size.Width * size.Height * 4) _drawing = new byte[size.Width * size.Height * 4];
-            (_reader ??= new GlReader(context.GlInterface)).Read(context.GlInterface, size, _drawing);
+            var length = part.Width * part.Height * 4;
+            if (_drawing.Length != length) _drawing = new byte[length];
+            var bottom = height - part.Bottom;   // grafika broji redove odozdo
+            (_reader ??= new GlReader(context.GlInterface)).Read(context.GlInterface, framebuffer, part.X, bottom, part.Size, _drawing);
 
             lock (_frames)
             {
                 (_drawing, _latest) = (_latest, _drawing);
-                _latestSize = size;
+                _latestSize = part.Size;
                 _fresh = true;
                 _readMs += clock.Elapsed.TotalMilliseconds;
+                _read++;
             }
         }
         catch (Exception e)
@@ -65,10 +74,19 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize picture, 
         _wake.Set();
     }
 
+    /// <summary>Proširenje ne uspeva na ovoj grafici: do ponovnog pokretanja desktopa slika se samo preslikava.</summary>
+    public void ExtensionFailed(string reason)
+    {
+        _extensionProblem = reason;
+        _wake.Set();
+    }
+
     private void Run(MonitorTracker tracker)
     {
         ExternalScreen? screen = null;
         MonitorTracker.Port? port = null;
+        (bool Extend, bool OnLeft) applied = default;
+        var canExtend = true;
         var sinceCheck = Stopwatch.StartNew();
         var sinceReport = Stopwatch.StartNew();
         var first = true;
@@ -76,9 +94,29 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize picture, 
         void TurnOff()
         {
             _wanted = false;
+            if (screen is not null && applied.Extend) arranged(null);
             screen?.Dispose();
             screen = null;
             port = null;
+        }
+
+        void Arrange(PixelSize monitor, bool onLeft) => arranged(ScreenArrangement.SideBySide(panel, monitor, onLeft));
+
+        void TurnOn(MonitorTracker.Port wanted, (bool Extend, bool OnLeft) how)
+        {
+            port = wanted;
+            // proširen monitor radi u svojoj rezoluciji, a za istu sliku bira se ona kao na računaru
+            screen = ExternalScreen.Open(wanted.Device, wanted.Connector, how.Extend ? null : panel);
+            applied = how;
+            var size = $"{screen.Size.Width}x{screen.Size.Height}";
+            log(how.Extend
+                ? $"Spoljni monitor {port}: proširena radna površina, {size}, {(how.OnLeft ? "levo" : "desno")}."
+                : $"Spoljni monitor {port}: preslikavanje u {size}.");
+            if (how.Extend) Arrange(screen.Size, how.OnLeft);
+
+            lock (_frames) _fresh = false;
+            _wanted = true;
+            redraw();   // da slika stigne i kad se na desktopu ništa ne menja
         }
 
         void Fail(string reason)
@@ -99,40 +137,56 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize picture, 
                     Fail(problem);
                 }
 
-                if (first || sinceCheck.Elapsed >= TimeSpan.FromSeconds(1))
+                var changed = false;
+                if (_extensionProblem is { } extension)
+                {
+                    _extensionProblem = null;
+                    canExtend = false;
+                    changed = true;
+                    log($"Spoljni monitor: proširenje nije moguće ({extension}). Prikazuje se ista slika.");
+                }
+
+                if (first || changed || sinceCheck.Elapsed >= TimeSpan.FromSeconds(1))
                 {
                     first = false;
                     sinceCheck.Restart();
+                    var how = settings();
+                    how.Extend &= canExtend;
                     var wanted = tracker.Choose(port);
                     if (wanted != port)
                     {
                         if (port is not null) log($"Spoljni monitor {port} je isključen.");
                         TurnOff();
-                        if (wanted is not null)
-                        {
-                            port = wanted;
-                            screen = ExternalScreen.Open(wanted.Device, wanted.Connector, picture);
-                            log($"Spoljni monitor {port}: preslikavanje u {screen.Size.Width}x{screen.Size.Height}.");
-                            lock (_frames) _fresh = false;
-                            _wanted = true;
-                            redraw();   // da slika stigne i kad se na desktopu ništa ne menja
-                        }
+                        if (wanted is not null) TurnOn(wanted, how);
+                    }
+                    else if (screen is not null && how.Extend != applied.Extend)
+                    {
+                        var same = port!;
+                        TurnOff();   // druga rezolucija, pa se monitor uključuje iznova
+                        TurnOn(same, how);
+                    }
+                    else if (screen is not null && how.Extend && how.OnLeft != applied.OnLeft)
+                    {
+                        applied = how;
+                        Arrange(screen.Size, how.OnLeft);
+                        redraw();
                     }
                 }
 
-                if (screen is not null && Take(out var frame, out var size))
+                if (screen is not null && Take(out var frame, out var frameSize))
                 {
                     var clock = Stopwatch.StartNew();
-                    screen.Show(frame, size);
+                    screen.Show(frame, frameSize);
                     _showMs += clock.Elapsed.TotalMilliseconds;
                     _shown++;
                 }
 
                 if (Timing && _shown > 0 && sinceReport.Elapsed >= TimeSpan.FromSeconds(5))
                 {
-                    double read;
-                    lock (_frames) (read, _readMs) = (_readMs, 0);
-                    log($"merenje: monitor {_shown / sinceReport.Elapsed.TotalSeconds:0.0} slika/s, čitanje {read / _shown:0.0} ms, prikaz {_showMs / _shown:0.0} ms");
+                    double readMs;
+                    int read;
+                    lock (_frames) (readMs, read, _readMs, _read) = (_readMs, _read, 0, 0);
+                    log($"merenje: monitor {_shown / sinceReport.Elapsed.TotalSeconds:0.0} slika/s, čitanje {readMs / Math.Max(1, read):0.0} ms, prikaz {_showMs / _shown:0.0} ms");
                     (_shown, _showMs) = (0, 0);
                     sinceReport.Restart();
                 }
@@ -156,7 +210,7 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize picture, 
         }
     }
 
-    // slika iz podrazumevanog bafera (onog koji ide na glavni ekran), u rasporedu bajtova koji očekuje ekran
+    // deo slike iz grafike, u rasporedu bajtova koji očekuje ekran
     private sealed class GlReader
     {
         private const int Framebuffer = 0x8D40, FramebufferBinding = 0x8CA6, Bgra = 0x80E1, UnsignedByte = 0x1401;
@@ -177,16 +231,16 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize picture, 
             _getError = Function<GetError>("glGetError");
         }
 
-        public void Read(GlInterface gl, PixelSize size, byte[] target)
+        public void Read(GlInterface gl, int framebuffer, int x, int y, PixelSize size, byte[] target)
         {
             _getInteger(FramebufferBinding, out var bound);
-            gl.BindFramebuffer(Framebuffer, 0);
+            gl.BindFramebuffer(Framebuffer, framebuffer);
             for (var i = 0; i < 8 && _getError() != 0; i++) { }   // ranije greške nisu naše
 
             var pin = GCHandle.Alloc(target, GCHandleType.Pinned);
             try
             {
-                _readPixels(0, 0, size.Width, size.Height, Bgra, UnsignedByte, pin.AddrOfPinnedObject());
+                _readPixels(x, y, size.Width, size.Height, Bgra, UnsignedByte, pin.AddrOfPinnedObject());
             }
             finally
             {

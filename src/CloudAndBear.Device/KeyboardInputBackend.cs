@@ -36,6 +36,9 @@ public sealed class KeyboardInputBackend : IInputBackend
 
     private KeyboardDevice Keyboard => SharedKeyboard?.GetValue(null) as KeyboardDevice ?? _ownKeyboard;
 
+    /// <summary>Miš i touchpad (granice ekrana na proširenoj radnoj površini).</summary>
+    public PointerInput Pointer => _pointer;
+
     public void Initialize(IScreenInfoProvider info, Action<RawInputEventArgs> onInput)
     {
         _onInput = onInput;

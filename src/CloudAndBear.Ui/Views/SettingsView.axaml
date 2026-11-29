@@ -30,6 +30,25 @@
         </StackPanel>
       </Border>
 
+      <!-- spoljni monitor -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="caption muted" Text="Spoljni monitor" />
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Proširi radnu površinu" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                         Text="Isključeno: monitor prikazuje istu sliku kao ekran računara." />
+            </StackPanel>
+            <ToggleSwitch x:Name="ExtendSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding ExtendDesktop}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" IsEnabled="{Binding ExtendDesktop}">
+            <TextBlock Text="Monitor je levo od ekrana računara" VerticalAlignment="Center" />
+            <ToggleSwitch x:Name="LeftSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding MonitorOnLeft}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
       <!-- tastatura -->
       <Border Classes="card">
         <StackPanel Spacing="12">

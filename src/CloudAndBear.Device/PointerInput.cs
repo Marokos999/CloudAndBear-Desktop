@@ -58,6 +58,13 @@ public sealed class PointerInput
     private IInputRoot? _root;
     private Point _pos;
     private RawInputModifiers _buttons;
+    private volatile Rect[]? _screens;
+
+    /// <summary>Ekrani proširene radne površine: miš ostaje na njima. Null = jedan ekran.</summary>
+    public Rect[]? Screens
+    {
+        set => _screens = value;
+    }
 
     public void Initialize(IScreenInfoProvider info, Action<RawInputEventArgs> onInput)
     {
@@ -162,8 +169,11 @@ public sealed class PointerInput
 
     private void Move(double dx, double dy)
     {
+        var moved = new Point(_pos.X + dx, _pos.Y + dy);
         var size = _info!.ScaledSize;
-        _pos = new Point(Math.Clamp(_pos.X + dx, 0, size.Width - 1), Math.Clamp(_pos.Y + dy, 0, size.Height - 1));
+        _pos = _screens is { } screens
+            ? ScreenArrangement.Clamp(moved, screens)
+            : new Point(Math.Clamp(moved.X, 0, size.Width - 1), Math.Clamp(moved.Y, 0, size.Height - 1));
         Send(RawPointerEventType.Move);
     }
 

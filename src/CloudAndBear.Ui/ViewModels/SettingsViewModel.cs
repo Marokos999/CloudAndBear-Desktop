@@ -70,6 +70,27 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>Spoljni monitor proširuje radnu površinu (inače prikazuje istu sliku).</summary>
+    public bool ExtendDesktop
+    {
+        get => _settings.Current.ExtendDesktop;
+        set
+        {
+            _settings.Update(s => s with { ExtendDesktop = value });
+            Raise();
+        }
+    }
+
+    public bool MonitorOnLeft
+    {
+        get => _settings.Current.MonitorOnLeft;
+        set
+        {
+            _settings.Update(s => s with { MonitorOnLeft = value });
+            Raise();
+        }
+    }
+
     public bool LockOnStart
     {
         get => _settings.Current.LockOnStart;

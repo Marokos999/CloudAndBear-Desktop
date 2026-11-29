@@ -8,12 +8,26 @@ using Avalonia.Platform.Surfaces;
 namespace CloudAndBear.Device;
 
 /// <summary>
-/// Omotač oko Avalonijinog DRM izlaza: ekran laptopa crta i dalje <see cref="DrmOutput"/>, a pre nego što se gotova
-/// slika prikaže, dobija je i <paramref name="capture"/> (spoljni monitor).
+/// Omotač oko Avalonijinog DRM izlaza: ekran računara crta i dalje <see cref="DrmOutput"/>, a spoljni monitor dobija
+/// sliku pre nego što se ona prikaže. Kad se slika preslikava, to je ista slika. Kad je radna površina proširena
+/// (<see cref="Arrangement"/>), desktop se crta na veću površinu (<see cref="OffscreenSurface"/>), ekran računara
+/// dobija svoj deo, a monitor svoj.
 /// </summary>
-internal sealed class MirrorOutput(DrmOutput inner, Action<IGlContext, PixelSize> capture) : IGlOutputBackend, IGlPlatformSurface
+internal sealed class ScreenOutput(DrmOutput inner) : IGlOutputBackend, IGlPlatformSurface
 {
-    public PixelSize PixelSize => inner.PixelSize;
+    private readonly OffscreenSurface _surface = new();
+    private volatile ScreenArrangement? _arrangement;
+
+    public ExternalMonitor? Monitor { get; set; }
+
+    /// <summary>Raspored proširene radne površine; null = crta se samo ekran računara.</summary>
+    public ScreenArrangement? Arrangement
+    {
+        get => _arrangement;
+        set => _arrangement = value;
+    }
+
+    public PixelSize PixelSize => _arrangement?.Total ?? inner.PixelSize;
 
     public double Scaling
     {
@@ -26,34 +40,65 @@ internal sealed class MirrorOutput(DrmOutput inner, Action<IGlContext, PixelSize
     public bool IsReady => ((IPlatformRenderSurface)inner).IsReady;
 
     public IGlPlatformSurfaceRenderTarget CreateGlRenderTarget(IGlContext context) =>
-        new Target(inner.CreateGlRenderTarget(context), capture);
+        new Target(this, inner.CreateGlRenderTarget(context));
 
-    private sealed class Target(IGlPlatformSurfaceRenderTarget inner, Action<IGlContext, PixelSize> capture) : IGlPlatformSurfaceRenderTarget
+    private sealed class Target(ScreenOutput output, IGlPlatformSurfaceRenderTarget inner) : IGlPlatformSurfaceRenderTarget
     {
         public PlatformRenderTargetState State => inner.State;
 
         public IGlPlatformSurfaceRenderingSession BeginDraw(IRenderTarget.RenderTargetSceneInfo sceneInfo) =>
-            new Session(inner.BeginDraw(sceneInfo), capture);
+            new Session(output, inner.BeginDraw(sceneInfo));
 
         public void Dispose() => inner.Dispose();
     }
 
-    private sealed class Session(IGlPlatformSurfaceRenderingSession inner, Action<IGlContext, PixelSize> capture) : IGlPlatformSurfaceRenderingSession
+    private sealed class Session : IGlPlatformSurfaceRenderingSession
     {
-        public IGlContext Context => inner.Context;
-        public PixelSize Size => inner.Size;
-        public double Scaling => inner.Scaling;
-        public bool IsYFlipped => inner.IsYFlipped;
+        private readonly ScreenOutput _output;
+        private readonly IGlPlatformSurfaceRenderingSession _inner;
+        private readonly ScreenArrangement? _arrangement;   // isti raspored od početka do kraja slike
+
+        public Session(ScreenOutput output, IGlPlatformSurfaceRenderingSession inner)
+        {
+            _output = output;
+            _inner = inner;
+            _arrangement = output.Arrangement;
+            if (_arrangement is null) return;
+
+            try
+            {
+                output._surface.Bind(inner.Context, _arrangement.Total);   // Avalonia crta u vezani okvir
+            }
+            catch (Exception e)
+            {
+                _arrangement = null;
+                output.Arrangement = null;
+                output.Monitor?.ExtensionFailed(e.Message);
+            }
+        }
+
+        public IGlContext Context => _inner.Context;
+        public PixelSize Size => _arrangement?.Total ?? _inner.Size;
+        public double Scaling => _inner.Scaling;
+        public bool IsYFlipped => _inner.IsYFlipped;
 
         public void Dispose()
         {
             try
             {
-                capture(inner.Context, inner.Size);
+                if (_arrangement is { } arrangement)
+                {
+                    _output._surface.CopyToScreen(arrangement.Panel);
+                    _output.Monitor?.Capture(Context, _output._surface.Id, arrangement.Monitor, arrangement.Total.Height);
+                }
+                else
+                {
+                    _output.Monitor?.Capture(Context, 0, new PixelRect(_inner.Size), _inner.Size.Height);
+                }
             }
             finally
             {
-                inner.Dispose();   // tek sada slika ide na ekran laptopa
+                _inner.Dispose();   // tek sada slika ide na ekran računara
             }
         }
     }

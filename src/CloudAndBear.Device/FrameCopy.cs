@@ -6,8 +6,11 @@ namespace CloudAndBear.Device;
 /// <summary>Čist deo preslikavanja na spoljni monitor: izbor rezolucije i smeštanje slike u bafer ekrana.</summary>
 public static class FrameCopy
 {
-    /// <summary>Rezolucija jednaka slici; ako je monitor nema, ona koju preporučuje, inače prva.</summary>
-    public static int ChooseMode(IReadOnlyList<(PixelSize Size, bool Preferred)> modes, PixelSize picture)
+    /// <summary>
+    /// Rezolucija jednaka slici (kad je zadata); ako je monitor nema ili slika nije zadata, ona koju preporučuje,
+    /// inače prva.
+    /// </summary>
+    public static int ChooseMode(IReadOnlyList<(PixelSize Size, bool Preferred)> modes, PixelSize? picture)
     {
         for (var i = 0; i < modes.Count; i++)
             if (modes[i].Size == picture) return i;

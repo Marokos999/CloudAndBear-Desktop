@@ -24,8 +24,8 @@ internal sealed class ExternalScreen : IDisposable
 
     private ExternalScreen(int card) => _card = card;
 
-    /// <summary>Otvara priključak i uključuje ga u rezoluciji što bližoj slici (<see cref="FrameCopy.ChooseMode"/>).</summary>
-    public static ExternalScreen Open(string device, string connector, PixelSize picture)
+    /// <summary>Otvara priključak i uključuje ga u rezoluciji koju daje <see cref="FrameCopy.ChooseMode"/>.</summary>
+    public static ExternalScreen Open(string device, string connector, PixelSize? picture)
     {
         var card = Kms.open(device, Kms.ReadWrite | Kms.CloseOnExec);
         if (card < 0) throw Failed($"otvaranje {device}", -Marshal.GetLastPInvokeError());
@@ -57,7 +57,7 @@ internal sealed class ExternalScreen : IDisposable
         _flipping = true;
     }
 
-    private void TurnOn(string connectorName, PixelSize picture)
+    private void TurnOn(string connectorName, PixelSize? picture)
     {
         var resourcesPointer = Kms.drmModeGetResources(_card);
         if (resourcesPointer == IntPtr.Zero) throw Failed("čitanje priključaka", -Marshal.GetLastPInvokeError());

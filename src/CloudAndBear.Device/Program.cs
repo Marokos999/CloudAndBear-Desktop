@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.LinuxFramebuffer;
 using Avalonia.LinuxFramebuffer.Output;
@@ -41,8 +42,10 @@ internal static class Program
         _ = Task.Run(SessionSetup.RunAsync);   // posle Wayland servera, da korisnički servisi dobiju njegovu utičnicu
 
         // kao korisnik, desktop se podrazumevano pokreće zaključan: na njemu su njegovi fajlovi
+        var screens = new ScreenService();
         App.Services = DesktopServices.Create(layouts,
-            new SettingsService(SettingsService.DefaultFile(), userSession ? new DesktopSettings(LockOnStart: true) : null), wayland);
+            new SettingsService(SettingsService.DefaultFile(), userSession ? new DesktopSettings(LockOnStart: true) : null), wayland)
+            with { Screens = screens };
 
         var card = Option(args, "--card") ?? FindCard();
         var scale = double.TryParse(Option(args, "--scale"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s) && s > 0 ? s : 1.0;
@@ -51,9 +54,15 @@ internal static class Program
         try
         {
             var device = CardWait.Open(() => new DrmCard(card), c => CardWait.IsMaster(c.Fd), Console.Error.WriteLine);
-            var output = new DrmOutput(device, false, new DrmOutputOptions { Scaling = scale });
-            // monitor na drugoj grafičkoj kartici prikazuje istu sliku
-            var monitor = new ExternalMonitor(card, output.PixelSize, Redraw, Console.Error.WriteLine);
+            var panel = new DrmOutput(device, false, new DrmOutputOptions { Scaling = scale });
+            // monitor na drugoj grafičkoj kartici proširuje radnu površinu ili prikazuje istu sliku (Podešavanja)
+            var output = new ScreenOutput(panel);
+            var input = new KeyboardInputBackend(layouts);
+            var settings = App.Services!.Settings;
+            var monitor = new ExternalMonitor(card, panel.PixelSize,
+                () => (settings.Current.ExtendDesktop, settings.Current.MonitorOnLeft),
+                arrangement => Arrange(output, input.Pointer, screens, arrangement), Redraw, Console.Error.WriteLine);
+            output.Monitor = monitor;
 
             return BuildAvaloniaApp()
                 .AfterSetup(_ =>
@@ -62,7 +71,7 @@ internal static class Program
                     SilenceConsole();   // tek kad ekran radi: pri grešci terminal ostaje kakav je bio
                     monitor.Start();
                 })
-                .StartLinuxDirect(args, new MirrorOutput(output, monitor.Capture), new KeyboardInputBackend(layouts));
+                .StartLinuxDirect(args, output, input);
         }
         catch (Exception e) when (!started)
         {
@@ -73,8 +82,23 @@ internal static class Program
     }
 
     // iscrtava ceo desktop ponovo, i kad se na njemu ništa nije promenilo
-    private static void Redraw() => Dispatcher.UIThread.Post(() =>
-        (Application.Current?.ApplicationLifetime as ISingleViewApplicationLifetime)?.MainView?.InvalidateVisual());
+    private static void Redraw() => Dispatcher.UIThread.Post(() => MainView?.InvalidateVisual());
+
+    private static Control? MainView => (Application.Current?.ApplicationLifetime as ISingleViewApplicationLifetime)?.MainView;
+
+    // monitor je uključen, isključen ili premešten: veća površina za crtanje, miš po oba ekrana i raspored u ljusci
+    private static void Arrange(ScreenOutput output, PointerInput pointer, ScreenService screens, ScreenArrangement? arrangement) =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            output.Arrangement = arrangement;
+            var layout = arrangement?.ToLayout(output.Scaling);
+            pointer.Screens = layout is null ? null : [layout.Primary, layout.Secondary];
+            screens.Set(layout);
+            // Avalonia na DRM-u sama ne javlja novu veličinu površine
+            if (MainView is { } view && TopLevel.GetTopLevel(view)?.PlatformImpl is { } window)
+                window.Resized?.Invoke(output.PixelSize.ToSize(output.Scaling), WindowResizeReason.Unspecified);
+            MainView?.InvalidateVisual();
+        });
 
     private static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
