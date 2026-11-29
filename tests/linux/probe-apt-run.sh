@@ -19,6 +19,10 @@ cat > "$tmp/apt-get" << EOF
 echo "apt-get \$*" >> $export_calls
 [ "\$1" = -s ] || exit 0
 case \$3 in
+  *.deb)
+    if grep -q uklanja "\$3"; then echo "Remv cloudandbear-desktop [1]"
+    elif grep -q nedostaje "\$3"; then echo "E: Unable to correct problems" >&2; exit 100
+    else echo "Inst iz-fajla (1)"; fi ;;
   sl) echo "Remv sl [1]" ;;
   mc) printf 'Remv mc [1]\nRemv cloudandbear-desktop [1]\n' ;;
   bitan) echo "E: Removing essential packages is not allowed" >&2; exit 100 ;;
@@ -34,6 +38,11 @@ cat > "$tmp/dpkg-query" << 'EOF'
 for p; do :; done
 case $p in sl | mc | bitan | systemd | cloudandbear-desktop) printf 'installed' ;; *) exit 1 ;; esac
 EOF
+cat > "$tmp/dpkg-deb" << 'EOF'
+#!/bin/sh
+# "paket": prvi red fajla je paket=IME
+sed -n '1s/^paket=//p' "$2" | grep . || exit 2
+EOF
 cat > "$tmp/systemctl" << EOF
 #!/bin/sh
 [ -f $tmp/busy ]
@@ -43,13 +52,14 @@ cat > "$tmp/systemd-run" << EOF
 echo "systemd-run \$*" >> $export_calls
 exit \$(cat $tmp/status 2> /dev/null || echo 0)
 EOF
-chmod 755 "$tmp"/apt-get "$tmp"/apt-cache "$tmp"/dpkg-query "$tmp"/systemctl "$tmp"/systemd-run "$helper"
+chmod 755 "$tmp" "$tmp"/apt-get "$tmp"/apt-cache "$tmp"/dpkg-query "$tmp"/dpkg-deb "$tmp"/systemctl "$tmp"/systemd-run "$helper"
 
 # lažni programi preko pravih, samo u ovom prostoru montiranja; bez toga se provera ne pokreće
-for p in apt-get apt-cache dpkg-query systemctl systemd-run; do
+for p in apt-get apt-cache dpkg-query dpkg-deb systemctl systemd-run; do
   mount --bind "$tmp/$p" "$(readlink -f "/usr/bin/$p")" || { echo "nije uspelo montiranje za $p"; exit 1; }
 done
 mount -t tmpfs tmpfs /var/log || { echo "nije uspelo montiranje /var/log"; exit 1; }
+mount -t tmpfs -o mode=755 tmpfs /var/cache || { echo "nije uspelo montiranje /var/cache"; exit 1; }
 
 fail=0
 check() { if [ "$2" = 0 ]; then echo "OK    $1"; else echo "FAIL  $1"; fail=$((fail + 1)); fi; }
@@ -78,6 +88,37 @@ touch "$tmp/busy"; run upgrade; [ $code = 3 ] && refused; check "druga radnja u 
 rm -f "$tmp/busy"
 echo 100 > "$tmp/status"; run upgrade; [ $code = 100 ] && grep -q 'Nije uspelo' <<< "$out"; check "greška apt-a se prenosi" $?
 [ "$(stat -c %a /var/log/cloudandbear-apt.log)" = 644 ]; check "ispis je u /var/log, čitljiv" $?
+rm -f "$tmp/status"
+
+# instalacioni fajlovi: čita ih korisnik koji ih bira (ovde nobody), instalira se kopija
+copy=/var/cache/cloudandbear/instalacija.deb
+deb() { printf 'paket=%s\n%s\n' "$2" "${3:-}" > "$tmp/$1"; chmod 644 "$tmp/$1"; }
+export PKEXEC_UID=65534
+deb program.deb code
+run install-file "$tmp/program.deb"
+[ $code = 0 ] && grep -q "apt-get -y .*install $copy\$" <<< "$calls" && cmp -s "$tmp/program.deb" "$copy" && [ "$(stat -c %U:%a "$copy")" = root:644 ]
+check "install-file instalira kopiju koju menja samo root" $?
+deb tajni.deb tajna; chmod 600 "$tmp/tajni.deb"
+run install-file "$tmp/tajni.deb"; [ $code = 2 ] && refused && [ ! -s "$copy" ]; check "install-file ne čita fajl koji korisnik ne sme" $?
+ln -s "$tmp/tajni.deb" "$tmp/veza.deb"
+run install-file "$tmp/veza.deb"; [ $code = 2 ] && refused && ! grep -qs tajna "$copy"; check "install-file ne prati vezu ka tuđem fajlu" $?
+printf 'nije paket\n' > "$tmp/smece.deb"; chmod 644 "$tmp/smece.deb"
+for bad in program.deb "$tmp/nema.deb" "$tmp/program" "$tmp/smece.deb" -y; do
+  run install-file "$bad"; [ $code = 2 ] && refused; check "install-file odbija '${bad#"$tmp"/}'" $?
+done
+for name in -oAPT::x=1 'Zli Paket' 'a;reboot'; do
+  deb ime.deb "$name"; run install-file "$tmp/ime.deb"; [ $code = 2 ] && refused; check "install-file odbija paket po imenu '$name'" $?
+done
+deb sistem.deb sudo; run install-file "$tmp/sistem.deb"; [ $code = 4 ] && refused; check "install-file ne zamenjuje paket sistema" $?
+deb desktop.deb cloudandbear-desktop; run install-file "$tmp/desktop.deb"; [ $code = 0 ] && ran; check "install-file nadograđuje desktop" $?
+deb zli.deb zli uklanja; run install-file "$tmp/zli.deb"; [ $code = 4 ] && refused && grep -q cloudandbear-desktop <<< "$out"; check "install-file ne uklanja desktop" $?
+deb fali.deb fali nedostaje; run install-file "$tmp/fali.deb"; [ $code = 4 ] && refused; check "install-file staje kad proba ne uspe" $?
+run install-file "$tmp/program.deb"; touch "$tmp/busy"; deb drugi.deb drugi
+run install-file "$tmp/drugi.deb"; [ $code = 3 ] && refused && cmp -s "$tmp/program.deb" "$copy"; check "druga radnja u toku: kopija ostaje netaknuta" $?
+rm -f "$tmp/busy"
+unset PKEXEC_UID
+run install-file "$tmp/tajni.deb"; [ $code = 0 ] && ran; check "bez pkexec-a (root) čita se kao root" $?
+run install-file; [ $code = 2 ] && refused; check "install-file bez fajla" $?
 
 [ "$fail" = 0 ] && echo "SVE U REDU" || echo "GRESAKA: $fail"
 exit "$fail"

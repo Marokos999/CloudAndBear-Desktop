@@ -112,6 +112,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
                 return bluetooth;
             }, Width: 720, Height: 620),
             new("Programi", Icons.Software, () => new SoftwareViewModel(services.Software, RunPackageCommand), Width: 760, Height: 640),
+            InstallerApp(),
             .. asAdmin,
             new("Kontejneri", Icons.Containers, () => new ContainersViewModel(services.Containers), Width: 860, Height: 540),
             new("Kubernetes", Icons.Kubernetes, () => new KubernetesViewModel(services.Kube), Width: 960, Height: 580),
@@ -889,12 +890,39 @@ public sealed partial class DesktopViewModel : ViewModelBase
     private AppInfo ImageApp(string? path = null) =>
         new("Slike", Icons.Image, () => new ImageViewModel(Services.Files.Home, OpenFolder, path), Width: 900, Height: 600, AllowMultiple: true);
 
+    private AppInfo InstallerApp(string? path = null) =>
+        new("Instaler", Icons.Installer, () => new InstallerViewModel(Services.Software,
+                new InstallerHost(RunPackageCommand, id => FindProgram(id)?.Title,
+                    id =>
+                    {
+                        if (FindProgram(id) is { } app) Open(app);
+                    },
+                    id => SetPinned(id, true), () => OpenApp("Programi")),
+                [Path.Combine(Services.Files.Home, "Downloads"), Services.Files.Home], path),
+            Width: 680, Height: 600, AllowMultiple: true);
+
+    // program iz pokretača po imenu .desktop fajla (spisak se prvo osveži: možda je upravo instaliran)
+    private AppInfo? FindProgram(string id)
+    {
+        RefreshPrograms();
+        return EntryFor(id);
+    }
+
     /// <summary>
-    /// Otvara fajl: slike u prikazu slika, ostalo u uređivaču teksta (koji sam javi ako nije tekst). Već otvoren fajl
-    /// samo dolazi u prvi plan. Vraća poruku za vrste koje desktop ne otvara.
+    /// Otvara fajl: slike u prikazu slika, instalacione fajlove u instaleru, ostalo u uređivaču teksta (koji sam javi ako
+    /// nije tekst). Već otvoren fajl samo dolazi u prvi plan. Vraća poruku za vrste koje desktop ne otvara.
     /// </summary>
     public string? OpenFile(string path)
     {
+        // instalacioni fajl otvara instaler (već otvoren samo dolazi napred)
+        if (path.EndsWith(".deb", StringComparison.OrdinalIgnoreCase))
+        {
+            var installer = Windows.FirstOrDefault(w => (w.Content as InstallerViewModel)?.Path == path);
+            if (installer is not null) Activate(installer);
+            else Open(InstallerApp(path));
+            return null;
+        }
+
         if (ImageFiles.IsUnsupported(path))
         {
             _ = OpenWithProgramAsync(path);
@@ -961,8 +989,8 @@ public sealed partial class DesktopViewModel : ViewModelBase
             var terminal = new TerminalViewModel(Services.Terminal, command.Program, command.Arguments);
             terminal.Finished += _ =>
             {
-                finished();
                 RefreshPrograms();   // instaliran ili uklonjen program
+                finished();
             };
             return terminal;
         }, Width: 860, Height: 520, AllowMultiple: true));

@@ -68,6 +68,7 @@ public sealed class WaylandHost : IExternalApps, IDisposable
                      {
                          ("WAYLAND_DISPLAY", name), ("XDG_SESSION_TYPE", "wayland"), ("XDG_CURRENT_DESKTOP", DesktopEntries.Desktop),
                          ("GDK_BACKEND", "wayland"), ("QT_QPA_PLATFORM", "wayland"), ("MOZ_ENABLE_WAYLAND", "1"),
+                         ("ELECTRON_OZONE_PLATFORM_HINT", "wayland"),   // programi na Electronu (starije verzije inače traže X11)
                      })
                 Environment.SetEnvironmentVariable(key, value);
             HideProgramButtons(directory);

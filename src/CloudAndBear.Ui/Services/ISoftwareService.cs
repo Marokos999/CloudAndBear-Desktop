@@ -17,6 +17,14 @@ public sealed record PackagePlan(IReadOnlyList<string> Install, IReadOnlyList<st
 /// <summary>Naredba koja menja pakete: pokreće se u prozoru terminala, gde se unosi lozinka i vidi ispis.</summary>
 public sealed record PackageCommand(string Title, string Program, IReadOnlyList<string> Arguments);
 
+/// <summary>Instalacioni fajl (<c>.deb</c>) i šta bi njegova instalacija promenila.</summary>
+/// <param name="InstalledVersion">Prazno kad program nije instaliran.</param>
+/// <param name="InstalledKb">Zauzeće na disku u KiB (0 kad paket ne kaže).</param>
+/// <param name="Maintainer">Ko je paket napravio (kako sam kaže).</param>
+public sealed record PackageFile(
+    string Path, string Name, string Version, string Description, string Maintainer, long InstalledKb,
+    string InstalledVersion, PackagePlan Plan);
+
 /// <summary>Paketi (apt): šta čeka nadogradnju, pretraga, opis, i naredbe za izmene.</summary>
 public interface ISoftwareService
 {
@@ -37,6 +45,14 @@ public interface ISoftwareService
     PackageCommand Install(string name);
 
     PackageCommand Remove(string name);
+
+    /// <summary>Čita instalacioni fajl i probom proverava šta bi se promenilo (bez root prava i bez izmena).</summary>
+    Task<(PackageFile? File, string? Problem)> InspectFileAsync(string path);
+
+    PackageCommand InstallFile(string path);
+
+    /// <summary>Programi koje je instalirani paket doneo: imena njihovih <c>.desktop</c> fajlova.</summary>
+    Task<IReadOnlyList<string>> ProgramsOfAsync(string package);
 }
 
 public static class ProtectedPackages

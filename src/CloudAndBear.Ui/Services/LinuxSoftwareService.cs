@@ -18,13 +18,20 @@ public sealed partial class LinuxSoftwareService : ISoftwareService
     private readonly string _aptGet;
     private readonly string _aptCache;
     private readonly string _dpkgQuery;
+    private readonly string _dpkgDeb;
 
-    public LinuxSoftwareService(string aptGet = "apt-get", string aptCache = "apt-cache", string dpkgQuery = "dpkg-query")
+    public LinuxSoftwareService(string aptGet = "apt-get", string aptCache = "apt-cache", string dpkgQuery = "dpkg-query",
+        string dpkgDeb = "dpkg-deb")
     {
         _aptGet = aptGet;
         _aptCache = aptCache;
         _dpkgQuery = dpkgQuery;
+        _dpkgDeb = dpkgDeb;
     }
+
+    /// <summary>Arhitektura računara u Debianovim imenima.</summary>
+    public static string Architecture { get; } =
+        System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "arm64" : "amd64";
 
     public async Task<(IReadOnlyList<PackageUpdate> Updates, string? Error)> UpdatesAsync()
     {
@@ -66,9 +73,85 @@ public sealed partial class LinuxSoftwareService : ISoftwareService
         var result = await ProcessRunner.RunAsync(_aptCache, ["show", "--no-all-versions", Checked(name)], 30, Locale);
         if (!result.Ok) return null;
 
+        var fields = Fields(result.Output);
+        string Field(string field) => fields.GetValueOrDefault(field, "");
+        long Number(string field) => long.TryParse(Field(field), CultureInfo.InvariantCulture, out var n) ? n : 0;
+
+        var description = Field("Description-en") is { Length: > 0 } english ? english : Field("Description");
+        var installed = (await InstalledAsync(name)).GetValueOrDefault(name, "");
+        return new PackageDetails(name, Field("Version"), installed, description, Number("Size"), Number("Installed-Size"));
+    }
+
+    public Task<PackagePlan> PlanAsync(string name, bool remove) => SimulateAsync(remove ? "remove" : "install", Checked(name));
+
+    // "apt-get -s": šta bi se instaliralo i uklonilo, ili zašto ne može
+    private async Task<PackagePlan> SimulateAsync(string action, string target)
+    {
+        var result = await ProcessRunner.RunAsync(_aptGet, ["-s", action, target], 60, Locale);
+        if (!result.Ok)
+        {
+            var lines = (result.Output + "\n" + result.Error).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            // " paket : Depends: libx (>= 2) but it is not installable": korisniku treba šta nedostaje
+            var missing = lines.Select(l => Missing().Match(l)).Where(m => m.Success).Select(m => m.Groups[1].Value).Distinct().ToList();
+            return new PackagePlan([], [], missing.Count > 0
+                ? $"nedostaje {string.Join(", ", missing)} (osveži spisak u aplikaciji Programi, pa pokušaj ponovo)"
+                : lines.FirstOrDefault(l => l.StartsWith("E:", StringComparison.Ordinal))?[2..].Trim() ?? ProcessRunner.FirstLine(result));
+        }
+
+        List<string> Changes(string verb) => result.Output.Split('\n')
+            .Where(l => l.StartsWith(verb + " ", StringComparison.Ordinal))
+            .Select(l => l.Split(' ')[1]).ToList();
+        return new PackagePlan(Changes("Inst"), Changes("Remv"));
+    }
+
+    public async Task<(PackageFile? File, string? Problem)> InspectFileAsync(string path)
+    {
+        if (!IsPackagePath(path)) return (null, "Fajl nije pronađen.");
+
+        var result = await ProcessRunner.RunAsync(_dpkgDeb, ["-f", path], 60, Locale);
+        if (!result.Ok) return (null, $"Ovo nije ispravan instalacioni fajl: {ProcessRunner.FirstLine(result)}");
+
+        var fields = Fields(result.Output);
+        string Field(string field) => fields.GetValueOrDefault(field, "");
+        var name = Field("Package");
+        if (!PackageName().IsMatch(name)) return (null, "Ovo nije ispravan instalacioni fajl: nema ime paketa.");
+
+        var installed = (await InstalledAsync(name)).GetValueOrDefault(name, "");
+        var architecture = Field("Architecture");
+        var plan = architecture != "all" && architecture != Architecture
+            ? new PackagePlan([], [], $"program je za {architecture}, a ovaj računar je {Architecture}")
+            : name != "cloudandbear-desktop" && ProtectedPackages.Names.Contains(name)
+                ? new PackagePlan([], [], "ovo je deo sistema i ne menja se fajlom")
+                : await SimulateAsync("install", path);
+        var removed = plan.Remove.Where(ProtectedPackages.Names.Contains).ToList();
+        if (removed.Count > 0) plan = new PackagePlan([], [], $"uklonio bi i {string.Join(", ", removed)}");
+
+        long.TryParse(Field("Installed-Size"), CultureInfo.InvariantCulture, out var size);
+        return (new PackageFile(path, name, Field("Version"), Field("Description"), Field("Maintainer"), size, installed, plan), null);
+    }
+
+    public PackageCommand InstallFile(string path) =>
+        IsPackagePath(path) ? Command($"Instalacija: {System.IO.Path.GetFileName(path)}", "install-file", path)
+            : throw new ArgumentException($"nije instalacioni fajl: {path}", nameof(path));
+
+    public async Task<IReadOnlyList<string>> ProgramsOfAsync(string package)
+    {
+        var result = await ProcessRunner.RunAsync(_dpkgQuery, ["-L", Checked(package)], 30, Locale);
+        return result.Output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => DesktopFile().Match(line)).Where(m => m.Success)
+            .Select(m => m.Groups[1].Value.Replace('/', '-')).ToList();
+    }
+
+    // puna putanja do postojećeg .deb fajla (apt bi sve drugo shvatio kao ime paketa ili opciju)
+    private static bool IsPackagePath(string path) =>
+        System.IO.Path.IsPathRooted(path) && path.EndsWith(".deb", StringComparison.OrdinalIgnoreCase) && File.Exists(path);
+
+    // polja iz zapisa o paketu; redovi koji počinju razmakom nastavljaju prethodno polje
+    private static Dictionary<string, string> Fields(string record)
+    {
         var fields = new Dictionary<string, string>();
         var key = "";
-        foreach (var line in result.Output.Split('\n'))
+        foreach (var line in record.Split('\n'))
         {
             if (line.StartsWith(' ') && key.Length > 0)
                 fields[key] += "\n" + (line.Trim() == "." ? "" : line.Trim());
@@ -79,28 +162,7 @@ public sealed partial class LinuxSoftwareService : ISoftwareService
             }
         }
 
-        string Field(string field) => fields.GetValueOrDefault(field, "");
-        long Number(string field) => long.TryParse(Field(field), CultureInfo.InvariantCulture, out var n) ? n : 0;
-
-        var description = Field("Description-en") is { Length: > 0 } english ? english : Field("Description");
-        var installed = (await InstalledAsync(name)).GetValueOrDefault(name, "");
-        return new PackageDetails(name, Field("Version"), installed, description, Number("Size"), Number("Installed-Size"));
-    }
-
-    public async Task<PackagePlan> PlanAsync(string name, bool remove)
-    {
-        var result = await ProcessRunner.RunAsync(_aptGet, ["-s", remove ? "remove" : "install", Checked(name)], 60, Locale);
-        if (!result.Ok)
-        {
-            var lines = (result.Output + "\n" + result.Error).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-            return new PackagePlan([], [], lines.FirstOrDefault(l => l.StartsWith("E:", StringComparison.Ordinal))?[2..].Trim()
-                                          ?? ProcessRunner.FirstLine(result));
-        }
-
-        List<string> Changes(string verb) => result.Output.Split('\n')
-            .Where(l => l.StartsWith(verb + " ", StringComparison.Ordinal))
-            .Select(l => l.Split(' ')[1]).ToList();
-        return new PackagePlan(Changes("Inst"), Changes("Remv"));
+        return fields;
     }
 
     public PackageCommand Refresh() => Command("Programi: osvežavanje spiska", "update");
@@ -137,4 +199,10 @@ public sealed partial class LinuxSoftwareService : ISoftwareService
 
     [GeneratedRegex(@"^Inst (?<name>\S+)(?: \[(?<old>[^\]]*)\])? \((?<new>\S+)", RegexOptions.Multiline)]
     private static partial Regex SimulatedInstall();
+
+    [GeneratedRegex(@"(?:Pre-)?Depends: (\S+(?: \([^)]*\))?)")]
+    private static partial Regex Missing();
+
+    [GeneratedRegex(@"/share/applications/(.+)\.desktop$")]
+    private static partial Regex DesktopFile();
 }

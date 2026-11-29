@@ -19,7 +19,7 @@ deploy=$root/deploy
 for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam \
   cloudandbear-desktop.rules cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules \
   cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-desktop-generator \
-  cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-mimeapps.list; do
+  cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list; do
   [ -f "$deploy/$f" ] || { echo "nema $deploy/$f"; exit 1; }
 done
 command -v dpkg-deb > /dev/null || { echo "treba dpkg-deb (paket dpkg-dev)"; exit 1; }
@@ -56,7 +56,7 @@ put "$deploy/cloudandbear-apt-run" usr/lib/cloudandbear/apt-run 755
 put "$deploy/cloudandbear-desktop-generator" usr/lib/systemd/system-generators/cloudandbear-desktop-generator 755
 put "$deploy/org.cloudandbear.apt.policy" usr/share/polkit-1/actions/org.cloudandbear.apt.policy
 # otvaranje fajlova iz programa i xdg-open-a u našim aplikacijama
-for f in cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-mimeapps.list; do
+for f in cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list; do
   put "$deploy/$f" "usr/share/applications/$f"
 done
 

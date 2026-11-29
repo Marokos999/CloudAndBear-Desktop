@@ -465,7 +465,7 @@ else
     var log = Path.Combine(dir, "log");
     Environment.SetEnvironmentVariable("CAB_APT_LOG", log);
     var self = Environment.ProcessPath!;
-    var apt = new LinuxSoftwareService(self, self, self);
+    var apt = new LinuxSoftwareService(self, self, self, self);
 
     var (updates, error) = await apt.UpdatesAsync();
     Check(error is null && string.Join(",", updates.Select(u => u.Name)) == "cloudandbear-desktop,libnew1,openssl", $"paketi: nadogradnje po imenu ({string.Join(",", updates.Select(u => u.Name))})");
@@ -493,6 +493,35 @@ else
           && apt.Refresh().Arguments[^1] == "update", "paketi: izmene idu preko pkexec i pomoćne skripte");
     foreach (var bad in new[] { "-y", "mc;reboot", "../x", "Mc", "a b", "" })
         Check(await Catch(() => Task.FromResult(apt.Remove(bad))) is ArgumentException, $"paketi: ime '{bad}' se odbija");
+
+    // instalacioni fajlovi
+    string Deb(string name)
+    {
+        var path = Path.Combine(dir, name + "_1.90.2_amd64.deb");
+        File.WriteAllText(path, "x");
+        return path;
+    }
+    var code = Deb("code");
+    var (file, problem) = await apt.InspectFileAsync(code);
+    Check(problem is null && file is { Name: "code", Version: "1.90.2", InstalledKb: 380000, InstalledVersion: "", Maintainer: "Microsoft <paketi@example.org>" }
+          && file.Description == "Code editing. Redefined.\nVisual editor.\n\nSecond paragraph." && file.Plan is { Error: null } && file.Plan.Install.SequenceEqual(["libnss3", "code"]),
+        $"instaler: sadržaj fajla i proba instalacije ({problem}; {file?.Plan.Error})");
+    Check(File.ReadAllLines(log).Contains("-s install " + code), "instaler: proba ne menja ništa");
+    Check((await apt.InspectFileAsync(Deb("fali"))).File?.Plan.Error is { } lacking && lacking.StartsWith("nedostaje libgtk-4-1 (>= 4.18)"), "instaler: kaže šta nedostaje");
+    Check((await apt.InspectFileAsync(Deb("rusi"))).File?.Plan.Error == "uklonio bi i cloudandbear-desktop", "instaler: ne sme da ukloni desktop");
+    Check((await apt.InspectFileAsync(Deb("sudo"))).File?.Plan.Error == "ovo je deo sistema i ne menja se fajlom", "instaler: paket sistema se ne menja fajlom");
+    Check((await apt.InspectFileAsync(Deb("arm"))).File?.Plan.Error == "program je za arm64, a ovaj računar je amd64" || LinuxSoftwareService.Architecture == "arm64",
+        "instaler: pogrešna arhitektura");
+    Check((await apt.InspectFileAsync(Deb("pokvaren"))) is { File: null, Problem: { } broken } && broken.Contains("not a Debian format archive"), "instaler: pokvaren fajl");
+    Check((await apt.InspectFileAsync(Deb("bezimena"))).Problem?.Contains("nema ime paketa") == true, "instaler: bez imena paketa");
+    foreach (var bad in new[] { "relativno.deb", Path.Combine(dir, "nema.deb"), code + ".txt", "-y.deb" })
+    {
+        Check((await apt.InspectFileAsync(bad)).Problem == "Fajl nije pronađen.", $"instaler: '{Path.GetFileName(bad)}' se ne čita");
+        Check(await Catch(() => Task.FromResult(apt.InstallFile(bad))) is ArgumentException, $"instaler: '{Path.GetFileName(bad)}' se ne instalira");
+    }
+    Check(apt.InstallFile(code) is { Program: "pkexec" } install && install.Arguments.SequenceEqual(["/usr/lib/cloudandbear/apt-run", "install-file", code]),
+        "instaler: instalacija ide preko pkexec i pomoćne skripte");
+    Check((await apt.ProgramsOfAsync("code")).SequenceEqual(["code", "vendor-code-url"]), "instaler: programi koje je paket doneo");
 
     var group = Path.Combine(dir, "group");
     var passwd = Path.Combine(dir, "passwd");

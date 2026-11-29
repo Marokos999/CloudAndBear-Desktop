@@ -1,7 +1,7 @@
 #!/bin/sh
 # apt-run: nadogradnja i instalacija paketa iz desktopa. Ide u /usr/lib/cloudandbear/apt-run; zove se preko pkexec, a polkit
 # traži lozinku administratora (osim za "update", koji samo osvežava spiskove).
-#   apt-run update | upgrade | install PAKET | remove PAKET
+#   apt-run update | upgrade | install PAKET | remove PAKET | install-file /put/do/programa.deb
 # apt radi u zasebnoj systemd jedinici (cloudandbear-apt), pa se nastavlja i kad se zatvori prozor ili se desktop ponovo
 # pokrene usred nadogradnje (to radi i sama nadogradnja desktopa). Ispis je u /var/log/cloudandbear-apt.log.
 set -eu
@@ -14,7 +14,14 @@ log=/var/log/cloudandbear-apt.log
 # bez ovih paketa sistem ili desktop prestaju da rade: iz desktopa se ne uklanjaju (ni posredno, kao zavisnost)
 protected='cloudandbear-desktop|systemd|systemd-sysv|apt|dpkg|sudo|polkitd|pkexec|network-manager|linux-image-amd64'
 
-usage() { echo "upotreba: apt-run update | upgrade | install PAKET | remove PAKET" >&2; exit 2; }
+usage() { echo "upotreba: apt-run update | upgrade | install PAKET | remove PAKET | install-file FAJL.deb" >&2; exit 2; }
+
+busy() {
+    if systemctl is-active --quiet cloudandbear-apt.service; then
+        echo "druga radnja sa paketima je još u toku, sačekaj da se završi (ispis: $log)" >&2
+        exit 3
+    fi
+}
 
 # Samo tačno ime paketa: ništa što bi apt-get shvatio kao opciju, putanju ili obrazac. Provera da paket postoji
 # isključuje i imena sa "+" ili "-" na kraju koja bi apt-get tumačio kao "instaliraj" ili "ukloni" nekog drugog paketa.
@@ -46,14 +53,38 @@ install | remove)
     # shellcheck disable=SC2086
     set -- apt-get -y $keep "$action" "$package"
     ;;
+install-file)
+    [ $# = 2 ] || usage
+    case $package in /*.deb) ;; *) echo "treba puna putanja do .deb fajla" >&2; exit 2 ;; esac
+    busy   # pre nego što se dira kopija koju radnja u toku možda još čita
+    # Instalira se kopija koju menja samo root, pa je ono što se proverava isto što se instalira. Fajl čita korisnik koji
+    # ga je izabrao (ne root): veza ka tuđem fajlu tako ne prolazi.
+    store=/var/cache/cloudandbear
+    install -d -m 755 "$store"
+    copy=$store/instalacija.deb
+    rm -f "$copy"
+    umask 022
+    reader=
+    [ -z "${PKEXEC_UID:-}" ] || reader="setpriv --reuid=$PKEXEC_UID --regid=$(id -g "$PKEXEC_UID") --init-groups"
+    # shellcheck disable=SC2086
+    $reader cat -- "$package" > "$copy" || { echo "fajl ne može da se pročita: $package" >&2; exit 2; }
+    name=$(dpkg-deb -f "$copy" Package 2> /dev/null) || name=
+    case $name in '' | -* | *[!a-z0-9+.-]*) echo "ovo nije ispravan Debian paket: $package" >&2; exit 2 ;; esac
+    # paket sistema se ne zamenjuje fajlom sa strane (desktop sme: tako se i nadograđuje)
+    if [ "$name" != cloudandbear-desktop ] && printf '%s\n' "$name" | grep -qxE "$protected"; then
+        echo "paket sistema se ne instalira iz fajla: $name" >&2
+        exit 4
+    fi
+    plan=$(apt-get -s install "$copy" 2>&1) || { printf '%s\n' "$plan" | tail -n 12 >&2; exit 4; }
+    blocked=$(printf '%s\n' "$plan" | awk '$1 == "Remv" { print $2 }' | sed 's/:.*//' | grep -xE "$protected" || true)
+    [ -z "$blocked" ] || { echo "ne instalira se, jer bi uklonio: $(echo $blocked)" >&2; exit 4; }
+    # shellcheck disable=SC2086
+    set -- apt-get -y $keep install "$copy"
+    ;;
 *) usage ;;
 esac
 
-if systemctl is-active --quiet cloudandbear-apt.service; then
-    echo "druga radnja sa paketima je još u toku, sačekaj da se završi (ispis: $log)" >&2
-    exit 3
-fi
-
+busy
 install -m 644 /dev/null "$log"
 echo "Radnja se nastavlja i ako zatvoriš prozor."
 tail -n +1 -f "$log" &

@@ -2,6 +2,7 @@
 # /usr/share/applications/. Korisnikov izbor u ~/.config/mimeapps.list ima prednost.
 [Default Applications]
 inode/directory=cloudandbear-files.desktop
+application/vnd.debian.binary-package=cloudandbear-installer.desktop
 text/plain=cloudandbear-editor.desktop
 text/markdown=cloudandbear-editor.desktop
 text/x-log=cloudandbear-editor.desktop

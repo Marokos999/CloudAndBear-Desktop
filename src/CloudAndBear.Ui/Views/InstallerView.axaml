@@ -1,0 +1,111 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             x:Class="CloudAndBear.Ui.Views.InstallerView"
+             x:DataType="vm:InstallerViewModel">
+
+  <Panel Margin="24">
+
+    <!-- izbor preuzetog fajla -->
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16" IsVisible="{Binding IsChoosing}">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="title" Text="Instalacija programa" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="Preuzmi instalacioni fajl (.deb) sa sajta programa, pa ga izaberi ovde ili ga otvori iz Fajlova ili pregledača." />
+      </StackPanel>
+
+      <Border Grid.Row="1" Classes="card" Padding="8">
+        <Panel>
+          <TextBlock Classes="muted nofiles" Text="U Downloads nema .deb fajlova." HorizontalAlignment="Center" VerticalAlignment="Center"
+                     IsVisible="{Binding !HasFiles}" />
+          <ScrollViewer IsVisible="{Binding HasFiles}">
+            <ItemsControl ItemsSource="{Binding Files}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:InstallerFileRow">
+                  <Button Classes="flat installerfile" Command="{Binding Choose}" HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Stretch" Padding="12,8">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                      <Path Classes="icon" Data="{x:Static vm:Icons.Installer}" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="1">
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="caption muted" Text="{Binding Details}" />
+                      </StackPanel>
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Panel>
+      </Border>
+
+      <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
+        <Button Classes="refresh" Content="Osveži" Command="{Binding Refresh}" />
+        <Button Grid.Column="2" Classes="software" Content="Programi iz Debiana" Command="{Binding OpenSoftware}"
+                ToolTip.Tip="Hiljade programa iz Debiana instaliraj u aplikaciji Programi" />
+      </Grid>
+    </Grid>
+
+    <!-- izabrani fajl -->
+    <Grid RowDefinitions="*,Auto" RowSpacing="16" IsVisible="{Binding IsShowing}">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="danger problem" Text="{Binding Problem}" TextWrapping="Wrap"
+                     IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+          <StackPanel Spacing="12" IsVisible="{Binding HasFile}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+              <Viewbox Width="48" Height="48" VerticalAlignment="Top">
+                <Panel Width="16" Height="16">
+                  <Path Classes="icon" Data="{x:Static vm:Icons.Installer}" />
+                </Panel>
+              </Viewbox>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Classes="title packagename" Text="{Binding Name}" TextWrapping="Wrap" />
+                <TextBlock Classes="summary" Text="{Binding Summary}" TextWrapping="Wrap" />
+                <TextBlock Classes="caption muted" Text="{Binding Facts}" TextWrapping="Wrap" />
+              </StackPanel>
+            </Grid>
+
+            <TextBlock Classes="caption muted" Text="{Binding Description}" TextWrapping="Wrap" MaxLines="6" TextTrimming="CharacterEllipsis"
+                       IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock Classes="installed" Text="{Binding InstalledText}" Foreground="{DynamicResource SuccessBrush}"
+                       IsVisible="{Binding InstalledText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+            <!-- šta će se promeniti, i upozorenje: skripte iz paketa rade kao administrator -->
+            <TextBlock Classes="caption plan" Text="{Binding Plan}" TextWrapping="Wrap"
+                       IsVisible="{Binding Plan, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock Classes="danger whynot" Text="{Binding WhyNot}" TextWrapping="Wrap" IsVisible="{Binding HasWhyNot}" />
+            <Border Classes="warning" IsVisible="{Binding CanOffer}">
+              <TextBlock Classes="caption" TextWrapping="Wrap"
+                         Text="Instalacija dobija potpunu kontrolu nad računarom. Instaliraj samo programe sa sajtova kojima veruješ." />
+            </Border>
+
+            <!-- instalirani programi: otvaranje i kačenje na traku -->
+            <ItemsControl ItemsSource="{Binding Programs}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:InstalledProgramRow">
+                  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,2">
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="1" Classes="accent openprogram" Content="Otvori" Command="{Binding Open}" />
+                    <Button Grid.Column="2" Classes="pinprogram" Content="Zakači na traku" Command="{Binding Pin}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <StackPanel Grid.Row="1" Spacing="8">
+        <TextBlock Classes="caption status" Text="{Binding Status}" TextWrapping="Wrap" />
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Button Classes="back" Content="Nazad" Command="{Binding Back}" />
+          <Button Grid.Column="2" Classes="accent install" Content="{Binding InstallLabel}" Command="{Binding Install}"
+                  IsVisible="{Binding CanOffer}" MinWidth="140" HorizontalContentAlignment="Center" />
+        </Grid>
+      </StackPanel>
+    </Grid>
+
+  </Panel>
+</UserControl>

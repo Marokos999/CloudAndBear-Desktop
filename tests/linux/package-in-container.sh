@@ -53,12 +53,14 @@ command -v bluetoothctl > /dev/null && command -v rfkill > /dev/null; check "blu
 command -v wpctl > /dev/null && command -v pw-dump > /dev/null; check "wpctl i pw-dump su instalirani (zavisnost pipewire-audio)" $?
 [ -d /usr/share/alsa/ucm2 ] && ldconfig -p | grep -q 'libavcodec\.so\.61'; check "UCM profili zvučnih kartica i kodeci (libavcodec61)" $?
 command -v xdg-open > /dev/null && command -v xdg-mime > /dev/null && command -v file > /dev/null; check "xdg-open, xdg-mime i file su instalirani" $?
-for f in editor images files; do
+for f in editor images files installer; do
   desktop-file-validate "/usr/share/applications/cloudandbear-$f.desktop"; check "cloudandbear-$f.desktop je ispravan" $?
 done
 default() { XDG_CURRENT_DESKTOP=CloudAndBear xdg-mime query default "$1"; }
 [ "$(default text/plain)" = cloudandbear-editor.desktop ] && [ "$(default image/png)" = cloudandbear-images.desktop ] \
-  && [ "$(default inode/directory)" = cloudandbear-files.desktop ]; check "xdg-mime: tekst, slike i folderi idu u naše aplikacije" $?
+  && [ "$(default inode/directory)" = cloudandbear-files.desktop ] \
+  && [ "$(default application/vnd.debian.binary-package)" = cloudandbear-installer.desktop ]
+check "xdg-mime: tekst, slike, folderi i .deb idu u naše aplikacije" $?
 out=$(runuser -u cloudandbear -- env XDG_RUNTIME_DIR=/tmp /opt/cloudandbear-desktop/CloudAndBear.Device --open /etc/hostname 2>&1)
 [ $? = 1 ] && echo "$out" | grep -q "Desktop nije pokrenut"; check "--open bez pokrenutog desktopa kaže zašto" $?
 dpkg -V cloudandbear-desktop > /tmp/verify.txt 2>&1; check "dpkg -V: fajlovi su kakvi su u paketu" $?

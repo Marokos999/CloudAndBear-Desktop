@@ -30,6 +30,17 @@
     <Setter Property="Padding" Value="16" />
   </Style>
 
+  <!-- Greška ili zabrana (tekst) i upozorenje (okvir) -->
+  <Style Selector="TextBlock.danger">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="Border.warning">
+    <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusM}" />
+    <Setter Property="Padding" Value="12,8" />
+  </Style>
+
   <!-- Glavno dugme: koristi se Fluent klasa "accent" (boja iz palete u App.axaml) -->
 
 </Styles>

@@ -43,6 +43,9 @@
     <DataTemplate DataType="vm:SoftwareViewModel">
       <views:SoftwareView />
     </DataTemplate>
+    <DataTemplate DataType="vm:InstallerViewModel">
+      <views:InstallerView />
+    </DataTemplate>
     <DataTemplate DataType="vm:BluetoothViewModel">
       <views:BluetoothView />
     </DataTemplate>

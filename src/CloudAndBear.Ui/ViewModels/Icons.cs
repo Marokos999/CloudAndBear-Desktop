@@ -101,6 +101,9 @@ public static class Icons
 
     public const string Stop = "M4.5,4.5 H11.5 V11.5 H4.5 Z";
 
+    // kutija sa plusom: instaler
+    public const string Installer = "M2.5,5 H13.5 V14 H2.5 Z M2.5,5 L4.5,2 H11.5 L13.5,5 M8,7.5 V11.5 M6,9.5 H10";
+
     // zvono precrtano: ne uznemiravaj
     public const string BellOff = "M4,11.5 V7 A4,4 0 0 1 6,3.6 M8.5,3 A4,4 0 0 1 12,7 V9 M4,11.5 H10 M7,13.5 H9 M2.5,2.5 L13.5,13.5";
 }

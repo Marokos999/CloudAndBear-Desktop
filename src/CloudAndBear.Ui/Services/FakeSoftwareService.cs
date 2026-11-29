@@ -65,6 +65,33 @@ public sealed class FakeSoftwareService : ISoftwareService
     private static PackageCommand Command(string title, params string[] arguments) =>
         new(title, "pkexec", ["/usr/lib/cloudandbear/apt-run", .. arguments]);
 
+    // instalacioni fajlovi: ime i verzija iz naziva "ime_verzija_arhitektura.deb"
+    private readonly Dictionary<string, string> _fromFiles = [];
+
+    /// <summary>Programi koje paket donosi (imena <c>.desktop</c> fajlova); podrazumevano jedan, po imenu paketa.</summary>
+    public Dictionary<string, string[]> Programs { get; } = [];
+
+    /// <summary>Zašto instalacija fajla ne bi prošla (po imenu paketa).</summary>
+    public Dictionary<string, string> Problems { get; } = [];
+
+    public Task<(PackageFile? File, string? Problem)> InspectFileAsync(string path)
+    {
+        var parts = Path.GetFileNameWithoutExtension(path).Split('_');
+        if (!File.Exists(path) || parts.Length < 2 || parts[0].Length == 0)
+            return Task.FromResult<(PackageFile?, string?)>((null, "Ovo nije ispravan instalacioni fajl."));
+
+        var name = parts[0];
+        var plan = Problems.TryGetValue(name, out var problem) ? new PackagePlan([], [], problem) : new PackagePlan([name, "libnss3"], []);
+        var file = new PackageFile(path, name, parts[1], $"{name} (izmišljen opis za pregled na PC-u)\nProgram koji nije deo desktopa.",
+            "Proizvođač <paketi@example.org>", 245_760, _fromFiles.GetValueOrDefault(name, ""), plan);
+        return Task.FromResult<(PackageFile?, string?)>((file, null));
+    }
+
+    public PackageCommand InstallFile(string path) => Command($"Instalacija: {Path.GetFileName(path)}", "install-file", path);
+
+    public Task<IReadOnlyList<string>> ProgramsOfAsync(string package) => Task.FromResult<IReadOnlyList<string>>(
+        _fromFiles.ContainsKey(package) ? Programs.GetValueOrDefault(package, [package]) : []);
+
     /// <summary>Izvršava "uspelu" naredbu iz izmišljenog terminala.</summary>
     public void Apply(IReadOnlyList<string> arguments)
     {
@@ -77,6 +104,10 @@ public sealed class FakeSoftwareService : ISoftwareService
             case ["upgrade"]:
                 _updates = [];
                 Waiting.Clear();
+                break;
+            case ["install-file", var path]:
+                var parts = Path.GetFileNameWithoutExtension(path).Split('_');
+                if (parts.Length >= 2) _fromFiles[parts[0]] = parts[1];
                 break;
             case ["install", var name]:
                 foreach (var n in new[] { name }.Concat(Find(name)?.Needs ?? [])) Change(n, installed: true);

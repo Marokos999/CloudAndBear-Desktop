@@ -58,7 +58,7 @@ Shot("0-pokretac");
 window.KeyTextInput("st");
 Pump();
 Check(desktop.LauncherQuery == "st", $"kucanje u pretragu: '{desktop.LauncherQuery}'");
-Check(desktop.FilteredApps.Select(a => a.Title).SequenceEqual(new[] { "Uređivač teksta", "Sistem", "Stil" }), "'st' -> Uređivač teksta, Sistem, Stil");
+Check(desktop.FilteredApps.Select(a => a.Title).SequenceEqual(new[] { "Uređivač teksta", "Instaler", "Sistem", "Stil" }), "'st' -> Uređivač teksta, Instaler, Sistem, Stil");
 window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
 Pump();
 Check(!desktop.IsLauncherOpen, "Escape zatvara pokretač");
@@ -3180,6 +3180,142 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(!xd.Services.Settings.Current.ExtendDesktop && xd.Services.Settings.Current.MonitorOnLeft && !left.IsEffectivelyEnabled,
         "Dva ekrana: izbor se pamti, a bez proširenja strana nije aktivna");
     xWindow.Close();
+}
+
+// ================= Instaler (.deb) =================
+{
+    var packages = new FakeSoftwareService();
+    packages.Programs["code"] = ["code", "code-url-handler"];
+    packages.Problems["steam"] = "nedostaje libgl1-mesa-dri:i386";
+    var apps = new FakeApps();
+    var shell = new FakeTerminalService();
+    shell.CommandDone += (_, arguments) =>
+    {
+        packages.Apply(arguments);
+        if (arguments.Contains("install-file")) apps.Install(new ExternalProgram("Visual Studio Code", ["/usr/bin/code"], Id: "code"));
+    };
+    var home = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "cab-instaler-" + Guid.NewGuid().ToString("N"))).FullName;
+    var downloads = Directory.CreateDirectory(Path.Combine(home, "Downloads")).FullName;
+    string Download(string name, int age)
+    {
+        var path = Path.Combine(downloads, name);
+        File.WriteAllText(path, new string('x', 2000));
+        File.SetLastWriteTime(path, DateTime.Now.AddDays(-age));
+        return path;
+    }
+    var code = Download("code_1.90.2_amd64.deb", 0);
+    var steam = Download("steam_1.0_i386.deb", 3);
+    File.WriteAllText(Path.Combine(downloads, "beleske.txt"), "x");
+
+    var iView = new DesktopView(DesktopServices.Create() with { Software = packages, Terminal = shell, External = apps, Files = new FileService(home) });
+    var iWindow = new Window { Width = 1280, Height = 800, Content = iView };
+    iWindow.Show();
+    var id = (DesktopViewModel)iView.DataContext!;
+    void IPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    IPump();
+    IEnumerable<T> All<T>() where T : Visual => ((Visual)iWindow).GetVisualDescendants().OfType<T>();
+    List<string?> Texts() => All<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+    List<Button> Buttons(string css) => All<Button>().Where(b => b.Classes.Contains(css) && b.IsEffectivelyVisible).ToList();
+    void Click(Control control)
+    {
+        var at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), iWindow)!.Value;
+        iWindow.MouseDown(at, MouseButton.Left);
+        iWindow.MouseUp(at, MouseButton.Left);
+        IPump();
+    }
+
+    // iz pokretača: spisak preuzetih, najnoviji prvo
+    id.OpenApp("Instaler");
+    IPump();
+    var installer = (InstallerViewModel)id.ActiveWindow!.Content;
+    Check(installer.IsChoosing && string.Join(", ", installer.Files.Select(f => f.Name)) == "code_1.90.2_amd64.deb, steam_1.0_i386.deb"
+          && installer.Files[0].Details == $"2 kB, {DateTime.Now.Day}.{DateTime.Now.Month}.{DateTime.Now.Year}." && Texts().Contains("code_1.90.2_amd64.deb"),
+        $"Instaler: preuzeti fajlovi ({string.Join(", ", installer.Files.Select(f => f.Name))}; {installer.Files.FirstOrDefault()?.Details})");
+
+    Click(Buttons("installerfile")[0]);
+    await installer.Ready;
+    IPump();
+    Check(installer is { IsShowing: true, Name: "code 1.90.2", InstallLabel: "Instaliraj", HasWhyNot: false } && installer.Plan == "Instalira se (2): code, libnss3"
+          && id.ActiveWindow.Title == "Instalacija: code" && installer.Install.CanExecute(null) && Buttons("install").Count == 1
+          && Texts().Any(t => t?.StartsWith("Instalacija dobija potpunu kontrolu") == true) && installer.Programs.Count == 0,
+        $"Instaler: pre instalacije se vidi šta donosi ({installer.Name}; {installer.Plan}; {id.ActiveWindow.Title})");
+    iWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "46-instaler.png"), new PngBitmapEncoderOptions());
+
+    // instalacija: lozinka u terminalu
+    var installerWindow = id.ActiveWindow;
+    Click(Buttons("install").Single());
+    var terminalWindow = id.ActiveWindow!;
+    var passwordShell = (TerminalViewModel)terminalWindow.Content;
+    Check(terminalWindow.Title == "Instalacija: code_1.90.2_amd64.deb" && passwordShell.Emulator.Screen.ScreenText().Contains("apt-run install-file")
+          && passwordShell.Emulator.Screen.ScreenText().Contains("Password:") && iWindow.FocusManager?.GetFocusedElement() is TerminalControl,
+        $"Instaler: lozinka se unosi u terminalu ({terminalWindow.Title})");
+    iWindow.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+    IPump();
+    await installer.Ready;
+    IPump();
+    Check(installer is { IsInstalled: true, Status: "Gotovo.", InstalledText: "Instalirano.", CanOffer: false } && installer.Programs.Select(p => p.Title).SequenceEqual(["Visual Studio Code"]),
+        $"Instaler: posle instalacije nudi program ({installer.Status}; {string.Join(", ", installer.Programs.Select(p => p.Title))})");
+    id.Close(terminalWindow);
+    id.Activate(installerWindow);
+    IPump();
+    Check(Buttons("install").Count == 0 && Buttons("openprogram").Count == 1, "Instaler: umesto 'Instaliraj' su 'Otvori' i kačenje");
+    iWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "47-instalirano.png"), new PngBitmapEncoderOptions());
+    Click(Buttons("pinprogram").Single());
+    Check(id.TaskbarItems.Single(t => t.Key == "code") is { IsPinned: true, Title: "Visual Studio Code" }, "Instaler: program se kači na traku");
+    Click(Buttons("openprogram").Single());
+    Check(apps.Launched.SequenceEqual(["/usr/bin/code"]), $"Instaler: i otvara ({string.Join(", ", apps.Launched)})");
+
+    // nazad na spisak; fajl koji ne može da se instalira kaže zašto
+    id.Activate(installerWindow);
+    IPump();
+    Click(Buttons("back").Single());
+    await installer.Ready;
+    IPump();
+    Check(installer.IsChoosing && installer.Files.Count == 2, "Instaler: nazad na spisak");
+    Click(Buttons("installerfile")[1]);
+    await installer.Ready;
+    IPump();
+    Check(installer.WhyNot == "Ne može da se instalira: nedostaje libgl1-mesa-dri:i386." && !installer.Install.CanExecute(null) && Texts().Contains(installer.WhyNot),
+        $"Instaler: kaže zašto ne može ({installer.WhyNot})");
+
+    // iz Fajlova i iz programa (xdg-open): instaler za taj fajl, jednom
+    id.Close(installerWindow);
+    id.OpenFile(code);
+    IPump();
+    id.OpenFile(steam);
+    IPump();
+    apps.AskToOpen(code);
+    IPump();
+    var open = id.Windows.Select(w => w.Content).OfType<InstallerViewModel>().ToList();
+    Check(open.Count == 2 && id.ActiveWindow?.Content is InstallerViewModel { Path: var shownPath } && shownPath == code && open.All(v => v.IsShowing),
+        $"Instaler: otvaranje .deb fajla ({open.Count})");
+
+    // pokvaren fajl i prekinuta instalacija
+    var junk = Download("smece.deb", 1);
+    id.OpenFile(junk);
+    IPump();
+    var broken = (InstallerViewModel)id.ActiveWindow!.Content;
+    var brokenView = All<InstallerView>().Single(v => v.DataContext == broken);
+    Check(broken.Problem.StartsWith("Ovo nije ispravan") && !broken.HasFile
+          && !brokenView.GetVisualDescendants().OfType<Button>().Any(b => b.Classes.Contains("install") && b.IsEffectivelyVisible),
+        $"Instaler: pokvaren fajl ({broken.Problem})");
+    var other = Download("slack_4.0_amd64.deb", 0);
+    id.OpenFile(other);
+    IPump();
+    var cancelled = (InstallerViewModel)id.ActiveWindow!.Content;
+    await cancelled.Install.ExecuteAsync();
+    IPump();
+    iWindow.KeyPress(Key.C, RawInputModifiers.Control, PhysicalKey.C, null);
+    IPump();
+    await cancelled.Ready;
+    IPump();
+    Check(cancelled is { IsInstalled: false } && cancelled.Status.StartsWith("Nije instalirano") && cancelled.Install.CanExecute(null),
+        $"Instaler: prekinuta instalacija ({cancelled.Status})");
+    iWindow.Close();
+    Directory.Delete(home, true);
 }
 
 // ================= Traka kao u Windows-u =================
