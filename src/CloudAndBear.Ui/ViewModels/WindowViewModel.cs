@@ -122,11 +122,23 @@ public sealed class WindowViewModel : ViewModelBase
             Raise(nameof(HasTitleBar));
             Raise(nameof(CanResize));
             RefreshBounds();
-            (Content as ClientWindowViewModel)?.Window.SetFullscreen(value);
+            // program dobija stanje i veličinu zajedno, pre nego što raspored javi novu veličinu
+            var (width, height) = ContentSize;
+            (Content as ClientWindowViewModel)?.Window.SetFullscreen(value, width, height);
         }
     }
 
     public bool HasTitleBar => !IsFullscreen;
+
+    // koliko od prozora ostaje sadržaju posle naslovne trake i ivice
+    private (int Width, int Height) ContentSize
+    {
+        get
+        {
+            var (aside, above) = IsFullscreen ? (0, 0) : IsMaximized ? (0, TitleBarHeight) : (ChromeWidth, ChromeHeight);
+            return ((int)Math.Round(Width - aside), (int)Math.Round(Height - above));
+        }
+    }
 
     /// <summary>Pomeranje i promena veličine rade samo na običnom prozoru.</summary>
     public bool CanResize => !IsMaximized && !IsFullscreen;

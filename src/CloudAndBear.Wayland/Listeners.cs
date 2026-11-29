@@ -346,16 +346,15 @@ internal static class Listeners
         protected override void UnsetMaximized(XdgToplevel.Server resource) => Ask(WindowRequest.Restore);
 
         // ceo ekran je onaj na kom je prozor (željeni izlaz se ne gleda)
-        protected override void SetFullscreen(XdgToplevel.Server resource, WlOutput.Server? output)
-        {
-            Window.AskFullscreen(true);
-            Answer();
-        }
+        protected override void SetFullscreen(XdgToplevel.Server resource, WlOutput.Server? output) => Fullscreen(true);
 
-        protected override void UnsetFullscreen(XdgToplevel.Server resource)
+        protected override void UnsetFullscreen(XdgToplevel.Server resource) => Fullscreen(false);
+
+        // Odgovara se jednom, stanjem i novom veličinom zajedno. Međuodgovor bez traženog stanja Firefox shvata kao
+        // odbijanje: prozor ode preko celog ekrana, a video ostane u strani (kao F11).
+        private void Fullscreen(bool wanted)
         {
-            Window.AskFullscreen(false);
-            Answer();
+            if (!Window.AskFullscreen(wanted)) Answer();
         }
 
         private void Ask(WindowRequest request)

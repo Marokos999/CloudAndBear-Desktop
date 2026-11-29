@@ -85,11 +85,16 @@ internal sealed class ClientWindow(Compositor compositor, ShellSurface shell) : 
         if (_mapped && !_closed) Requested?.Invoke(request);
     }
 
-    /// <summary>Program traži (ili napušta) ceo ekran; može i pre prve slike, pa se pamti.</summary>
-    public void AskFullscreen(bool wanted)
+    /// <summary>
+    /// Program traži (ili napušta) ceo ekran; može i pre prve slike, pa se pamti. Vraća da li odgovor tek stiže od
+    /// desktopa, zajedno sa novom veličinom.
+    /// </summary>
+    public bool AskFullscreen(bool wanted)
     {
         _wantsFullscreen = wanted;
+        var answered = _mapped && !_closed && _fullscreen != wanted;
         Request(wanted ? WindowRequest.Fullscreen : WindowRequest.ExitFullscreen);
+        return answered;
     }
 
     /// <summary>Javlja programu veličinu i stanje; on odgovara novom slikom.</summary>
@@ -284,12 +289,11 @@ internal sealed class ClientWindow(Compositor compositor, ShellSurface shell) : 
         if (_configured) SendConfigure();
     });
 
-    public void SetFullscreen(bool fullscreen) => compositor.Post(() =>
+    public void SetFullscreen(bool fullscreen, int width, int height) => compositor.Post(() =>
     {
         if (!fullscreen) _wantsFullscreen = false;   // i kad ga desktop vrati (Alt+Dole)
-        if (_fullscreen == fullscreen) return;
-
         _fullscreen = fullscreen;
+        if (width > 0 && height > 0) _requested = (width, height);
         if (_configured) SendConfigure();
     });
 

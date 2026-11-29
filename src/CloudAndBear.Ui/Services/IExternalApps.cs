@@ -120,8 +120,10 @@ public interface IClientWindow
     /// <summary>Program je tražio ceo ekran (i pre prve slike).</summary>
     bool WantsFullscreen { get; }
 
-    /// <summary>Javlja programu da je (ili više nije) preko celog ekrana.</summary>
-    void SetFullscreen(bool fullscreen);
+    /// <summary>
+    /// Javlja programu da je (ili više nije) preko celog ekrana i koliki mu je sadržaj tada: oboje mora u istoj poruci.
+    /// </summary>
+    void SetFullscreen(bool fullscreen, int width, int height);
 
     /// <summary>Tastatura je (ili više nije) na ovom prozoru.</summary>
     void Focus(bool focused);

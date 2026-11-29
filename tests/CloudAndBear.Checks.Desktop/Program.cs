@@ -3192,7 +3192,7 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     film.Ask(WindowRequest.Fullscreen);
     Pump();
     Check(video.IsFullscreen && Place(video) == right.Secondary && !frameOfVideo.FindControl<Border>("TitleBar")!.IsEffectivelyVisible
-          && film.Log.Contains("fullscreen True") && film.Log.Contains("resize 1600x900"),
+          && film.Log.Contains("fullscreen True 1600x900"),
         $"Ceo ekran: video preko celog monitora, bez okvira ({Place(video)}; {string.Join("; ", film.Log.TakeLast(4))})");
     Check(xd.IsSecondTaskbarCovered && !xd.IsPrimaryTaskbarCovered, "Ceo ekran: prekrivena je samo traka tog ekrana");
     film.Log.Clear();
@@ -3218,13 +3218,17 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     xd.Activate(video);
     xd.RestoreOrMinimizeActive();
     Pump();
-    Check(!video.IsFullscreen && Place(video) == normal && !xd.IsSecondTaskbarCovered && film.Log.Contains("fullscreen False"),
-        $"Ceo ekran: Alt+Dole vraća prozor ({Place(video)})");
+    Check(!video.IsFullscreen && Place(video) == normal && !xd.IsSecondTaskbarCovered
+          && film.Log.Contains($"fullscreen False {normal.Width - 2}x{normal.Height - 38}"),
+        $"Ceo ekran: Alt+Dole vraća prozor, programu stiže i njegova veličina ({Place(video)})");
     video.IsMaximized = true;
     film.Ask(WindowRequest.Fullscreen);
     Pump();
+    film.Log.Clear();
     film.Ask(WindowRequest.ExitFullscreen);
     Pump();
+    Check(film.Log.Contains("fullscreen False 1600x816") && film.Log.Where(l => l.StartsWith("resize")).All(l => l == "resize 1600x816"),
+        $"Ceo ekran: veličina uz stanje je ista koju daje raspored ({string.Join("; ", film.Log)})");
     Check(video.IsMaximized && !video.IsFullscreen && video.Height == 852 && frameOfVideo.FindControl<Border>("TitleBar")!.IsEffectivelyVisible,
         $"Ceo ekran: izlaz vraća uvećan prozor ({video.Height})");
     video.IsMaximized = false;

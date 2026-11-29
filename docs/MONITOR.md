@@ -81,7 +81,7 @@ Podrazumevano kad se priključi monitor; u Podešavanjima se bira preslikavanje,
 
 **Na laptopu (2026-11-29, paket `+202611281920`):** prošireni desktop radi na HDMI monitoru (potvrđeno ručno). Brzina nije izmerena, a prijava drugog ekrana programima još nije probana.
 
-**Traka na monitoru i ceo ekran** (2026-11-29, paket `+202611291035`): provere ljuske i protokola, i u VM-u sa istom probnom verzijom monitora i malim probnim Wayland programom: traka na monitoru, kalendar sa njenog sata, ceo ekran na monitoru i na ekranu računara (traka drugog ostaje), pokretač iznad programa preko celog ekrana i povratak u prozor. **Sa videom u Firefoxu i na laptopu još nije.**
+**Traka na monitoru i ceo ekran** (2026-11-29, paket `+202611291035`): provere ljuske i protokola, i u VM-u sa istom probnom verzijom monitora i malim probnim Wayland programom: traka na monitoru, kalendar sa njenog sata, ceo ekran na monitoru i na ekranu računara (traka drugog ostaje), pokretač iznad programa preko celog ekrana i povratak u prozor. **Na laptopu (isti paket, YouTube u Google Chrome-u, snimak):** prvi klik na ceo ekran stavio je ceo pregledač preko ekrana (kao F11), a tek drugi video. Desktop je na zahtev prvo odgovarao "još nije preko celog ekrana". Od paketa `+202611291109` odgovara jednom, stanjem i veličinom zajedno (`tests/CloudAndBear.Probe.Wayland`). **Ispravka sa Chrome-om još nije potvrđena.** U VM-u se sa Firefoxom ESR greška nije javljala ni sa starim ponašanjem.
 
 **Prolazi ako:** na laptopu prozor ide na monitor i tamo radi (i Firefox), isključivanje vraća sve na laptop, a brzina je prihvatljiva.
 

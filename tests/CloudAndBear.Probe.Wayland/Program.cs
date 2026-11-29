@@ -458,14 +458,22 @@ client.Toplevel!.UnsetMaximized();
 Check(Asked(WindowRequest.Restore), "zahtevi: vraćanje");
 window.SetMaximized(false);
 Check(Until(client, () => client.Configured.States == "4," + Tiled), "zahtevi: više nije uvećan");
+configures = client.Configures;
 client.Toplevel!.SetFullscreen(null!);
-Check(Asked(WindowRequest.Fullscreen) && window.WantsFullscreen, "zahtevi: ceo ekran");
-window.SetFullscreen(true);
-Check(Until(client, () => client.Configured.States == "4,2," + Tiled), $"zahtevi: stanje 'ceo ekran' stiže programu ({client.Configured.States})");
+Check(Asked(WindowRequest.Fullscreen) && window.WantsFullscreen && client.Configures == configures,
+    $"zahtevi: na ceo ekran se ne odgovara pre desktopa ({client.Configures - configures})");
+window.SetFullscreen(true, 800, 600);
+window.Resize(800, 600);   // raspored posle javlja istu veličinu
+Until(client, () => client.Configures > configures);
+Settle();
+Check(client.Configured == (800, 600, "4,2," + Tiled) && client.Configures == configures + 1,
+    $"zahtevi: stanje 'ceo ekran' i veličina u jednom odgovoru ({client.Configured}; {client.Configures - configures})");
+client.Toplevel!.SetFullscreen(null!);
+Check(Asked(WindowRequest.Fullscreen) && client.Configures == configures + 2, "zahtevi: ponovljen zahtev dobija odgovor odmah");
 client.Toplevel!.UnsetFullscreen();
-Check(Asked(WindowRequest.ExitFullscreen) && !window.WantsFullscreen, "zahtevi: izlaz sa celog ekrana");
-window.SetFullscreen(false);
-Check(Until(client, () => client.Configured.States == "4," + Tiled), $"zahtevi: više nije preko celog ekrana ({client.Configured.States})");
+Check(Asked(WindowRequest.ExitFullscreen) && !window.WantsFullscreen && client.Configures == configures + 2, "zahtevi: izlaz sa celog ekrana");
+window.SetFullscreen(false, 640, 360);
+Check(Until(client, () => client.Configured == (640, 360, "4," + Tiled)), $"zahtevi: više nije preko celog ekrana ({client.Configured})");
 client.Toplevel!.SetMinimized();
 Check(Asked(WindowRequest.Minimize), "zahtevi: umanjivanje");
 client.Toplevel!.Move(client.Seat, 0);
