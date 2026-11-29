@@ -1,6 +1,6 @@
 # Spoljni monitor
 
-Plan od 2026-11-28. Istog dana **faze 0 i 1 (preslikavanje) su prošle na laptopu**, a **faza 2 (prošireni desktop) je napisana** i proverena u VM-u; na laptopu još nije. Radi sa monitorom na drugoj grafičkoj kartici (HDMI na ovom laptopu).
+Plan od 2026-11-28. **Faze 0, 1 (preslikavanje) i 2 (prošireni desktop) su prošle na laptopu** (2026-11-28 i 29). Radi sa monitorom na drugoj grafičkoj kartici (HDMI na ovom laptopu).
 
 ## Cilj
 
@@ -75,6 +75,8 @@ Podrazumevano kad se priključi monitor; u Podešavanjima se bira preslikavanje,
 - **Još nije urađeno:** Wayland programima (Firefox) prijavljen je samo jedan ekran, a prečica za premeštanje prozora na drugi ekran ne postoji.
 
 **Provereno** (2026-11-28): provere ljuske i uređaja; u VM-u, probnom verzijom koja sliku „monitora“ od 1600x900 upisuje u fajl: proširenje, prevlačenje mišem i uvećanje na drugom ekranu, isključivanje i ponovno priključivanje, prelaz na preslikavanje i monitor levo iz Podešavanja, zaključavanje.
+
+**Na laptopu (2026-11-29, paket `+202611281920`):** prošireni desktop radi na HDMI monitoru (potvrđeno ručno). Firefox na drugom ekranu i brzina nisu posebno provereni.
 
 **Prolazi ako:** na laptopu prozor ide na monitor i tamo radi (i Firefox), isključivanje vraća sve na laptop, a brzina je prihvatljiva.
 
