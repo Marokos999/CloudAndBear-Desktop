@@ -132,7 +132,7 @@ public sealed class DesktopViewModel : ViewModelBase
         RefreshPrograms();
         services.External.Opened += window => Dispatcher.UIThread.Post(() => OpenClientWindow(window));
         services.External.OpenRequested += path => Dispatcher.UIThread.Post(() => OpenRequest(path));
-        services.External.SetScreenSize((int)_workWidth, (int)_workHeight);
+        ReportScreens();
         SelectFirst();
 
         ToggleLauncherCommand = new RelayCommand(ToggleLauncher);
@@ -762,7 +762,12 @@ public sealed class DesktopViewModel : ViewModelBase
         }
 
         Raise(nameof(WorkAreas));
+        ReportScreens();
     }
+
+    // spoljni programi vide iste ekrane: radne površine, glavna prva
+    private void ReportScreens() => Services.External.SetScreens(
+        WorkAreas.Select(a => new ScreenArea((int)a.X, (int)a.Y, (int)a.Width, (int)a.Height)).ToList());
 
     public string ClockText
     {
@@ -833,7 +838,7 @@ public sealed class DesktopViewModel : ViewModelBase
         _workHeight = height;
         Raise(nameof(LauncherListHeight));
         Raise(nameof(WorkAreas));
-        Services.External.SetScreenSize((int)width, (int)height);
+        ReportScreens();
         foreach (var window in Windows) window.RefreshBounds();
     }
 

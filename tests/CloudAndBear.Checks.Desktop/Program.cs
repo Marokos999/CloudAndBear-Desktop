@@ -3011,7 +3011,8 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
 // ================= Prošireni desktop: dva ekrana =================
 {
     var screens = new ScreenService();
-    var xView = new DesktopView(DesktopServices.Create() with { Screens = screens, Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var programs = new FakeApps();
+    var xView = new DesktopView(DesktopServices.Create(external: programs) with { Screens = screens, Auth = new FakeAuthService(delay: TimeSpan.Zero) });
     var xWindow = new Window { Width = 1280, Height = 720, Content = xView };
     xWindow.Show();
     Pump();
@@ -3037,6 +3038,8 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(walls.Count == 2 && Bounds(walls[0]) == right.Primary && Bounds(walls[1]) == right.Secondary && !walls[1].IsRunning,
         $"Dva ekrana: pozadina na svakom, na drugom statična ({string.Join(" | ", walls.Select(Bounds))})");
     Check(stays.Left == homeLeft && stays.Top == homeTop, "Dva ekrana: otvoreni prozor ostaje na svom mestu");
+    Check(programs.Screens.SequenceEqual([new ScreenArea(0, 0, 1280, 672), new ScreenArea(1280, 0, 1600, 900)]),
+        $"Dva ekrana: programi vide oba ({string.Join(" | ", programs.Screens)})");
 
     xd.OpenApp("Sistem");
     Pump();
@@ -3104,6 +3107,7 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(xd.WorkAreas.Count == 1 && stays.Left == homeLeft && travels.Left == 120 && travels.Top == 0 + Math.Min(120, 672 - travels.Height),
         $"Dva ekrana: posle isključivanja svi prozori su na ekranu računara ({stays.Left}; {travels.Left},{travels.Top})");
     Check(Bounds(panel) == new Rect(0, 672, 1280, 48) && !walls[1].IsEffectivelyVisible, "Dva ekrana: posle isključivanja sve je kao pre");
+    Check(programs.Screens.SequenceEqual([new ScreenArea(0, 0, 1280, 672)]), $"Dva ekrana: programi posle vide jedan ({string.Join(" | ", programs.Screens)})");
 
     // Podešavanja: proširenje i strana
     xd.OpenApp("Podešavanja");

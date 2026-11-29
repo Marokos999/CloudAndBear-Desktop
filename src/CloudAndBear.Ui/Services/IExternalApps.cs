@@ -53,6 +53,9 @@ public readonly record struct SurfaceLayer(SurfaceImage Image, int X, int Y, boo
     public SourceArea Source { get; init; } = new(0, 0, Image.Width, Image.Height);
 }
 
+/// <summary>Ekran kako ga vide spoljni programi: njegova radna površina u koordinatama desktopa.</summary>
+public readonly record struct ScreenArea(int X, int Y, int Width, int Height);
+
 /// <summary>Kako program želi da izgleda kursor nad njegovim prozorom.</summary>
 public enum CursorKind { Default, Hidden, Image }
 
@@ -158,8 +161,11 @@ public interface IExternalApps
     /// <summary>Instaliran program za otvaranje fajla koji desktop sam ne otvara, sa tim fajlom u komandi; ili razlog.</summary>
     Task<(ExternalProgram? Program, string? Problem)> FindHandlerAsync(string path);
 
-    /// <summary>Veličina radne površine, koju programi vide kao ekran.</summary>
-    void SetScreenSize(int width, int height);
+    /// <summary>
+    /// Ekrani koje programi vide, glavni prvi (najviše dva): radne površine u koordinatama desktopa. Meniji ostaju na
+    /// ekranu na kom se otvaraju.
+    /// </summary>
+    void SetScreens(IReadOnlyList<ScreenArea> screens);
 }
 
 /// <summary>Bez spoljnih programa (pregled na PC-u, i uređaj bez Wayland servera).</summary>
@@ -194,7 +200,7 @@ public sealed class NoExternalApps : IExternalApps
     public Task<(ExternalProgram? Program, string? Problem)> FindHandlerAsync(string path) =>
         Task.FromResult<(ExternalProgram?, string?)>((null, "Ovu vrstu fajla desktop još ne otvara (probaj iz Terminala)."));
 
-    public void SetScreenSize(int width, int height)
+    public void SetScreens(IReadOnlyList<ScreenArea> screens)
     {
     }
 }

@@ -511,14 +511,14 @@ internal static class Listeners
 
     // ---------- ekran, tastatura i miš ----------
 
-    public static void Describe(WlOutput.Server output, Compositor compositor)
+    public static void Describe(WlOutput.Server output, ScreenArea area, int screen)
     {
-        output.Geometry(0, 0, 0, 0, WlOutput.SubpixelEnum.Unknown, "CloudAndBear", "Desktop", WlOutput.TransformEnum.Normal);
-        output.Mode(WlOutput.ModeEnum.Current | WlOutput.ModeEnum.Preferred, compositor.ScreenWidth, compositor.ScreenHeight, 60000);
+        output.Geometry(area.X, area.Y, 0, 0, WlOutput.SubpixelEnum.Unknown, "CloudAndBear", "Desktop", WlOutput.TransformEnum.Normal);
+        output.Mode(WlOutput.ModeEnum.Current | WlOutput.ModeEnum.Preferred, area.Width, area.Height, 60000);
         if (output.Version >= 4)
         {
-            output.Name("CAB-1");
-            output.Description("CloudAndBear Desktop");
+            output.Name($"CAB-{screen + 1}");
+            output.Description(screen == 0 ? "CloudAndBear Desktop" : "CloudAndBear spoljni monitor");
         }
 
         if (output.Version < 2) return;
@@ -529,7 +529,7 @@ internal static class Listeners
 
     public sealed class OutputListener(ClientState client) : WlOutput.ServerListener
     {
-        protected override void Release(WlOutput.Server resource) => client.Outputs.Remove(resource);
+        protected override void Release(WlOutput.Server resource) => client.Outputs.RemoveAll(o => o.Resource == resource);
     }
 
     public sealed class SeatListener(Compositor compositor, ClientState client) : WlSeat.ServerListener

@@ -16,7 +16,14 @@ internal sealed class ClientState(WaylandClient wayland)
     public WaylandClient Wayland { get; } = wayland;
     public List<Surface> Surfaces { get; } = [];
     public List<ShmPool> Pools { get; } = [];
-    public List<WlOutput.Server> Outputs { get; } = [];
+    /// <summary>Ekrani koje je program prihvatio: resurs i redni broj ekrana (0 = glavni).</summary>
+    public List<(WlOutput.Server Resource, int Screen)> Outputs { get; } = [];
+
+    /// <summary>Objave ekrana programu; drugi postoji samo dok je priključen monitor.</summary>
+    public WaylandServerGlobal? PrimaryScreen { get; set; }
+
+    public WaylandServerGlobal? SecondScreen { get; set; }
+
     public List<WlKeyboard.Server> Keyboards { get; } = [];
     public List<WlPointer.Server> Pointers { get; } = [];
     public List<WlDataDevice.Server> DataDevices { get; } = [];
@@ -34,10 +41,12 @@ internal sealed class ClientState(WaylandClient wayland)
 /// </summary>
 internal sealed class Compositor : IDisposable
 {
+    private const int OutputVersion = 4;
+
     // ono što programima nudimo (dovoljno za terminal foot i Firefox)
     private static readonly (string Interface, int Version)[] Globals =
     [
-        ("wl_compositor", 5), ("wl_subcompositor", 1), ("wl_shm", 1), ("wl_output", 4), ("wl_seat", 7),
+        ("wl_compositor", 5), ("wl_subcompositor", 1), ("wl_shm", 1), ("wl_output", OutputVersion), ("wl_seat", 7),
         ("wl_data_device_manager", 3), ("xdg_wm_base", 3), ("zxdg_decoration_manager_v1", 1), ("wp_viewporter", 1),
         ("xdg_activation_v1", 1),
     ];
@@ -79,9 +88,29 @@ internal sealed class Compositor : IDisposable
 
     internal void Copy(string text) => Copied?.Invoke(text);
 
-    public int ScreenWidth { get; private set; } = 1280;
+    private ScreenArea[] _screens = [new(0, 0, 1280, 800)];
 
-    public int ScreenHeight { get; private set; } = 800;
+    /// <summary>Ekrani, glavni prvi (najviše dva): radne površine u koordinatama desktopa.</summary>
+    public IReadOnlyList<ScreenArea> Screens => _screens;
+
+    /// <summary>Redni broj ekrana na kom je tačka; tačka van svih pripada najbližem (ekrani su jedan pored drugog).</summary>
+    public int ScreenAt(int x, int y) => Enumerable.Range(0, _screens.Length).MinBy(i =>
+    {
+        var screen = _screens[i];
+        return (Math.Max(0, Math.Max(screen.X - x, x - (screen.X + screen.Width - 1))),
+            Math.Max(0, Math.Max(screen.Y - y, y - (screen.Y + screen.Height - 1))));
+    });
+
+    /// <summary>Ekran na kom je prozor (po njegovoj sredini).</summary>
+    public int ScreenOf(ClientWindow window) =>
+        ScreenAt(window.ScreenPosition.X + window.Width / 2, window.ScreenPosition.Y + window.Height / 2);
+
+    /// <summary>Prozor je premešten: programu se javlja na kom su ekranu njegove površine.</summary>
+    internal void Reassign(ClientState client)
+    {
+        foreach (var surface in client.Surfaces)
+            if (surface.Screen is not null && surface.Window is { } window) surface.ShowOn(ScreenOf(window));
+    }
 
     /// <summary>Prozor je dobio prvu sliku (javlja se sa niti kompozitora).</summary>
     public event Action<ClientWindow>? Opened;
@@ -130,8 +159,14 @@ internal sealed class Compositor : IDisposable
     {
         // server dobija sam deskriptor, a Socket ostaje živ dok ga server ne pusti (AddClient(Socket) odmah prekida vezu)
         var client = _server.AddClient((int)socket.Handle, _ => socket.Dispose());
-        _clients[client] = new ClientState(client);
-        foreach (var (name, version) in Globals) client.AddGlobal(name, version);
+        var state = _clients[client] = new ClientState(client);
+        foreach (var (name, version) in Globals)
+        {
+            var global = client.AddGlobal(name, version);
+            if (name == "wl_output") state.PrimaryScreen = global;
+        }
+
+        if (_screens.Length > 1) state.SecondScreen = client.AddGlobal("wl_output", OutputVersion);
     });
 
     /// <summary>Izvršava radnju na niti kompozitora (sme sa bilo koje niti).</summary>
@@ -149,15 +184,29 @@ internal sealed class Compositor : IDisposable
         }
     }
 
-    public void SetScreenSize(int width, int height) => Post(() =>
+    public void SetScreens(IReadOnlyList<ScreenArea> screens)
     {
-        if (width <= 0 || height <= 0 || (width, height) == (ScreenWidth, ScreenHeight)) return;
+        var next = screens.Where(s => s.Width > 0 && s.Height > 0).Take(2).ToArray();
+        Post(() =>
+        {
+            if (next.Length == 0 || next.SequenceEqual(_screens)) return;
 
-        (ScreenWidth, ScreenHeight) = (width, height);
-        foreach (var client in _clients.Values)
-        foreach (var output in client.Outputs)
-            Listeners.Describe(output, this);
-    });
+            _screens = next;
+            foreach (var client in _clients.Values)
+            {
+                if (next.Length > 1) client.SecondScreen ??= client.Wayland.AddGlobal("wl_output", OutputVersion);
+                foreach (var (output, screen) in client.Outputs)
+                    if (screen < next.Length) Listeners.Describe(output, next[screen], screen);
+
+                Reassign(client);   // sa nestalog ekrana površine prelaze na preostali
+                if (next.Length == 1 && client.SecondScreen is { } gone)
+                {
+                    client.SecondScreen = null;
+                    gone.Remove();
+                }
+            }
+        });
+    }
 
     internal void Mapped(ClientWindow window) => Opened?.Invoke(window);
 
@@ -299,9 +348,15 @@ internal sealed class Compositor : IDisposable
                 shm.Format(WlShm.FormatEnum.Xrgb8888);
                 break;
             case "wl_output":
+                // objava drugog ekrana može biti već uklonjena kad zahtev stigne: takav se ne opisuje
+                var screen = bind.Global.Id == client.PrimaryScreen?.Id ? 0 : 1;
                 var output = bind.Accept<WlOutput.Server>(new Listeners.OutputListener(client));
-                client.Outputs.Add(output);
-                Listeners.Describe(output, this);
+                client.Outputs.Add((output, screen));
+                if (screen >= _screens.Length) break;
+
+                Listeners.Describe(output, _screens[screen], screen);
+                foreach (var surface in client.Surfaces)
+                    if (surface.Screen == screen) surface.Resource.Enter(output);
                 break;
             case "wl_seat":
                 var seat = bind.Accept<WlSeat.Server>(new Listeners.SeatListener(this, client));

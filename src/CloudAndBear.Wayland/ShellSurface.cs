@@ -163,9 +163,13 @@ internal sealed class Popup(Compositor compositor, ShellSurface shell, ShellSurf
         NeedsFirstConfigure = false;
         var (windowX, windowY) = Parent.Owner?.ScreenPosition ?? default;
         var (parentX, parentY) = OriginOf(Parent);
-        var left = -(windowX + parentX);
-        var top = -(windowY + parentY);
-        var (x, y, width, height) = _positioner.Place((left, top, left + compositor.ScreenWidth, top + compositor.ScreenHeight));
+        // meni ostaje na ekranu na kom je mesto uz koje se otvara
+        var anchor = _positioner.Anchor;
+        var screen = compositor.Screens[compositor.ScreenAt(windowX + parentX + anchor.X + anchor.Width / 2,
+            windowY + parentY + anchor.Y + anchor.Height / 2)];
+        var left = screen.X - windowX - parentX;
+        var top = screen.Y - windowY - parentY;
+        var (x, y, width, height) = _positioner.Place((left, top, left + screen.Width, top + screen.Height));
         (X, Y) = (x, y);
         Resource.Configure(x, y, width, height);
         Shell.NextConfigure();

@@ -60,13 +60,41 @@ public sealed class TestClient : IDisposable
         Shm = Check("wl_shm", (n, v) => WlShm.Bind(registry, n, v, new ShmEvents(this), null!));
         Shell = Check("xdg_wm_base", (n, v) => XdgWmBase.Bind(registry, n, v, new ShellEvents(), null!));
         Seat = Check("wl_seat", (n, v) => WlSeat.Bind(registry, n, v, new SeatEvents(this), null!));
-        Check("wl_output", (n, v) => WlOutput.Bind(registry, n, v, new OutputEvents(this), null!));
+        Check("wl_output", (n, v) => BindOutput(n).Resource);
         Decorations = Check("zxdg_decoration_manager_v1", (n, v) => ZxdgDecorationManagerV1.Bind(registry, n, v, new NoEvents.DecorationManager(), null!));
         _manager = Check("wl_data_device_manager", (n, v) => WlDataDeviceManager.Bind(registry, n, v, new NoEvents.DataManager(), null!));
         _device = _manager.GetDataDevice(Seat, new DeviceEvents(this), null!);
         Viewporter = Check("wp_viewporter", (n, v) => WpViewporter.Bind(registry, n, v, new NoEvents.Viewporter(), null!));
         Surface = Compositor.CreateSurface(new SurfaceEvents(this), null!);
         Display.Roundtrip();
+    }
+
+    // ---- ekrani ----
+
+    /// <summary>Objavljeni ekrani (imena u registru), redom objavljivanja.</summary>
+    public readonly List<uint> OutputNames = [];
+
+    /// <summary>Uklonjene objave.</summary>
+    public readonly List<uint> Removed = [];
+
+    /// <summary>Ulasci i izlasci površina: "enter CAB-2" za prozor, "other enter CAB-2" za ostale.</summary>
+    public readonly List<string> Screens = [];
+
+    private readonly List<TestOutput> _screens = [];
+
+    public TestOutput BindOutput(uint name)
+    {
+        var output = new TestOutput { Global = name };
+        output.Resource = WlOutput.Bind(_registry, name, 4, new OutputEvents(this, output), null!);
+        _screens.Add(output);
+        Display.Roundtrip();
+        return output;
+    }
+
+    private void SurfaceOn(WlSurface surface, WlOutput? output, string what)
+    {
+        var name = _screens.FirstOrDefault(s => ReferenceEquals(s.Resource, output))?.Name ?? "?";
+        Screens.Add($"{(ReferenceEquals(surface, Surface) ? "" : "other ")}{what} {name}");
     }
 
     /// <summary>Tastatura i miš (posle sposobnosti sedišta).</summary>
@@ -194,7 +222,17 @@ public sealed class TestClient : IDisposable
 
     private sealed class Registry(TestClient c) : WlRegistry.Listener
     {
-        protected override void Global(WlRegistry sender, uint name, string @interface, uint version) => c.Globals[@interface] = (name, version);
+        protected override void Global(WlRegistry sender, uint name, string @interface, uint version)
+        {
+            if (@interface == "wl_output") c.OutputNames.Add(name);
+            c.Globals[@interface] = (name, version);
+        }
+
+        protected override void GlobalRemove(WlRegistry sender, uint name)
+        {
+            c.Removed.Add(name);
+            c.OutputNames.Remove(name);
+        }
     }
 
     private sealed class ShmEvents(TestClient c) : WlShm.Listener
@@ -212,14 +250,29 @@ public sealed class TestClient : IDisposable
         protected override void Capabilities(WlSeat sender, WlSeat.CapabilityEnum capabilities) => c.Capabilities = capabilities;
     }
 
-    private sealed class OutputEvents(TestClient c) : WlOutput.Listener
+    private sealed class OutputEvents(TestClient c, TestOutput o) : WlOutput.Listener
     {
-        protected override void Mode(WlOutput sender, WlOutput.ModeEnum flags, int width, int height, int refresh) => c.Mode = (width, height);
+        protected override void Geometry(WlOutput sender, int x, int y, int physicalWidth, int physicalHeight, WlOutput.SubpixelEnum subpixel,
+            string make, string model, WlOutput.TransformEnum transform) => o.Position = (x, y);
+
+        protected override void Mode(WlOutput sender, WlOutput.ModeEnum flags, int width, int height, int refresh)
+        {
+            o.Mode = (width, height);
+            if (c._screens[0] == o) c.Mode = (width, height);   // Mode: glavni ekran
+        }
+
+        protected override void Name(WlOutput sender, string name) => o.Name = name;
     }
 
     private sealed class SurfaceEvents(TestClient c) : WlSurface.Listener
     {
-        protected override void Enter(WlSurface sender, WlOutput? output) => c.Events.Add("surface enter output");
+        protected override void Enter(WlSurface sender, WlOutput? output)
+        {
+            c.Events.Add("surface enter output");
+            c.SurfaceOn(sender, output, "enter");
+        }
+
+        protected override void Leave(WlSurface sender, WlOutput? output) => c.SurfaceOn(sender, output, "leave");
     }
 
     private sealed class BufferEvents(TestClient c) : WlBuffer.Listener
@@ -373,6 +426,16 @@ public sealed class TestClient : IDisposable
     public WpViewport Viewport(WlSurface surface) => Viewporter.GetViewport(surface, new NoEvents.Viewport(), null!);
 
     public WlRegion Region() => Compositor.CreateRegion(new NoEvents.Region(), null!);
+}
+
+/// <summary>Ekran kako ga program vidi.</summary>
+public sealed class TestOutput
+{
+    public uint Global;
+    public WlOutput Resource = null!;
+    public string Name = "";
+    public (int Width, int Height) Mode;
+    public (int X, int Y) Position;
 }
 
 /// <summary>Meni programa i ono što mu je server javio.</summary>

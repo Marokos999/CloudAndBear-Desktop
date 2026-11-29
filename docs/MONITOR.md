@@ -72,11 +72,14 @@ Podrazumevano kad se priključi monitor; u Podešavanjima se bira preslikavanje,
 - Traka, pokretač, obaveštenja i zaključana kartica su na ekranu laptopa. Prozori se prevlače između ekrana i uvećavaju na onom na kom su; novi se otvaraju na laptopu.
 - Miš ostaje na ekranima (i kad su različite visine). Zaključavanje zatamnjuje i drugi ekran. Posle isključivanja monitora njegovi prozori prelaze na laptop.
 - Na monitoru je statična pozadina, da animacija ne troši procesor dva puta.
-- **Još nije urađeno:** Wayland programima (Firefox) prijavljen je samo jedan ekran, a prečica za premeštanje prozora na drugi ekran ne postoji.
+- Wayland programi (Firefox) vide oba ekrana (`wl_output`: `CAB-1` laptop, `CAB-2` monitor) i znaju na kom im je prozor (`wl_surface.enter`/`leave`; prozor je na ekranu na kom mu je sredina). Meniji ostaju na ekranu na kom se otvaraju. Kad se monitor isključi, `CAB-2` nestaje, a programi rade dalje.
+- **Još nije urađeno:** prečica za premeštanje prozora na drugi ekran ne postoji.
 
 **Provereno** (2026-11-28): provere ljuske i uređaja; u VM-u, probnom verzijom koja sliku „monitora“ od 1600x900 upisuje u fajl: proširenje, prevlačenje mišem i uvećanje na drugom ekranu, isključivanje i ponovno priključivanje, prelaz na preslikavanje i monitor levo iz Podešavanja, zaključavanje.
 
-**Na laptopu (2026-11-29, paket `+202611281920`):** prošireni desktop radi na HDMI monitoru (potvrđeno ručno). Firefox na drugom ekranu i brzina nisu posebno provereni.
+**Programi i drugi ekran** (2026-11-29): pravim protokolom (`tests/CloudAndBear.Probe.Wayland`) i u VM-u, paketom `+202611290653` i istom probnom verzijom monitora, sa Firefoxom ESR: prevlačenje na monitor, meni na monitoru (koristi i visinu preko one koju ima ekran laptopa), uvećanje, isključivanje (običan i uvećan prozor prelaze na laptop, meni tamo radi) i ponovno priključivanje; Firefox i desktop se nisu rušili.
+
+**Na laptopu (2026-11-29, paket `+202611281920`):** prošireni desktop radi na HDMI monitoru (potvrđeno ručno). Brzina nije izmerena, a prijava drugog ekrana programima još nije probana.
 
 **Prolazi ako:** na laptopu prozor ide na monitor i tamo radi (i Firefox), isključivanje vraća sve na laptop, a brzina je prihvatljiva.
 

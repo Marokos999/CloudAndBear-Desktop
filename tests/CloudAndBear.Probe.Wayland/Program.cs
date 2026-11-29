@@ -71,7 +71,7 @@ host.Opened += window =>
 {
     lock (opened) opened.Add(window);
 };
-host.SetScreenSize(1280, 800);
+host.SetScreens([new ScreenArea(0, 0, 1280, 800)]);
 
 static int OpenFiles() => Directory.GetFiles("/proc/self/fd").Length;
 Thread.Sleep(200);
@@ -352,6 +352,36 @@ var orphan = client.Popup(null!, client.Positioner(10, 10, (0, 0, 1, 1)), grab: 
 Check(Until(client, () => orphan.Done) && Layers(window).Count == 1, "meni: bez roditelja se odmah zatvara");
 orphan.Destroy();
 window.Place(0, 0);
+
+// ---- drugi ekran (spoljni monitor) ----
+Check(client.OutputNames.Count == 1, $"ekrani: jedan dok nema monitora ({client.OutputNames.Count})");
+ScreenArea laptop = new(0, 0, 1280, 800), monitor = new(1280, 0, 1600, 900);
+client.Screens.Clear();
+host.SetScreens([laptop, monitor]);
+Check(Until(client, () => client.OutputNames.Count == 2), "ekrani: monitor se programu objavljuje u hodu");
+var external = client.BindOutput(client.OutputNames[^1]);
+Check(Until(client, () => external is { Name: "CAB-2", Mode: (1600, 900), Position: (1280, 0) }), $"ekrani: opis monitora ({external.Name} {external.Mode} {external.Position})");
+Check(client.Mode == (1280, 800), "ekrani: glavni ostaje isti");
+
+window.Place(1400, 100);
+Check(Until(client, () => client.Screens.SequenceEqual(["leave CAB-1", "enter CAB-2"])), $"ekrani: prozor prelazi na monitor ({string.Join(", ", client.Screens)})");
+
+// meni uz prozor na monitoru ostaje na monitoru, a ne vraća se na glavni ekran
+window.Place(2700, 700);
+var far = client.Popup(client.XdgSurface, client.Positioner(200, 150, (100, 20, 50, 20),
+    XdgPositioner.ConstraintAdjustmentEnum.SlideX | XdgPositioner.ConstraintAdjustmentEnum.SlideY), grab: false);
+Check(far.Configured is (-20, 40, 200, 150), $"ekrani: meni na monitoru staje uz njegovu desnu ivicu ({far.Configured})");
+far.Show(Red);
+Check(Until(client, () => client.Screens.Contains("other enter CAB-2")), $"ekrani: meni je na istom ekranu ({string.Join(", ", client.Screens)})");
+far.Destroy();
+
+client.Screens.Clear();
+host.SetScreens([laptop]);
+Check(Until(client, () => client.Removed.Contains(external.Global) && client.Screens.Contains("leave CAB-2") && client.Screens.Contains("enter CAB-1")),
+    $"ekrani: bez monitora površine se vraćaju na glavni ({string.Join(", ", client.Screens)})");
+external.Resource.Release();
+window.Place(0, 0);
+Check(Until(client, () => client.OutputNames.Count == 1), "ekrani: objava monitora je uklonjena");
 
 // ---- kursor ----
 var cursorChanges = 0;

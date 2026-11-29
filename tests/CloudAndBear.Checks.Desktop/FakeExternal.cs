@@ -120,7 +120,8 @@ public sealed class FakeApps : IExternalApps
     public List<string> Launched { get; } = [];
     public List<string> Clipboard { get; } = [];
     public string? Error { get; set; }
-    public (int W, int H) Screen { get; private set; }
+    public (int W, int H) Screen => Screens is [var main, ..] ? (main.Width, main.Height) : default;
+    public IReadOnlyList<ScreenArea> Screens { get; private set; } = [];
     public event Action<IClientWindow>? Opened;
     public event Action<string>? Copied;
 
@@ -138,7 +139,7 @@ public sealed class FakeApps : IExternalApps
         return Error;
     }
 
-    public void SetScreenSize(int width, int height) => Screen = (width, height);
+    public void SetScreens(IReadOnlyList<ScreenArea> screens) => Screens = screens.ToList();
 
     public event Action<string>? OpenRequested;
 

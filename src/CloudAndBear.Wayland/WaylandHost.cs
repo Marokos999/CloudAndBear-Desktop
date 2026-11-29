@@ -174,7 +174,7 @@ public sealed class WaylandHost : IExternalApps, IDisposable
     private static string Slug(string path) =>
         new(Path.GetFileName(path).Select(c => char.IsAsciiLetterOrDigit(c) ? c : '_').Take(40).ToArray());
 
-    public void SetScreenSize(int width, int height) => _compositor.SetScreenSize(width, height);
+    public void SetScreens(IReadOnlyList<ScreenArea> screens) => _compositor.SetScreens(screens);
 
     private void Accept()
     {

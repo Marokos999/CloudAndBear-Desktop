@@ -126,7 +126,6 @@ internal sealed class Surface(Compositor compositor, ClientState client)
     private SurfaceState _pending = new();
     private SurfaceState _committed = new();   // potvrđeno, a sinhronizovana potpovršina čeka roditelja
     private bool _waiting;
-    private bool _entered;
     private readonly List<WlCallback.Server> _callbacks = [];
     private Region? _inputRegion;
     private SourceArea? _source;
@@ -163,6 +162,22 @@ internal sealed class Surface(Compositor compositor, ClientState client)
 
     /// <summary>Slika kursora miša.</summary>
     public bool IsCursor { get; set; }
+
+    /// <summary>Ekran za koji je programu javljeno da je površina na njemu (null: još nije prikazana).</summary>
+    public int? Screen { get; private set; }
+
+    /// <summary>Javlja programu da je površina prešla na dati ekran.</summary>
+    public void ShowOn(int screen)
+    {
+        if (Screen == screen) return;
+
+        foreach (var (output, index) in Client.Outputs)
+            if (index == Screen) Resource.Leave(output);
+
+        Screen = screen;
+        foreach (var (output, index) in Client.Outputs)
+            if (index == screen) Resource.Enter(output);
+    }
 
     /// <summary>Prozor kome površina pripada (preko roditelja ili menija).</summary>
     public ClientWindow? Window => Parent is not null ? Parent.Window : Shell?.Owner;
@@ -243,11 +258,7 @@ internal sealed class Surface(Compositor compositor, ClientState client)
         }
 
         _callbacks.AddRange(state.Callbacks);
-        if (Image is not null && !_entered && Window is not null)
-        {
-            _entered = true;
-            foreach (var output in Client.Outputs) Resource.Enter(output);
-        }
+        if (Image is not null && Screen is null && Window is { } shown) ShowOn(compositor.ScreenOf(shown));
 
         foreach (var child in Below.Concat(Above).ToList())
         {

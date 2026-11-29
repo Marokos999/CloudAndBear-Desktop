@@ -258,7 +258,11 @@ internal sealed class ClientWindow(Compositor compositor, ShellSurface shell) : 
         if (_configured) SendConfigure();
     });
 
-    public void Place(int x, int y) => compositor.Post(() => ScreenPosition = (x, y));
+    public void Place(int x, int y) => compositor.Post(() =>
+    {
+        ScreenPosition = (x, y);
+        compositor.Reassign(Surface.Client);
+    });
 
     public void SetMaximized(bool maximized) => compositor.Post(() =>
     {
