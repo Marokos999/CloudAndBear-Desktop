@@ -67,6 +67,17 @@ public sealed class NetworkManagerService : INetworkService
     public Task<CommandResult> DisconnectAsync(string device) =>
         ProcessRunner.RunAsync("nmcli", ["device", "disconnect", device], 20);
 
+    public async Task<bool?> WifiEnabledAsync()
+    {
+        var (devices, error) = await DevicesAsync();
+        if (error is not null || devices.All(d => d.Type != "wifi")) return null;
+
+        var radio = await ProcessRunner.RunAsync("nmcli", ["-t", "-f", "WIFI", "radio"]);
+        return radio.Ok ? radio.Output.Trim() == "enabled" : null;
+    }
+
+    public Task<CommandResult> SetWifiAsync(bool on) => ProcessRunner.RunAsync("nmcli", ["radio", "wifi", on ? "on" : "off"], 20);
+
     public string Ipv4(string device)
     {
         var nic = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n => n.Name == device);

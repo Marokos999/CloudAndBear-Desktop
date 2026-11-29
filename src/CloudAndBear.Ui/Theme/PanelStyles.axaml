@@ -15,33 +15,63 @@
     <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
   </Style>
 
+  <!-- Start (pokretač) -->
+  <Style Selector="Button.start">
+    <Setter Property="Width" Value="44" />
+    <Setter Property="Height" Value="36" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="ToolTip.Placement" Value="Top" />
+    <Setter Property="ToolTip.VerticalOffset" Value="-10" />
+  </Style>
+
   <!-- Dugmad u sistemskoj oblasti. Oblačić je iznad dugmeta: uz kursor bi se otvorio preko ikone i progutao prvi klik -->
   <Style Selector="Button.tray">
     <Setter Property="Height" Value="32" />
     <Setter Property="MinWidth" Value="36" />
     <Setter Property="Padding" Value="8,0" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="ToolTip.Placement" Value="Top" />
     <Setter Property="ToolTip.VerticalOffset" Value="-10" />
   </Style>
-  <!-- zvuk bez kartice je bled; prozor sa klizačem je iznad trake desno -->
-  <Style Selector="Button.sound.unavailable Path.soundicon">
+  <!-- otvoreno ono što dugme otvara -->
+  <Style Selector="Button.tray.open">
+    <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+  </Style>
+  <Style Selector="Button.layout">
+    <Setter Property="MinWidth" Value="44" />
+  </Style>
+  <!-- zvuk bez kartice je bled -->
+  <Style Selector="Button.quick.silent Path.soundicon">
     <Setter Property="Opacity" Value="0.4" />
   </Style>
   <!-- isključen Bluetooth: bleda ikona -->
   <Style Selector="Button.bluetooth.unavailable Path.bticon">
     <Setter Property="Opacity" Value="0.4" />
   </Style>
-  <Style Selector="Border.volume">
-    <Setter Property="Width" Value="340" />
-    <Setter Property="Padding" Value="12,8" />
-    <Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{DynamicResource RadiusL}" />
+
+  <!-- sat i datum u dva reda, a uz njih broj neviđenih obaveštenja -->
+  <Style Selector="Button.clock">
+    <Setter Property="Height" Value="40" />
   </Style>
-  <!-- prozor sa prenosivim diskovima je širi (imena i putanje) -->
-  <Style Selector="Border.volume.usb">
-    <Setter Property="Width" Value="440" />
+  <Style Selector="TextBlock.clocktime">
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.clockdate">
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="Border.badge">
+    <Setter Property="MinWidth" Value="18" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="Padding" Value="4,0" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="Border.badge TextBlock">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{DynamicResource BackgroundBrush}" />
   </Style>
 
   <!-- izlaz zvuka: kružić ispred imena, popunjen kod izabranog -->
@@ -65,27 +95,27 @@
   <Style Selector="Path.networkbase">
     <Setter Property="Opacity" Value="0.4" />
   </Style>
-  <Style Selector="Button.network.warning Path.networkicon">
+  <Style Selector="Button.quick.netwarning Path.networkicon">
     <Setter Property="Stroke" Value="{DynamicResource WarningBrush}" />
   </Style>
-  <Style Selector="Button.battery TextBlock.batterytext">
+  <Style Selector="Button.batteryrow TextBlock.batterytext">
     <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
   </Style>
-  <Style Selector="Button.battery.low TextBlock.batterytext">
+  <Style Selector="Button.low TextBlock.batterytext">
     <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
   </Style>
-  <Style Selector="Button.battery.low Path.batteryicon">
+  <Style Selector="Button.low Path.batteryicon">
     <Setter Property="Stroke" Value="{DynamicResource WarningBrush}" />
   </Style>
-  <Style Selector="Button.battery.critical TextBlock.batterytext">
+  <Style Selector="Button.critical TextBlock.batterytext">
     <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
   </Style>
-  <Style Selector="Button.battery.critical Path.batteryicon">
+  <Style Selector="Button.critical Path.batteryicon">
     <Setter Property="Stroke" Value="{DynamicResource DangerBrush}" />
   </Style>
 
-  <!-- Dugme prozora na traci: svaki ima crticu ispod ikone; aktivan je svetliji, sa dužom crtom akcenta, a minimizovan
-       je zatamnjen -->
+  <!-- Dugme aplikacije na traci: otvorena ima crticu ispod ikone (dužu kad ima više prozora); aktivna je svetlija, sa
+       dužom crtom akcenta, a minimizovana je zatamnjena -->
   <Style Selector="Button.task">
     <Setter Property="Width" Value="44" />
     <Setter Property="Height" Value="36" />
@@ -107,6 +137,13 @@
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Bottom" />
     <Setter Property="Background" Value="{DynamicResource TextMutedBrush}" />
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Button.task.running Border.taskmark">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="Button.task.multiple Border.taskmark">
+    <Setter Property="Width" Value="16" />
   </Style>
   <Style Selector="Button.task.active Border.taskmark">
     <Setter Property="Width" Value="24" />

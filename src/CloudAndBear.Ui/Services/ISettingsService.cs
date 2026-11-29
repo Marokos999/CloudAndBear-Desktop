@@ -7,8 +7,13 @@ namespace CloudAndBear.Ui.Services;
 /// <param name="PauseWallpaperOnBattery">Dok računar radi na bateriji animacija stoji (vidi se statična slika).</param>
 /// <param name="ExtendDesktop">Spoljni monitor proširuje radnu površinu; isključeno = prikazuje istu sliku.</param>
 /// <param name="MonitorOnLeft">Pri proširenju monitor je levo od ekrana računara, a inače desno.</param>
+/// <param name="PinnedApps">
+/// Programi zakačeni na traku, redom: naziv naše aplikacije ili ime <c>.desktop</c> fajla programa. null = podrazumevani.
+/// </param>
+/// <param name="DoNotDisturb">Ne uznemiravaj: obaveštenja koja niko nije tražio se ne prikazuju (ostaju u spisku).</param>
 public sealed record DesktopSettings(bool AnimatedWallpaper = true, int AutoLockMinutes = 0, bool LockOnStart = false,
-    bool PauseWallpaperOnBattery = true, bool ExtendDesktop = true, bool MonitorOnLeft = false);
+    bool PauseWallpaperOnBattery = true, bool ExtendDesktop = true, bool MonitorOnLeft = false,
+    IReadOnlyList<string>? PinnedApps = null, bool DoNotDisturb = false);
 
 public interface ISettingsService
 {

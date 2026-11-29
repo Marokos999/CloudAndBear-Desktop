@@ -69,9 +69,11 @@ window.KeyPress(Key.F1, RawInputModifiers.Alt, PhysicalKey.F1, null);
 Pump();
 Check(!desktop.IsLauncherOpen, "Alt+F1 zatvara pokretač");
 
-// klik na dugme pokretača u traci (levo dole), pa klik na stavku
-window.MouseDown(new Point(30, 700), MouseButton.Left);
-window.MouseUp(new Point(30, 700), MouseButton.Left);
+// klik na Start u traci (na sredini), pa klik na stavku
+var startButton = ((Visual)window).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("start"));
+var startAt = startButton.TranslatePoint(new Point(22, 18), window)!.Value;
+window.MouseDown(startAt, MouseButton.Left);
+window.MouseUp(startAt, MouseButton.Left);
 Pump();
 Check(desktop.IsLauncherOpen, "klik na dugme otvara pokretač");
 // klik van pokretača (desno gore) ga zatvara
@@ -145,9 +147,9 @@ Check(terminal.IsMinimized && style.IsActive, "minimizovan Terminal, Stil aktiva
 Shot("3-minimizovan");
 
 // dugme sa trake: vraća Terminal, drugi klik ga minimizuje
-terminal.PanelCommand.Execute(null);
+desktop.ToggleFromPanel(terminal);
 Check(!terminal.IsMinimized && terminal.IsActive, "panel vraća Terminal");
-terminal.PanelCommand.Execute(null);
+desktop.ToggleFromPanel(terminal);
 Check(terminal.IsMinimized, "panel minimizuje aktivan prozor");
 
 // pokretač
@@ -1166,11 +1168,11 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     td.DismissNotice();
     Check(!td.IsNoticeVisible, "Obaveštenje: nestaje i kad se zatvori");
 
-    // vidljiv fokus: katanac u traci dobija okvir kad se do njega stigne tasterom Tab
-    var lockButton = ((Visual)tWindow).GetVisualDescendants().OfType<Button>().Last(b => ReferenceEquals(b.Command, td.LockCommand));
-    lockButton.Focus(Avalonia.Input.NavigationMethod.Tab);
+    // vidljiv fokus: sat u traci dobija okvir kad se do njega stigne tasterom Tab
+    var clockButton = ((Visual)tWindow).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("clock"));
+    clockButton.Focus(Avalonia.Input.NavigationMethod.Tab);
     Pump();
-    Check(lockButton.IsFocused, "Fokus: katanac u traci ima fokus");
+    Check(clockButton.IsFocused, "Fokus: sat u traci ima fokus");
     tWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "21-fokus.png"), new PngBitmapEncoderOptions());
     tWindow.Close();
 }
@@ -1192,14 +1194,14 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
         Pump();
     }
 
-    var soundButton = ((Visual)aWindow).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("sound"));
-    Check(ad.HasAudio && ad.Volume == 60 && ad.AudioTooltip == "Zvuk: 60 %" && ad.AudioIconData == Icons.SoundMedium && ToolTip.GetTip(soundButton)?.ToString() == "Zvuk: 60 %",
+    var soundButton = ((Visual)aWindow).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("quick"));
+    Check(ad.HasAudio && ad.Volume == 60 && ad.AudioTooltip == "Zvuk: 60 %" && ad.AudioIconData == Icons.SoundMedium && ToolTip.GetTip(soundButton)?.ToString()?.Contains("Zvuk: 60 %") == true,
         $"Zvuk: u traci jačina i ikona ('{ad.AudioTooltip}')");
 
-    ad.ToggleVolumeCommand.Execute(null);
+    ad.ToggleQuickCommand.Execute(null);
     Pump();
     var slider = ((Visual)aWindow).GetVisualDescendants().OfType<Slider>().Single(s => s.Name == "VolumeSlider");
-    Check(ad.IsVolumeOpen && slider.IsEffectivelyVisible && slider.Value == 60 && slider.IsFocused, "Zvuk: klik na zvučnik otvara klizač sa fokusom");
+    Check(ad.IsQuickOpen && slider.IsEffectivelyVisible && slider.Value == 60 && slider.IsFocused, "Zvuk: klik na zvučnik otvara klizač sa fokusom");
     AKey(Key.Right, PhysicalKey.ArrowRight);
     Check(ad.Volume == 65 && (await audio.GetAsync()).Volume == 65, $"Zvuk: strelica desno pojačava za 5 ({ad.Volume})");
     slider.Value = 20;
@@ -1226,10 +1228,10 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     aWindow.MouseDown(at, MouseButton.Left);
     aWindow.MouseUp(at, MouseButton.Left);
     Pump();
-    Check(ad.IsVolumeOpen && Outputs() == "Zvučnici laptopa, HDMI ekran*" && OutputButtons()[1].Classes.Contains("selected"), $"Zvuk: klik bira izlaz ({Outputs()})");
+    Check(ad.IsQuickOpen && Outputs() == "Zvučnici laptopa, HDMI ekran*" && OutputButtons()[1].Classes.Contains("selected"), $"Zvuk: klik bira izlaz ({Outputs()})");
     OutputButtons()[0].Focus(NavigationMethod.Tab);
     AKey(Key.Enter, PhysicalKey.Enter);
-    Check(ad.IsVolumeOpen && Outputs() == "Zvučnici laptopa*, HDMI ekran", $"Zvuk: Enter bira izlaz, prozor ostaje ({Outputs()})");
+    Check(ad.IsQuickOpen && Outputs() == "Zvučnici laptopa*, HDMI ekran", $"Zvuk: Enter bira izlaz, prozor ostaje ({Outputs()})");
     var listed = ad.AudioOutputs;
     await ad.RefreshAudioAsync();
     Check(ReferenceEquals(listed, ad.AudioOutputs), "Zvuk: osvežavanje bez promene ne pravi dugmad ponovo");
@@ -1241,25 +1243,25 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     ad.DismissNotice();
     aWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "25-zvuk.png"), new PngBitmapEncoderOptions());
     AKey(Key.Escape, PhysicalKey.Escape);
-    Check(!ad.IsVolumeOpen, "Zvuk: Escape zatvara klizač");
+    Check(!ad.IsQuickOpen, "Zvuk: Escape zatvara klizač");
 
     // pokretač i klizač se ne preklapaju, pretraga zadržava tastaturu
-    ad.IsVolumeOpen = true;
+    ad.IsQuickOpen = true;
     Pump();
     AKey(Key.F1, PhysicalKey.F1, RawInputModifiers.Alt);
     var search = ((Visual)aWindow).GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "SearchBox");
-    Check(!ad.IsVolumeOpen && ad.IsLauncherOpen && search.IsFocused, "Zvuk: Alt+F1 zatvara klizač, tastatura je u pretrazi");
-    ad.ToggleVolumeCommand.Execute(null);
+    Check(!ad.IsQuickOpen && ad.IsLauncherOpen && search.IsFocused, "Zvuk: Alt+F1 zatvara klizač, tastatura je u pretrazi");
+    ad.ToggleQuickCommand.Execute(null);
     Pump();
-    Check(ad.IsVolumeOpen && !ad.IsLauncherOpen, "Zvuk: otvaranje klizača zatvara pokretač");
-    ad.IsVolumeOpen = false;
+    Check(ad.IsQuickOpen && !ad.IsLauncherOpen, "Zvuk: otvaranje klizača zatvara pokretač");
+    ad.IsQuickOpen = false;
 
     // jedan izlaz: nema šta da se bira
     audio.Outputs.RemoveRange(1, audio.Outputs.Count - 1);
-    ad.IsVolumeOpen = true;
+    ad.IsQuickOpen = true;
     Pump();
     Check(!ad.HasOutputChoice && OutputButtons().Count == 0 && slider.IsEffectivelyVisible, "Zvuk: sa jednim izlazom nema izbora");
-    ad.IsVolumeOpen = false;
+    ad.IsQuickOpen = false;
 
     // tasteri za zvuk
     AKey(Key.VolumeUp, PhysicalKey.AudioVolumeUp);
@@ -1279,11 +1281,11 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Check(ad.Volume == 80 && aWindow.FocusManager?.GetFocusedElement() is TerminalControl, "Zvuk: tasteri rade i kad je terminal u fokusu");
 
     // zaključan ekran: tasteri rade, klizač se zatvara
-    ad.IsVolumeOpen = true;
+    ad.IsQuickOpen = true;
     Pump();
     await ad.LockAsync();
     Pump();
-    Check(ad.Lock.IsLocked && !ad.IsVolumeOpen, "Zvuk: zaključavanje zatvara klizač");
+    Check(ad.Lock.IsLocked && !ad.IsQuickOpen, "Zvuk: zaključavanje zatvara klizač");
     AKey(Key.VolumeDown, PhysicalKey.AudioVolumeDown);
     Check(ad.Volume == 75, "Zvuk: tasteri rade i na zaključanom ekranu");
     ad.Lock.Password = "bear";
@@ -1299,11 +1301,11 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     audio.Available = false;
     await ad.RefreshAudioAsync();
     Pump();
-    Check(!ad.HasAudio && soundButton.Classes.Contains("unavailable") && ad.AudioTooltip == "Zvuk nije dostupan: nema zvučne kartice.", $"Zvuk: bez kartice ikona je bleda ('{ad.AudioTooltip}')");
-    ad.IsVolumeOpen = true;
+    Check(!ad.HasAudio && soundButton.Classes.Contains("silent") && ad.AudioTooltip == "Zvuk nije dostupan: nema zvučne kartice.", $"Zvuk: bez kartice ikona je bleda ('{ad.AudioTooltip}')");
+    ad.IsQuickOpen = true;
     Pump();
     Check(!slider.IsEffectivelyEnabled && ((Visual)aWindow).GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == ad.AudioProblem && t.IsEffectivelyVisible), "Zvuk: bez kartice klizač je neaktivan i piše zašto");
-    ad.IsVolumeOpen = false;
+    ad.IsQuickOpen = false;
     AKey(Key.VolumeUp, PhysicalKey.AudioVolumeUp);
     Check(ad.Notice.StartsWith("Zvuk nije dostupan"), "Zvuk: taster bez kartice javlja zašto");
     aWindow.Close();
@@ -1341,15 +1343,14 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
         Pump();
     }
 
-    var sun = ((Visual)bWindow).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("brightness"));
+    bd.ToggleQuickCommand.Execute(null);
+    Pump();
     var bSlider = ((Visual)bWindow).GetVisualDescendants().OfType<Slider>().Single(s => s.Name == "BrightnessSlider");
     var vSlider = ((Visual)bWindow).GetVisualDescendants().OfType<Slider>().Single(s => s.Name == "VolumeSlider");
-    Check(bd.HasBrightness && sun.IsEffectivelyVisible && ToolTip.GetTip(sun)?.ToString() == "Svetlina: 70 %" && ToolTip.GetPlacement(sun) == PlacementMode.Top,
-        $"Svetlina: dugme u traci ('{ToolTip.GetTip(sun)}')");
-
-    bd.ToggleBrightnessCommand.Execute(null);
+    Check(bd.HasBrightness && bd.IsQuickOpen && bSlider.IsEffectivelyVisible && bSlider.Value == 70 && vSlider.IsFocused,
+        "Svetlina: klizač je u brzim podešavanjima, tastatura počinje na jačini");
+    bSlider.Focus();
     Pump();
-    Check(bd.IsVolumeOpen && bSlider.IsEffectivelyVisible && bSlider.Value == 70 && bSlider.IsFocused, "Svetlina: dugme otvara klizače sa tastaturom na svetlini");
     BKey(Key.Right);
     Check(bd.Brightness == 75 && screen.Get().Percent == 75, $"Svetlina: strelica desno posvetljuje za 5 ({bd.Brightness})");
     bSlider.Value = 30;
@@ -1362,11 +1363,11 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Pump();
     bWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "26-svetlina.png"), new PngBitmapEncoderOptions());
     BKey(Key.Escape);
-    Check(!bd.IsVolumeOpen, "Svetlina: Escape zatvara klizače");
-    bd.ToggleVolumeCommand.Execute(null);
+    Check(!bd.IsQuickOpen, "Svetlina: Escape zatvara klizače");
+    bd.ToggleQuickCommand.Execute(null);
     Pump();
-    Check(vSlider.IsFocused, "Svetlina: dugme za zvuk i dalje stavlja tastaturu na jačinu");
-    bd.IsVolumeOpen = false;
+    Check(vSlider.IsFocused, "Svetlina: ponovo otvorena brza podešavanja opet počinju na jačini");
+    bd.IsQuickOpen = false;
 
     // tasteri za svetlinu
     BKey(DeviceKeys.BrightnessUp);
@@ -1395,10 +1396,10 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     screen.Available = false;
     bd.RefreshBrightness();
     Pump();
-    bd.IsVolumeOpen = true;
+    bd.IsQuickOpen = true;
     Pump();
-    Check(!bd.HasBrightness && !sun.IsVisible && !bSlider.IsEffectivelyVisible && vSlider.IsEffectivelyVisible, "Svetlina: bez nje nema ni dugmeta ni klizača, zvuk ostaje");
-    bd.IsVolumeOpen = false;
+    Check(!bd.HasBrightness && !bSlider.IsEffectivelyVisible && vSlider.IsEffectivelyVisible, "Svetlina: bez nje nema klizača, zvuk ostaje");
+    bd.IsQuickOpen = false;
     bd.DismissNotice();
     BKey(DeviceKeys.BrightnessUp);
     Check(!bd.IsNoticeVisible, "Svetlina: taster bez podešavanja ne javlja ništa");
@@ -1475,12 +1476,12 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     // prozori iz trake se ne preklapaju
     ud.IsUsbOpen = true;
     Pump();
-    ud.ToggleVolumeCommand.Execute(null);
+    ud.ToggleQuickCommand.Execute(null);
     Pump();
-    Check(ud.IsVolumeOpen && !ud.IsUsbOpen, "USB: otvaranje zvuka zatvara diskove");
+    Check(ud.IsQuickOpen && !ud.IsUsbOpen, "USB: otvaranje zvuka zatvara diskove");
     ud.IsUsbOpen = true;
     Pump();
-    Check(ud.IsUsbOpen && !ud.IsVolumeOpen, "USB: i obrnuto");
+    Check(ud.IsUsbOpen && !ud.IsQuickOpen, "USB: i obrnuto");
     uWindow.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
     Pump();
     Check(!ud.IsUsbOpen, "USB: Escape zatvara prozor");
@@ -2458,7 +2459,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
         using (var draw = drawn.CreateDrawingContext()) draw.DrawEllipse(Brushes.Orange, null, new Point(24, 24), 22, 22);
         drawn.Save(programIcon, new PngBitmapEncoderOptions());
     }
-    apps.Icons["fake"] = programIcon;
+    apps.Known["fake"] = new WindowProgram("fake", Icon: programIcon);
     apps.Open(client);
     XPump();
     var xw = xd.Windows.Single();
@@ -2499,9 +2500,9 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Check(xw.Title == "marko@cab: ~", "Spoljni programi: naslov prati program");
 
     Button TaskOf(WindowViewModel window) => ((Visual)xWindow).GetVisualDescendants().OfType<Button>()
-        .Single(b => b.Classes.Contains("task") && ReferenceEquals(b.DataContext, window));
+        .Single(b => b.Classes.Contains("task") && b.DataContext is TaskbarItemViewModel item && item.Windows.Contains(window));
     var task = TaskOf(xw);
-    Check(xw.HasImage && task.GetVisualDescendants().OfType<Image>().Single().IsEffectivelyVisible
+    Check(task.DataContext is TaskbarItemViewModel { HasImage: true } && task.GetVisualDescendants().OfType<Image>().Single().IsEffectivelyVisible
           && !task.GetVisualDescendants().OfType<Viewbox>().Single().IsEffectivelyVisible
           && !task.GetVisualDescendants().OfType<TextBlock>().Any() && task.Bounds.Width == 44,
         $"Traka: spoljni program ima samo svoju ikonu, bez teksta (širina {task.Bounds.Width})");
@@ -2591,9 +2592,10 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     ClickCommand(xd.NextLayoutCommand);
     Check(xd.LayoutName != layoutBefore && Types(), "Traka: promena rasporeda tastature ne uzima tastaturu programu");
     while (xd.LayoutName != layoutBefore) xd.NextLayoutCommand.Execute(null);
-    ClickCommand(xw.PanelCommand);
+    var itsTask = xd.TaskbarItems.Single(t => t.Windows.Contains(xw));
+    ClickCommand(itsTask.ClickCommand);
     var minimized = xw.IsMinimized;
-    ClickCommand(xw.PanelCommand);
+    ClickCommand(itsTask.ClickCommand);
     surfaceControl = ((Visual)xWindow).GetVisualDescendants().OfType<ClientSurfaceControl>().Single();
     Check(minimized && !xw.IsMinimized && Types(), "Traka: dugme prozora ga umanji i vrati, sa tastaturom");
     client.Log.Clear();
@@ -2767,7 +2769,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     xd.OpenApp("Terminal");
     XPump();
     var terminalTask = TaskOf(xd.ActiveWindow!);
-    Check(!xd.ActiveWindow!.HasImage && terminalTask.GetVisualDescendants().OfType<Viewbox>().Single().IsEffectivelyVisible
+    Check(terminalTask.DataContext is TaskbarItemViewModel { HasImage: false } && terminalTask.GetVisualDescendants().OfType<Viewbox>().Single().IsEffectivelyVisible
           && !terminalTask.GetVisualDescendants().OfType<TextBlock>().Any(), "Traka: naša aplikacija ima svoju ikonu, bez teksta");
     xWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "38-traka-ikone.png"), new PngBitmapEncoderOptions());
     browser.Ask(WindowRequest.Activate);
@@ -2904,13 +2906,13 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     nWindow.Show();
     Pump();
     var nd = (DesktopViewModel)nView.DataContext!;
-    var trayButton = ((Visual)nWindow).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("network"));
+    var trayButton = ((Visual)nWindow).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("quick"));
     var trayIcon = trayButton.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single(p => p.Classes.Contains("networkicon"));
     void NShot(string name) => nWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, name + ".png"), new PngBitmapEncoderOptions());
 
     Check(nd.Network is { Kind: LinkKind.Wifi, Name: "Kuca-5G", Signal: 82 } && nd.NetworkIconData == Icons.Network && !nd.IsNetworkWarning,
         $"Mreža u traci: jak Wi-Fi ({nd.Network})");
-    Check(ToolTip.GetTip(trayButton)?.ToString() == "Wi-Fi: Kuca-5G (82 %)" && trayIcon.IsVisible, $"Mreža u traci: oblačić '{ToolTip.GetTip(trayButton)}'");
+    Check(ToolTip.GetTip(trayButton)?.ToString()?.StartsWith("Wi-Fi: Kuca-5G (82 %)") == true && trayIcon.IsVisible, $"Mreža u traci: oblačić '{ToolTip.GetTip(trayButton)}'");
     NShot("24-mreza-wifi");
 
     // povezivanje iz prozora Mreža odmah menja ikonu
@@ -2932,7 +2934,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Pump();
     Check(nd.Network.Kind == LinkKind.Offline && nd.NetworkIconData == Icons.Slash && nd.IsNetworkWarning && nd.NetworkTooltip == "Nema mrežne veze",
         $"Mreža u traci: bez veze precrtano i žuto ('{nd.NetworkTooltip}')");
-    Check(trayButton.Classes.Contains("warning") && trayIcon.Stroke is Avalonia.Media.ISolidColorBrush { Color: var warn } && warn == Avalonia.Media.Color.Parse("#F5C542"),
+    Check(trayButton.Classes.Contains("netwarning") && trayIcon.Stroke is Avalonia.Media.ISolidColorBrush { Color: var warn } && warn == Avalonia.Media.Color.Parse("#F5C542"),
         "Mreža u traci: upozorenje je žute boje");
     while (nd.Windows.Count > 0) nd.Close(nd.Windows[0]);
     Pump();
@@ -3178,6 +3180,295 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(!xd.Services.Settings.Current.ExtendDesktop && xd.Services.Settings.Current.MonitorOnLeft && !left.IsEffectivelyEnabled,
         "Dva ekrana: izbor se pamti, a bez proširenja strana nije aktivna");
     xWindow.Close();
+}
+
+// ================= Traka kao u Windows-u =================
+{
+    var apps = new FakeApps();
+    apps.Install(new ExternalProgram("Firefox ESR", ["/usr/lib/firefox-esr/firefox-esr"], Id: "firefox-esr"));
+    apps.Known["firefox-esr"] = new WindowProgram("firefox-esr", "Firefox ESR");
+    var lan = new FakeNetworkService { Delay = TimeSpan.Zero };
+    var radio = new FakeBluetoothService { ScanTime = TimeSpan.Zero };
+    var tView = new DesktopView(DesktopServices.Create() with
+    {
+        External = apps, Network = lan, Bluetooth = radio, Auth = new FakeAuthService(delay: TimeSpan.Zero),
+    });
+    var tWindow = new Window { Width = 1280, Height = 800, Content = tView };
+    tWindow.Show();
+    var td = (DesktopViewModel)tView.DataContext!;
+    void TPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    TPump();
+    await td.RefreshBluetoothAsync();
+    await td.RefreshWifiAsync();
+    TPump();
+    void TShot(string name) => tWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, name + ".png"), new PngBitmapEncoderOptions());
+    IEnumerable<T> All<T>() where T : Visual => ((Visual)tWindow).GetVisualDescendants().OfType<T>();
+    Button ByClass(string css) => All<Button>().Single(b => b.Classes.Contains(css) && b.IsEffectivelyVisible);
+    Button TaskButton(string key) => All<Button>().Single(b => b.Classes.Contains("task") && b.DataContext is TaskbarItemViewModel item && item.Key == key);
+    TaskbarItemViewModel TaskItem(string key) => td.TaskbarItems.Single(t => t.Key == key);
+    Point Middle(Visual control) => control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), tWindow)!.Value;
+    void Click(Visual control, MouseButton button = MouseButton.Left)
+    {
+        var at = Middle(control);
+        tWindow.MouseMove(at);
+        tWindow.MouseDown(at, button);
+        tWindow.MouseUp(at, button);
+        TPump();
+    }
+    Button MenuButton(string text) => All<Button>().Single(b => b.Classes.Contains("action") && b.IsEffectivelyVisible && b.Content as string == text);
+    string Keys() => string.Join(", ", td.TaskbarItems.Select(t => t.Key));
+    string Actions() => string.Join(", ", td.TaskMenu?.Actions.Select(a => a.Text) ?? []);
+
+    // raspored: Start i programi na sredini, sat uz desnu ivicu
+    Check(Keys() == "Fajlovi, firefox-esr, Terminal, Uređivač teksta, Podešavanja" && td.TaskbarItems.All(t => t is { IsPinned: true, IsRunning: false }),
+        $"Traka: zakačeni programi stoje i kad nisu otvoreni ({Keys()})");
+    var start = ByClass("start");
+    var last = TaskButton("Podešavanja");
+    var center = (Middle(start).X - start.Bounds.Width / 2 + Middle(last).X + last.Bounds.Width / 2) / 2;
+    var clock = ByClass("clock");
+    Check(Math.Abs(center - 640) <= 2 && Middle(clock).X > 1180 && Middle(start).Y > 752, $"Traka: dugmad su na sredini, sat desno ({center:0}, {Middle(clock).X:0})");
+    Check(!TaskButton("Terminal").GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("taskmark")).IsVisible,
+        "Traka: neotvoren program nema crticu");
+    var clockTexts = clock.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+    Check(clockTexts.Contains(td.ClockText) && clockTexts.Contains($"{DateTime.Now.Day}.{DateTime.Now.Month}.{DateTime.Now.Year}."),
+        $"Traka: sat i datum ({string.Join(" | ", clockTexts)})");
+
+    // zakačen: klik pokreće, pa umanjuje i vraća
+    Click(TaskButton("Terminal"));
+    Check(td.Windows.Count == 1 && TaskItem("Terminal") is { IsRunning: true, IsActive: true, IsMultiple: false } && TaskButton("Terminal").Classes.Contains("active")
+          && tWindow.FocusManager?.GetFocusedElement() is TerminalControl, "Traka: klik na zakačen program ga otvara");
+    Click(TaskButton("Terminal"));
+    Check(td.Windows.Single().IsMinimized && TaskItem("Terminal") is { IsMinimized: true, IsActive: false }, "Traka: drugi klik ga umanji");
+    Click(TaskButton("Terminal"));
+    Check(!td.Windows.Single().IsMinimized && tWindow.FocusManager?.GetFocusedElement() is TerminalControl, "Traka: treći ga vraća, sa tastaturom");
+
+    // srednji klik: još jedan prozor, a oba su pod istim dugmetom
+    Click(TaskButton("Terminal"), MouseButton.Middle);
+    Check(td.Windows.Count == 2 && td.TaskbarItems.Count == 5 && TaskItem("Terminal").IsMultiple && TaskButton("Terminal").Classes.Contains("multiple"),
+        $"Traka: srednji klik otvara još jedan prozor pod istim dugmetom ({td.Windows.Count}, {td.TaskbarItems.Count})");
+    var firstTerminal = td.Windows[0];
+    Click(TaskButton("Terminal"));
+    Check(td.IsMenuOpen && td.TaskMenu is { Windows.Count: 2, Actions.Count: 0 }, "Traka: klik na više prozora nudi izbor");
+    var popup = All<Border>().Single(b => b.Name == "TaskMenuPopup");
+    Check(Math.Abs(Middle(popup).X - Middle(TaskButton("Terminal")).X) <= 2 && Middle(popup).Y < 752, $"Traka: meni je iznad svog dugmeta ({Middle(popup).X:0})");
+    TShot("39-traka-izbor-prozora");
+    Click(All<Button>().First(b => b.Classes.Contains("window") && b.IsEffectivelyVisible));
+    Check(!td.IsMenuOpen && td.ActiveWindow == firstTerminal && tWindow.FocusManager?.GetFocusedElement() is TerminalControl,
+        "Traka: izabran prozor dolazi napred, sa tastaturom");
+    Click(TaskButton("Terminal"));
+    Click(All<Button>().Last(b => b.Classes.Contains("close") && b.Classes.Contains("small") && b.IsEffectivelyVisible));
+    Check(!td.IsMenuOpen && td.Windows.Count == 1 && td.Windows[0] == firstTerminal, "Traka: prozor se zatvara iz izbora");
+
+    // desni klik: meni; Escape ga zatvara
+    Click(TaskButton("Terminal"), MouseButton.Right);
+    Check(td.IsMenuOpen && Actions() == "Otvori novi prozor, Otkači sa trake, Zatvori prozor" && td.Windows.Single().IsActive,
+        $"Traka: desni klik otvara meni ({Actions()})");
+    TShot("40-traka-meni");
+    tWindow.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+    TPump();
+    Check(!td.IsMenuOpen && tWindow.FocusManager?.GetFocusedElement() is TerminalControl, "Traka: Escape zatvara meni, tastatura se vraća prozoru");
+
+    // otkačen ostaje dok je otvoren
+    Click(TaskButton("Terminal"), MouseButton.Right);
+    Click(MenuButton("Otkači sa trake"));
+    Check(!TaskItem("Terminal").IsPinned && !td.Services.Settings.Current.PinnedApps!.Contains("Terminal")
+          && Keys() == "Fajlovi, firefox-esr, Uređivač teksta, Podešavanja, Terminal", $"Traka: otkačen otvoren program ide iza zakačenih ({Keys()})");
+    td.Close(td.Windows.Single());
+    TPump();
+    Check(Keys() == "Fajlovi, firefox-esr, Uređivač teksta, Podešavanja", $"Traka: posle zatvaranja nestaje ({Keys()})");
+
+    // kačenje iz pokretača desnim klikom
+    td.IsLauncherOpen = true;
+    td.LauncherQuery = "Sistem";
+    TPump();
+    Click(All<Button>().Single(b => b.Classes.Contains("entry") && b.DataContext is AppEntryViewModel { Title: "Sistem" } && b.IsEffectivelyVisible),
+        MouseButton.Right);
+    Check(td.IsMenuOpen && !td.IsLauncherOpen && Actions() == "Otvori, Zakači na traku", $"Pokretač: desni klik nudi kačenje ({Actions()})");
+    Click(MenuButton("Zakači na traku"));
+    Check(Keys().EndsWith("Podešavanja, Sistem") && TaskItem("Sistem") is { IsPinned: true, IsRunning: false } && td.Windows.Count == 0,
+        $"Traka: zakačen iz pokretača ({Keys()})");
+
+    // spoljni program: zakačen ga pokreće, a njegov prozor ide pod isto dugme
+    Click(TaskButton("firefox-esr"));
+    Check(apps.Launched.SequenceEqual(["/usr/lib/firefox-esr/firefox-esr"]) && td.Windows.Count == 0, "Traka: zakačen spoljni program se pokreće");
+    var firefox = new FakeClient("Mozilla Firefox", 400, 300, 0xFFFF8800) { AppId = "firefox-esr" };
+    apps.Open(firefox);
+    TPump();
+    Check(td.TaskbarItems.Count == 5 && TaskItem("firefox-esr") is { IsRunning: true, IsPinned: true, Title: "Firefox ESR", Tooltip: "Mozilla Firefox" },
+        $"Traka: prozor spoljnog programa je pod njegovim zakačenim dugmetom ({Keys()}; {TaskItem("firefox-esr").Tooltip})");
+    firefox.Exit();
+    TPump();
+    Check(!TaskItem("firefox-esr").IsRunning, "Traka: posle zatvaranja ostaje zakačen");
+
+    // ---- brza podešavanja ----
+    tWindow.KeyPress(Key.A, RawInputModifiers.Control | RawInputModifiers.Alt, PhysicalKey.A, null);
+    TPump();
+    QuickTileViewModel Tile(string key) => td.Tiles.Single(t => t.Key == key);
+    Button TileButton(string key) => All<Button>().Single(b => b.Classes.Contains("tile") && !b.Classes.Contains("chevron") && b.DataContext == Tile(key));
+    Check(td.IsQuickOpen && All<Slider>().Single(s => s.Name == "VolumeSlider").IsFocused, "Brza podešavanja: Ctrl+Alt+A ih otvara, tastatura je na jačini");
+    Check(Tile("network") is { Title: "Wi-Fi", IsOn: true } && Tile("bluetooth") is { IsVisible: true, IsOn: true } && Tile("animation").IsOn && !Tile("quiet").IsOn,
+        $"Brza podešavanja: pločice pokazuju stanje ({string.Join(", ", td.Tiles.Select(t => $"{t.Title}={t.IsOn}"))})");
+    TShot("41-brza-podesavanja");
+    Click(TileButton("network"));
+    Check(td.IsQuickOpen && !lan.WifiOn && Tile("network") is { IsOn: false, Detail: "Wi-Fi je isključen" } && td.Network.Kind == LinkKind.Offline,
+        $"Brza podešavanja: Wi-Fi se isključuje ({Tile("network").Detail}, {td.Network.Kind})");
+    Click(TileButton("network"));
+    Check(lan.WifiOn && Tile("network").IsOn, "Brza podešavanja: i uključuje");
+    Click(TileButton("bluetooth"));
+    Check(!(await radio.GetAsync()).Powered && !Tile("bluetooth").IsOn && td.IsQuickOpen, "Brza podešavanja: Bluetooth se isključuje");
+    Click(TileButton("animation"));
+    Check(!td.Services.Settings.Current.AnimatedWallpaper && !Tile("animation").IsOn, "Brza podešavanja: animacija pozadine");
+    Click(TileButton("quiet"));
+    Check(td.Services.Settings.Current.DoNotDisturb && Tile("quiet").IsOn, "Brza podešavanja: ne uznemiravaj");
+    Click(All<Button>().Single(b => b.Classes.Contains("chevron") && b.DataContext == Tile("bluetooth")));
+    Check(!td.IsQuickOpen && td.ActiveWindow?.Content is BluetoothViewModel, "Brza podešavanja: strelica otvara aplikaciju");
+    Click(ByClass("quick"));
+    Check(td.IsQuickOpen && ByClass("quick").Classes.Contains("open"), "Traka: dugme mreža-zvuk-baterija otvara brza podešavanja");
+    Click(ByClass("settings"));
+    Check(!td.IsQuickOpen && td.ActiveWindow?.Content is SettingsViewModel, "Brza podešavanja: zupčanik otvara Podešavanja");
+    lan.HasWifi = false;
+    td.IsQuickOpen = true;
+    TPump();
+    await td.RefreshWifiAsync();
+    TPump();
+    Check(Tile("network").Title == "Mreža", "Brza podešavanja: bez Wi-Fi adaptera pločica je Mreža");
+    Click(TileButton("network"));
+    Check(!td.IsQuickOpen && td.ActiveWindow?.Content is NetworkViewModel, "Brza podešavanja: i otvara Mrežu");
+
+    // ---- obaveštenja i kalendar ----
+    while (td.Windows.Count > 0) td.Close(td.Windows[0]);
+    td.Notifications.Clear.Execute(null);
+    td.DismissNotice();
+    td.Notify("Disk je spreman.", background: true);
+    TPump();
+    Check(!td.IsNoticeVisible && td.Notifications is { Unread: 1, HasItems: true }, "Obaveštenja: uz 'ne uznemiravaj' pozadinsko ide samo u spisak");
+    td.Notify("Ekran se ne zaključava.");
+    Check(td.IsNoticeVisible, "Obaveštenja: odgovor na radnju se i tada vidi");
+    td.Notify("Zvuk: 50 %", record: false);
+    Check(td.Notifications.Items.Count == 2, "Obaveštenja: jačina se ne pamti u spisku");
+    TPump();
+    var badge = ByClass("clock").GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("badge"));
+    Check(badge.IsVisible && td.Notifications.Unread == 2, "Obaveštenja: broj uz sat");
+    tWindow.KeyPress(Key.N, RawInputModifiers.Control | RawInputModifiers.Alt, PhysicalKey.N, null);
+    TPump();
+    List<string?> Shown() => All<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+    Check(td.IsCalendarOpen && !td.IsNoticeVisible && !badge.IsVisible && Shown().Contains("Disk je spreman."),
+        "Obaveštenja: Ctrl+Alt+N otvara spisak, broj nestaje");
+    var today = All<Border>().Where(b => b.Classes.Contains("today")).Select(b => (CalendarDayViewModel)b.DataContext!).ToList();
+    Check(Shown().Contains(td.Calendar.Header) && All<Border>().Count(b => b.Classes.Contains("day") && b.IsEffectivelyVisible) == 42
+          && today is [{ IsOtherMonth: false } now] && now.Date == DateOnly.FromDateTime(DateTime.Now), $"Kalendar: današnji dan je označen ({td.Calendar.Header})");
+    TShot("42-kalendar");
+    var month = td.Calendar.MonthTitle;
+    Click(ByClass("next"));
+    Check(td.Calendar.MonthTitle != month && td.Calendar.Days.Where(d => d.IsToday).All(d => d.IsOtherMonth), $"Kalendar: sledeći mesec ({td.Calendar.MonthTitle})");
+    Click(ByClass("previous"));
+    Click(ByClass("previous"));
+    Check(td.Calendar.MonthTitle != month, $"Kalendar: prethodni mesec ({td.Calendar.MonthTitle})");
+    Click(ByClass("month"));
+    Check(td.Calendar.MonthTitle == month, "Kalendar: klik na naziv meseca vraća na današnji");
+    Click(ByClass("expand"));
+    Check(!td.Calendar.IsExpanded && !All<Border>().Any(b => b.Classes.Contains("day") && b.IsEffectivelyVisible), "Kalendar: mesec se može sakriti");
+    Click(ByClass("expand"));
+    td.Notify("Novo dok je otvoreno.");
+    TPump();
+    Check(!td.IsNoticeVisible && td.Notifications.Unread == 0 && Shown().Contains("Novo dok je otvoreno."), "Obaveštenja: novo se vidi u otvorenom spisku");
+    Click(All<Button>().First(b => b.Classes.Contains("dismiss") && b.IsEffectivelyVisible));
+    Check(td.Notifications.Items.Count == 2 && !Shown().Contains("Novo dok je otvoreno."), "Obaveštenja: jedno se uklanja");
+    Click(ByClass("clearall"));
+    Check(!td.Notifications.HasItems && Shown().Contains("Nema novih obaveštenja"), "Obaveštenja: 'Obriši sve'");
+    Click(ByClass("quiet"));
+    Check(!td.Services.Settings.Current.DoNotDisturb, "Obaveštenja: zvono isključuje 'ne uznemiravaj'");
+    Click(ByClass("longer"));
+    Click(ByClass("focus"));
+    Check(td.Notifications is { IsFocusing: true, IsDoNotDisturb: true } && td.Notifications.FocusText.Contains(':')
+          && !All<Button>().Single(b => b.Classes.Contains("longer")).IsEffectivelyEnabled, $"Fokus: odbrojava i ne uznemirava ({td.Notifications.FocusText})");
+    Click(ByClass("focus"));
+    Check(td.Notifications is { IsFocusing: false, IsDoNotDisturb: false, FocusText: "35 min" }, $"Fokus: prekid ({td.Notifications.FocusText})");
+    tWindow.MouseDown(new Point(100, 100), MouseButton.Left);
+    tWindow.MouseUp(new Point(100, 100), MouseButton.Left);
+    TPump();
+    Check(!td.IsFlyoutOpen, "Traka: klik van zatvara");
+
+    // fokus ističe sam
+    var time = new DateTime(2026, 11, 29, 10, 0, 0);
+    var notes = new NotificationsViewModel(new SettingsService(), () => time);
+    var finished = 0;
+    notes.FocusFinished += () => finished++;
+    notes.FocusMinutes = 5;
+    notes.ToggleFocus.Execute(null);
+    time = time.AddMinutes(4).AddSeconds(30);
+    notes.Tick();
+    Check(notes.FocusText == "0:30" && notes.IsFocusing, $"Fokus: preostalo vreme ({notes.FocusText})");
+    time = time.AddSeconds(31);
+    notes.Tick();
+    notes.Tick();
+    Check(!notes.IsFocusing && finished == 1 && notes.FocusText == "5 min", "Fokus: istekao javlja jednom");
+    notes.FocusMinutes = 500;
+    Check(notes.FocusMinutes == 120, "Fokus: najviše 120 minuta");
+
+    // kalendar po zadatom danu, i posle ponoći
+    var day = new DateOnly(2026, 11, 29);
+    var calendar = new CalendarViewModel(() => day);
+    Check(calendar is { MonthTitle: "Novembar 2026", Header: "Nedelja, 29. novembar" } && calendar.Days[0].Date == new DateOnly(2026, 10, 26)
+          && calendar.Days.Single(d => d.IsToday).Day == 29 && calendar.Days.Count(d => !d.IsOtherMonth) == 30,
+        $"Kalendar: mreža od ponedeljka ({calendar.Header}; {calendar.Days[0].Date})");
+    day = new DateOnly(2026, 12, 1);
+    calendar.Refresh();
+    Check(calendar is { MonthTitle: "Decembar 2026", Header: "Utorak, 1. decembar" }, $"Kalendar: posle ponoći prati novi dan ({calendar.Header})");
+
+    // skrivene ikone
+    var stick = (FakeUsbService)td.Services.Usb;
+    stick.Plugged = true;
+    await td.Usb.RefreshAsync();
+    TPump();
+    td.DismissNotice();
+    Click(ByClass("overflow"));
+    Check(td.IsOverflowOpen && ByClass("usb").IsEffectivelyVisible && ByClass("bluetooth").IsEffectivelyVisible, "Skrivene ikone: diskovi i Bluetooth");
+    var hidden = All<Border>().Single(b => b.Name == "OverflowPopup");
+    Check(Math.Abs(Middle(hidden).X - Middle(ByClass("overflow")).X) <= 2 && Middle(hidden).Y is > 700 and < 752,
+        $"Skrivene ikone: stoje iznad strelice ({Middle(hidden).X:0}, {Middle(ByClass("overflow")).X:0})");
+    TShot("43-skrivene-ikone");
+    Click(ByClass("usb"));
+    Check(td.IsUsbOpen && !td.IsOverflowOpen, "Skrivene ikone: USB otvara svoj prozor");
+    td.CloseFlyouts();
+
+    // uzana traka: sredina ne prelazi preko desne strane
+    foreach (var name in new[] { "Mreža", "Sistem", "Programi", "Kontejneri", "Kubernetes", "Servisi", "Slike", "Stil", "Terminal", "Bluetooth" }) td.OpenApp(name);
+    tWindow.Width = 800;
+    TPump();
+    var strip = All<ScrollViewer>().Single(s => s.FindAncestorOfType<PanelView>() is not null);
+    var trayStart = Middle(ByClass("overflow")).X - ByClass("overflow").Bounds.Width / 2;
+    var stripEnd = strip.TranslatePoint(new Point(strip.Bounds.Width, 0), tWindow)!.Value.X;
+    Check(stripEnd <= trayStart, $"Traka: na uzanom ekranu programi ne prelaze preko desne strane ({stripEnd:0} <= {trayStart:0})");
+    TShot("44-traka-uzana");
+    tWindow.MouseWheel(Middle(strip), new Vector(0, -3));
+    TPump();
+    Check(strip.Offset.X > 0, $"Traka: točkić pomera programe koji ne staju ({strip.Offset.X:0})");
+    tWindow.Width = 1280;
+    TPump();
+    TShot("45-traka-puna");
+
+    // meni se zatvara kad se prozori promene, a prelazak na drugi prozor zatvara ostalo
+    td.OpenTaskMenu(TaskItem("Terminal"));
+    td.Close(td.Windows[^1]);
+    TPump();
+    Check(!td.IsMenuOpen, "Traka: meni se zatvara kad se prozor zatvori");
+    td.IsCalendarOpen = true;
+    TPump();
+    Check(All<Button>().Single(b => b.Classes.Contains("expand")).IsFocused, "Kalendar: tastatura je na dugmetu koje ništa ne briše");
+    tWindow.KeyPress(Key.Tab, RawInputModifiers.Alt, PhysicalKey.Tab, null);
+    TPump();
+    Check(!td.IsFlyoutOpen, "Traka: prelazak na drugi prozor zatvara ono iznad nje");
+
+    // zaključavanje zatvara sve iznad trake
+    td.IsCalendarOpen = true;
+    await td.LockAsync();
+    TPump();
+    Check(td.Lock.IsLocked && !td.IsFlyoutOpen, "Traka: zaključavanje zatvara ono iznad nje");
+    tWindow.Close();
 }
 
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)

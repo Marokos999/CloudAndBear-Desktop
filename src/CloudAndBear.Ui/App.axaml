@@ -22,6 +22,7 @@
     <StyleInclude Source="avares://CloudAndBear.Ui/Theme/ControlStyles.axaml" />
     <StyleInclude Source="avares://CloudAndBear.Ui/Theme/WindowStyles.axaml" />
     <StyleInclude Source="avares://CloudAndBear.Ui/Theme/PanelStyles.axaml" />
+    <StyleInclude Source="avares://CloudAndBear.Ui/Theme/FlyoutStyles.axaml" />
     <StyleInclude Source="avares://CloudAndBear.Ui/Theme/LauncherStyles.axaml" />
     <StyleInclude Source="avares://CloudAndBear.Ui/Theme/StatusStyles.axaml" />
     <StyleInclude Source="avares://CloudAndBear.Ui/Theme/LockStyles.axaml" />

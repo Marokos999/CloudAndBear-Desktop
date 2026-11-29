@@ -174,7 +174,7 @@ public sealed class WaylandHost : IExternalApps, IDisposable
     private static string Slug(string path) =>
         new(Path.GetFileName(path).Select(c => char.IsAsciiLetterOrDigit(c) ? c : '_').Take(40).ToArray());
 
-    public string? FindIcon(string appId) => DesktopEntries.WindowIcon(DataDirectories(), appId);
+    public WindowProgram Identify(string appId) => DesktopEntries.Identify(DataDirectories(), appId);
 
     public void SetScreens(IReadOnlyList<ScreenArea> screens) => _compositor.SetScreens(screens);
 

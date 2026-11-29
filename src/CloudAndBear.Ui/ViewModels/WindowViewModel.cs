@@ -41,7 +41,6 @@ public sealed class WindowViewModel : ViewModelBase
         MinimizeCommand = new RelayCommand(() => desktop.Minimize(this));
         ToggleMaximizeCommand = new RelayCommand(() => IsMaximized = !IsMaximized);
         CloseCommand = new RelayCommand(() => desktop.Close(this));
-        PanelCommand = new RelayCommand(() => desktop.ToggleFromPanel(this));
 
         // aplikacija može sama da zatraži zatvaranje (terminal kad ljuska završi)
         if (Content is IClosableContent closable) closable.CloseRequested += () => desktop.Close(this);
@@ -82,7 +81,6 @@ public sealed class WindowViewModel : ViewModelBase
     public ICommand MinimizeCommand { get; }
     public ICommand ToggleMaximizeCommand { get; }
     public ICommand CloseCommand { get; }
-    public ICommand PanelCommand { get; }
 
     // stvarni položaj: maksimizovan prozor prati radnu površinu ekrana na kom je
     public double Left => IsMaximized ? Screen.X : _x;

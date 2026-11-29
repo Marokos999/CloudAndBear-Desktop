@@ -4,13 +4,21 @@ namespace CloudAndBear.Ui.Services;
 /// <param name="Command">Program i argumenti.</param>
 /// <param name="Terminal">Program za terminal (pokreće se u našem Terminalu).</param>
 /// <param name="Icon">PNG slika ikone, ako postoji.</param>
-public sealed record ExternalProgram(string Name, IReadOnlyList<string> Command, bool Terminal = false, string? Icon = null)
+/// <param name="Id">Ime <c>.desktop</c> fajla bez nastavka (po njemu se kači na traku i spaja sa svojim prozorima).</param>
+public sealed record ExternalProgram(string Name, IReadOnlyList<string> Command, bool Terminal = false, string? Icon = null, string? Id = null)
 {
     public bool Equals(ExternalProgram? other) =>
-        other is not null && Name == other.Name && Terminal == other.Terminal && Icon == other.Icon && Command.SequenceEqual(other.Command);
+        other is not null && Name == other.Name && Terminal == other.Terminal && Icon == other.Icon && Id == other.Id
+        && Command.SequenceEqual(other.Command);
 
-    public override int GetHashCode() => HashCode.Combine(Name, Terminal, Icon, Command.Count);
+    public override int GetHashCode() => HashCode.Combine(Name, Terminal, Icon, Id, Command.Count);
 }
+
+/// <summary>Program kome pripada prozor (za traku).</summary>
+/// <param name="Id">Ime njegovog <c>.desktop</c> fajla; ako ga nema, <c>app_id</c> prozora.</param>
+/// <param name="Name">Naziv programa, ako je poznat.</param>
+/// <param name="Icon">PNG ikona, ako postoji.</param>
+public sealed record WindowProgram(string Id, string? Name = null, string? Icon = null);
 
 /// <summary>
 /// Slika jednog dela prozora: pikseli u redosledu B, G, R, A (Wayland ARGB8888 i XRGB8888), red dug <see cref="Stride"/>
@@ -153,8 +161,8 @@ public interface IExternalApps
     /// <summary>Pokreće program; vraća poruku kad ne uspe.</summary>
     string? Launch(ExternalProgram program);
 
-    /// <summary>PNG ikona programa čiji prozor ima ovaj <see cref="IClientWindow.AppId"/>; null kad je nema.</summary>
-    string? FindIcon(string appId);
+    /// <summary>Program čiji prozor ima ovaj <see cref="IClientWindow.AppId"/>.</summary>
+    WindowProgram Identify(string appId);
 
     /// <summary>
     /// Program (ili <c>xdg-open</c>) traži da desktop otvori fajl ili folder u svojoj aplikaciji (sa pozadinske niti).
@@ -194,7 +202,7 @@ public sealed class NoExternalApps : IExternalApps
 
     public string? Launch(ExternalProgram program) => "Spoljni programi ovde ne rade.";
 
-    public string? FindIcon(string appId) => null;
+    public WindowProgram Identify(string appId) => new(appId);
 
     public event Action<string>? OpenRequested
     {

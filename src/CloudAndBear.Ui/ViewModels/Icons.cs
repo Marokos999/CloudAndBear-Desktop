@@ -64,8 +64,9 @@ public static class Icons
 
     public const string System = "M2.5,11.5 A6,6 0 1 1 13.5,11.5 M8,10 L11,6.5";
 
+    // zupčanik (sunce je svetlina)
     public const string Settings =
-        "M10.5,8 A2.5,2.5 0 1 1 5.5,8 A2.5,2.5 0 1 1 10.5,8 M8,1.5 L8,3.2 M8,12.8 L8,14.5 M1.5,8 L3.2,8 M12.8,8 L14.5,8 M3.4,3.4 L4.6,4.6 M11.4,11.4 L12.6,12.6 M12.6,3.4 L11.4,4.6 M4.6,11.4 L3.4,12.6";
+        "M12.8,6.5 L14.4,6.8 V9.2 L12.8,9.5 L12.5,10.3 L13.4,11.6 L11.6,13.4 L10.3,12.5 L9.5,12.8 L9.2,14.4 H6.8 L6.5,12.8 L5.7,12.5 L4.4,13.4 L2.6,11.6 L3.5,10.3 L3.2,9.5 L1.6,9.2 V6.8 L3.2,6.5 L3.5,5.7 L2.6,4.4 L4.4,2.6 L5.7,3.5 L6.5,3.2 L6.8,1.6 H9.2 L9.5,3.2 L10.3,3.5 L11.6,2.6 L13.4,4.4 L12.5,5.7 Z M10.2,8 A2.2,2.2 0 1 1 5.8,8 A2.2,2.2 0 1 1 10.2,8";
 
     public const string Style ="M8,2 C8,2 3.5,7 3.5,10 A4.5,4.5 0 0 0 12.5,10 C12.5,7 8,2 8,2 Z";
 
@@ -82,4 +83,24 @@ public static class Icons
     public const string Maximize ="M3.5,3.5 H12.5 V12.5 H3.5 Z";
 
     public const string Restore = "M5.5,5.5 H12.5 V12.5 H5.5 Z M3.5,10 V3.5 H10";
+
+    // traka i ono iznad nje
+    public const string ChevronUp = "M3.5,10.5 L8,6 L12.5,10.5";
+
+    public const string ChevronDown = "M3.5,5.5 L8,10 L12.5,5.5";
+
+    public const string ChevronRight = "M6,3.5 L10.5,8 L6,12.5";
+
+    public const string Close = "M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5";
+
+    public const string Minus = "M3,8 H13";
+
+    public const string Plus = "M3,8 H13 M8,3 V13";
+
+    public const string Play = "M5,3.5 L12.5,8 L5,12.5 Z";
+
+    public const string Stop = "M4.5,4.5 H11.5 V11.5 H4.5 Z";
+
+    // zvono precrtano: ne uznemiravaj
+    public const string BellOff = "M4,11.5 V7 A4,4 0 0 1 6,3.6 M8.5,3 A4,4 0 0 1 12,7 V9 M4,11.5 H10 M7,13.5 H9 M2.5,2.5 L13.5,13.5";
 }

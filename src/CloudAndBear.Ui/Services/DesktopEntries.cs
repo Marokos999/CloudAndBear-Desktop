@@ -19,32 +19,42 @@ public static class DesktopEntries
         installed ??= IsInstalled;
         var directories = dataDirectories.Where(d => d.Length > 0).ToList();
         var programs = new List<ExternalProgram>();
-        foreach (var (_, entry) in Entries(directories))
+        foreach (var (id, entry) in Entries(directories))
         {
             if (!Shown(entry, installed) || Program(entry, installed) is not { } program) continue;
 
-            programs.Add(program with { Icon = FindIcon(entry.GetValueOrDefault("Icon"), directories) });
+            programs.Add(program with { Id = id, Icon = FindIcon(entry.GetValueOrDefault("Icon"), directories) });
         }
 
         return programs.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     /// <summary>
-    /// PNG ikona programa čiji je prozor: <paramref name="appId"/> (Wayland <c>app_id</c>) je ime njegovog
-    /// <c>.desktop</c> fajla (ili kraj tog imena, kao kod <c>org.primer.Program</c>) ili njegov <c>StartupWMClass</c>;
-    /// program sme biti i skriven iz pokretača. Bez takvog fajla traži se ikona sa tim imenom.
+    /// Program čiji je prozor: <paramref name="appId"/> (Wayland <c>app_id</c>) je ime njegovog <c>.desktop</c> fajla
+    /// (ili kraj tog imena, kao kod <c>org.primer.Program</c>) ili njegov <c>StartupWMClass</c>; program sme biti i
+    /// skriven iz pokretača. Bez takvog fajla ostaje <paramref name="appId"/>, sa ikonom tog imena ako je ima.
     /// </summary>
-    public static string? WindowIcon(IEnumerable<string> dataDirectories, string appId)
+    public static WindowProgram Identify(IEnumerable<string> dataDirectories, string appId)
     {
-        if (appId.Length == 0 || appId.IndexOfAny(['/', '\\']) >= 0) return null;
+        if (appId.Length == 0 || appId.IndexOfAny(['/', '\\']) >= 0) return new WindowProgram(appId);
 
         var directories = dataDirectories.Where(d => d.Length > 0).ToList();
         var entries = Entries(directories).ToList();
         bool Same(string? value) => string.Equals(value, appId, StringComparison.OrdinalIgnoreCase);
-        var entry = entries.FirstOrDefault(e => Same(e.Id)).Keys
-                    ?? entries.FirstOrDefault(e => Same(e.Keys.GetValueOrDefault("StartupWMClass"))).Keys
-                    ?? entries.FirstOrDefault(e => e.Id.EndsWith("." + appId, StringComparison.OrdinalIgnoreCase)).Keys;
-        return FindIcon(entry?.GetValueOrDefault("Icon"), directories) ?? FindIcon(appId, directories);
+        var (id, entry) = entries.FirstOrDefault(e => Same(e.Id));
+        if (entry is null) (id, entry) = entries.FirstOrDefault(e => Same(e.Keys.GetValueOrDefault("StartupWMClass")));
+        if (entry is null) (id, entry) = entries.FirstOrDefault(e => e.Id.EndsWith("." + appId, StringComparison.OrdinalIgnoreCase));
+        if (entry is null) return new WindowProgram(appId, Icon: FindIcon(appId, directories));
+
+        return new WindowProgram(id, Name(entry), FindIcon(entry.GetValueOrDefault("Icon"), directories) ?? FindIcon(appId, directories));
+    }
+
+    // latinična imena imaju prednost nad engleskim
+    private static string? Name(Dictionary<string, string> entry)
+    {
+        var name = new[] { "Name[sr@latin]", "Name[sr@Latn]", "Name[sr_RS@latin]", "Name" }
+            .Select(entry.GetValueOrDefault).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+        return name is null ? null : Unescape(name);
     }
 
     // .desktop fajlovi redom važnosti fascikli (isti fajl se uzima samo iz prve), sa imenom bez nastavka
@@ -145,12 +155,8 @@ public static class DesktopEntries
     {
         if (entry.GetValueOrDefault("Type") != "Application") return null;
 
-        // latinična imena imaju prednost nad engleskim
-        var name = new[] { "Name[sr@latin]", "Name[sr@Latn]", "Name[sr_RS@latin]", "Name" }
-            .Select(entry.GetValueOrDefault).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
-        if (name is null) return null;
+        if (Name(entry) is not { } name) return null;
 
-        name = Unescape(name);
         var command = Command(Unescape(entry.GetValueOrDefault("Exec") ?? ""), name, file);
         return command.Count == 0 || !installed(command[0]) ? null : new ExternalProgram(name, command, entry.GetValueOrDefault("Terminal") == "true");
     }

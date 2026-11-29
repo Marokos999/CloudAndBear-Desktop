@@ -6,8 +6,8 @@ using CloudAndBear.Ui.Services;
 
 namespace CloudAndBear.Ui.ViewModels;
 
-/// <summary>Ceo desktop: prozori, pokretač i sat na traci.</summary>
-public sealed class DesktopViewModel : ViewModelBase
+/// <summary>Ceo desktop: prozori, pokretač i sat na traci (traka i ono iznad nje su u drugom delu klase).</summary>
+public sealed partial class DesktopViewModel : ViewModelBase
 {
     private const double KeyboardStep = 32;
 
@@ -36,16 +36,10 @@ public sealed class DesktopViewModel : ViewModelBase
     private AudioState _audio = AudioState.Unavailable("zvuk se učitava");
     private int? _wantedVolume;
     private Task _applyingVolume = Task.CompletedTask;
-    private bool _isVolumeOpen;
-    private bool _isUsbOpen;
     private BrightnessState _brightness = BrightnessState.Unavailable("");
     private int _tick;
     private DateTime _lastActivity = DateTime.UtcNow;
-
-    private static readonly string[] Days = ["nedelja", "ponedeljak", "utorak", "sreda", "četvrtak", "petak", "subota"];
-
-    private static readonly string[] Months =
-        ["januar", "februar", "mart", "april", "maj", "jun", "jul", "avgust", "septembar", "oktobar", "novembar", "decembar"];
+    private string _clockDateText = "";
 
     public DesktopViewModel(DesktopServices services)
     {
@@ -77,17 +71,17 @@ public sealed class DesktopViewModel : ViewModelBase
         ShutdownCommand = new RelayCommand(() => PowerPending = "shutdown");
         CancelPowerCommand = new RelayCommand(() => PowerPending = null);
         ConfirmPowerCommand = new AsyncRelayCommand(ConfirmPowerAsync);
-        OpenNetworkCommand = new RelayCommand(() => OpenApp("Mreža"));
-        OpenSystemCommand = new RelayCommand(() => OpenApp("Sistem"));
-        ToggleVolumeCommand = new RelayCommand(() => TogglePanelPopup(brightness: false));
-        ToggleBrightnessCommand = new RelayCommand(() => TogglePanelPopup(brightness: true));
-        ToggleUsbCommand = new RelayCommand(() => IsUsbOpen = !IsUsbOpen);
+        OpenNetworkCommand = new RelayCommand(() => OpenFromFlyout("Mreža"));
+        OpenSystemCommand = new RelayCommand(() => OpenFromFlyout("Sistem"));
         Usb = new UsbViewModel(services.Usb, () => !IsCovered, UsbNotify, OpenFolder);
         Usb.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(UsbViewModel.HasDrives) && !Usb.HasDrives) IsUsbOpen = false;
+            if (e.PropertyName != nameof(UsbViewModel.HasDrives)) return;
+            if (!Usb.HasDrives) IsUsbOpen = false;
+            Raise(nameof(HasOverflow));
         };
         MuteCommand = new AsyncRelayCommand(ToggleMuteAsync);
+        CreateTaskbar();
 
         // terminal kao korisnik sa sudo: "su" pita za njegovu lozinku, pa je u njemu sve što i u konzoli
         var admin = services.Account.AdminUser;
@@ -142,8 +136,14 @@ public sealed class DesktopViewModel : ViewModelBase
         // raspored menja ulaz na svojoj niti: oznaka u traci se osvežava na UI niti
         services.Keyboard.Changed += () => Dispatcher.UIThread.Post(() => Raise(nameof(LayoutName)));
 
-        // pozadina prati podešavanje (Podešavanja ga menjaju na UI niti)
-        services.Settings.Changed += () => Dispatcher.UIThread.Post(() => Raise(nameof(AnimatedWallpaper)));
+        // pozadina, zakačeni i "Ne uznemiravaj" prate podešavanja (menjaju se na UI niti)
+        services.Settings.Changed += () => Dispatcher.UIThread.Post(() =>
+        {
+            Raise(nameof(AnimatedWallpaper));
+            Notifications.Refresh();
+            UpdateTiles();
+            RefreshTaskbar();
+        });
 
         _screens = services.Screens.Layout;
         services.Screens.Changed += ApplyScreens;
@@ -154,11 +154,14 @@ public sealed class DesktopViewModel : ViewModelBase
         _ = RefreshNetworkAsync();
         _ = RefreshAudioAsync();
         _ = RefreshBluetoothAsync();
-        OpenBluetoothCommand = new RelayCommand(() => OpenApp("Bluetooth"));
+        OpenBluetoothCommand = new RelayCommand(() => OpenFromFlyout("Bluetooth"));
+        RefreshTaskbar();
+        UpdateTiles();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += (_, _) =>
         {
             UpdateClock();
+            Notifications.Tick();
             CheckIdle(DateTime.UtcNow);
             _tick++;
             if (_tick % 5 == 0) RefreshBattery();             // baterija se čita ređe od sata
@@ -231,8 +234,22 @@ public sealed class DesktopViewModel : ViewModelBase
     public TimeSpan NoticeDuration { get; set; } = TimeSpan.FromSeconds(6);
 
     /// <summary>Prikazuje obaveštenje iznad trake (ponovni poziv produžava prikaz).</summary>
-    public void Notify(string text)
+    /// <param name="record">Ostaje u spisku iznad sata (ne za poruke o jačini i svetlini).</param>
+    /// <param name="background">Niko ga nije tražio: uz "Ne uznemiravaj" ide samo u spisak.</param>
+    public void Notify(string text, bool record = true, bool background = false)
     {
+        if (record)
+        {
+            Notifications.Add(text);
+            if (IsCalendarOpen)
+            {
+                Notifications.MarkRead();   // vidi se u otvorenom spisku
+                return;
+            }
+
+            if (background && Notifications.IsDoNotDisturb) return;
+        }
+
         Notice = text;
         IsNoticeVisible = true;
         _noticeTimer.Stop();
@@ -297,35 +314,7 @@ public sealed class DesktopViewModel : ViewModelBase
 
     // ---- zvuk ----
 
-    public ICommand ToggleVolumeCommand { get; }
     public AsyncRelayCommand MuteCommand { get; }
-
-    /// <summary>Otvara (ili zatvara) mali prozor iz trake, sa tastaturom na klizaču svetline ili jačine.</summary>
-    private void TogglePanelPopup(bool brightness)
-    {
-        IsBrightnessFocused = brightness;
-        IsVolumeOpen = !IsVolumeOpen;
-    }
-
-    /// <summary>Mali prozor sa klizačima (zvuk i, na laptopu, svetlina) iznad trake.</summary>
-    public bool IsVolumeOpen
-    {
-        get => _isVolumeOpen;
-        set
-        {
-            if (!Set(ref _isVolumeOpen, value)) return;
-
-            if (value)
-            {
-                IsUsbOpen = false;
-                CloseLauncher(restoreFocus: false);
-                DismissNotice();   // obaveštenje o jačini bi prekrilo klizač
-                RefreshBrightness();
-                _ = RefreshAudioAsync();
-            }
-            else if (!IsLauncherOpen && !IsUsbOpen) ActiveWindow?.RequestFocus();   // pokretač zadržava tastaturu
-        }
-    }
 
     // ---- Bluetooth ----
 
@@ -370,40 +359,19 @@ public sealed class DesktopViewModel : ViewModelBase
         Raise(nameof(HasBluetooth));
         Raise(nameof(IsBluetoothOff));
         Raise(nameof(BluetoothTooltip));
+        Raise(nameof(HasOverflow));
+        UpdateTiles();
     }
 
     // ---- prenosivi diskovi ----
 
     public UsbViewModel Usb { get; }
 
-    public ICommand ToggleUsbCommand { get; }
-
-    /// <summary>Prozor sa prenosivim diskovima iznad trake.</summary>
-    public bool IsUsbOpen
-    {
-        get => _isUsbOpen;
-        set
-        {
-            if (value && !Usb.HasDrives) return;
-            if (!Set(ref _isUsbOpen, value)) return;
-
-            if (value)
-            {
-                IsVolumeOpen = false;
-                CloseLauncher(restoreFocus: false);
-                DismissNotice();
-                Usb.Message = "";
-                _ = Usb.RefreshAsync();
-            }
-            else if (!IsLauncherOpen && !IsVolumeOpen) ActiveWindow?.RequestFocus();
-        }
-    }
-
     // ishod radnje se vidi u prozoru sa diskovima dok je otvoren, inače kao obaveštenje
     private void UsbNotify(string text)
     {
         if (IsUsbOpen) Usb.Message = text;
-        else Notify(text);
+        else Notify(text, background: true);
     }
 
     public AudioState Audio => _audio;
@@ -488,10 +456,10 @@ public sealed class DesktopViewModel : ViewModelBase
         NotifyVolume();
     }
 
-    // kad je klizač otvoren, on već pokazuje stanje, a obaveštenje bi ga prekrilo
+    // kad su brza podešavanja otvorena, ona već pokazuju stanje, a obaveštenje bi ih prekrilo
     private void NotifyVolume()
     {
-        if (!IsVolumeOpen) Notify(AudioTooltip);
+        if (!IsQuickOpen) Notify(AudioTooltip, record: false);
     }
 
     public async Task ToggleMuteAsync()
@@ -555,14 +523,10 @@ public sealed class DesktopViewModel : ViewModelBase
         Raise(nameof(AudioIconData));
         Raise(nameof(AudioTooltip));
         Raise(nameof(HasOutputChoice));
+        Raise(nameof(QuickTooltip));
     }
 
     // ---- svetlina ----
-
-    public ICommand ToggleBrightnessCommand { get; }
-
-    /// <summary>Da li prozor iz trake prima tastaturu na klizaču svetline (otvoren dugmetom za svetlinu).</summary>
-    public bool IsBrightnessFocused { get; private set; }
 
     /// <summary>Svetlina postoji (laptop): tada se u traci i prozoru vide dugme i klizač.</summary>
     public bool HasBrightness => _brightness.Available;
@@ -596,7 +560,7 @@ public sealed class DesktopViewModel : ViewModelBase
         if (!HasBrightness) return;
 
         ApplyBrightness(_brightness.Percent + step);
-        if (!IsVolumeOpen) Notify(HasBrightnessProblem ? $"Svetlina nije promenjena: {BrightnessProblem}." : BrightnessTooltip);
+        if (!IsQuickOpen) Notify(HasBrightnessProblem ? $"Svetlina nije promenjena: {BrightnessProblem}." : BrightnessTooltip, record: HasBrightnessProblem);
     }
 
     private void ApplyBrightness(int percent) => SetBrightness(Services.Brightness.Set(percent));
@@ -661,6 +625,8 @@ public sealed class DesktopViewModel : ViewModelBase
         Raise(nameof(HasNetworkBase));
         Raise(nameof(IsNetworkWarning));
         Raise(nameof(NetworkTooltip));
+        Raise(nameof(QuickTooltip));
+        UpdateTiles();
     }
 
     /// <summary>Obojeni deo ikone: utikač za žičnu vezu, lukovi po jačini Wi-Fi signala, precrtano kad nema veze.</summary>
@@ -709,6 +675,7 @@ public sealed class DesktopViewModel : ViewModelBase
         {
             if (!Set(ref _batteryText, value)) return;
             Raise(nameof(HasBattery));
+            Raise(nameof(QuickTooltip));
         }
     }
 
@@ -775,6 +742,17 @@ public sealed class DesktopViewModel : ViewModelBase
         private set => Set(ref _clockText, value);
     }
 
+    /// <summary>Datum ispod sata na traci, na primer "29.11.2026.".</summary>
+    public string ClockDateText
+    {
+        get => _clockDateText;
+        private set => Set(ref _clockDateText, value);
+    }
+
+    /// <summary>Oblačić dugmeta za brza podešavanja: mreža, zvuk i baterija.</summary>
+    public string QuickTooltip => string.Join(Environment.NewLine,
+        new[] { NetworkTooltip, AudioTooltip, HasBattery ? $"Baterija: {BatteryText}" : "" }.Where(t => t.Length > 0));
+
     /// <summary>Datum na zaključanom ekranu, na primer "ponedeljak, 22. novembar".</summary>
     public string DateText
     {
@@ -792,8 +770,7 @@ public sealed class DesktopViewModel : ViewModelBase
 
             RefreshPrograms();   // možda je nešto instalirano ili uklonjeno
 
-            IsVolumeOpen = false;
-            IsUsbOpen = false;
+            CloseFlyouts(restoreFocus: false);
             PowerPending = null;
             LauncherQuery = "";
             SelectFirst();
@@ -819,6 +796,9 @@ public sealed class DesktopViewModel : ViewModelBase
     /// <summary>Najveća visina spiska u pokretaču (sa instaliranim programima se skroluje).</summary>
     public double LauncherListHeight => Math.Max(120, _workHeight - 150);
 
+    /// <summary>Najveća visina spiska obaveštenja: ispod njega mora da stane i kalendar.</summary>
+    public double NotificationListHeight => Math.Max(80, _workHeight - 490);
+
     // instalirani programi dolaze posle naših aplikacija, a "Stil" ostaje poslednji
     private void RefreshPrograms()
     {
@@ -827,9 +807,10 @@ public sealed class DesktopViewModel : ViewModelBase
 
         _programs = programs;
         var installed = programs.Select(p => new AppEntryViewModel(new AppInfo(p.Name, p.Terminal ? Icons.Terminal : Icons.Program,
-            () => throw new InvalidOperationException(), Launch: () => RunProgram(p), IconFile: p.Icon), Open));
+            () => throw new InvalidOperationException(), Launch: () => RunProgram(p), IconFile: p.Icon, Key: p.Id), Open));
         _entries = [.. _builtIn.SkipLast(1), .. installed, _builtIn[^1]];
         Raise(nameof(FilteredApps));
+        RefreshTaskbar();
     }
 
     public void SetWorkArea(double width, double height)
@@ -837,6 +818,7 @@ public sealed class DesktopViewModel : ViewModelBase
         _workWidth = width;
         _workHeight = height;
         Raise(nameof(LauncherListHeight));
+        Raise(nameof(NotificationListHeight));
         Raise(nameof(WorkAreas));
         ReportScreens();
         foreach (var window in Windows) window.RefreshBounds();
@@ -945,7 +927,7 @@ public sealed class DesktopViewModel : ViewModelBase
         if (program.Terminal)
             Open(new AppInfo(program.Name, Icons.Terminal,
                 () => new TerminalViewModel(Services.Terminal, program.Command[0], program.Command.Skip(1).ToList(), 90, 26),
-                Width: 820, Height: 520, AllowMultiple: true, IconFile: program.Icon));
+                Width: 820, Height: 520, AllowMultiple: true, IconFile: program.Icon, Key: program.Id));
         else if (Services.External.Launch(program) is { } error) Notify(error);
     }
 
@@ -954,11 +936,12 @@ public sealed class DesktopViewModel : ViewModelBase
     {
         if (client.IsClosed) return;
 
-        var title = client.Title.Length > 0 ? client.Title : "Program";
+        var program = Services.External.Identify(client.AppId);
+        var title = program.Name ?? (client.Title.Length > 0 ? client.Title : "Program");
         Open(new AppInfo(title, Icons.Program, () => new ClientWindowViewModel(client),
             Width: Math.Min(client.Width + WindowViewModel.ChromeWidth, WorkWidth),
             Height: Math.Min(client.Height + WindowViewModel.ChromeHeight, WorkHeight), AllowMultiple: true,
-            IconFile: Services.External.FindIcon(client.AppId)));
+            IconFile: program.Icon, Key: program.Id));
     }
 
     /// <summary>Otvara Fajlove u datom folderu (na primer disk iz trake).</summary>
@@ -976,7 +959,11 @@ public sealed class DesktopViewModel : ViewModelBase
         Open(new AppInfo(command.Title, Icons.Software, () =>
         {
             var terminal = new TerminalViewModel(Services.Terminal, command.Program, command.Arguments);
-            terminal.Finished += _ => finished();
+            terminal.Finished += _ =>
+            {
+                finished();
+                RefreshPrograms();   // instaliran ili uklonjen program
+            };
             return terminal;
         }, Width: 860, Height: 520, AllowMultiple: true));
     }
@@ -1009,6 +996,7 @@ public sealed class DesktopViewModel : ViewModelBase
     public void Activate(WindowViewModel window)
     {
         CloseLauncher(restoreFocus: false);
+        CloseFlyouts(restoreFocus: false);
         if (window.IsActive && !window.IsMinimized) return;
 
         foreach (var w in Windows) w.IsActive = w == window;
@@ -1102,8 +1090,7 @@ public sealed class DesktopViewModel : ViewModelBase
 
         DismissNotice();
         CloseLauncher(restoreFocus: false);
-        IsVolumeOpen = false;
-        IsUsbOpen = false;
+        CloseFlyouts(restoreFocus: false);
         Lock.Show();
     }
 
@@ -1153,6 +1140,8 @@ public sealed class DesktopViewModel : ViewModelBase
     {
         var now = DateTime.Now;
         ClockText = now.ToString("HH:mm");
-        DateText = $"{Days[(int)now.DayOfWeek]}, {now.Day}. {Months[now.Month - 1]}";
+        ClockDateText = $"{now.Day}.{now.Month}.{now.Year}.";
+        DateText = CalendarViewModel.LongDate(DateOnly.FromDateTime(now));
+        Calendar.Refresh();
     }
 }

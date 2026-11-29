@@ -33,6 +33,10 @@ public static class DesktopShortcuts
         // zaključavanje ekrana
         new(Key.L, KeyModifiers.Control | Alt, d => d.LockCommand.Execute(null)),
 
+        // brza podešavanja i obaveštenja sa kalendarom (u Windows-u Win+A i Win+N)
+        new(Key.A, KeyModifiers.Control | Alt, d => d.ToggleQuickCommand.Execute(null)),
+        new(Key.N, KeyModifiers.Control | Alt, d => d.ToggleCalendarCommand.Execute(null)),
+
         // izlaz u konzolu kad ništa drugo ne radi (na uređaju zatvara desktop, servis vraća prijavu na tty1); radi i zaključano
         new(Key.Q, KeyModifiers.Control | Alt, d => d.Services.System.ExitToConsole(), WhenLocked: true),
 

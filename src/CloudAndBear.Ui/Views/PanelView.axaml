@@ -1,101 +1,102 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             xmlns:views="using:CloudAndBear.Ui.Views"
              x:Class="CloudAndBear.Ui.Views.PanelView"
              x:DataType="vm:DesktopViewModel">
 
   <Border Classes="panel">
-    <Grid ColumnDefinitions="Auto,Auto,*,Auto" Margin="8,0">
+    <views:TaskbarPanel>
 
-      <!-- pokretač: oblak iz logoa (assets/cloudandbear-cloud.svg) -->
-      <Button Classes="flat" Width="44" Height="36" VerticalAlignment="Center"
-              Command="{Binding ToggleLauncherCommand}">
-        <Path Classes="logo" Data="M6.19,19.44 A5.19,5.19 0 0 1 5.91,9.07 A6.23,6.23 0 0 1 18.06,11.68 A3.94,3.94 0 1 1 19.06,19.44 Z" />
-      </Button>
+      <!-- sredina: Start i aplikacije (zakačene i otvorene) -->
+      <ScrollViewer x:Name="Strip" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                    VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <!-- Start: oblak iz logoa (assets/cloudandbear-cloud.svg) -->
+          <Button Classes="flat start" Command="{Binding ToggleLauncherCommand}" ToolTip.Tip="Start (Alt+F1)">
+            <Path Classes="logo" Data="M6.19,19.44 A5.19,5.19 0 0 1 5.91,9.07 A6.23,6.23 0 0 1 18.06,11.68 A3.94,3.94 0 1 1 19.06,19.44 Z" />
+          </Button>
 
-      <Border Grid.Column="1" Classes="separator" />
+          <!-- samo ikona (naziv je u oblačiću): crtica kaže da je otvorena, duža narandžasta da je aktivna.
+               Levi klik pokreće ili menja prozor, srednji otvara još jedan, desni meni. -->
+          <ItemsControl ItemsSource="{Binding TaskbarItems}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="4" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:TaskbarItemViewModel">
+                <Button Classes="flat task"
+                        Classes.running="{Binding IsRunning}"
+                        Classes.multiple="{Binding IsMultiple}"
+                        Classes.active="{Binding IsActive}"
+                        Classes.minimized="{Binding IsMinimized}"
+                        Command="{Binding ClickCommand}"
+                        ToolTip.Tip="{Binding Tooltip}">
+                  <Grid>
+                    <Image Source="{Binding Image}" IsVisible="{Binding HasImage}" Width="24" Height="24"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Viewbox IsVisible="{Binding !HasImage}" Width="22" Height="22"
+                             HorizontalAlignment="Center" VerticalAlignment="Center">
+                      <Panel Width="16" Height="16">
+                        <Path Classes="icon" Data="{Binding IconData}" />
+                      </Panel>
+                    </Viewbox>
+                    <Border Classes="taskmark" />
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
 
-      <!-- otvoreni prozori: samo ikona (naslov je u oblačiću), crtica ispod kaže da je otvoren -->
-      <ItemsControl Grid.Column="2" ItemsSource="{Binding Windows}" VerticalAlignment="Center">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate>
-            <StackPanel Orientation="Horizontal" Spacing="4" />
-          </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:WindowViewModel">
-            <Button Classes="flat task"
-                    Classes.active="{Binding IsActive}"
-                    Classes.minimized="{Binding IsMinimized}"
-                    Command="{Binding PanelCommand}"
-                    ToolTip.Tip="{Binding Title}">
-              <Grid>
-                <Image Source="{Binding Image}" IsVisible="{Binding HasImage}" Width="24" Height="24"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                <Viewbox IsVisible="{Binding !HasImage}" Width="22" Height="22"
-                         HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <Panel Width="16" Height="16">
-                    <Path Classes="icon" Data="{Binding IconData}" />
-                  </Panel>
-                </Viewbox>
-                <Border Classes="taskmark" />
-              </Grid>
-            </Button>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-
-      <!-- sistemska oblast: mreža i baterija otvaraju svoje aplikacije, katanac zaključava, raspored tastature se menja klikom ili Alt+Shift -->
-      <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" Margin="0,0,8,0" VerticalAlignment="Center">
-        <Button Classes="flat tray usb" IsVisible="{Binding Usb.HasDrives}" Command="{Binding ToggleUsbCommand}"
-                ToolTip.Tip="USB diskovi">
-          <Path Classes="icon" Data="{x:Static vm:Icons.Usb}" />
+      <!-- desno: skrivene ikone, raspored tastature, brza podešavanja i sat -->
+      <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,8,0" VerticalAlignment="Center">
+        <Button Classes="flat tray overflow" Classes.open="{Binding IsOverflowOpen}" IsVisible="{Binding HasOverflow}"
+                Command="{Binding ToggleOverflowCommand}" ToolTip.Tip="Skrivene ikone">
+          <Path Classes="icon" Data="{x:Static vm:Icons.ChevronUp}" />
         </Button>
 
-        <Button Classes="flat tray bluetooth" Classes.unavailable="{Binding IsBluetoothOff}" IsVisible="{Binding HasBluetooth}"
-                Command="{Binding OpenBluetoothCommand}" ToolTip.Tip="{Binding BluetoothTooltip}">
-          <Path Classes="icon bticon" Data="{x:Static vm:Icons.Bluetooth}" />
-        </Button>
-
-        <Button Classes="flat tray sound" Classes.unavailable="{Binding !HasAudio}" Command="{Binding ToggleVolumeCommand}"
-                ToolTip.Tip="{Binding AudioTooltip}">
-          <Path Classes="icon soundicon" Data="{Binding AudioIconData}" />
-        </Button>
-
-        <Button Classes="flat tray brightness" IsVisible="{Binding HasBrightness}" Command="{Binding ToggleBrightnessCommand}"
-                ToolTip.Tip="{Binding BrightnessTooltip}">
-          <Path Classes="icon" Data="{x:Static vm:Icons.Brightness}" />
-        </Button>
-
-        <Button Classes="flat tray network" Classes.warning="{Binding IsNetworkWarning}" Command="{Binding OpenNetworkCommand}"
-                ToolTip.Tip="{Binding NetworkTooltip}">
-          <Panel Width="16" Height="16">
-            <Path Classes="icon networkbase" IsVisible="{Binding HasNetworkBase}"
-                  Data="M2,6 A8,8 0 0 1 14,6 M4.2,8.6 A5,5 0 0 1 11.8,8.6 M6.4,11.2 A2,2 0 0 1 9.6,11.2 M8,13.4 L8,13.5" />
-            <Path Classes="icon networkicon" IsVisible="{Binding HasNetworkIcon}" Data="{Binding NetworkIconData}" />
-          </Panel>
-        </Button>
-
-        <Button Classes="flat tray battery" Classes.low="{Binding IsBatteryLow}" Classes.critical="{Binding IsBatteryCritical}"
-                IsVisible="{Binding HasBattery}" Command="{Binding OpenSystemCommand}" ToolTip.Tip="Baterija">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <Path Classes="icon batteryicon" Data="M1.5,5 H12 V11 H1.5 Z M12,7 H14 V9 H12" />
-            <Path Classes="icon batteryicon" Data="M9,1.5 L4.5,9 H8 L7,14.5 L11.5,7 H8 Z" IsVisible="{Binding IsCharging}" Margin="-4,0,0,0" />
-            <TextBlock Classes="batterytext" Text="{Binding BatteryText}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-
-        <Button Classes="flat tray" Command="{Binding LockCommand}" ToolTip.Tip="Zaključaj ekran (Ctrl+Alt+L)">
-          <Path Classes="icon" Data="M3.5,7.5 H12.5 V13.5 H3.5 Z M5.5,7.5 V5.5 A2.5,2.5 0 0 1 10.5,5.5 V7.5" />
-        </Button>
-
-        <Button Classes="flat tray" MinWidth="48" Command="{Binding NextLayoutCommand}" ToolTip.Tip="Raspored tastature (Alt+Shift)">
+        <Button Classes="flat tray layout" Command="{Binding NextLayoutCommand}" ToolTip.Tip="Raspored tastature (Alt+Shift)">
           <TextBlock Classes="muted" Text="{Binding LayoutName}" HorizontalAlignment="Center" VerticalAlignment="Center" />
         </Button>
 
-        <TextBlock Text="{Binding ClockText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" />
+        <!-- jedno dugme za mrežu, zvuk i bateriju: otvara brza podešavanja -->
+        <Button Classes="flat tray quick" Classes.open="{Binding IsQuickOpen}"
+                Classes.netwarning="{Binding IsNetworkWarning}" Classes.silent="{Binding !HasAudio}"
+                Classes.low="{Binding IsBatteryLow}" Classes.critical="{Binding IsBatteryCritical}"
+                Command="{Binding ToggleQuickCommand}" ToolTip.Tip="{Binding QuickTooltip}">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Panel Width="16" Height="16">
+              <Path Classes="icon networkbase" IsVisible="{Binding HasNetworkBase}"
+                    Data="M2,6 A8,8 0 0 1 14,6 M4.2,8.6 A5,5 0 0 1 11.8,8.6 M6.4,11.2 A2,2 0 0 1 9.6,11.2 M8,13.4 L8,13.5" />
+              <Path Classes="icon networkicon" IsVisible="{Binding HasNetworkIcon}" Data="{Binding NetworkIconData}" />
+            </Panel>
+            <Path Classes="icon soundicon" Data="{Binding AudioIconData}" />
+            <StackPanel Orientation="Horizontal" IsVisible="{Binding HasBattery}">
+              <Path Classes="icon batteryicon" Data="{x:Static vm:Icons.Battery}" />
+              <Path Classes="icon batteryicon" Data="{x:Static vm:Icons.Bolt}" IsVisible="{Binding IsCharging}" Margin="-4,0,0,0" />
+            </StackPanel>
+          </StackPanel>
+        </Button>
+
+        <!-- sat i datum: obaveštenja i kalendar; broj kaže koliko obaveštenja nije viđeno -->
+        <Button Classes="flat tray clock" Classes.open="{Binding IsCalendarOpen}" Command="{Binding ToggleCalendarCommand}"
+                ToolTip.Tip="{Binding DateText}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Classes="clocktime" Text="{Binding ClockText}" HorizontalAlignment="Right" />
+              <TextBlock Classes="clockdate" Text="{Binding ClockDateText}" HorizontalAlignment="Right" />
+            </StackPanel>
+            <Border Classes="badge" IsVisible="{Binding Notifications.HasUnread}" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Notifications.Unread}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+          </StackPanel>
+        </Button>
       </StackPanel>
 
-    </Grid>
+    </views:TaskbarPanel>
   </Border>
 </UserControl>

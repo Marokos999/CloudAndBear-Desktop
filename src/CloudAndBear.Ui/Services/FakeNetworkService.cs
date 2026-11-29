@@ -20,17 +20,37 @@ public sealed class FakeNetworkService : INetworkService
     /// <summary>Koliko traje svaka radnja (da se vidi stanje "povezujem se"); u testu nula.</summary>
     public TimeSpan Delay { get; set; } = TimeSpan.FromMilliseconds(700);
 
+    /// <summary>Wi-Fi radio je uključen.</summary>
+    public bool WifiOn { get; private set; } = true;
+
+    /// <summary>false glumi računar bez Wi-Fi adaptera.</summary>
+    public bool HasWifi { get; set; } = true;
+
     public async Task<(IReadOnlyList<NetDevice> Devices, string? Error)> DevicesAsync()
     {
         await Task.Delay(Delay / 4);
         IReadOnlyList<NetDevice> devices =
         [
             new("eth0", "ethernet", "unavailable", ""),
-            _active is null
+            !WifiOn ? new("wlan0", "wifi", "unavailable", "")
+            : _active is null
                 ? new("wlan0", "wifi", "disconnected", "")
                 : new("wlan0", "wifi", "connected", _active),
         ];
-        return (devices, null);
+        return (HasWifi ? devices : devices.Take(1).ToList(), null);
+    }
+
+    public async Task<bool?> WifiEnabledAsync()
+    {
+        await Task.Delay(Delay / 4);
+        return HasWifi ? WifiOn : null;
+    }
+
+    public async Task<CommandResult> SetWifiAsync(bool on)
+    {
+        await Task.Delay(Delay / 2);
+        WifiOn = on;
+        return new CommandResult(0, "", "");
     }
 
     public async Task<(IReadOnlyList<WifiNetwork> Networks, string? Error)> ScanAsync(bool rescan)

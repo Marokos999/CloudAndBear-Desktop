@@ -112,7 +112,13 @@ public static class DesktopEntryChecks
             var loose = Icon(system, "pixmaps", "samo-ikona.png");
             Entry(system, "sa-klasom.desktop", App("Sa klasom", "foot", "StartupWMClass=Moja-Klasa", "Icon=klasa", "NoDisplay=true"));
             Entry(system, "org.primer.Beleske.desktop", App("Beleške", "foot", "Icon=tacke"));
-            string? Window(string appId) => DesktopEntries.WindowIcon([user, system], appId);
+            string? Window(string appId) => DesktopEntries.Identify([user, system], appId).Icon;
+            check(DesktopEntries.Identify([user, system], "moja-klasa") is { Id: "sa-klasom", Name: "Sa klasom" }
+                  && DesktopEntries.Identify([user, system], "Firefox-ESR") is { Id: "firefox-esr", Name: "Firefox ESR" }
+                  && DesktopEntries.Identify([user, system], "nema") is { Id: "nema", Name: null, Icon: null }
+                  && DesktopEntries.Identify([user, system], "") is { Id: "", Name: null }, "programi: prozor se prepoznaje kao svoj program");
+            check(programs.Single(p => p.Name == "Firefox ESR").Id == "firefox-esr" && programs.Single(p => p.Name == "Okular").Id == "kde-okular",
+                "programi: ime .desktop fajla, i iz podfascikle");
             check(Window("firefox-esr") == firefox && Window("Firefox-ESR") == firefox && Window("gimp") == gimp,
                 $"programi: ikona prozora po imenu .desktop fajla ({Window("firefox-esr")})");
             check(Window("moja-klasa") == byClass && Window("org.primer.Beleske") == dotted && Window("beleske") == dotted,

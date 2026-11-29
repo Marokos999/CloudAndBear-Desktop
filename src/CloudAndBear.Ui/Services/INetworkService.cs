@@ -26,6 +26,12 @@ public interface INetworkService
 
     Task<CommandResult> DisconnectAsync(string device);
 
+    /// <summary>Da li je Wi-Fi uključen; null kad računar nema Wi-Fi adapter (ili se stanje ne zna).</summary>
+    Task<bool?> WifiEnabledAsync();
+
+    /// <summary>Uključuje ili isključuje Wi-Fi radio.</summary>
+    Task<CommandResult> SetWifiAsync(bool on);
+
     /// <summary>Prva IPv4 adresa adaptera, ili "—" kad je nema.</summary>
     string Ipv4(string device);
 

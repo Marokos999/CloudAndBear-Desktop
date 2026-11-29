@@ -43,13 +43,82 @@ public partial class DesktopView : UserControl
             if (e.PropertyName is nameof(DesktopViewModel.WorkAreas) or nameof(DesktopViewModel.IsCovered)) ApplyScreens();
             if (e.PropertyName == nameof(DesktopViewModel.IsLauncherOpen) && _desktop.IsLauncherOpen)
                 Dispatcher.UIThread.Post(() => SearchBox.Focus());
-            if (e.PropertyName == nameof(DesktopViewModel.IsVolumeOpen) && _desktop.IsVolumeOpen)
-                // strelice odmah menjaju jačinu, ili svetlinu kad je prozor otvoren njenim dugmetom
-                Dispatcher.UIThread.Post(() => (_desktop.IsBrightnessFocused && _desktop.HasBrightness ? BrightnessSlider : VolumeSlider).Focus());
-            // tastatura ide na prvo dugme prozora sa diskovima (Escape ga zatvara)
-            if (e.PropertyName == nameof(DesktopViewModel.IsUsbOpen) && _desktop.IsUsbOpen)
-                Dispatcher.UIThread.Post(() => UsbPopup.GetVisualDescendants().OfType<Button>().FirstOrDefault()?.Focus());
+            if (e.PropertyName == nameof(DesktopViewModel.TaskMenu)) PlaceMenu();
+            // tastatura ide u ono što se otvorilo iznad trake (Escape ga zatvara)
+            if (e.PropertyName == nameof(DesktopViewModel.OpenFlyout) && _desktop.IsFlyoutOpen)
+                Dispatcher.UIThread.Post(FocusFlyout, DispatcherPriority.Loaded);   // posle rasporeda: pogled tek tada postoji
         };
+
+        Flyouts.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape) return;
+
+            _desktop.CloseFlyouts();
+            e.Handled = true;
+        };
+    }
+
+    private void FocusFlyout()
+    {
+        static void First(Control popup) =>
+            popup.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsEffectivelyVisible)?.Focus();
+
+        switch (_desktop.OpenFlyout)
+        {
+            case PanelFlyout.Quick:
+                Quick.FocusVolume();
+                break;
+            case PanelFlyout.Calendar:
+                CalendarPopup.FocusCalendar();
+                break;
+            case PanelFlyout.Overflow:
+                PlaceOverflow();
+                First(OverflowPopup);
+                break;
+            case PanelFlyout.Usb:
+                First(UsbPopup);
+                break;
+            case PanelFlyout.Menu:
+                First(TaskMenuPopup);
+                break;
+        }
+    }
+
+    // skrivene ikone stoje iznad strelice
+    private void PlaceOverflow()
+    {
+        if (Taskbar.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("overflow")) is not { } arrow
+            || arrow.TranslatePoint(new Point(arrow.Bounds.Width / 2, 0), PrimaryScreen) is not { } center) return;
+
+        var right = PrimaryScreen.Bounds.Width - center.X - OverflowPopup.Bounds.Width / 2;
+        OverflowPopup.Margin = new Thickness(0, 0, Math.Max(8, right), 12);
+    }
+
+    // meni stoji iznad svog dugmeta na traci, a iz pokretača tamo gde je kliknuto
+    private void PlaceMenu()
+    {
+        if (_desktop.TaskMenu is not { } menu) return;
+
+        const double width = 280;
+        double left = 0, bottom = 12;
+        if (menu.Item is { } item && Taskbar.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.DataContext == item) is { } button
+            && button.TranslatePoint(new Point(button.Bounds.Width / 2, 0), PrimaryScreen) is { } center)
+            left = center.X - width / 2;
+        else if (menu.At is { } at)
+        {
+            left = at.X;
+            bottom = Math.Clamp(Workspace.Bounds.Height - at.Y, 12, Math.Max(12, Workspace.Bounds.Height - 160));
+        }
+
+        TaskMenuPopup.Margin = new Thickness(Math.Clamp(left, 8, Math.Max(8, PrimaryScreen.Bounds.Width - width - 8)), 0, 0, bottom);
+    }
+
+    private void OnEntryReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton != MouseButton.Right || sender is not Control { DataContext: AppEntryViewModel entry }) return;
+
+        _desktop.OpenEntryMenu(entry, e.GetPosition(PrimaryScreen));
+        e.Handled = true;
     }
 
     // dva ekrana: glavni dobija traku i sve uz nju, drugi samo pozadinu i prozore; prozori se vide samo iznad trake
@@ -126,8 +195,7 @@ public partial class DesktopView : UserControl
             if (_desktop.Services.Screens.Layout is not { } screens || !screens.Secondary.Contains(pressed.GetPosition(this))) return;
 
             _desktop.CloseLauncher(restoreFocus: false);
-            _desktop.IsVolumeOpen = false;
-            _desktop.IsUsbOpen = false;
+            _desktop.CloseFlyouts();
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
 
         // međuspremnik: kopirano u desktopu ide programima, a kopirano u programu pamti desktop
@@ -209,27 +277,8 @@ public partial class DesktopView : UserControl
     private void OnNoticePressed(object? sender, PointerPressedEventArgs e) =>
         _desktop.DismissNotice();
 
-    private void OnVolumeBackdropPressed(object? sender, PointerPressedEventArgs e) =>
-        _desktop.IsVolumeOpen = false;
-
-    private void OnUsbBackdropPressed(object? sender, PointerPressedEventArgs e) =>
-        _desktop.IsUsbOpen = false;
-
-    private void OnUsbKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Escape) return;
-
-        _desktop.IsUsbOpen = false;
-        e.Handled = true;
-    }
-
-    private void OnVolumeKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key is not (Key.Escape or Key.Enter)) return;
-
-        _desktop.IsVolumeOpen = false;
-        e.Handled = true;
-    }
+    private void OnFlyoutBackdropPressed(object? sender, PointerPressedEventArgs e) =>
+        _desktop.CloseFlyouts();
 
     // izabrana stavka dugačkog spiska ostaje vidljiva
     private void ShowSelected() => Dispatcher.UIThread.Post(() => LauncherList.GetVisualDescendants().OfType<Button>()

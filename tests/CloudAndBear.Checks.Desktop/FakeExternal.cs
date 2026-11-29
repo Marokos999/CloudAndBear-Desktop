@@ -13,7 +13,7 @@ public sealed class FakeClient : IClientWindow
 
     public List<string> Log { get; } = [];
     public string Title { get; set; }
-    public string AppId => "fake";
+    public string AppId { get; set; } = "fake";
     public int Width { get; private set; }
     public int Height { get; private set; }
     public bool IsClosed { get; private set; }
@@ -141,10 +141,10 @@ public sealed class FakeApps : IExternalApps
 
     public void SetScreens(IReadOnlyList<ScreenArea> screens) => Screens = screens.ToList();
 
-    /// <summary>Ikone programa po <c>app_id</c>.</summary>
-    public Dictionary<string, string> Icons { get; } = [];
+    /// <summary>Programi po <c>app_id</c>.</summary>
+    public Dictionary<string, WindowProgram> Known { get; } = [];
 
-    public string? FindIcon(string appId) => Icons.GetValueOrDefault(appId);
+    public WindowProgram Identify(string appId) => Known.GetValueOrDefault(appId) ?? new WindowProgram(appId);
 
     public event Action<string>? OpenRequested;
 

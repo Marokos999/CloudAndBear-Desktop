@@ -1,0 +1,111 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Ono što se otvara iznad trake: kartica sa zaobljenim uglovima -->
+  <Style Selector="Border.flyout">
+    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusL}" />
+  </Style>
+  <Style Selector="Border.flyout.quicksettings">
+    <Setter Property="Width" Value="382" />
+  </Style>
+  <!-- prozor sa prenosivim diskovima je širi (imena i putanje) -->
+  <Style Selector="Border.flyout.usbdrives">
+    <Setter Property="Width" Value="440" />
+  </Style>
+  <Style Selector="Border.flyout.overflowicons">
+    <Setter Property="Padding" Value="8" />
+  </Style>
+  <Style Selector="Border.flyout.taskmenu">
+    <Setter Property="Width" Value="280" />
+    <Setter Property="Padding" Value="8" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusM}" />
+  </Style>
+  <Style Selector="Button.small">
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <!-- pločice u brzim podešavanjima: uključena je narandžasta; strelica uz nju otvara aplikaciju -->
+  <Style Selector="Button.tile">
+    <Setter Property="Height" Value="48" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusM}" />
+  </Style>
+  <Style Selector="Button.tile.split">
+    <Setter Property="CornerRadius" Value="8,0,0,8" />
+  </Style>
+  <Style Selector="Button.tile.chevron">
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="1,0,0,0" />
+    <Setter Property="CornerRadius" Value="0,8,8,0" />
+  </Style>
+  <Style Selector="Button.tile.on /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="Button.tile.on:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="Button.tile.on Path.icon">
+    <Setter Property="Stroke" Value="{DynamicResource BackgroundBrush}" />
+  </Style>
+
+  <!-- obaveštenja -->
+  <Style Selector="Border.notification">
+    <Setter Property="Padding" Value="10,8" />
+    <Setter Property="Margin" Value="0,0,0,4" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusM}" />
+  </Style>
+  <Style Selector="Button.quiet.on">
+    <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+  </Style>
+  <Style Selector="Button.quiet.on Path.icon">
+    <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
+  </Style>
+
+  <!-- kalendar: dani drugih meseci su prigušeni, današnji je u narandžastom krugu -->
+  <Style Selector="TextBlock.weekday">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.day">
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="TextElement.FontSize" Value="{DynamicResource FontSizeCaption}" />
+  </Style>
+  <Style Selector="Border.day.other TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    <Setter Property="Opacity" Value="0.6" />
+  </Style>
+  <Style Selector="Border.day.today">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="Border.day.today TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource BackgroundBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <!-- meni na traci -->
+  <Style Selector="Button.menuentry">
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.menuentry.current">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+  </Style>
+
+</Styles>
