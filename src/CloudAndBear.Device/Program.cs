@@ -35,6 +35,14 @@ internal static class Program
         var userSession = UserState.IsUserSession(Environment.GetEnvironmentVariable);
         if (userSession) UserState.Adopt(UserState.Folder(), UserState.ServiceDirectory);
 
+        // komande instalirane iz arhiva (~/.local/bin) rade u Terminalu i iz pokretača, i kad ih profil ne doda
+        if (Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } home)
+        {
+            var commands = Path.Combine(home, ".local", "bin");
+            var path = Environment.GetEnvironmentVariable("PATH") ?? "/usr/local/bin:/usr/bin:/bin";
+            if (!path.Split(':').Contains(commands)) Environment.SetEnvironmentVariable("PATH", $"{commands}:{path}");
+        }
+
         // raspored tastature je zajednički: ulaz ga menja (Alt+Shift), traka ga prikazuje
         var layouts = new KeyboardLayoutService(KeyboardLayoutService.DefaultStateFile());
         // Wayland server za spoljne programe (null kad ne može da se pokrene: desktop radi i bez njega)

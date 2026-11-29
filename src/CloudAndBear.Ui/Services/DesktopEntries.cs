@@ -247,6 +247,8 @@ public static class DesktopEntries
     private static string? FindIcon(string? icon, IReadOnlyList<string> directories)
     {
         if (string.IsNullOrWhiteSpace(icon)) return null;
+
+        icon = Unescape(icon);
         if (Path.IsPathRooted(icon)) return icon.EndsWith(".png", StringComparison.OrdinalIgnoreCase) && File.Exists(icon) ? icon : null;
         if (icon.IndexOfAny(['/', '\\']) >= 0) return null;
 

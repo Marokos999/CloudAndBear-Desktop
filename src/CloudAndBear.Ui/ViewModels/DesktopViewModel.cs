@@ -892,12 +892,18 @@ public sealed partial class DesktopViewModel : ViewModelBase
 
     private AppInfo InstallerApp(string? path = null) =>
         new("Instaler", Icons.Installer, () => new InstallerViewModel(Services.Software,
+                new ArchiveInstaller(Services.Files.Home, Environment.GetEnvironmentVariable("XDG_DATA_HOME")),
                 new InstallerHost(RunPackageCommand, id => FindProgram(id)?.Title,
                     id =>
                     {
                         if (FindProgram(id) is { } app) Open(app);
                     },
-                    id => SetPinned(id, true), () => OpenApp("Programi")),
+                    id =>
+                    {
+                        RefreshPrograms();   // pre kačenja: spisak mora da zna program
+                        SetPinned(id, true);
+                    },
+                    () => OpenApp("Programi"), RefreshPrograms),
                 [Path.Combine(Services.Files.Home, "Downloads"), Services.Files.Home], path),
             Width: 680, Height: 600, AllowMultiple: true);
 
@@ -914,8 +920,8 @@ public sealed partial class DesktopViewModel : ViewModelBase
     /// </summary>
     public string? OpenFile(string path)
     {
-        // instalacioni fajl otvara instaler (već otvoren samo dolazi napred)
-        if (path.EndsWith(".deb", StringComparison.OrdinalIgnoreCase))
+        // instalacioni fajl (.deb ili arhiva programa) otvara instaler (već otvoren samo dolazi napred)
+        if (path.EndsWith(".deb", StringComparison.OrdinalIgnoreCase) || ArchiveInstaller.IsArchive(path))
         {
             var installer = Windows.FirstOrDefault(w => (w.Content as InstallerViewModel)?.Path == path);
             if (installer is not null) Activate(installer);

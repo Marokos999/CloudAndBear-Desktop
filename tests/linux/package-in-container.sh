@@ -59,8 +59,11 @@ done
 default() { XDG_CURRENT_DESKTOP=CloudAndBear xdg-mime query default "$1"; }
 [ "$(default text/plain)" = cloudandbear-editor.desktop ] && [ "$(default image/png)" = cloudandbear-images.desktop ] \
   && [ "$(default inode/directory)" = cloudandbear-files.desktop ] \
-  && [ "$(default application/vnd.debian.binary-package)" = cloudandbear-installer.desktop ]
-check "xdg-mime: tekst, slike, folderi i .deb idu u naše aplikacije" $?
+  && [ "$(default application/vnd.debian.binary-package)" = cloudandbear-installer.desktop ] \
+  && [ "$(default application/x-compressed-tar)" = cloudandbear-installer.desktop ] \
+  && [ "$(default application/gzip)" = cloudandbear-installer.desktop ] \
+  && [ "$(default application/x-xz)" = cloudandbear-installer.desktop ]
+check "xdg-mime: tekst, slike, folderi i instalacije idu u naše aplikacije" $?
 out=$(runuser -u cloudandbear -- env XDG_RUNTIME_DIR=/tmp /opt/cloudandbear-desktop/CloudAndBear.Device --open /etc/hostname 2>&1)
 [ $? = 1 ] && echo "$out" | grep -q "Desktop nije pokrenut"; check "--open bez pokrenutog desktopa kaže zašto" $?
 dpkg -V cloudandbear-desktop > /tmp/verify.txt 2>&1; check "dpkg -V: fajlovi su kakvi su u paketu" $?

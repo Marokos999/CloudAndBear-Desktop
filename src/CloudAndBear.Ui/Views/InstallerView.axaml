@@ -4,20 +4,31 @@
              x:Class="CloudAndBear.Ui.Views.InstallerView"
              x:DataType="vm:InstallerViewModel">
 
+  <UserControl.Resources>
+    <!-- instalirani program: otvaranje i kačenje na traku -->
+    <DataTemplate x:Key="InstalledProgram" x:DataType="vm:InstalledProgramRow">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,2">
+        <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <Button Grid.Column="1" Classes="accent openprogram" Content="Otvori" Command="{Binding Open}" />
+        <Button Grid.Column="2" Classes="pinprogram" Content="Zakači na traku" Command="{Binding Pin}" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+
   <Panel Margin="24">
 
     <!-- izbor preuzetog fajla -->
-    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16" IsVisible="{Binding IsChoosing}">
+    <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="16" IsVisible="{Binding IsChoosing}">
       <StackPanel Spacing="4">
         <TextBlock Classes="title" Text="Instalacija programa" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="Preuzmi instalacioni fajl (.deb) sa sajta programa, pa ga izaberi ovde ili ga otvori iz Fajlova ili pregledača." />
+                   Text="Preuzmi instalaciju sa sajta programa (.deb ili arhivu .tar.gz), pa je izaberi ovde ili otvori iz Fajlova ili pregledača." />
       </StackPanel>
 
       <Border Grid.Row="1" Classes="card" Padding="8">
         <Panel>
-          <TextBlock Classes="muted nofiles" Text="U Downloads nema .deb fajlova." HorizontalAlignment="Center" VerticalAlignment="Center"
-                     IsVisible="{Binding !HasFiles}" />
+          <TextBlock Classes="muted nofiles" Text="U Downloads nema instalacionih fajlova (.deb, .tar.gz)." TextWrapping="Wrap"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasFiles}" />
           <ScrollViewer IsVisible="{Binding HasFiles}">
             <ItemsControl ItemsSource="{Binding Files}">
               <ItemsControl.ItemTemplate>
@@ -39,14 +50,41 @@
         </Panel>
       </Border>
 
-      <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
+      <!-- programi instalirani iz arhiva: ovde se uklanjaju -->
+      <StackPanel Grid.Row="2" Spacing="4">
+        <StackPanel Spacing="4" IsVisible="{Binding HasInstalledArchives}">
+          <TextBlock Classes="caption muted" Text="Instalirano iz arhiva" />
+          <ScrollViewer MaxHeight="108">
+            <ItemsControl ItemsSource="{Binding InstalledArchives}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ArchiveRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2">
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding Folder}" />
+                    <Button Grid.Column="1" Classes="removearchive" Content="Ukloni" Command="{Binding Remove}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding IsRemoving}">
+            <TextBlock Classes="caption removequestion" Text="{Binding RemoveQuestion}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="accent confirmremove" Content="Da" Command="{Binding ConfirmRemove}" />
+            <Button Grid.Column="2" Classes="cancelremove" Content="Ne" Command="{Binding CancelRemove}" />
+          </Grid>
+        </StackPanel>
+        <TextBlock Classes="caption muted" Text="{Binding Status}" TextWrapping="Wrap"
+                   IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+
+      <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto">
         <Button Classes="refresh" Content="Osveži" Command="{Binding Refresh}" />
         <Button Grid.Column="2" Classes="software" Content="Programi iz Debiana" Command="{Binding OpenSoftware}"
                 ToolTip.Tip="Hiljade programa iz Debiana instaliraj u aplikaciji Programi" />
       </Grid>
     </Grid>
 
-    <!-- izabrani fajl -->
+    <!-- izabrani .deb fajl -->
     <Grid RowDefinitions="*,Auto" RowSpacing="16" IsVisible="{Binding IsShowing}">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="12">
@@ -81,18 +119,7 @@
                          Text="Instalacija dobija potpunu kontrolu nad računarom. Instaliraj samo programe sa sajtova kojima veruješ." />
             </Border>
 
-            <!-- instalirani programi: otvaranje i kačenje na traku -->
-            <ItemsControl ItemsSource="{Binding Programs}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:InstalledProgramRow">
-                  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,2">
-                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    <Button Grid.Column="1" Classes="accent openprogram" Content="Otvori" Command="{Binding Open}" />
-                    <Button Grid.Column="2" Classes="pinprogram" Content="Zakači na traku" Command="{Binding Pin}" />
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding Programs}" ItemTemplate="{StaticResource InstalledProgram}" />
           </StackPanel>
         </StackPanel>
       </ScrollViewer>
@@ -105,6 +132,59 @@
                   IsVisible="{Binding CanOffer}" MinWidth="140" HorizontalContentAlignment="Center" />
         </Grid>
       </StackPanel>
+    </Grid>
+
+    <!-- izabrana arhiva ("Nazad" stoji u istom redu sa dugmetom za instalaciju) -->
+    <Grid IsVisible="{Binding IsArchive}">
+      <ContentControl Content="{Binding Archive}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="vm:ArchiveInstallViewModel">
+            <Grid RowDefinitions="*,Auto" RowSpacing="12">
+              <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="12">
+                  <TextBlock Classes="danger problem" Text="{Binding Problem}" TextWrapping="Wrap"
+                             IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <StackPanel Spacing="10" IsVisible="{Binding HasInfo}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                      <Viewbox Width="48" Height="48" VerticalAlignment="Top">
+                        <Panel Width="16" Height="16">
+                          <Path Classes="icon" Data="{x:Static vm:Icons.Installer}" />
+                        </Panel>
+                      </Viewbox>
+                      <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock Classes="caption muted" Text="Naziv programa" />
+                        <TextBox x:Name="ProgramName" Text="{Binding ProgramName}" />
+                        <TextBlock Classes="caption muted facts" Text="{Binding Facts}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="4" IsVisible="{Binding HasChoice}">
+                      <TextBlock Classes="caption muted" Text="Šta se pokreće" />
+                      <ListBox x:Name="Choices" ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" MaxHeight="120" />
+                    </StackPanel>
+
+                    <CheckBox x:Name="AsTerminal" IsChecked="{Binding AsTerminal}" Content="Komanda za Terminal" />
+                    <TextBlock Classes="caption muted target" Text="{Binding Target}" TextWrapping="Wrap" />
+                    <TextBlock Classes="danger" Text="{Binding Warning}" TextWrapping="Wrap" IsVisible="{Binding HasWarning}" />
+                    <Border Classes="warning">
+                      <TextBlock Classes="caption" TextWrapping="Wrap"
+                                 Text="Program iz arhive radi sa tvojim pravima. Instaliraj samo programe sa sajtova kojima veruješ." />
+                    </Border>
+                    <ItemsControl ItemsSource="{Binding Programs}" ItemTemplate="{StaticResource InstalledProgram}" />
+                  </StackPanel>
+                </StackPanel>
+              </ScrollViewer>
+
+              <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8" MinHeight="32">
+                <TextBlock Classes="caption status" Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="88,0,0,0" />
+                <Button Grid.Column="1" Classes="accent unpack" Content="{Binding InstallLabel}" Command="{Binding Install}"
+                        IsVisible="{Binding HasInfo}" MinWidth="140" HorizontalContentAlignment="Center" />
+              </Grid>
+            </Grid>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+      <Button Classes="back archiveback" Content="Nazad" Command="{Binding Back}" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
     </Grid>
 
   </Panel>

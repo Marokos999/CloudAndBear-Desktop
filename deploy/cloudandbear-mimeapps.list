@@ -3,6 +3,19 @@
 [Default Applications]
 inode/directory=cloudandbear-files.desktop
 application/vnd.debian.binary-package=cloudandbear-installer.desktop
+application/x-compressed-tar=cloudandbear-installer.desktop
+application/x-xz-compressed-tar=cloudandbear-installer.desktop
+application/x-bzip-compressed-tar=cloudandbear-installer.desktop
+application/x-bzip2-compressed-tar=cloudandbear-installer.desktop
+application/x-zstd-compressed-tar=cloudandbear-installer.desktop
+application/x-tar=cloudandbear-installer.desktop
+# "file" (a po njemu i xdg-open) arhivu vidi samo kao stisnut fajl; običan .gz instaler odbije
+application/gzip=cloudandbear-installer.desktop
+application/x-gzip=cloudandbear-installer.desktop
+application/x-xz=cloudandbear-installer.desktop
+application/x-bzip2=cloudandbear-installer.desktop
+application/x-bzip=cloudandbear-installer.desktop
+application/zstd=cloudandbear-installer.desktop
 text/plain=cloudandbear-editor.desktop
 text/markdown=cloudandbear-editor.desktop
 text/x-log=cloudandbear-editor.desktop

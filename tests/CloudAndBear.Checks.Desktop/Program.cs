@@ -3314,6 +3314,104 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     IPump();
     Check(cancelled is { IsInstalled: false } && cancelled.Status.StartsWith("Nije instalirano") && cancelled.Install.CanExecute(null),
         $"Instaler: prekinuta instalacija ({cancelled.Status})");
+
+    // ---- arhive (.tar.gz): raspakivanje u korisnikov folder, bez lozinke ----
+    string Archive(string name, params (string Path, bool Run)[] files)
+    {
+        var path = Path.Combine(downloads, name);
+        using (var output = File.Create(path))
+        using (var zip = new System.IO.Compression.GZipStream(output, System.IO.Compression.CompressionLevel.Fastest))
+        using (var tar = new System.Formats.Tar.TarWriter(zip, System.Formats.Tar.TarEntryFormat.Pax))
+            foreach (var (inside, run) in files)
+            {
+                var bytes = new byte[64];
+                if (run)
+                {
+                    "\u007fELF"u8.CopyTo(bytes);
+                    bytes[18] = 0x3E;
+                }
+                tar.WriteEntry(new System.Formats.Tar.PaxTarEntry(System.Formats.Tar.TarEntryType.RegularFile, inside)
+                {
+                    DataStream = new MemoryStream(bytes), Mode = run ? (UnixFileMode)0x1ED : (UnixFileMode)0x1A4,
+                });
+            }
+        return path;
+    }
+    var postman = Archive("postman-linux-x64.tar.gz", ("Postman/app/Postman", true), ("Postman/app/biblioteka.txt", false));
+    var tools = Archive("alati-1.0.tar.gz", ("alati/prvi", true), ("alati/drugi", true));
+    foreach (var shown in id.Windows.ToList()) id.Close(shown);
+    id.OpenApp("Instaler");
+    IPump();
+    installer = (InstallerViewModel)id.ActiveWindow!.Content;
+    Check(installer.Files.Select(f => f.Name).Contains("postman-linux-x64.tar.gz") && !installer.HasInstalledArchives, "Instaler: arhive su na spisku preuzetih");
+    Click(All<Button>().Single(b => b.Classes.Contains("installerfile") && ((InstallerFileRow)b.DataContext!).Name == "postman-linux-x64.tar.gz"));
+    await installer.Ready;
+    IPump();
+    var archive = installer.Archive!;
+    Check(installer is { IsArchive: true, IsShowing: false } && archive is { ProgramName: "Postman", HasChoice: false, AsTerminal: true, InstallLabel: "Instaliraj" }
+          && id.ActiveWindow.Title == "Instalacija: Postman" && archive.Target.Contains(Path.Combine(".local", "opt", "postman"))
+          && Buttons("unpack").Count == 1 && Buttons("install").Count == 0,
+        $"Instaler: arhiva pre instalacije ({archive.ProgramName}; {id.ActiveWindow.Title}; {archive.Target})");
+    var nameBox = All<TextBox>().Single(t => t.Name == "ProgramName" && t.IsEffectivelyVisible);
+    nameBox.Text = "Poštar";
+    IPump();
+    Check(archive.ProgramName == "Poštar" && archive.Target.EndsWith("postar"), $"Instaler: naziv se menja, i folder ({archive.Target})");
+    nameBox.Text = "Postman";
+    All<CheckBox>().Single(c => c.Name == "AsTerminal" && c.IsEffectivelyVisible).IsChecked = false;
+    IPump();
+    iWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "48-arhiva.png"), new PngBitmapEncoderOptions());
+    Click(Buttons("unpack").Single());
+    await archive.Ready;
+    IPump();
+    var unpacked = Path.Combine(home, ".local", "opt", "postman", "app", "Postman");
+    Check(File.Exists(unpacked) && archive.Status == "Instalirano. Program je u Start meniju." && archive.InstallLabel == "Zameni"
+          && archive.Programs is [{ Id: "cab-postman", Title: "Postman" }] && !id.Windows.Any(w => w.Content is TerminalViewModel),
+        $"Instaler: raspakovano bez lozinke ({archive.Status})");
+    iWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "49-arhiva-instalirana.png"), new PngBitmapEncoderOptions());
+    apps.Install(new ExternalProgram("Postman", [unpacked], Id: "cab-postman"));   // pokretač na uređaju ga čita iz .desktop fajla
+    Click(Buttons("pinprogram").Single());
+    Check(id.TaskbarItems.Single(t => t.Key == "cab-postman") is { IsPinned: true, Title: "Postman" }, "Instaler: i program iz arhive se kači na traku");
+    apps.Launched.Clear();
+    Click(Buttons("openprogram").Single());
+    Check(apps.Launched.SequenceEqual([unpacked]), "Instaler: i otvara");
+
+    // uklanjanje sa potvrdom
+    Click(Buttons("archiveback").Single());
+    await installer.Ready;
+    IPump();
+    Check(installer.IsChoosing && installer.InstalledArchives is [{ Name: "Postman" }] && Texts().Contains("Instalirano iz arhiva"), "Instaler: spisak instaliranih iz arhiva");
+    Click(Buttons("removearchive").Single());
+    Check(installer.IsRemoving && installer.RemoveQuestion.StartsWith("Ukloniti Postman") && File.Exists(unpacked), $"Instaler: uklanjanje traži potvrdu ({installer.RemoveQuestion})");
+    Click(Buttons("cancelremove").Single());
+    Check(!installer.IsRemoving && File.Exists(unpacked), "Instaler: 'Ne' ostavlja program");
+    Click(Buttons("removearchive").Single());
+    Click(Buttons("confirmremove").Single());
+    Check(!File.Exists(unpacked) && !installer.HasInstalledArchives && installer.Status == "Postman je uklonjen." && Texts().Contains(installer.Status),
+        $"Instaler: uklonjen ({installer.Status})");
+
+    // otvaranje iz Fajlova i pregledača, i izbor programa kad ih ima više
+    id.OpenFile(tools);
+    IPump();
+    id.OpenFile(tools);
+    IPump();
+    var chooser = (InstallerViewModel)id.ActiveWindow!.Content;
+    await chooser.Ready;
+    IPump();
+    var list = All<ListBox>().Single(l => l.Name == "Choices" && l.IsEffectivelyVisible);
+    Check(id.Windows.Count(w => w.Content is InstallerViewModel { Path: var opened } && opened == tools) == 1
+          && chooser.Archive is { HasChoice: true } picks && picks.Choices.Count == 2 && list.ItemCount == 2,
+        $"Instaler: arhiva iz Fajlova nudi izbor ({chooser.Archive?.Choices.Count})");
+    list.SelectedIndex = 1;
+    Check(chooser.Archive!.Selected == chooser.Archive.Choices[1], "Instaler: izabrani program");
+    var junkArchive = Path.Combine(downloads, "smece.tar.gz");
+    File.WriteAllText(junkArchive, "nije arhiva");
+    id.OpenFile(junkArchive);
+    IPump();
+    var damaged = (InstallerViewModel)id.ActiveWindow!.Content;
+    await damaged.Ready;
+    IPump();
+    Check(damaged.Archive is { HasInfo: false } bad && bad.Problem.StartsWith("Arhiva nije pročitana") && Buttons("unpack").Count(b => b.IsEffectivelyEnabled) <= 1,
+        $"Instaler: pokvarena arhiva ({damaged.Archive?.Problem})");
     iWindow.Close();
     Directory.Delete(home, true);
 }

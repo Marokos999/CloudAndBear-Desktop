@@ -18,6 +18,14 @@ void Check(bool ok, string what)
     if (!ok) failures++;
 }
 
+// samo arhive: na Linuxu (veze, prava, xz), bez ostalih provera
+if (args is ["--archives"])
+{
+    await ArchiveChecks.Run(Check);
+    Console.WriteLine(failures == 0 ? "SVE U REDU" : $"GRESAKA: {failures}");
+    return failures;
+}
+
 async Task<Exception?> Catch(Func<Task> action)
 {
     try
@@ -770,6 +778,9 @@ DesktopEntryChecks.Run(Check);
 
 // ================= Zahtevi za otvaranje =================
 OpenRequestChecks.Run(Check);
+
+// ================= Instalacija iz arhive =================
+await ArchiveChecks.Run(Check);
 
 Console.WriteLine(failures == 0 ? "SVE U REDU" : $"GRESAKA: {failures}");
 return failures;

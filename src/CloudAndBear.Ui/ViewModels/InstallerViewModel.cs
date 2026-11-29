@@ -13,22 +13,34 @@ public sealed record InstallerFileRow(string Path, string Details)
 /// <summary>Program koji je instalirani paket doneo.</summary>
 public sealed record InstalledProgramRow(string Id, string Title, ICommand Open, ICommand Pin);
 
+/// <summary>Program instaliran iz arhive, u spisku za uklanjanje.</summary>
+public sealed record ArchiveRow(InstalledArchive Program, ICommand Remove)
+{
+    public string Name => Program.Name;
+    public string Folder => Program.Folder;
+}
+
 /// <summary>Šta instaler traži od desktopa.</summary>
 /// <param name="Run">Pokreće naredbu u terminalu (tu se unosi lozinka) i zove povratnu radnju kad se završi.</param>
 /// <param name="ProgramTitle">Naziv programa iz pokretača po imenu <c>.desktop</c> fajla; null ako se tamo ne vidi.</param>
 public sealed record InstallerHost(
     Action<PackageCommand, Action> Run, Func<string, string?> ProgramTitle, Action<string> OpenProgram, Action<string> PinProgram,
-    Action OpenSoftware);
+    Action OpenSoftware, Action Refresh);
 
 /// <summary>
-/// Instaler programa koji nisu deo desktopa (<c>.deb</c> fajl sa sajta): bira se fajl, vidi šta donosi i šta menja,
-/// instalira uz lozinku administratora, pa se program otvara ili kači na traku.
+/// Instaler programa koji nisu deo desktopa. <c>.deb</c> fajl: vidi se šta donosi i šta menja i instalira uz lozinku
+/// administratora. Arhiva (<c>.tar.gz</c>...): raspakuje se u korisnikov folder (<see cref="ArchiveInstallViewModel"/>),
+/// i odavde se uklanja. Posle instalacije program se otvara ili kači na traku.
 /// </summary>
 public sealed class InstallerViewModel : ViewModelBase, IWindowTitle
 {
     private readonly ISoftwareService _software;
     private readonly InstallerHost _host;
     private readonly IReadOnlyList<string> _folders;
+    private readonly ArchiveInstaller _archives;
+    private ArchiveInstallViewModel? _archive;
+    private IReadOnlyList<ArchiveRow> _installedArchives = [];
+    private InstalledArchive? _removing;
     private IReadOnlyList<InstallerFileRow> _files = [];
     private IReadOnlyList<InstalledProgramRow> _programs = [];
     private PackageFile? _file;
@@ -39,11 +51,15 @@ public sealed class InstallerViewModel : ViewModelBase, IWindowTitle
 
     /// <param name="folders">Gde se traže preuzeti fajlovi.</param>
     /// <param name="path">Fajl koji je korisnik otvorio; bez njega se bira sa spiska.</param>
-    public InstallerViewModel(ISoftwareService software, InstallerHost host, IReadOnlyList<string> folders, string? path = null)
+    public InstallerViewModel(ISoftwareService software, ArchiveInstaller archives, InstallerHost host, IReadOnlyList<string> folders,
+        string? path = null)
     {
         _software = software;
+        _archives = archives;
         _host = host;
         _folders = folders;
+        ConfirmRemove = new RelayCommand(RemoveArchive);
+        CancelRemove = new RelayCommand(() => Removing = null);
         Install = new AsyncRelayCommand(InstallAsync, () => CanInstall);
         Back = new RelayCommand(() => _ = ShowAsync(null));
         Refresh = new RelayCommand(ReadFiles);
@@ -58,6 +74,8 @@ public sealed class InstallerViewModel : ViewModelBase, IWindowTitle
     public ICommand Back { get; }
     public ICommand Refresh { get; }
     public ICommand OpenSoftware { get; }
+    public ICommand ConfirmRemove { get; }
+    public ICommand CancelRemove { get; }
 
     /// <summary>Izabran fajl; null dok se bira.</summary>
     public string? Path
@@ -72,9 +90,63 @@ public sealed class InstallerViewModel : ViewModelBase, IWindowTitle
     }
 
     public bool IsChoosing => Path is null;
-    public bool IsShowing => Path is not null;
 
-    public string WindowTitle => File is { } file ? $"Instalacija: {file.Name}" : "Instaler";
+    /// <summary>Prikazan je <c>.deb</c> fajl.</summary>
+    public bool IsShowing => Path is not null && Archive is null;
+
+    /// <summary>Prikazana je arhiva; null dok nije izabrana.</summary>
+    public ArchiveInstallViewModel? Archive
+    {
+        get => _archive;
+        private set
+        {
+            if (_archive is not null) _archive.PropertyChanged -= OnArchiveChanged;
+            _archive = value;
+            if (_archive is not null) _archive.PropertyChanged += OnArchiveChanged;
+            foreach (var name in new[] { nameof(Archive), nameof(IsArchive), nameof(IsShowing), nameof(WindowTitle) })
+                Raise(name);
+        }
+    }
+
+    public bool IsArchive => Archive is not null;
+
+    public string WindowTitle => Archive?.WindowTitle ?? (File is { } file ? $"Instalacija: {file.Name}" : "Instaler");
+
+    private void OnArchiveChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ArchiveInstallViewModel.WindowTitle)) Raise(nameof(WindowTitle));
+    }
+
+    // ---- instalirano iz arhiva ----
+
+    public IReadOnlyList<ArchiveRow> InstalledArchives
+    {
+        get => _installedArchives;
+        private set
+        {
+            _installedArchives = value;
+            Raise(nameof(InstalledArchives));
+            Raise(nameof(HasInstalledArchives));
+        }
+    }
+
+    public bool HasInstalledArchives => InstalledArchives.Count > 0;
+
+    /// <summary>Program čije uklanjanje čeka potvrdu.</summary>
+    public InstalledArchive? Removing
+    {
+        get => _removing;
+        private set
+        {
+            if (!Set(ref _removing, value)) return;
+            Raise(nameof(IsRemoving));
+            Raise(nameof(RemoveQuestion));
+        }
+    }
+
+    public bool IsRemoving => Removing is not null;
+
+    public string RemoveQuestion => Removing is { } program ? $"Ukloniti {program.Name} i folder {program.Folder}?" : "";
 
     // ---- spisak preuzetih ----
 
@@ -195,6 +267,8 @@ public sealed class InstallerViewModel : ViewModelBase, IWindowTitle
     {
         Path = path;
         File = null;
+        Archive = null;
+        Removing = null;
         Problem = Status = "";
         Programs = [];
         if (path is null)
@@ -203,7 +277,24 @@ public sealed class InstallerViewModel : ViewModelBase, IWindowTitle
             return;
         }
 
+        if (ArchiveInstaller.IsArchive(path))
+        {
+            Archive = new ArchiveInstallViewModel(_archives, _host, path);
+            await Archive.Ready;
+            return;
+        }
+
         await InspectAsync(path);
+    }
+
+    private void RemoveArchive()
+    {
+        if (Removing is not { } program) return;
+
+        Removing = null;
+        Status = _archives.Remove(program) ?? $"{program.Name} je uklonjen.";
+        _host.Refresh();
+        ReadFiles();
     }
 
     private async Task InspectAsync(string path)
@@ -253,13 +344,17 @@ public sealed class InstallerViewModel : ViewModelBase, IWindowTitle
     }
 
     // najnoviji prvo; folder koji ne postoji ili ne može da se čita se preskače
-    private void ReadFiles() => Files = _folders.SelectMany(folder =>
+    private void ReadFiles()
+    {
+        InstalledArchives = _archives.Installed().Select(p => new ArchiveRow(p, new RelayCommand(() => Removing = p))).ToList();
+        Files = _folders.SelectMany(folder =>
         {
             try
             {
                 return Directory.Exists(folder)
                     ? new DirectoryInfo(folder).EnumerateFiles()
-                        .Where(f => f.Extension.Equals(".deb", StringComparison.OrdinalIgnoreCase)).ToList()
+                        .Where(f => f.Extension.Equals(".deb", StringComparison.OrdinalIgnoreCase) || ArchiveInstaller.IsArchive(f.Name))
+                        .ToList()
                     : [];
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -274,4 +369,5 @@ public sealed class InstallerViewModel : ViewModelBase, IWindowTitle
             Choose = new RelayCommand(() => Ready = ShowAsync(f.FullName)),
         })
         .ToList();
+    }
 }
