@@ -16,6 +16,13 @@ application/x-xz=cloudandbear-installer.desktop
 application/x-bzip2=cloudandbear-installer.desktop
 application/x-bzip=cloudandbear-installer.desktop
 application/zstd=cloudandbear-installer.desktop
+application/zip=cloudandbear-installer.desktop
+application/x-zip-compressed=cloudandbear-installer.desktop
+application/vnd.appimage=cloudandbear-installer.desktop
+application/x-iso9660-appimage=cloudandbear-installer.desktop
+# "file" AppImage vidi kao običan program; za ostale programe desktop ne otvara instaler
+application/x-executable=cloudandbear-installer.desktop
+application/x-pie-executable=cloudandbear-installer.desktop
 text/plain=cloudandbear-editor.desktop
 text/markdown=cloudandbear-editor.desktop
 text/x-log=cloudandbear-editor.desktop

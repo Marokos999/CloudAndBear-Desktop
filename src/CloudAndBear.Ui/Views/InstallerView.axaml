@@ -22,12 +22,12 @@
       <StackPanel Spacing="4">
         <TextBlock Classes="title" Text="Instalacija programa" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="Preuzmi instalaciju sa sajta programa (.deb ili arhivu .tar.gz), pa je izaberi ovde ili otvori iz Fajlova ili pregledača." />
+                   Text="Preuzmi program sa njegovog sajta (.deb, .AppImage, .tar.gz ili .zip), pa ga izaberi ovde ili otvori iz Fajlova ili pregledača." />
       </StackPanel>
 
       <Border Grid.Row="1" Classes="card" Padding="8">
         <Panel>
-          <TextBlock Classes="muted nofiles" Text="U Downloads nema instalacionih fajlova (.deb, .tar.gz)." TextWrapping="Wrap"
+          <TextBlock Classes="muted nofiles" Text="U Downloads nema instalacionih fajlova (.deb, .AppImage, .tar.gz, .zip)." TextWrapping="Wrap"
                      HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasFiles}" />
           <ScrollViewer IsVisible="{Binding HasFiles}">
             <ItemsControl ItemsSource="{Binding Files}">
@@ -50,10 +50,10 @@
         </Panel>
       </Border>
 
-      <!-- programi instalirani iz arhiva: ovde se uklanjaju -->
+      <!-- programi instalirani iz arhiva i AppImage fajlova: ovde se uklanjaju -->
       <StackPanel Grid.Row="2" Spacing="4">
         <StackPanel Spacing="4" IsVisible="{Binding HasInstalledArchives}">
-          <TextBlock Classes="caption muted" Text="Instalirano iz arhiva" />
+          <TextBlock Classes="caption muted" Text="Instalirano iz arhiva i AppImage fajlova" />
           <ScrollViewer MaxHeight="108">
             <ItemsControl ItemsSource="{Binding InstalledArchives}">
               <ItemsControl.ItemTemplate>
@@ -168,7 +168,7 @@
                     <TextBlock Classes="danger" Text="{Binding Warning}" TextWrapping="Wrap" IsVisible="{Binding HasWarning}" />
                     <Border Classes="warning">
                       <TextBlock Classes="caption" TextWrapping="Wrap"
-                                 Text="Program iz arhive radi sa tvojim pravima. Instaliraj samo programe sa sajtova kojima veruješ." />
+                                 Text="Ovaj program radi sa tvojim pravima. Instaliraj samo programe sa sajtova kojima veruješ." />
                     </Border>
                     <ItemsControl ItemsSource="{Binding Programs}" ItemTemplate="{StaticResource InstalledProgram}" />
                   </StackPanel>

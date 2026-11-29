@@ -13,7 +13,7 @@ public sealed record InstallerFileRow(string Path, string Details)
 /// <summary>Program koji je instalirani paket doneo.</summary>
 public sealed record InstalledProgramRow(string Id, string Title, ICommand Open, ICommand Pin);
 
-/// <summary>Program instaliran iz arhive, u spisku za uklanjanje.</summary>
+/// <summary>Program instaliran iz arhive ili AppImage fajla, u spisku za uklanjanje.</summary>
 public sealed record ArchiveRow(InstalledArchive Program, ICommand Remove)
 {
     public string Name => Program.Name;
@@ -277,7 +277,7 @@ public sealed class InstallerViewModel : ViewModelBase, IWindowTitle
             return;
         }
 
-        if (ArchiveInstaller.IsArchive(path))
+        if (ArchiveInstaller.CanInstall(path))
         {
             Archive = new ArchiveInstallViewModel(_archives, _host, path);
             await Archive.Ready;
@@ -353,7 +353,7 @@ public sealed class InstallerViewModel : ViewModelBase, IWindowTitle
             {
                 return Directory.Exists(folder)
                     ? new DirectoryInfo(folder).EnumerateFiles()
-                        .Where(f => f.Extension.Equals(".deb", StringComparison.OrdinalIgnoreCase) || ArchiveInstaller.IsArchive(f.Name))
+                        .Where(f => f.Extension.Equals(".deb", StringComparison.OrdinalIgnoreCase) || ArchiveInstaller.CanInstall(f.Name))
                         .ToList()
                     : [];
             }

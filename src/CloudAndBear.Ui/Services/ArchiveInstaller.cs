@@ -21,16 +21,19 @@ public sealed record ArchiveProgram(string Path, string? Machine = null)
 /// <param name="Programs">Ono što se može pokrenuti, najverovatniji prvo.</param>
 /// <param name="Terminal">Predlog: program je komanda za terminal.</param>
 /// <param name="Root">Zajednički gornji folder arhive (ne ide u instalaciju), ili prazno.</param>
+/// <param name="Window">Po čemu se prepoznaju prozori programa (<c>StartupWMClass</c>); bez toga ime programa.</param>
 public sealed record ArchiveInfo(
-    string File, string Name, string? Icon, IReadOnlyList<ArchiveProgram> Programs, bool Terminal, long Size, string Root);
+    string File, string Name, string? Icon, IReadOnlyList<ArchiveProgram> Programs, bool Terminal, long Size, string Root,
+    string? Window = null);
 
-/// <summary>Program instaliran iz arhive.</summary>
+/// <summary>Program instaliran iz arhive ili AppImage fajla.</summary>
 public sealed record InstalledArchive(string Id, string Name, string Folder);
 
 /// <summary>
-/// Programi koji stižu kao arhiva (<c>.tar.gz</c>, <c>.tar.xz</c>...): raspakuju se u <c>~/.local/opt/NAZIV</c>, a
-/// <c>.desktop</c> fajl ih dodaje u pokretač; komande dobijaju i vezu u <c>~/.local/bin</c>. Sve je u korisnikovom
-/// folderu, pa ne treba lozinka administratora. Uklanja se samo ono što je ovde instalirano.
+/// Programi koji stižu kao arhiva (<c>.tar.gz</c>, <c>.tar.xz</c>, <c>.zip</c>...) ili kao AppImage: raspakuju se u
+/// <c>~/.local/opt/NAZIV</c>, a <c>.desktop</c> fajl ih dodaje u pokretač; komande dobijaju i vezu u
+/// <c>~/.local/bin</c>. Sve je u korisnikovom folderu, pa ne treba lozinka administratora. Uklanja se samo ono što je
+/// ovde instalirano.
 /// </summary>
 public sealed partial class ArchiveInstaller
 {
@@ -38,11 +41,27 @@ public sealed partial class ArchiveInstaller
     private const string IdPrefix = "cab-";
     private const int Candidates = 12;
 
+    private const string ZipSuffix = ".zip";
+    private const string ImageSuffix = ".appimage";
+    private const UnixFileMode Runs = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
+
     private static readonly (string Suffix, string? Decompressor)[] Formats =
     [
         (".tar.gz", null), (".tgz", null), (".tar.xz", "xz"), (".txz", "xz"), (".tar.bz2", "bzip2"), (".tbz2", "bzip2"),
         (".tar.zst", "zstd"), (".tar", null),
     ];
+
+    private enum EntryKind
+    {
+        File,
+        Folder,
+        HardLink,
+        SymbolicLink,
+        Other,
+    }
+
+    // jedan unos arhive, isti za tar i zip; Mode je null kad ga arhiva ne zna (zip pravljen na Windowsu)
+    private sealed record Entry(EntryKind Kind, long Length, UnixFileMode? Mode, string Link, Func<Stream?> Open, bool Zip = false);
 
     // po ovim fajlovima se prepoznaje izvorni kod (nema gotovog programa)
     private static readonly string[] Sources =
@@ -61,10 +80,26 @@ public sealed partial class ArchiveInstaller
         _bin = Path.Combine(home, ".local", "bin");
     }
 
-    public static bool IsArchive(string path) => Formats.Any(f => path.EndsWith(f.Suffix, StringComparison.OrdinalIgnoreCase));
+    /// <summary>Da li se fajl instalira ovde (arhiva ili AppImage).</summary>
+    public static bool CanInstall(string path) => IsTar(path) || IsZip(path) || IsAppImage(path);
+
+    public static bool IsAppImage(string path) => path.EndsWith(ImageSuffix, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsTar(string path) => Formats.Any(f => path.EndsWith(f.Suffix, StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsZip(string path) => path.EndsWith(ZipSuffix, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Folder u koji bi se instalirao program ovog naziva.</summary>
     public string FolderFor(string name) => Path.Combine(_apps, Slug(name));
+
+    /// <summary>Ime komande u <c>~/.local/bin</c>: ime programa, a za AppImage po nazivu (svaki se zove isto).</summary>
+    public static string CommandName(ArchiveProgram program, string name)
+    {
+        var file = Path.GetFileName(program.Path);
+        if (file == "AppRun" || IsAppImage(file)) return Slug(name);
+
+        return file.EndsWith(".sh", StringComparison.OrdinalIgnoreCase) ? file[..^3] : file;
+    }
 
     /// <summary>Pročita arhivu bez raspakivanja: šta može da se pokrene, naziv i ikona.</summary>
     public Task<(ArchiveInfo? Info, string? Problem)> InspectAsync(string path, CancellationToken cancel = default) =>
@@ -72,12 +107,14 @@ public sealed partial class ArchiveInstaller
         {
             try
             {
-                return Inspect(path, cancel);
+                if (!CanInstall(path) || !File.Exists(path)) return (null, "Fajl nije pronađen.");
+
+                return IsAppImage(path) ? InspectImage(path, cancel) : Inspect(path, cancel);
             }
             catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or FormatException or ArgumentException
                                           or System.ComponentModel.Win32Exception)
             {
-                return (null, $"Arhiva nije pročitana: {e.Message}");
+                return (null, $"{(IsAppImage(path) ? "AppImage nije pročitan" : "Arhiva nije pročitana")}: {e.Message}");
             }
         }, cancel);
 
@@ -106,10 +143,19 @@ public sealed partial class ArchiveInstaller
 
                 Delete(staging);
                 Delete(old);
-                Directory.CreateDirectory(staging);
-                Extract(info, staging, cancel);
+                Directory.CreateDirectory(_apps);
+                if (IsAppImage(info.File)) Unpack(info.File, staging, cancel);
+                else
+                {
+                    Directory.CreateDirectory(staging);
+                    Extract(info, staging, cancel);
+                }
+
                 var executable = Path.Combine(staging, program.Path);
                 if (!File.Exists(executable)) return (null, $"U arhivi nema fajla {program.Path}.");
+                // veza u AppImage fajlu sme da pokazuje bilo gde; program koji pokrećemo mora biti u svom folderu
+                if (new FileInfo(executable).ResolveLinkTarget(returnFinalTarget: true) is { } real && !Within(staging, real.FullName))
+                    return (null, $"Fajl {program.Path} pokazuje van foldera programa.");
                 if (!OperatingSystem.IsWindows())
                     File.SetUnixFileMode(executable, File.GetUnixFileMode(executable) | UnixFileMode.UserExecute);
 
@@ -119,10 +165,14 @@ public sealed partial class ArchiveInstaller
 
                 RemoveCommands(folder);
                 var target = Path.GetFullPath(Path.Combine(folder, program.Path));
-                if (terminal) AddCommand(target);
+                if (terminal) AddCommand(target, CommandName(program, name));
                 Directory.CreateDirectory(_entries);
                 var picture = info.Icon is { } icon ? Path.GetFullPath(Path.Combine(folder, icon)) : null;
-                File.WriteAllText(entry, DesktopEntry(name, target, picture, terminal, folder));
+                // AppRun očekuje da zna svoj folder; AppImage unutar arhive radi i bez FUSE-a
+                string[] environment = IsAppImage(info.File) ? [$"APPDIR={folder}"]
+                    : IsAppImage(program.Path) ? ["APPIMAGE_EXTRACT_AND_RUN=1"]
+                    : [];
+                File.WriteAllText(entry, DesktopEntry(name, target, environment, info.Window, picture, terminal, folder));
                 return (id, null);
             }
             catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or FormatException or ArgumentException
@@ -190,8 +240,6 @@ public sealed partial class ArchiveInstaller
 
     private static (ArchiveInfo?, string?) Inspect(string path, CancellationToken cancel)
     {
-        if (!IsArchive(path) || !File.Exists(path)) return (null, "Fajl nije pronađen.");
-
         var files = new List<string>();
         var executables = new List<(string Path, string? Machine)>();
         var images = new List<(string Path, int Width)>();
@@ -199,26 +247,28 @@ public sealed partial class ArchiveInstaller
         long size = 0;
         Read(path, cancel, (name, entry) =>
         {
-            if (entry.EntryType is not (TarEntryType.RegularFile or TarEntryType.V7RegularFile)) return;
+            if (entry.Kind != EntryKind.File) return;
 
             files.Add(name);
             size += entry.Length;
             var file = Path.GetFileName(name);
-            var runnable = (entry.Mode & (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) != 0
-                           || file.EndsWith(".sh", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase);
+            // zip često ne pamti pravo izvršavanja, pa se u njemu gleda i sadržaj fajlova bez nastavka
+            var runnable = (entry.Mode & Runs) is not (null or 0)
+                           || file.EndsWith(".sh", StringComparison.OrdinalIgnoreCase) || IsAppImage(file)
+                           || entry.Zip && (entry.Mode is null || !file.Contains('.'));
             // slike i .desktop fajlovi prvo: u arhivama često i oni imaju pravo izvršavanja
             if (file.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
             {
-                var head = Head(entry.DataStream, 24);
+                var head = Head(entry.Open(), 24);
                 if (head.Length == 24) images.Add((name, (int)Math.Min(int.MaxValue, BinaryPrimitives.ReadUInt32BigEndian(head.AsSpan(16)))));
             }
             else if (file.EndsWith(".desktop", StringComparison.OrdinalIgnoreCase))
             {
-                if (entry.Length < 64 * 1024) desktops.Add(Encoding.UTF8.GetString(Head(entry.DataStream, (int)entry.Length)));
+                if (entry.Length < 64 * 1024) desktops.Add(Encoding.UTF8.GetString(Head(entry.Open(), (int)entry.Length)));
             }
             else if (runnable && !Library().IsMatch(file))
             {
-                var head = Head(entry.DataStream, 20);
+                var head = Head(entry.Open(), 20);
                 if (head is [0x7F, (byte)'E', (byte)'L', (byte)'F', ..] && head.Length >= 20)
                     executables.Add((name, Machine(BinaryPrimitives.ReadUInt16LittleEndian(head.AsSpan(18)))));
                 else if (head is [(byte)'#', (byte)'!', ..]) executables.Add((name, null));
@@ -309,27 +359,27 @@ public sealed partial class ArchiveInstaller
         {
             if (Target(name) is not { } path) return;
 
-            switch (entry.EntryType)
+            switch (entry.Kind)
             {
-                case TarEntryType.Directory:
+                case EntryKind.Folder:
                     Directory.CreateDirectory(path);
                     break;
-                case TarEntryType.RegularFile or TarEntryType.V7RegularFile:
+                case EntryKind.File:
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                    using (var output = File.Create(path)) entry.DataStream?.CopyTo(output);
+                    using (var output = File.Create(path)) entry.Open()?.CopyTo(output);
                     if (!OperatingSystem.IsWindows())
                         // bez posebnih bitova (setuid...), a vlasnik uvek sme da čita i menja
-                        File.SetUnixFileMode(path, (entry.Mode & (UnixFileMode)0x1FF) | UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                        File.SetUnixFileMode(path, ((entry.Mode ?? Guess(path)) & (UnixFileMode)0x1FF) | UnixFileMode.UserRead | UnixFileMode.UserWrite);
                     break;
-                case TarEntryType.HardLink:
-                    if (Safe(entry.LinkName) is { } source && Target(source) is { } existing && File.Exists(existing))
+                case EntryKind.HardLink:
+                    if (Safe(entry.Link) is { } source && Target(source) is { } existing && File.Exists(existing))
                     {
                         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                         File.Copy(existing, path, overwrite: true);
                     }
                     break;
-                case TarEntryType.SymbolicLink:
-                    links.Add((path, entry.LinkName));   // tek na kraju, da se kroz vezu ništa ne upiše
+                case EntryKind.SymbolicLink:
+                    links.Add((path, entry.Link));   // tek na kraju, da se kroz vezu ništa ne upiše
                     break;
             }
         });
@@ -399,9 +449,23 @@ public sealed partial class ArchiveInstaller
             : string.Join('/', parts);
     }
 
-    // redom kroz unose; stišnjenu arhivu raspakuje .NET (gzip) ili sistemski program (xz, bzip2, zstd)
-    private static void Read(string path, CancellationToken cancel, Action<string, TarEntry> visit)
+    // prava za fajl iz arhive koja ih ne pamti: program i skripta se mogu pokrenuti
+    private static UnixFileMode Guess(string path)
     {
+        using var file = File.OpenRead(path);
+        var runs = Head(file, 4) is [0x7F, (byte)'E', (byte)'L', (byte)'F'] or [(byte)'#', (byte)'!', ..];
+        return (UnixFileMode)(runs ? 0x1ED : 0x1A4);   // 755 i 644
+    }
+
+    // redom kroz unose; zip čita .NET, a stisnutu tar arhivu .NET (gzip) ili sistemski program (xz, bzip2, zstd)
+    private static void Read(string path, CancellationToken cancel, Action<string, Entry> visit)
+    {
+        if (IsZip(path))
+        {
+            ReadZip(path, cancel, visit);
+            return;
+        }
+
         var format = Formats.First(f => path.EndsWith(f.Suffix, StringComparison.OrdinalIgnoreCase));
         using var file = File.OpenRead(path);
         using var process = format.Decompressor is { } program ? Process.Start(new ProcessStartInfo(program, ["-dc", "--", path])
@@ -417,7 +481,18 @@ public sealed partial class ArchiveInstaller
             while (reader.GetNextEntry() is { } entry)
             {
                 cancel.ThrowIfCancellationRequested();
-                if (Safe(entry.Name) is { } name) visit(name, entry);
+                if (Safe(entry.Name) is not { } name) continue;
+
+                var kind = entry.EntryType switch
+                {
+                    TarEntryType.RegularFile or TarEntryType.V7RegularFile => EntryKind.File,
+                    TarEntryType.Directory => EntryKind.Folder,
+                    TarEntryType.HardLink => EntryKind.HardLink,
+                    TarEntryType.SymbolicLink => EntryKind.SymbolicLink,
+                    _ => EntryKind.Other,
+                };
+                var link = kind is EntryKind.HardLink or EntryKind.SymbolicLink ? entry.LinkName : "";
+                visit(name, new Entry(kind, entry.Length, entry.Mode, link, () => entry.DataStream));
             }
 
             if (process is null) return;
@@ -433,6 +508,42 @@ public sealed partial class ArchiveInstaller
         }
     }
 
+    private static void ReadZip(string path, CancellationToken cancel, Action<string, Entry> visit)
+    {
+        using var zip = ZipFile.OpenRead(path);
+        // mnogi alati u zip ne upisuju pravo izvršavanja ni za programe: tada se o pravima ne zna ništa
+        var marked = zip.Entries.Any(e => ((e.ExternalAttributes >> 16) & 0xF000) is 0 or 0x8000
+                                          && ((UnixFileMode)(e.ExternalAttributes >> 16) & Runs) != 0);
+        foreach (var entry in zip.Entries)
+        {
+            cancel.ThrowIfCancellationRequested();
+            // neki Windows alati u putanje pišu "\", a macOS dodaje svoj folder sa ostacima
+            var raw = entry.FullName.Replace('\\', '/');
+            if (Safe(raw) is not { } name || name == "__MACOSX" || name.StartsWith("__MACOSX/", StringComparison.Ordinal)) continue;
+            if (entry.IsEncrypted) throw new InvalidDataException("arhiva je zaštićena lozinkom");
+
+            var unix = (entry.ExternalAttributes >> 16) & 0xFFFF;
+            var kind = raw.EndsWith('/') ? EntryKind.Folder : (unix & 0xF000) switch
+            {
+                0 or 0x8000 => EntryKind.File,
+                0x4000 => EntryKind.Folder,
+                0xA000 => EntryKind.SymbolicLink,
+                _ => EntryKind.Other,
+            };
+            UnixFileMode? mode = marked && (unix & 0x1FF) != 0 ? (UnixFileMode)(unix & 0x1FF) : null;
+            var link = "";
+            if (kind == EntryKind.SymbolicLink)
+            {
+                using var target = entry.Open();
+                link = Encoding.UTF8.GetString(Head(target, (int)Math.Min(entry.Length, 4096)));
+            }
+
+            Stream? data = null;
+            visit(name, new Entry(kind, entry.Length, mode, link, () => data ??= entry.Open(), Zip: true));
+            data?.Dispose();
+        }
+    }
+
     private static byte[] Head(Stream? data, int count)
     {
         if (data is null || count <= 0) return [];
@@ -444,34 +555,38 @@ public sealed partial class ArchiveInstaller
 
     // ---- pokretač i komande ----
 
-    private static string DesktopEntry(string name, string program, string? icon, bool terminal, string folder)
+    private static string DesktopEntry(string name, string program, IReadOnlyList<string> environment, string? window,
+        string? icon, bool terminal, string folder)
     {
-        // Exec: putanja u navodnicima (znakovi " ` $ \ sa kosom crtom), % se udvaja; zatim se \ udvaja kao u svakoj vrednosti
-        var quoted = new StringBuilder("\"");
-        foreach (var c in program)
+        // Exec: reč u navodnicima (znakovi " ` $ \ sa kosom crtom), % se udvaja; zatim se \ udvaja kao u svakoj vrednosti
+        static string Quote(string word)
         {
-            if (c is '"' or '`' or '$' or '\\') quoted.Append('\\');
-            quoted.Append(c);
-            if (c == '%') quoted.Append('%');
+            var quoted = new StringBuilder("\"");
+            foreach (var c in word)
+            {
+                if (c is '"' or '`' or '$' or '\\') quoted.Append('\\');
+                quoted.Append(c);
+                if (c == '%') quoted.Append('%');
+            }
+
+            return quoted.Append('"').ToString();
         }
 
-        quoted.Append('"');
         static string Value(string text) => text.Replace(@"\", @"\\");
-        var stem = Path.GetFileNameWithoutExtension(program);
+        var words = environment.Count > 0 ? ["env", .. environment.Select(Quote), Quote(program)] : new List<string> { Quote(program) };
         var lines = new List<string>
         {
-            "[Desktop Entry]", "Type=Application", "Name=" + Value(name), "Exec=" + Value(quoted.ToString()) + (terminal ? "" : " %U"),
-            "Terminal=" + (terminal ? "true" : "false"), "StartupWMClass=" + Value(stem), $"{Marker}={Value(folder)}",
+            "[Desktop Entry]", "Type=Application", "Name=" + Value(name), "Exec=" + Value(string.Join(' ', words)) + (terminal ? "" : " %U"),
+            "Terminal=" + (terminal ? "true" : "false"),
+            "StartupWMClass=" + Value(window ?? Path.GetFileNameWithoutExtension(program)), $"{Marker}={Value(folder)}",
         };
         if (icon is not null) lines.Add("Icon=" + Value(icon));
         return string.Join("\n", lines) + "\n";
     }
 
     // komanda u ~/.local/bin; tuđa (korisnikova) ista imena se ne diraju
-    private void AddCommand(string program)
+    private void AddCommand(string program, string name)
     {
-        var name = Path.GetFileName(program);
-        if (name.EndsWith(".sh", StringComparison.OrdinalIgnoreCase)) name = name[..^3];
         var link = Path.Combine(_bin, name);
         if (File.Exists(link) || Directory.Exists(link) || new FileInfo(link).LinkTarget is not null) return;
 
@@ -497,7 +612,8 @@ public sealed partial class ArchiveInstaller
     private static string BaseName(string path)
     {
         var file = Path.GetFileName(path);
-        var suffix = Formats.First(f => file.EndsWith(f.Suffix, StringComparison.OrdinalIgnoreCase)).Suffix;
+        var suffix = Formats.Select(f => f.Suffix).Append(ZipSuffix).Append(ImageSuffix)
+            .First(s => file.EndsWith(s, StringComparison.OrdinalIgnoreCase));
         return file[..^suffix.Length];
     }
 

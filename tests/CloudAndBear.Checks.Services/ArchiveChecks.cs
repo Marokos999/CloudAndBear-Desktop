@@ -9,7 +9,7 @@ using CloudAndBear.Ui.Services;
 /// Instalacija iz arhive, nad pravim arhivama u privremenom folderu. Na Linuxu proverava i veze, prava i <c>xz</c>
 /// (pokreni sa <c>--archives</c>).
 /// </summary>
-public static class ArchiveChecks
+public static partial class ArchiveChecks
 {
     private sealed record Item(string Name, byte[]? Data = null, bool Run = false, string? Link = null);
 
@@ -32,6 +32,8 @@ public static class ArchiveChecks
     }
 
     private static byte[] Text(string text) => Encoding.UTF8.GetBytes(text);
+
+    private static string Programs(ArchiveInfo? info) => string.Join(", ", info?.Programs.Select(p => p.Path) ?? []);
 
     private static string Tar(string path, params Item[] items)
     {
@@ -69,6 +71,8 @@ public static class ArchiveChecks
             await Inspect(check, root);
             await Install(check, root);
             await Unsafe(check, root);
+            await Zips(check, root);
+            await Images(check, root);
         }
         finally
         {
@@ -81,10 +85,9 @@ public static class ArchiveChecks
         var installer = new ArchiveInstaller(Path.Combine(root, "dom"));
         async Task<(ArchiveInfo? Info, string? Problem)> Read(string file, params Item[] items) =>
             await installer.InspectAsync(Tar(Path.Combine(root, file), items));
-        string Programs(ArchiveInfo? info) => string.Join(", ", info?.Programs.Select(p => p.Path) ?? []);
 
-        check(ArchiveInstaller.IsArchive("a.tar.gz") && ArchiveInstaller.IsArchive("B.TAR.XZ") && ArchiveInstaller.IsArchive("c.tgz")
-              && !ArchiveInstaller.IsArchive("dnevnik.gz") && !ArchiveInstaller.IsArchive("paket.deb"), "arhive: prepoznaju se po nastavku");
+        check(ArchiveInstaller.CanInstall("a.tar.gz") && ArchiveInstaller.CanInstall("B.TAR.XZ") && ArchiveInstaller.CanInstall("c.tgz")
+              && !ArchiveInstaller.CanInstall("dnevnik.gz") && !ArchiveInstaller.CanInstall("paket.deb"), "arhive: prepoznaju se po nastavku");
 
         // program sa prozorom (kao Postman): ikona, pomoćni fajlovi i biblioteke
         var (postman, problem) = await Read("postman-linux-x64.tar.gz",

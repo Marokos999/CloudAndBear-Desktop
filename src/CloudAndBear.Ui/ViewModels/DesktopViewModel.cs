@@ -920,8 +920,8 @@ public sealed partial class DesktopViewModel : ViewModelBase
     /// </summary>
     public string? OpenFile(string path)
     {
-        // instalacioni fajl (.deb ili arhiva programa) otvara instaler (već otvoren samo dolazi napred)
-        if (path.EndsWith(".deb", StringComparison.OrdinalIgnoreCase) || ArchiveInstaller.IsArchive(path))
+        // instalacioni fajl (.deb, AppImage ili arhiva programa) otvara instaler (već otvoren samo dolazi napred)
+        if (path.EndsWith(".deb", StringComparison.OrdinalIgnoreCase) || ArchiveInstaller.CanInstall(path))
         {
             var installer = Windows.FirstOrDefault(w => (w.Content as InstallerViewModel)?.Path == path);
             if (installer is not null) Activate(installer);

@@ -1888,9 +1888,9 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     var script = fdv.Windows.Select(w => w.Content).OfType<TextEditorViewModel>().Single();
     Check(script.Path == Path.Combine(service.Home, "objavi.sh") && fdv.ActiveWindow?.Content == script, "Fajlovi: fajl se otvara u uređivaču teksta");
     fdv.CloseActive();
-    File.WriteAllText(Path.Combine(service.Home, "arhiva.zip"), "PK");
+    File.WriteAllText(Path.Combine(service.Home, "arhiva.rar"), "Rar");
     Wait(vm.RefreshAsync());
-    vm.Selected = vm.Rows.Single(r => r.Name == "arhiva.zip");
+    vm.Selected = vm.Rows.Single(r => r.Name == "arhiva.rar");
     Wait(vm.Open.ExecuteAsync());
     Pump();
     Check(fdv.IsNoticeVisible && fdv.Notice.Contains("još ne otvara") && fdv.Windows.Count == 1, $"Fajlovi: vrsta koju desktop ne otvara ('{fdv.Notice}')");
@@ -3379,7 +3379,7 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Click(Buttons("archiveback").Single());
     await installer.Ready;
     IPump();
-    Check(installer.IsChoosing && installer.InstalledArchives is [{ Name: "Postman" }] && Texts().Contains("Instalirano iz arhiva"), "Instaler: spisak instaliranih iz arhiva");
+    Check(installer.IsChoosing && installer.InstalledArchives is [{ Name: "Postman" }] && Texts().Contains("Instalirano iz arhiva i AppImage fajlova"), "Instaler: spisak instaliranih iz arhiva");
     Click(Buttons("removearchive").Single());
     Check(installer.IsRemoving && installer.RemoveQuestion.StartsWith("Ukloniti Postman") && File.Exists(unpacked), $"Instaler: uklanjanje traži potvrdu ({installer.RemoveQuestion})");
     Click(Buttons("cancelremove").Single());
@@ -3412,6 +3412,32 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     IPump();
     Check(damaged.Archive is { HasInfo: false } bad && bad.Problem.StartsWith("Arhiva nije pročitana") && Buttons("unpack").Count(b => b.IsEffectivelyEnabled) <= 1,
         $"Instaler: pokvarena arhiva ({damaged.Archive?.Problem})");
+
+    // .zip i AppImage idu istim putem
+    var zipped = Path.Combine(downloads, "alatka-linux.zip");
+    using (var zip = System.IO.Compression.ZipFile.Open(zipped, System.IO.Compression.ZipArchiveMode.Create))
+    using (var inside = zip.CreateEntry("alatka").Open())
+        inside.Write("#!/bin/sh\n"u8);
+    var strange = Path.Combine(downloads, "Cudo.AppImage");
+    File.WriteAllText(strange, "nije slika");
+    id.OpenFile(zipped);
+    IPump();
+    var fromZip = (InstallerViewModel)id.ActiveWindow!.Content;
+    await fromZip.Ready;
+    IPump();
+    Check(fromZip.Archive is { HasInfo: true, ProgramName: "Alatka" }, $"Instaler: zip iz Fajlova ({fromZip.Archive?.ProgramName}; {fromZip.Archive?.Problem})");
+    id.OpenFile(strange);
+    IPump();
+    var fromImage = (InstallerViewModel)id.ActiveWindow!.Content;
+    await fromImage.Ready;
+    IPump();
+    Check(fromImage.Archive is { HasInfo: false } odd && odd.Problem.StartsWith("Ovaj AppImage nije podržan"), $"Instaler: neispravan AppImage ({fromImage.Archive?.Problem})");
+    foreach (var rest in id.Windows.Where(w => w.Content != fromImage).ToList()) id.Close(rest);
+    IPump();
+    Click(Buttons("archiveback").Single());
+    await fromImage.Ready;
+    IPump();
+    Check(new[] { "alatka-linux.zip", "Cudo.AppImage" }.All(n => fromImage.Files.Any(f => f.Name == n)), "Instaler: zip i AppImage su na spisku preuzetih");
     iWindow.Close();
     Directory.Delete(home, true);
 }

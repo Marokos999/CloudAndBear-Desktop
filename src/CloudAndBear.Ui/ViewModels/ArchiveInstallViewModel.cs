@@ -3,7 +3,7 @@ using CloudAndBear.Ui.Services;
 namespace CloudAndBear.Ui.ViewModels;
 
 /// <summary>
-/// Instalacija programa iz arhive (<c>.tar.gz</c>...): šta se pokreće, pod kojim nazivom i da li je to komanda za
+/// Instalacija programa iz arhive (<c>.tar.gz</c>, <c>.zip</c>...) ili AppImage fajla: šta se pokreće, pod kojim nazivom i da li je to komanda za
 /// terminal. Raspakuje se u korisnikov folder, pa lozinka ne treba.
 /// </summary>
 public sealed class ArchiveInstallViewModel : ViewModelBase
@@ -137,7 +137,7 @@ public sealed class ArchiveInstallViewModel : ViewModelBase
     private async Task InspectAsync()
     {
         Busy = true;
-        Status = "Čitam arhivu…";
+        Status = ArchiveInstaller.IsAppImage(File) ? "Čitam AppImage…" : "Čitam arhivu…";
         var (info, problem) = await _installer.InspectAsync(File);
         Problem = problem ?? "";
         Status = "";
@@ -175,7 +175,7 @@ public sealed class ArchiveInstallViewModel : ViewModelBase
 
         _host.Refresh();
         Status = AsTerminal
-            ? $"Instalirano. U Terminalu radi komanda {Path.GetFileNameWithoutExtension(program.Path)} (u novom prozoru)."
+            ? $"Instalirano. U Terminalu radi komanda {ArchiveInstaller.CommandName(program, name)} (u novom prozoru)."
             : "Instalirano. Program je u Start meniju.";
         Programs =
         [
