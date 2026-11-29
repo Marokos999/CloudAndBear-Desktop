@@ -23,6 +23,18 @@ Od 2026-11-28 (Markova odluka) desktop radi kao **korisnik računara**: njegovi 
 - polkit pravilo daje korisniku iz grupe `sudo`, samo iz lokalne aktivne sesije, isto što i ranije nalogu (restart, isključenje, mreža, prenosivi diskovi, osvežavanje spiska paketa, vremenska zona i vreme preko mreže). Stavka **Terminal (sudo)** u pokretaču se tada ne prikazuje, jer običan Terminal ima `sudo`.
 - Proverava se bez uređaja sa `sh tests/linux/probe-generator.sh`. Provereno u VM-u (2026-11-28, korisnik `live`): desktop radi kao korisnik sa dodatnim grupama, prenos stanja i zaključani ekran sa njegovom lozinkom, terminal (`whoami`, grupe, `docker`, `nmcli`), osvežavanje spiska paketa bez lozinke i Fajlovi u `/home`. **Na laptopu još nije.**
 
+## Miš, dodirna tabla i tastatura
+
+Od 2026-11-29 se sve podešava u Podešavanjima i važi odmah, za svaki priključen uređaj (`PointerConfig.cs`, `Ui/Services/InputSettings.cs`; pamti se u `settings.json`).
+
+- **Miš:** brzina i ubrzanje pokazivača, zamenjeni tasteri, brzina i smer točkića, i "Desni klik" koji uz desni taster dodeljuje i dugme "nazad", "napred" ili srednje (kad je desni taster pokvaren).
+- **Dodirna tabla:** uključena ili ne (i "isključi dok je priključen miš"), brzina, dodir kao klik (jedan, dva, tri prsta: levi, desni, srednji), dodir pa prevlačenje, desni klik **pritiskom sa dva prsta** (podrazumevano, kao u Windows-u) ili u donjem desnom uglu, brzina i smer skrolovanja, mirovanje dok se kuca.
+- **Tastatura:** raspored, odlaganje i brzina ponavljanja (jezgro za desktop, `wl_keyboard.repeat_info` za programe), Num Lock pri pokretanju. Rade numerički deo (sa Num Lock-om i bez njega, uz Shift pomera; na SR rasporedu je tačka zarez), lampice za Num Lock i Caps Lock, taster "meni" i Shift+F10 (meni u Fajlovima i na desktopu), PrintScreen, Pause, Scroll Lock, F13-F24 i tasteri za muziku i pregledač (programi ih dobijaju; desktop sam muziku još ne upravlja). Num Lock i Caps Lock programi dobijaju onako kako ih vodi uređaj.
+- **Provera miša i tastature** (u Podešavanjima): ispisuje poslednje dugme, točkić ili taster koji je stigao; ono što se tu ne vidi ne stiže do desktopa.
+- Dnevnik (`journalctl -b | grep "Unos:"`) beleži svaki miš i dodirnu tablu i svako dugme koje prvi put stigne.
+- **Nema:** drugi rasporedi osim US, SR i SR-US, brzina dvoklika, pokreti sa više prstiju, ekrani na dodir.
+- **Provereno** (2026-11-29): provere uređaja, ljuske i protokola (`wl_keyboard.repeat_info`, Num Lock i Caps Lock), i u VM-u (paket `+202611291503`): numerički deo u Terminalu sa Num Lock-om i bez njega i njegova lampica, ponavljanje 500 ms i 30 u sekundi na tastaturi, virtuelna dodirna tabla (dodir i pritisak sa dva prsta otvaraju meni), "desni klik" na dugmetu nazad, zamenjeni tasteri i taster "meni". **Na laptopu još nije.** Prava dodirna tabla, lampice na laptopu i tasteri za muziku nisu provereni.
+
 ## Spoljni programi (Wayland)
 
 Desktop je i Wayland server (`src/CloudAndBear.Wayland`, biblioteka NWayland.Server): utičnica `wayland-cab` u `XDG_RUNTIME_DIR`, a `WAYLAND_DISPLAY` nasleđuje sve što desktop pokrene, pa program radi i iz našeg Terminala. Prozor programa je i naš prozor (ivice, traka, Alt+Tab), a naslovnu traku sa dugmadima crta sam program; prečice desktopa program ne dobija, a dok je ekran zaključan ne dobija ništa. Plan i stanje po fazama: `docs/KORAK-5.md` (Firefox ESR radi od faze 2).

@@ -11,9 +11,18 @@ namespace CloudAndBear.Ui.Services;
 /// Programi zakačeni na traku, redom: naziv naše aplikacije ili ime <c>.desktop</c> fajla programa. null = podrazumevani.
 /// </param>
 /// <param name="DoNotDisturb">Ne uznemiravaj: obaveštenja koja niko nije tražio se ne prikazuju (ostaju u spisku).</param>
+/// <param name="Mouse">Miš; null = podrazumevano (isto važi za <c>Touchpad</c> i <c>Keys</c>).</param>
 public sealed record DesktopSettings(bool AnimatedWallpaper = true, int AutoLockMinutes = 0, bool LockOnStart = false,
     bool PauseWallpaperOnBattery = true, bool ExtendDesktop = true, bool MonitorOnLeft = false,
-    IReadOnlyList<string>? PinnedApps = null, bool DoNotDisturb = false);
+    IReadOnlyList<string>? PinnedApps = null, bool DoNotDisturb = false, MouseSettings? Mouse = null,
+    TouchpadSettings? Touchpad = null, InputKeyboardSettings? Keys = null)
+{
+    public MouseSettings MouseOrDefault() => Mouse ?? new MouseSettings();
+
+    public TouchpadSettings TouchpadOrDefault() => Touchpad ?? new TouchpadSettings();
+
+    public InputKeyboardSettings KeysOrDefault() => Keys ?? new InputKeyboardSettings();
+}
 
 public interface ISettingsService
 {

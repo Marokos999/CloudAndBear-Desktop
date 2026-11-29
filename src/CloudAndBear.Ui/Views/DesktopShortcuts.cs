@@ -65,6 +65,9 @@ public static class DesktopShortcuts
         new(Key.Down, Size, d => d.ResizeActive(0, 1)),
     ];
 
+    /// <summary>Taster "meni" ili Shift+F10: otvara ono što i desni klik.</summary>
+    public static bool IsMenuKey(KeyEventArgs e) => e.Key == Key.Apps || e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift;
+
     public static bool IsReserved(Key key, KeyModifiers modifiers)
     {
         // Num Lock i slično ne smeju da menjaju odgovor

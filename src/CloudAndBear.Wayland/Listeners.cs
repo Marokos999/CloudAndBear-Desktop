@@ -513,7 +513,7 @@ internal static class Listeners
             var keyboard = id.GetAndConsume(new KeyboardListener(client));
             var (fd, size) = compositor.Seat.Keymap.CreateFile();
             keyboard.Keymap(WlKeyboard.KeymapFormatEnum.XkbV1, fd, size);
-            if (keyboard.Version >= 4) keyboard.RepeatInfo(25, 600);
+            if (keyboard.Version >= 4) keyboard.RepeatInfo(compositor.RepeatRate, compositor.RepeatDelay);
             client.Keyboards.Add(keyboard);
             compositor.Seat.KeyboardAdded(client, keyboard);
         }

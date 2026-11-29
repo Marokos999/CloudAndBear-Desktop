@@ -61,4 +61,15 @@
     <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
   </Style>
 
+  <!-- polje za proveru miša i tastature -->
+  <Style Selector="Border.inputtest">
+    <Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusM}" />
+  </Style>
+  <Style Selector="Border.inputtest:focus">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+  </Style>
+
 </Styles>

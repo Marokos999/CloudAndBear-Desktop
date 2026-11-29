@@ -4,34 +4,57 @@ using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.LinuxFramebuffer.Input;
 using Avalonia.Threading;
+using CloudAndBear.Ui.Services;
 
 namespace CloudAndBear.Device;
 
 /// <summary>
 /// Miš i touchpad preko libinput-a. Avalonijin LibInputBackend zna samo apsolutne uređaje (ekrane osetljive na dodir),
-/// a relativno pomeranje (miš, touchpad) ne obrađuje, pa to radimo sami. Uređaji priključeni u hodu se traže na svake sekunde.
+/// a relativno pomeranje (miš, touchpad) ne obrađuje, pa to radimo sami. Uređaji priključeni u hodu se traže na svake
+/// sekunde, a podešavanja (<see cref="PointerConfig"/>) dobija svaki, i odmah posle promene.
 /// </summary>
 public sealed class PointerInput
 {
     private const string LibInput = "libinput.so.10";
-    private const int MaxAttempts = 3;   // koliko puta se uređaj koji libinput ne prihvati proba pre nego što se odustane do njegovog ponovnog priključenja
+    private const int MaxAttempts = 3;   // koliko puta se uređaj koji libinput ne prihvata proba pre nego što se odustane do njegovog ponovnog priključenja
 
     [DllImport(LibInput)] private static extern IntPtr libinput_path_create_context(IntPtr iface, IntPtr userData);
     [DllImport(LibInput)] private static extern IntPtr libinput_path_add_device(IntPtr li, string path);
-    [DllImport(LibInput)] private static extern int libinput_device_config_tap_set_enabled(IntPtr device, int enable);
     [DllImport(LibInput)] private static extern int libinput_get_fd(IntPtr li);
     [DllImport(LibInput)] private static extern int libinput_dispatch(IntPtr li);
     [DllImport(LibInput)] private static extern IntPtr libinput_get_event(IntPtr li);
     [DllImport(LibInput)] private static extern int libinput_event_get_type(IntPtr ev);
+    [DllImport(LibInput)] private static extern IntPtr libinput_event_get_device(IntPtr ev);
     [DllImport(LibInput)] private static extern IntPtr libinput_event_get_pointer_event(IntPtr ev);
     [DllImport(LibInput)] private static extern double libinput_event_pointer_get_dx(IntPtr p);
     [DllImport(LibInput)] private static extern double libinput_event_pointer_get_dy(IntPtr p);
+    [DllImport(LibInput)] private static extern double libinput_event_pointer_get_absolute_x_transformed(IntPtr p, uint width);
+    [DllImport(LibInput)] private static extern double libinput_event_pointer_get_absolute_y_transformed(IntPtr p, uint height);
     [DllImport(LibInput)] private static extern uint libinput_event_pointer_get_button(IntPtr p);
     [DllImport(LibInput)] private static extern int libinput_event_pointer_get_button_state(IntPtr p);
     [DllImport(LibInput)] private static extern int libinput_event_pointer_has_axis(IntPtr p, int axis);
     [DllImport(LibInput)] private static extern double libinput_event_pointer_get_scroll_value(IntPtr p, int axis);
     [DllImport(LibInput)] private static extern double libinput_event_pointer_get_scroll_value_v120(IntPtr p, int axis);
     [DllImport(LibInput)] private static extern void libinput_event_destroy(IntPtr ev);
+
+    // ---- podešavanja uređaja ----
+    [DllImport(LibInput)] private static extern IntPtr libinput_device_get_name(IntPtr device);
+    [DllImport(LibInput)] private static extern int libinput_device_has_capability(IntPtr device, int capability);
+    [DllImport(LibInput)] private static extern int libinput_device_config_tap_get_finger_count(IntPtr device);
+    [DllImport(LibInput)] private static extern int libinput_device_config_tap_set_enabled(IntPtr device, int enable);
+    [DllImport(LibInput)] private static extern int libinput_device_config_tap_set_drag_enabled(IntPtr device, int enable);
+    [DllImport(LibInput)] private static extern int libinput_device_config_left_handed_is_available(IntPtr device);
+    [DllImport(LibInput)] private static extern int libinput_device_config_left_handed_set(IntPtr device, int leftHanded);
+    [DllImport(LibInput)] private static extern int libinput_device_config_accel_is_available(IntPtr device);
+    [DllImport(LibInput)] private static extern int libinput_device_config_accel_set_speed(IntPtr device, double speed);
+    [DllImport(LibInput)] private static extern int libinput_device_config_accel_set_profile(IntPtr device, int profile);
+    [DllImport(LibInput)] private static extern int libinput_device_config_scroll_has_natural_scroll(IntPtr device);
+    [DllImport(LibInput)] private static extern int libinput_device_config_scroll_set_natural_scroll_enabled(IntPtr device, int enable);
+    [DllImport(LibInput)] private static extern uint libinput_device_config_click_get_methods(IntPtr device);
+    [DllImport(LibInput)] private static extern int libinput_device_config_click_set_method(IntPtr device, uint method);
+    [DllImport(LibInput)] private static extern int libinput_device_config_dwt_is_available(IntPtr device);
+    [DllImport(LibInput)] private static extern int libinput_device_config_dwt_set_enabled(IntPtr device, int enable);
+    [DllImport(LibInput)] private static extern int libinput_device_config_send_events_set_mode(IntPtr device, uint mode);
 
     [DllImport("libc")] private static extern int open(string path, int flags);
     [DllImport("libc")] private static extern int close(int fd);
@@ -53,6 +76,9 @@ public sealed class PointerInput
     private static readonly CloseRestricted CloseCallback = (fd, _) => close(fd);
 
     private readonly MouseDevice _mouse = new(new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true));
+    private readonly Dictionary<IntPtr, bool> _devices = [];   // uređaj -> da li je dodirna tabla (samo nit pokazivača)
+    private volatile DesktopSettings _settings = new();
+    private volatile bool _changed;
     private IScreenInfoProvider? _info;
     private Action<RawInputEventArgs>? _onInput;
     private IInputRoot? _root;
@@ -64,6 +90,13 @@ public sealed class PointerInput
     public Rect[]? Screens
     {
         set => _screens = value;
+    }
+
+    /// <summary>Nova podešavanja; uređaji ih dobijaju na niti pokazivača (libinput nije bezbedan za više niti).</summary>
+    public void Apply(DesktopSettings settings)
+    {
+        _settings = settings;
+        _changed = true;
     }
 
     public void Initialize(IScreenInfoProvider info, Action<RawInputEventArgs> onInput)
@@ -88,8 +121,8 @@ public sealed class PointerInput
         // putanja -> -1 dodat; 0.. broj neuspelih pokušaja (uređaj koji libinput ne prihvata, ili udev još nije dao prava)
         var attempts = new Dictionary<string, int>();
 
-        // Uređaji priključeni u hodu: traži se na svake sekunde, u ovoj istoj niti (libinput kontekst nije bezbedan za više niti).
-        // Isključene libinput sam uklanja kad čitanje sa njih ne uspe. Nestala putanja se zaboravlja, pa se uređaj koji se vrati dodaje ponovo.
+        // Uređaji priključeni u hodu: traži se na svake sekunde, u ovoj istoj niti. Isključene libinput sam uklanja kad
+        // čitanje sa njih ne uspe. Nestala putanja se zaboravlja, pa se uređaj koji se vrati dodaje ponovo.
         void AddNewDevices()
         {
             string[] now;
@@ -111,20 +144,32 @@ public sealed class PointerInput
                 var device = libinput_path_add_device(li, path);
                 if (device != IntPtr.Zero)
                 {
-                    libinput_device_config_tap_set_enabled(device, 1);   // dodir touchpada je klik
+                    Added(device);
                     attempts[path] = -1;
                 }
                 else attempts[path] = tried + 1;
             }
         }
 
-        AddNewDevices();
+        var looked = 0L;
         var fd = new PollFd { Fd = libinput_get_fd(li), Events = 1 };   // POLLIN
         while (true)
         {
-            if (poll(ref fd, 1, 1000) < 0 && Marshal.GetLastPInvokeError() != 4) break;   // 4 = EINTR, nastavi; 1000 ms: i bez događaja se traže novi uređaji
+            if (Environment.TickCount64 - looked >= 1000 || looked == 0)
+            {
+                looked = Environment.TickCount64;
+                AddNewDevices();
+            }
 
-            AddNewDevices();
+            // 200 ms: i bez događaja se brzo primenjuju promene u podešavanjima
+            if (poll(ref fd, 1, 200) < 0 && Marshal.GetLastPInvokeError() != 4) break;   // 4 = EINTR, nastavi
+
+            if (_changed)
+            {
+                _changed = false;
+                foreach (var (device, touchpad) in _devices) Configure(device, touchpad);
+            }
+
             libinput_dispatch(li);
             IntPtr ev;
             while ((ev = libinput_get_event(li)) != IntPtr.Zero)
@@ -135,28 +180,68 @@ public sealed class PointerInput
         }
     }
 
+    private void Added(IntPtr device)
+    {
+        var touchpad = libinput_device_config_tap_get_finger_count(device) > 0;
+        _devices[device] = touchpad;
+        Configure(device, touchpad);
+        if (libinput_device_has_capability(device, 1) != 0)   // 1 = pokazivač
+            InputLog.Once($"{(touchpad ? "dodirna tabla" : "miš")}: {Marshal.PtrToStringUTF8(libinput_device_get_name(device))}");
+    }
+
+    private void Configure(IntPtr device, bool touchpad)
+    {
+        var config = PointerConfig.For(_settings, touchpad);
+        if (libinput_device_config_left_handed_is_available(device) != 0)
+            libinput_device_config_left_handed_set(device, config.LeftHanded ? 1 : 0);
+        if (libinput_device_config_accel_is_available(device) != 0)
+        {
+            libinput_device_config_accel_set_speed(device, config.Speed);
+            libinput_device_config_accel_set_profile(device, config.Flat ? 1 : 2);   // 1 = ravan, 2 = prilagodljiv
+        }
+
+        if (libinput_device_config_scroll_has_natural_scroll(device) != 0)
+            libinput_device_config_scroll_set_natural_scroll_enabled(device, config.NaturalScroll ? 1 : 0);
+        if (!touchpad) return;
+
+        libinput_device_config_tap_set_enabled(device, config.Tap ? 1 : 0);
+        libinput_device_config_tap_set_drag_enabled(device, config.TapDrag ? 1 : 0);
+        var method = config.Click == TouchpadClick.Corner ? 1u : 2u;   // 1 = oblasti dugmadi, 2 = broj prstiju
+        if ((libinput_device_config_click_get_methods(device) & method) != 0) libinput_device_config_click_set_method(device, method);
+        if (libinput_device_config_dwt_is_available(device) != 0)
+            libinput_device_config_dwt_set_enabled(device, config.DisableWhileTyping ? 1 : 0);
+        libinput_device_config_send_events_set_mode(device, config.SendEvents);
+    }
+
     private void OnEvent(IntPtr ev)
     {
         var type = libinput_event_get_type(ev);
         if (type == 2)   // DEVICE_REMOVED: miš isključen dok je taster bio pritisnut, pa se tasteri puštaju
         {
+            _devices.Remove(libinput_event_get_device(ev));
             ReleaseButtons();
             return;
         }
 
         if (type is < 400 or > 406) return;   // samo događaji pokazivača
 
+        var touchpad = _devices.GetValueOrDefault(libinput_event_get_device(ev));
         var p = libinput_event_get_pointer_event(ev);
         switch (type)
         {
             case 400:   // POINTER_MOTION: relativno pomeranje
-                Move(libinput_event_pointer_get_dx(p), libinput_event_pointer_get_dy(p));
+                Move(_pos.X + libinput_event_pointer_get_dx(p), _pos.Y + libinput_event_pointer_get_dy(p));
+                break;
+            case 401:   // POINTER_MOTION_ABSOLUTE: tablet, miš virtuelne mašine
+                var size = _info!.ScaledSize;
+                Move(libinput_event_pointer_get_absolute_x_transformed(p, (uint)size.Width),
+                    libinput_event_pointer_get_absolute_y_transformed(p, (uint)size.Height));
                 break;
             case 402:   // POINTER_BUTTON
-                Button(libinput_event_pointer_get_button(p), libinput_event_pointer_get_button_state(p) == 1);
+                Button(libinput_event_pointer_get_button(p), libinput_event_pointer_get_button_state(p) == 1, touchpad);
                 break;
             case 404 or 405 or 406:   // točkić miša, skrol sa dva prsta
-                Scroll(p, type);
+                Scroll(p, type, PointerConfig.For(_settings, touchpad).ScrollFactor);
                 break;
         }
     }
@@ -164,12 +249,12 @@ public sealed class PointerInput
     private void ReleaseButtons()
     {
         foreach (var code in MouseButtons.All)
-            if (MouseButtons.Of(code, false) is var (_, flag) && _buttons.HasFlag(flag)) Button(code, false);
+            if (MouseButtons.Of(code, false) is var (_, flag) && _buttons.HasFlag(flag)) Button(code, false, touchpad: true);
     }
 
-    private void Move(double dx, double dy)
+    private void Move(double x, double y)
     {
-        var moved = new Point(_pos.X + dx, _pos.Y + dy);
+        var moved = new Point(x, y);
         var size = _info!.ScaledSize;
         _pos = _screens is { } screens
             ? ScreenArrangement.Clamp(moved, screens)
@@ -177,17 +262,20 @@ public sealed class PointerInput
         Send(RawPointerEventType.Move);
     }
 
-    private void Button(uint button, bool down)
+    /// <summary>
+    /// Dugme miša ili dodirne table (i taster tastature koji u podešavanjima radi kao desni klik).
+    /// </summary>
+    public void Button(uint button, bool down, bool touchpad = false)
     {
-        var known = MouseButtons.Of(button, down);
-        if (down) InputLog.Once($"miš, dugme 0x{button:X3}{(known is null ? " (ne prenosi se)" : "")}");
-        if (known is not var (type, flag)) return;
+        if (down) InputLog.Once($"miš, dugme 0x{button:X3}{(MouseButtons.Of(button, down) is null ? " (ne prenosi se)" : "")}");
+        if (!touchpad) button = MouseButtons.Remap(button, _settings.MouseOrDefault().ExtraRightClick);
+        if (MouseButtons.Of(button, down) is not var (type, flag)) return;
 
         _buttons = down ? _buttons | flag : _buttons & ~flag;
         Send(type);
     }
 
-    private void Scroll(IntPtr p, int type)
+    private void Scroll(IntPtr p, int type, double factor)
     {
         double Value(int axis) =>
             libinput_event_pointer_has_axis(p, axis) == 0 ? 0
@@ -199,7 +287,7 @@ public sealed class PointerInput
         if (root is null || onInput is null) return;
 
         // libinput: pozitivno = nadole/udesno; Avalonia: pozitivno = nagore/ulevo
-        var delta = new Vector(-Value(1), -Value(0));
+        var delta = new Vector(-Value(1), -Value(0)) * factor;
         var time = (ulong)Environment.TickCount64;
         var pos = _pos;
         var buttons = _buttons;

@@ -1,5 +1,6 @@
 using Avalonia.Input;
 using Avalonia.Input.Raw;
+using CloudAndBear.Ui.Services;
 
 namespace CloudAndBear.Device;
 
@@ -10,6 +11,8 @@ namespace CloudAndBear.Device;
 /// </summary>
 public static class MouseButtons
 {
+    public const uint Right = 0x111;
+
     /// <summary>Po jedan kod za svako dugme koje desktop prenosi (za puštanje svih kad se miš isključi).</summary>
     public static readonly IReadOnlyList<uint> All = [0x110, 0x111, 0x112, 0x113, 0x114];
 
@@ -22,5 +25,17 @@ public static class MouseButtons
         0x113 or 0x116 => (down ? RawPointerEventType.XButton1Down : RawPointerEventType.XButton1Up, RawInputModifiers.XButton1MouseButton),
         0x114 or 0x115 => (down ? RawPointerEventType.XButton2Down : RawPointerEventType.XButton2Up, RawInputModifiers.XButton2MouseButton),
         _ => null,
+    };
+
+    /// <summary>
+    /// Dugme koje je u podešavanjima određeno da radi i kao desni klik postaje desni; ostala ostaju. Kod može biti i
+    /// taster "nazad" (158) ili "napred" (159), kojim neki miševi javljaju bočna dugmad.
+    /// </summary>
+    public static uint Remap(uint code, ExtraRightClick extra) => (extra, code) switch
+    {
+        (ExtraRightClick.Back, 0x113 or 0x116 or 158) => Right,
+        (ExtraRightClick.Forward, 0x114 or 0x115 or 159) => Right,
+        (ExtraRightClick.Middle, 0x112) => Right,
+        _ => code,
     };
 }

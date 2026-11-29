@@ -15,6 +15,7 @@ public partial class FilesView : UserControl
     {
         InitializeComponent();
         FileList.AddHandler(PointerReleasedEvent, OnListReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+        FileList.KeyDown += OnMenuKey;
         DataContextChanged += (_, _) =>
         {
             if (DataContext is FilesViewModel files) files.PropertyChanged += OnChanged;
@@ -46,6 +47,20 @@ public partial class FilesView : UserControl
         var row = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext as FileRow;
         files.Selected = row;
         desktop.ShowContextMenu(files.ContextMenu(row is not null), e.GetPosition(desktop));
+        e.Handled = true;
+    }
+
+    // taster "meni" (ili Shift+F10): isti meni, uz izabrani red
+    private void OnMenuKey(object? sender, KeyEventArgs e)
+    {
+        if (!DesktopShortcuts.IsMenuKey(e) || DataContext is not FilesViewModel files
+            || this.FindAncestorOfType<DesktopView>() is not { } desktop) return;
+
+        var row = files.Selected is { } selected ? FileList.ContainerFromItem(selected) as Control : null;
+        var anchor = row ?? FileList;
+        if (anchor.TranslatePoint(new Point(48, row is null ? 24 : row.Bounds.Height), desktop) is not { } at) return;
+
+        desktop.ShowContextMenu(files.ContextMenu(row is not null), at);
         e.Handled = true;
     }
 

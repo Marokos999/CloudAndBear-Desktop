@@ -42,6 +42,22 @@ public static class EvdevKeys
             PhysicalKey.End, PhysicalKey.ArrowDown, PhysicalKey.PageDown, PhysicalKey.Insert, PhysicalKey.Delete);
         Row(125, PhysicalKey.MetaLeft, PhysicalKey.MetaRight, PhysicalKey.ContextMenu);
         Row(158, PhysicalKey.BrowserBack, PhysicalKey.BrowserForward);
+        // ostali tasteri: dodatni, F13-F24 i tasteri za muziku i pregledač
+        Row(89, PhysicalKey.IntlRo);
+        Row(117, PhysicalKey.NumPadEqual);
+        Row(119, PhysicalKey.Pause);
+        Row(121, PhysicalKey.NumPadComma);
+        Row(124, PhysicalKey.IntlYen);
+        Row(128, PhysicalKey.BrowserStop);
+        Row(138, PhysicalKey.Help);
+        Row(140, PhysicalKey.LaunchApp2);
+        Row(142, PhysicalKey.Sleep);
+        Row(155, PhysicalKey.LaunchMail, PhysicalKey.BrowserFavorites);
+        Row(163, PhysicalKey.MediaTrackNext, PhysicalKey.MediaPlayPause, PhysicalKey.MediaTrackPrevious, PhysicalKey.MediaStop);
+        Row(172, PhysicalKey.BrowserHome, PhysicalKey.BrowserRefresh);
+        Row(183, PhysicalKey.F13, PhysicalKey.F14, PhysicalKey.F15, PhysicalKey.F16, PhysicalKey.F17, PhysicalKey.F18,
+            PhysicalKey.F19, PhysicalKey.F20, PhysicalKey.F21, PhysicalKey.F22, PhysicalKey.F23, PhysicalKey.F24);
+        Row(217, PhysicalKey.BrowserSearch);
         return codes;
     }
 }

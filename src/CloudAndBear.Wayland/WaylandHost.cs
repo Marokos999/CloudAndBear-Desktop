@@ -21,7 +21,7 @@ public sealed class WaylandHost : IExternalApps, IDisposable
     private volatile bool _disposed;
     private int _launched;
 
-    private WaylandHost(string directory, string name, IKeyboardLayoutService layouts)
+    private WaylandHost(string directory, string name, IKeyboardLayoutService layouts, KeyboardLocks? locks)
     {
         _directory = directory;
         _path = Path.Combine(directory, name);
@@ -48,10 +48,25 @@ public sealed class WaylandHost : IExternalApps, IDisposable
 
         layouts.Changed += Layout;
         Layout();
+        if (locks is null) return;
+
+        void Locks()
+        {
+            var (num, caps) = (locks.NumLock, locks.CapsLock);
+            _compositor.Post(() => _compositor.Seat.SetLocks(num, caps));
+        }
+
+        _compositor.Post(() => _compositor.Seat.ExternalLocks = true);
+        locks.Changed += Locks;
+        Locks();
     }
 
+    /// <summary>Ponavljanje držanog tastera u programima (ponavljanja u sekundi, odlaganje u ms).</summary>
+    public void SetKeyRepeat(int rate, int delay) => _compositor.Post(() => _compositor.SetRepeat(rate, delay));
+
     /// <summary>Pokreće server; null kad ne može (nema <c>XDG_RUNTIME_DIR</c> ili biblioteke), desktop tada radi bez njega.</summary>
-    public static WaylandHost? TryStart(IKeyboardLayoutService layouts, string? directory = null, string name = "wayland-cab")
+    public static WaylandHost? TryStart(IKeyboardLayoutService layouts, string? directory = null, string name = "wayland-cab",
+        KeyboardLocks? locks = null)
     {
         directory ??= Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
         if (string.IsNullOrEmpty(directory))
@@ -62,7 +77,7 @@ public sealed class WaylandHost : IExternalApps, IDisposable
 
         try
         {
-            var host = new WaylandHost(directory, name, layouts);
+            var host = new WaylandHost(directory, name, layouts, locks);
             // programi (i oni iz Terminala) treba da koriste Wayland, ne X11
             foreach (var (key, value) in new[]
                      {

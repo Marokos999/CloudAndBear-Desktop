@@ -105,6 +105,14 @@ public sealed class Keymap : IDisposable
         xkb_state_update_mask(_state, depressed, latched, locked, 0, 0, group);
     }
 
+    /// <summary>Num Lock i Caps Lock onako kako ih vodi ulaz uređaja.</summary>
+    public void SetLocks(bool numLock, bool capsLock)
+    {
+        uint Mask(string name, bool on) => on && xkb_keymap_mod_get_index(_keymap, name) is var index && index < 32 ? 1u << (int)index : 0;
+        var (depressed, latched, _, _) = Modifiers;
+        xkb_state_update_mask(_state, depressed, latched, Mask("Lock", capsLock) | Mask("Mod2", numLock), 0, 0, _group);
+    }
+
     /// <summary>Pušta sve tastere (fokus je otišao); Caps Lock i raspored ostaju.</summary>
     public void ReleaseAll()
     {
@@ -141,6 +149,7 @@ public sealed class Keymap : IDisposable
     [DllImport(Xkb)] private static extern IntPtr xkb_keymap_new_from_string(IntPtr context, [MarshalAs(UnmanagedType.LPUTF8Str)] string text, int format, int flags);
     [DllImport(Xkb)] private static extern IntPtr xkb_keymap_get_as_string(IntPtr keymap, int format);
     [DllImport(Xkb)] private static extern void xkb_keymap_unref(IntPtr keymap);
+    [DllImport(Xkb)] private static extern uint xkb_keymap_mod_get_index(IntPtr keymap, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
     [DllImport(Xkb)] private static extern IntPtr xkb_state_new(IntPtr keymap);
     [DllImport(Xkb)] private static extern void xkb_state_unref(IntPtr state);
     [DllImport(Xkb)] private static extern int xkb_state_update_key(IntPtr state, uint key, int direction);

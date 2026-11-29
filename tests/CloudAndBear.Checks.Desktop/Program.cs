@@ -3681,6 +3681,96 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Directory.Delete(root, true);
 }
 
+// ================= Podešavanja miša i tastature =================
+{
+    var root = Path.Combine(Path.GetTempPath(), "cab-ui-ulaz-" + Guid.NewGuid().ToString("N"));
+    var service = SampleFiles.Create(root);
+    var sView = new DesktopView(DesktopServices.Create() with { Files = service });
+    var sWindow = new Window { Width = 1280, Height = 800, Content = sView };
+    sWindow.Show();
+    Pump();
+    var sd = (DesktopViewModel)sView.DataContext!;
+    T One<T>(string name) where T : Control => ((Visual)sWindow).GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+    DesktopSettings Now() => sd.Services.Settings.Current;
+    sd.OpenApp("Podešavanja");
+    sd.ActiveWindow!.IsMaximized = true;
+    Pump();
+
+    One<Slider>("MouseSpeedSlider").Value = 40;
+    One<ToggleSwitch>("SwapSwitch").IsChecked = true;
+    One<ToggleSwitch>("AccelerationSwitch").IsChecked = false;
+    One<ToggleSwitch>("MouseNaturalSwitch").IsChecked = true;
+    One<Slider>("MouseScrollSlider").Value = 250;
+    One<ComboBox>("ExtraClickBox").SelectedIndex = 1;
+    Pump();
+    Check(Now().Mouse == new MouseSettings(true, 40, false, true, 250, ExtraRightClick.Back), $"Podešavanja: miš ({Now().Mouse})");
+    One<ToggleSwitch>("TapSwitch").IsChecked = false;
+    One<ToggleSwitch>("TypingSwitch").IsChecked = false;
+    One<ToggleSwitch>("OffWithMouseSwitch").IsChecked = true;
+    One<ComboBox>("ClickBox").SelectedIndex = 1;
+    One<Slider>("TouchpadSpeedSlider").Value = -30;
+    One<Slider>("TouchpadScrollSlider").Value = 50;
+    One<ToggleSwitch>("TouchpadNaturalSwitch").IsChecked = true;
+    One<ToggleSwitch>("TapDragSwitch").IsChecked = false;
+    One<ToggleSwitch>("TouchpadSwitch").IsChecked = false;
+    Pump();
+    Check(Now().Touchpad == new TouchpadSettings(false, -30, false, false, true, 50, TouchpadClick.Corner, false, true), $"Podešavanja: dodirna tabla ({Now().Touchpad})");
+    One<Slider>("DelaySlider").Value = 300;
+    One<Slider>("RateSlider").Value = 45;
+    One<ToggleSwitch>("NumLockSwitch").IsChecked = false;
+    Pump();
+    var texts = ((Visual)sWindow).GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+    Check(Now().Keys == new InputKeyboardSettings(300, 45, false) && texts.Contains("300 ms") && texts.Contains("45 u sekundi"),
+        $"Podešavanja: tastatura ({Now().Keys})");
+
+    // provera miša i tastature
+    var area = One<Border>("InputArea");
+    var said = One<TextBlock>("InputText");
+    area.BringIntoView();
+    Pump();
+    var at = area.TranslatePoint(new Point(area.Bounds.Width / 2, area.Bounds.Height / 2), sWindow)!.Value;
+    string After(Action input)
+    {
+        input();
+        Pump();
+        return said.Text!;
+    }
+    string Click(MouseButton button) => After(() =>
+    {
+        sWindow.MouseDown(at, button);
+        sWindow.MouseUp(at, button);
+    });
+    sWindow.MouseMove(at);
+    Check(Click(MouseButton.Right) == "Miš: desni taster" && !sd.IsFlyoutOpen && area.IsFocused, $"Provera: desni taster ({said.Text})");
+    Check(Click(MouseButton.XButton1) == "Miš: bočni taster „nazad“" && Click(MouseButton.XButton2) == "Miš: bočni taster „napred“"
+          && Click(MouseButton.Middle) == "Miš: srednji taster (točkić)" && Click(MouseButton.Left) == "Miš: levi taster", $"Provera: ostala dugmad ({said.Text})");
+    Check(After(() => sWindow.MouseWheel(at, new Vector(0, -1))) == "Točkić: nadole", $"Provera: točkić ({said.Text})");
+    Check(After(() => sWindow.KeyPress(Key.NumPad7, RawInputModifiers.None, PhysicalKey.NumPad7, "7")) == "Taster: NumPad7 (piše „7“)", $"Provera: numerički deo ({said.Text})");
+    Check(After(() => sWindow.KeyPress(Key.F13, RawInputModifiers.None, PhysicalKey.F13, null)) == "Taster: F13", $"Provera: F13 ({said.Text})");
+    sWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "54-podesavanja-misa.png"), new PngBitmapEncoderOptions());
+    sd.Close(sd.ActiveWindow!);
+    Pump();
+
+    // taster "meni" i Shift+F10
+    sWindow.KeyPress(Key.F10, RawInputModifiers.Shift, PhysicalKey.F10, null);
+    Pump();
+    Check(sd.IsMenuOpen && sd.TaskMenu!.Actions[0].Text == "Otvori Terminal", "Taster meni: bez prozora otvara meni desktopa");
+    sWindow.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+    Pump();
+    sd.OpenApp("Fajlovi");
+    for (var i = 0; i < 40; i++) { Thread.Sleep(10); Pump(); }
+    var files = (FilesViewModel)sd.ActiveWindow!.Content;
+    files.Selected = files.Rows[0];
+    var list = ((Visual)sWindow).GetVisualDescendants().OfType<FileListBox>().Single();
+    list.Focus();
+    for (var i = 0; i < 5; i++) { Thread.Sleep(10); Pump(); }
+    sWindow.KeyPress(Key.Apps, RawInputModifiers.None, PhysicalKey.ContextMenu, null);
+    Pump();
+    Check(sd.IsMenuOpen && sd.TaskMenu!.Actions[0].Text == "Otvori" && files.Selected == files.Rows[0], $"Taster meni: u Fajlovima meni izabranog reda ({sd.TaskMenu?.Actions.FirstOrDefault()?.Text})");
+    sWindow.Close();
+    Directory.Delete(root, true);
+}
+
 // ================= Traka kao u Windows-u =================
 {
     var apps = new FakeApps();

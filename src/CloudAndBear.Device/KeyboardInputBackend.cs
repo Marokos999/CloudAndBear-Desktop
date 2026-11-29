@@ -4,6 +4,7 @@ using Avalonia.Input.Raw;
 using Avalonia.LinuxFramebuffer.Input;
 using Avalonia.Threading;
 using CloudAndBear.Ui.Input;
+using CloudAndBear.Ui.Services;
 using Microsoft.Win32.SafeHandles;
 
 namespace CloudAndBear.Device;
@@ -16,16 +17,44 @@ namespace CloudAndBear.Device;
 public sealed class KeyboardInputBackend : IInputBackend
 {
     private readonly PointerInput _pointer = new();
-    private readonly HashSet<string> _readers = [];   // putanje tastatura koje se trenutno čitaju (pristup samo pod lock-om)
+    // tastature koje se trenutno čitaju (pristup samo pod lock-om); null dok se otvaraju
+    private readonly Dictionary<string, FileStream?> _readers = [];
+    private readonly ISettingsService _settings;
+    private readonly KeyboardLocks _locks;
+    private InputKeyboardSettings _keys = new();
     private readonly KeyboardDevice _ownKeyboard = new();
     private readonly KeyTranslator _translator;
     private Action<RawInputEventArgs>? _onInput;
     private IInputRoot? _root;
 
-    public KeyboardInputBackend(IKeyboardLayoutService layouts)
+    public KeyboardInputBackend(IKeyboardLayoutService layouts, ISettingsService settings, KeyboardLocks locks)
     {
+        _settings = settings;
+        _locks = locks;
+        _keys = settings.Current.KeysOrDefault();
         // promena rasporeda ide na UI nit (menja traku)
-        _translator = new KeyTranslator(layouts, () => Dispatcher.UIThread.Post(layouts.Next));
+        _translator = new KeyTranslator(layouts, () => Dispatcher.UIThread.Post(layouts.Next)) { NumLock = _keys.NumLock };
+        locks.Set(_keys.NumLock, false);
+        locks.Changed += ShowLocks;
+    }
+
+    // podešavanja su promenjena: miš i dodirna tabla odmah, a tastature dobijaju ponavljanje i Num Lock
+    private void Apply()
+    {
+        _pointer.Apply(_settings.Current);
+        var keys = _settings.Current.KeysOrDefault();
+        if (keys == _keys) return;
+
+        if (keys.NumLock != _keys.NumLock)
+        {
+            lock (_translator) _translator.NumLock = keys.NumLock;
+            _locks.Set(keys.NumLock, _locks.CapsLock);
+        }
+
+        _keys = keys;
+        lock (_readers)
+            foreach (var file in _readers.Values)
+                if (file is not null) SetRepeat(file);
     }
 
     // fokus (polje za unos) drži Avalonijin zajednički uređaj tastature: samo preko njega slova stižu u TextBox;
@@ -42,6 +71,8 @@ public sealed class KeyboardInputBackend : IInputBackend
     public void Initialize(IScreenInfoProvider info, Action<RawInputEventArgs> onInput)
     {
         _onInput = onInput;
+        _pointer.Apply(_settings.Current);
+        _settings.Changed += Apply;
         _pointer.Initialize(info, onInput);
         SilenceTerminal();
 
@@ -62,6 +93,10 @@ public sealed class KeyboardInputBackend : IInputBackend
     [DllImport("libc", SetLastError = true)]
     private static extern int ioctl(IntPtr fd, ulong request, IntPtr arg);
 
+    [DllImport("libc", SetLastError = true)]
+    private static extern int ioctl(IntPtr fd, ulong request, uint[] values);
+
+    private const ulong EVIOCSREP = 0x40084503;   // ponavljanje tastera: {odlaganje ms, razmak ms}
     private const ulong KDGKBMODE = 0x4B44;   // pročitaj režim tastature terminala
     private const ulong KDSKBMODE = 0x4B45;   // postavi režim tastature terminala
     private const int K_OFF = 4;              // terminal ne obrađuje tastere
@@ -136,12 +171,12 @@ public sealed class KeyboardInputBackend : IInputBackend
                 {
                     lock (_readers)
                     {
-                        if (_readers.Contains(path)) continue;
+                        if (_readers.ContainsKey(path)) continue;
                     }
 
                     if (!IsKeyboard(path)) continue;
 
-                    lock (_readers) _readers.Add(path);
+                    lock (_readers) _readers[path] = null;
                     new Thread(() =>
                     {
                         Read(path);
@@ -164,6 +199,9 @@ public sealed class KeyboardInputBackend : IInputBackend
         try
         {
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 0);
+            lock (_readers) _readers[path] = file;
+            SetRepeat(file);
+            WriteLeds(path);
             var ev = new byte[24];   // struct input_event: 16 bajtova vreme, 2 tip, 2 kod, 4 vrednost
             while (file.Read(ev, 0, ev.Length) == ev.Length)
             {
@@ -177,13 +215,71 @@ public sealed class KeyboardInputBackend : IInputBackend
         }
     }
 
+    // koliko se taster drži pre ponavljanja i koliko često se ponavlja (ponavljanje daje jezgro)
+    private void SetRepeat(FileStream file)
+    {
+        try
+        {
+            ioctl(file.SafeFileHandle.DangerousGetHandle(), EVIOCSREP, [(uint)_keys.RepeatDelay, (uint)(1000 / _keys.RepeatRate)]);
+        }
+        catch (ObjectDisposedException)
+        {
+            // tastatura je upravo isključena
+        }
+    }
+
+    // lampice za Num Lock i Caps Lock na svim tastaturama
+    private void ShowLocks()
+    {
+        List<string> paths;
+        lock (_readers) paths = _readers.Keys.ToList();
+        foreach (var path in paths) WriteLeds(path);
+    }
+
+    private void WriteLeds(string path)
+    {
+        var events = new byte[3 * 24];   // dva stanja lampica i kraj paketa
+        void Event(int at, ushort type, ushort code, int value)
+        {
+            BitConverter.TryWriteBytes(events.AsSpan(at * 24 + 16), type);
+            BitConverter.TryWriteBytes(events.AsSpan(at * 24 + 18), code);
+            BitConverter.TryWriteBytes(events.AsSpan(at * 24 + 20), value);
+        }
+
+        Event(0, 0x11, 0, _locks.NumLock ? 1 : 0);    // EV_LED, LED_NUML
+        Event(1, 0x11, 1, _locks.CapsLock ? 1 : 0);   // EV_LED, LED_CAPSL
+        try
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite, 0);
+            file.Write(events);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            // uređaj bez lampica ili bez prava upisa
+        }
+    }
+
     private void OnKey(int code, int value)
     {
         var root = _root;
         if (root is null) return;
 
+        // bočno dugme miša koje stiže kao taster, a u podešavanjima radi i kao desni klik
+        if (code is 158 or 159 && MouseButtons.Remap((uint)code, _settings.Current.MouseOrDefault().ExtraRightClick) == MouseButtons.Right)
+        {
+            if (value != 2) _pointer.Button(MouseButtons.Right, value == 1, touchpad: true);
+            return;
+        }
+
         KeyResult? result;
-        lock (_translator) result = _translator.OnKey(code, value);
+        bool num, caps;
+        lock (_translator)
+        {
+            result = _translator.OnKey(code, value);
+            (num, caps) = (_translator.NumLock, _translator.CapsLock);
+        }
+
+        if (code is 58 or 69 && value == 1) _locks.Set(num, caps);
         // samo tasteri koji nisu slova: ono što se kuca se ne beleži
         if (value == 1 && (result is null || code is 158 or 159))
             InputLog.Once($"taster {code}{(result is null ? " (ne prenosi se)" : " (nazad ili napred)")}");

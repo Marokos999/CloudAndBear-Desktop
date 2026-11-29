@@ -318,6 +318,8 @@ public sealed class TestClient : IDisposable
 
         protected override void Leave(WlKeyboard sender, uint serial, WlSurface? surface) => c.Events.Add("key leave");
 
+        protected override void RepeatInfo(WlKeyboard sender, int rate, int delay) => c.Events.Add($"repeat {rate} {delay}");
+
         protected override void Key(WlKeyboard sender, uint serial, uint time, uint key, WlKeyboard.KeyStateEnum state) => c.Events.Add($"key {key} {state}");
 
         protected override void Modifiers(WlKeyboard sender, uint serial, uint depressed, uint latched, uint locked, uint group) =>

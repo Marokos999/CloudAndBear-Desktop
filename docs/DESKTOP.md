@@ -46,7 +46,7 @@ Kao u Windows-u (2026-11-29): meni se otvara od miša nadole i udesno, a uz ivic
 - **Fajlovi, na stavci** (ona postaje izabrana): Otvori, Iseci, Kopiraj, Preimenuj, U korpu, Obriši trajno. U korpi: Vrati, Obriši trajno, Isprazni korpu.
 - **Fajlovi, prazan prostor:** Nova fascikla, Nalepi, skriveni fajlovi. Stavka koja sada ne može je siva.
 - Spoljni programi (Chrome, Firefox) crtaju svoje menije.
-- **Nije urađeno:** meni u uređivaču teksta i Terminalu, ikone na desktopu (pa ni "novo" i "sortiraj"), otvaranje menija tastaturom.
+- **Nije urađeno:** meni u uređivaču teksta i Terminalu, ikone na desktopu (pa ni "novo" i "sortiraj"). Isti meni otvaraju i taster "meni" i Shift+F10 (u Fajlovima za izabrani red, bez prozora meni desktopa).
 - **Provereno** (2026-11-29): headless, i u VM-u (paket `+202611291432`, probni miš): meni desktopa i njegovo otvaranje u uglu, Fajlovi iz menija, meni fajla, kopiranje, meni praznog prostora i nova fascikla sa unosom imena. **Na laptopu još nije.**
 
 ## Izgled "Čuvar oblaka" (2026-11-22)

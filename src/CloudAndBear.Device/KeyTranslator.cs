@@ -22,6 +22,11 @@ public sealed class KeyTranslator
     private RawInputModifiers _mods;
     private bool _caps, _leftAlt, _altGr, _rightAltIsAlt, _togglePending;
 
+    /// <summary>Num Lock: numerički deo piše brojeve, inače pomera (Home, strelice...).</summary>
+    public bool NumLock { get; set; } = true;
+
+    public bool CapsLock => _caps;
+
     public KeyTranslator(IKeyboardLayoutService layouts, Action? toggleLayout = null)
     {
         _layouts = layouts;
@@ -54,16 +59,26 @@ public sealed class KeyTranslator
         if (modifier != RawInputModifiers.None)
             _mods = down ? _mods | modifier : _mods & ~modifier;
         if (code == 58 && value == 1) _caps = !_caps;   // Caps Lock
+        if (code == 69 && value == 1) NumLock = !NumLock;
         if (code == 56) _leftAlt = down;
 
         TrackLayoutToggle(code, value);
 
+        var logical = k.Key;
         var letter = Letter(k, code);
+        // numerički deo: sa Num Lock-om znak, a bez njega (ili uz Shift, kao u Windows-u) pomeranje
+        if (NumberPad.TryGetValue(code, out var move))
+        {
+            var digits = NumLock && !_mods.HasFlag(RawInputModifiers.Shift);
+            logical = digits ? k.Key : move;
+            letter = !digits ? null : code == 83 && _layouts.Current == KeyboardLayout.Serbian ? "," : k.Normal;
+        }
+
         var ctrlOrMeta = (_mods & (RawInputModifiers.Control | RawInputModifiers.Meta)) != 0;
         var alt = (_mods & RawInputModifiers.Alt) != 0;   // AltGr na srpskom rasporedu nije Alt: njegova slova se upisuju
         var text = down && !ctrlOrMeta && !alt ? letter : null;
         var symbol = down && !ctrlOrMeta ? letter : null;
-        return new KeyResult(LogicalKey(k, code), k.Physical, _mods, symbol, text, down);
+        return new KeyResult(LogicalKey(logical, code), k.Physical, _mods, symbol, text, down);
     }
 
     // Alt+Shift: raspored se menja kad se oba puste, ako između nije pritisnut nijedan drugi taster
@@ -97,10 +112,17 @@ public sealed class KeyTranslator
     }
 
     // Key za prečice: na QWERTZ rasporedu taster sa slovom Z je Key.Z, iako je fizički tamo gde je na US Y
-    private Key LogicalKey(KeyInfo k, int code) =>
+    private Key LogicalKey(Key key, int code) =>
         _layouts.Current.TryGet(code, out var l) && l.Normal is [>= 'a' and <= 'z' and var c]
             ? Enum.Parse<Key>(char.ToUpper(c).ToString())
-            : k.Key;
+            : key;
+
+    // šta tasteri numeričkog dela znače bez Num Lock-a (5 ne radi ništa)
+    private static readonly Dictionary<int, Key> NumberPad = new()
+    {
+        [71] = Key.Home, [72] = Key.Up, [73] = Key.PageUp, [75] = Key.Left, [76] = Key.Clear, [77] = Key.Right,
+        [79] = Key.End, [80] = Key.Down, [81] = Key.PageDown, [82] = Key.Insert, [83] = Key.Delete,
+    };
 
     // ---- tabela tastera ----
 
@@ -180,6 +202,43 @@ public sealed class KeyTranslator
         S(225, DeviceKeys.BrightnessUp, PhysicalKey.None);
         S(125, Key.LWin, PhysicalKey.MetaLeft, RawInputModifiers.Meta);
         S(126, Key.RWin, PhysicalKey.MetaRight, RawInputModifiers.Meta);
+
+        // numerički deo (cifre i znaci; značenje bez Num Lock-a je u NumberPad)
+        void N(int code, Key key, PhysicalKey phys, string text) => m[code] = new(key, phys, text, text);
+        foreach (var (code, digit) in new[] { (71, 7), (72, 8), (73, 9), (75, 4), (76, 5), (77, 6), (79, 1), (80, 2), (81, 3), (82, 0) })
+            N(code, Enum.Parse<Key>("NumPad" + digit), Enum.Parse<PhysicalKey>("NumPad" + digit), digit.ToString());
+        N(83, Key.Decimal, PhysicalKey.NumPadDecimal, ".");
+        N(55, Key.Multiply, PhysicalKey.NumPadMultiply, "*");
+        N(74, Key.Subtract, PhysicalKey.NumPadSubtract, "-");
+        N(78, Key.Add, PhysicalKey.NumPadAdd, "+");
+        N(98, Key.Divide, PhysicalKey.NumPadDivide, "/");
+        N(117, Key.OemPlus, PhysicalKey.NumPadEqual, "=");
+        N(121, Key.OemComma, PhysicalKey.NumPadComma, ",");
+        S(96, Key.Enter, PhysicalKey.NumPadEnter);
+        S(69, Key.NumLock, PhysicalKey.NumLock);
+
+        // ostali tasteri (programi ih dobijaju; desktop koristi samo "meni")
+        S(70, Key.Scroll, PhysicalKey.ScrollLock);
+        S(89, Key.OemBackslash, PhysicalKey.IntlRo);
+        S(99, Key.Snapshot, PhysicalKey.PrintScreen);
+        S(119, Key.Pause, PhysicalKey.Pause);
+        S(124, Key.OemPipe, PhysicalKey.IntlYen);
+        S(127, Key.Apps, PhysicalKey.ContextMenu);
+        S(128, Key.BrowserStop, PhysicalKey.BrowserStop);
+        S(138, Key.Help, PhysicalKey.Help);
+        S(140, Key.LaunchApplication2, PhysicalKey.LaunchApp2);
+        S(142, Key.Sleep, PhysicalKey.Sleep);
+        S(155, Key.LaunchMail, PhysicalKey.LaunchMail);
+        S(156, Key.BrowserFavorites, PhysicalKey.BrowserFavorites);
+        S(163, Key.MediaNextTrack, PhysicalKey.MediaTrackNext);
+        S(164, Key.MediaPlayPause, PhysicalKey.MediaPlayPause);
+        S(165, Key.MediaPreviousTrack, PhysicalKey.MediaTrackPrevious);
+        S(166, Key.MediaStop, PhysicalKey.MediaStop);
+        S(172, Key.BrowserHome, PhysicalKey.BrowserHome);
+        S(173, Key.BrowserRefresh, PhysicalKey.BrowserRefresh);
+        S(217, Key.BrowserSearch, PhysicalKey.BrowserSearch);
+        for (var i = 0; i < 12; i++)   // F13..F24 su kodovi 183..194
+            S(183 + i, Enum.Parse<Key>("F" + (13 + i)), Enum.Parse<PhysicalKey>("F" + (13 + i)));
 
         for (var i = 0; i < 10; i++)   // F1..F10 su kodovi 59..68
             S(59 + i, Enum.Parse<Key>("F" + (i + 1)), Enum.Parse<PhysicalKey>("F" + (i + 1)));

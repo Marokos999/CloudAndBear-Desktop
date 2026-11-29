@@ -257,6 +257,16 @@ public partial class DesktopView : UserControl
                 && DesktopShortcuts.IsReserved(pressed.Key, pressed.KeyModifiers)) client.Interrupt();
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
 
+        // taster "meni" bez prozora: meni desktopa na sredini (prozor i program ga dobijaju sami)
+        top.AddHandler(KeyDownEvent, (_, pressed) =>
+        {
+            if (pressed.Handled || !DesktopShortcuts.IsMenuKey(pressed) || _desktop.ActiveWindow is not null || _desktop.IsFlyoutOpen) return;
+
+            var screen = CurrentScreen;
+            _desktop.OpenDesktopMenu(new Point(screen.Width / 2, screen.Height / 3));
+            pressed.Handled = true;
+        });
+
         // klik van sadržaja spoljnog programa zatvara njegove menije
         top.AddHandler(PointerPressedEvent, (_, pressed) =>
         {

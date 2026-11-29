@@ -5,11 +5,12 @@ public static class InputCapabilities
 {
     private const int KeyA = 30;
 
-    // tasteri za zvuk, svetlinu i "nazad"/"napred" dolaze i sa uređaja koji nemaju slova (na primer "Consumer Control"
-    // USB tastature, "Video Bus" na laptopu, bočna dugmad nekih miševa)
-    private static readonly int[] MediaKeys = [113, 114, 115, 158, 159, 224, 225];
+    // tasteri koji dolaze i sa uređaja bez slova: zvuk, muzika, svetlina, "nazad"/"napred" i "meni" ("Consumer Control"
+    // USB tastature, "Video Bus" na laptopu, bočna dugmad nekih miševa), i numerički deo kao zaseban uređaj
+    private static readonly int[] MediaKeys =
+        [113, 114, 115, 127, 158, 159, 163, 164, 165, 166, 224, 225, 69, 71, 72, 73, 75, 76, 77, 79, 80, 81, 82, 96];
 
-    /// <summary>Uređaj čije tastere desktop čita: ima slovo A ili neki taster za zvuk, svetlinu ili "nazad"/"napred".</summary>
+    /// <summary>Uređaj čije tastere desktop čita: ima slovo A ili neki od tastera iz spiska iznad.</summary>
     public static bool IsKeyboard(string capabilities)
     {
         // heksadecimalne reči od po 64 bita, najniža je poslednja

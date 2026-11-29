@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Input.Raw;
 using CloudAndBear.Device;
 using CloudAndBear.Ui.Input;
+using CloudAndBear.Ui.Services;
 
 var failures = 0;
 
@@ -229,6 +230,75 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
     Check(back.Key == Key.BrowserBack && forward.Key == Key.BrowserForward && back.Text is null
           && EvdevKeys.CodeOf(back.Physical) == 158 && EvdevKeys.CodeOf(forward.Physical) == 159, "miš: 'nazad' i 'napred' kao tasteri idu programima");
     Check(InputCapabilities.IsKeyboard("c0000000 0 0"), "miš: uređaj samo sa tim tasterima se čita");
+}
+
+// ---- numerički deo i ostali tasteri ----
+{
+    var (t, layouts, _) = Make();
+    var seven = K(t, 71);
+    Check(seven.Key == Key.NumPad7 && seven.Text == "7" && seven.Physical == PhysicalKey.NumPad7, "numerički deo: sa Num Lock-om piše cifru");
+    Check(K(t, 55).Text == "*" && K(t, 74).Text == "-" && K(t, 78).Text == "+" && K(t, 98).Text == "/" && K(t, 83).Text == "."
+          && K(t, 96) is { Key: Key.Enter, Physical: PhysicalKey.NumPadEnter }, "numerički deo: znaci, tačka i Enter");
+    K(t, 69); K(t, 69, 0);
+    var home = K(t, 71);
+    Check(!t.NumLock && home.Key == Key.Home && home.Text is null && home.Physical == PhysicalKey.NumPad7, "numerički deo: bez Num Lock-a pomera (Home)");
+    Check(K(t, 72).Key == Key.Up && K(t, 75).Key == Key.Left && K(t, 81).Key == Key.PageDown && K(t, 83).Key == Key.Delete && K(t, 76).Key == Key.Clear
+          && K(t, 78).Text == "+", "numerički deo: strelice i Delete, znaci i dalje pišu");
+    K(t, 69); K(t, 69, 0);
+    K(t, 42);
+    Check(t.NumLock && K(t, 79) is { Key: Key.End, Text: null }, "numerički deo: uz Shift pomera i sa Num Lock-om");
+    K(t, 42, 0);
+    layouts.Select(KeyboardLayout.Serbian);
+    Check(K(t, 83).Text == ",", "numerički deo: na srpskom rasporedu piše zarez");
+
+    Check(K(t, 127).Key == Key.Apps && K(t, 99).Key == Key.Snapshot && K(t, 183).Key == Key.F13 && K(t, 194).Key == Key.F24
+          && K(t, 164).Key == Key.MediaPlayPause && K(t, 70).Key == Key.Scroll, "tasteri: meni, PrintScreen, F13-F24, muzika, Scroll Lock");
+    var lost = Enumerable.Range(1, 255).Where(code => code is not (113 or 114 or 115 or 224 or 225))
+        .Where(code => t.OnKey(code, 1) is { } r && (r.Physical == PhysicalKey.None || EvdevKeys.CodeOf(r.Physical) != code)).ToList();
+    Check(lost.Count == 0, $"tasteri: programi dobijaju svaki taster istim kodom ({string.Join(",", lost)})");
+    Check(new[] { 82, 69, 127, 163 }.All(code => InputCapabilities.IsKeyboard((code < 64 ? $"{1UL << code:x}" : $"{1UL << (code - 64 * (code / 64)):x}" + string.Concat(Enumerable.Repeat(" 0", code / 64))) + "\n")),
+        "uređaji: zaseban numerički deo, tasteri za muziku i 'meni' se čitaju");
+}
+
+// ---- podešavanja miša i dodirne table ----
+{
+    var mouse = PointerConfig.For(new DesktopSettings(), false);
+    var pad = PointerConfig.For(new DesktopSettings(), true);
+    Check(mouse is { LeftHanded: false, Speed: 0, Flat: false, NaturalScroll: false, Tap: false, Click: null, ScrollFactor: 1, SendEvents: 0 },
+        "podešavanja: miš bez podešavanja");
+    Check(pad is { Tap: true, TapDrag: true, Click: TouchpadClick.Fingers, DisableWhileTyping: true, NaturalScroll: false, SendEvents: 0, ScrollFactor: 1 },
+        "podešavanja: dodirna tabla podrazumevano (dodir, dva prsta za desni klik, miruje dok se kuca)");
+    var changed = new DesktopSettings(Mouse: new MouseSettings(LeftHanded: true, Speed: -50, Acceleration: false, NaturalScroll: true, ScrollSpeed: 200),
+        Touchpad: new TouchpadSettings(TapToClick: false, Click: TouchpadClick.Corner, OffWithMouse: true, Speed: 40));
+    Check(PointerConfig.For(changed, false) is { LeftHanded: true, Speed: -0.5, Flat: true, NaturalScroll: true, ScrollFactor: 2 }
+          && PointerConfig.For(changed, true) is { LeftHanded: true, Speed: 0.4, Flat: false, Tap: false, Click: TouchpadClick.Corner, SendEvents: 2 },
+        "podešavanja: promenjena stižu uređajima");
+    Check(PointerConfig.For(new DesktopSettings(Touchpad: new TouchpadSettings(Enabled: false, OffWithMouse: true)), true).SendEvents == 1,
+        "podešavanja: isključena dodirna tabla");
+
+    Check(MouseButtons.Remap(0x113, ExtraRightClick.Back) == 0x111 && MouseButtons.Remap(158, ExtraRightClick.Back) == 0x111
+          && MouseButtons.Remap(0x114, ExtraRightClick.Back) == 0x114 && MouseButtons.Remap(0x114, ExtraRightClick.Forward) == 0x111
+          && MouseButtons.Remap(0x112, ExtraRightClick.Middle) == 0x111 && MouseButtons.Remap(0x113, ExtraRightClick.None) == 0x113
+          && MouseButtons.Remap(0x110, ExtraRightClick.Back) == 0x110, "podešavanja: drugo dugme radi kao desni klik samo kad je izabrano");
+
+    var file = Path.Combine(Path.GetTempPath(), "cab-input-" + Guid.NewGuid().ToString("N") + ".json");
+    File.WriteAllText(file, "{\"AnimatedWallpaper\":false}");
+    var old = new SettingsService(file);
+    Check(old.Current.Mouse is null && old.Current.TouchpadOrDefault().TapToClick && old.Current.KeysOrDefault() is { RepeatDelay: 500, RepeatRate: 30, NumLock: true },
+        "podešavanja: stari fajl dobija podrazumevana");
+    old.Update(s => s with { Mouse = new MouseSettings(Speed: 500, ExtraRightClick: ExtraRightClick.Back), Keys = new InputKeyboardSettings(10, 500, false) });
+    var again = new SettingsService(file).Current;
+    Check(again.Mouse is { Speed: 100, ExtraRightClick: ExtraRightClick.Back } && again.Keys is { RepeatDelay: 150, RepeatRate: 60, NumLock: false } && !again.AnimatedWallpaper,
+        "podešavanja: pamte se i drže u granicama");
+    File.Delete(file);
+
+    var locks = new KeyboardLocks();
+    var told = 0;
+    locks.Changed += () => told++;
+    locks.Set(true, false);
+    locks.Set(true, false);
+    locks.Set(true, true);
+    Check(told == 2 && locks is { NumLock: true, CapsLock: true }, "Num Lock i Caps Lock: javlja se samo promena");
 }
 
 // ---- poruka kad ekran ne može da se otvori ----

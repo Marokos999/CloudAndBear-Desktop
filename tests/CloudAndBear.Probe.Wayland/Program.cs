@@ -775,6 +775,41 @@ using (var keymap = new Keymap())
     Check(keymap.Letter(30) == "A", "raspored: Caps Lock ostaje posle gubitka fokusa");
 }
 
+// ---- ponavljanje tastera, Num Lock i Caps Lock sa uređaja ----
+{
+    var locks = new KeyboardLocks();
+    locks.Set(true, false);
+    using var keys = WaylandHost.TryStart(layouts, directory, "wayland-locks", locks)!;
+    using var program = new TestClient(Path.Combine(directory, "wayland-locks"));
+    var windows = new List<IClientWindow>();
+    keys.Opened += w =>
+    {
+        lock (windows) windows.Add(w);
+    };
+    program.UseInput();
+    program.MakeWindow("tasteri");
+    Check(Until(program, () => program.Events.Contains("repeat 25 600")), "tastatura: ponavljanje pre podešavanja");
+    keys.SetKeyRepeat(40, 250);
+    Check(Until(program, () => program.Events.Contains("repeat 40 250")), "tastatura: novo ponavljanje stiže programu koji radi");
+    var (picture, _) = program.Buffer(64, 64, Red);
+    program.Surface.Attach(picture, 0, 0);
+    program.Surface.Commit();
+    Until(program, () =>
+    {
+        lock (windows) return windows.Count > 0;
+    });
+    windows[0].Focus(true);
+    // Mod2 (Num Lock) je bit 16, Caps Lock bit 2
+    Check(Until(program, () => program.Events.Contains("mods 0 16 0")), $"tastatura: program dobija Num Lock ({string.Join("; ", program.Events.Where(e => e.StartsWith("mods")))})");
+    locks.Set(true, true);
+    Check(Until(program, () => program.Events.Contains("mods 0 18 0")), "tastatura: Caps Lock sa uređaja");
+    windows[0].Key(69, true);
+    windows[0].Key(69, false);
+    locks.Set(false, true);
+    Check(Until(program, () => program.Events.Contains("mods 0 2 0")) && program.Events.Contains("key 69 Pressed"),
+        $"tastatura: taster Num Lock stiže programu, a stanje je ono sa uređaja ({string.Join("; ", program.Events.Where(e => e.StartsWith("mods")).TakeLast(3))})");
+}
+
 host.Dispose();
 Check(!File.Exists(socket), "server: gašenje uklanja utičnicu");
 Directory.Delete(directory, true);

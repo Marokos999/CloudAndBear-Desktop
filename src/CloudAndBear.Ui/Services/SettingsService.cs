@@ -49,7 +49,13 @@ public sealed class SettingsService : ISettingsService
         Changed?.Invoke();
     }
 
-    private static DesktopSettings Normalize(DesktopSettings s) => s with { AutoLockMinutes = Math.Max(0, s.AutoLockMinutes) };
+    private static DesktopSettings Normalize(DesktopSettings s) => s with
+    {
+        AutoLockMinutes = Math.Max(0, s.AutoLockMinutes),
+        Mouse = s.Mouse is { } mouse ? InputLimits.Normalize(mouse) : null,
+        Touchpad = s.Touchpad is { } pad ? InputLimits.Normalize(pad) : null,
+        Keys = s.Keys is { } keys ? InputLimits.Normalize(keys) : null,
+    };
 
     private DesktopSettings Load()
     {

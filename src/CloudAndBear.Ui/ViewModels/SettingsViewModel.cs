@@ -5,8 +5,8 @@ using CloudAndBear.Ui.Services;
 
 namespace CloudAndBear.Ui.ViewModels;
 
-/// <summary>Podešavanja: pozadina, raspored tastature, zaključavanje ekrana, datum i vreme. Svaka promena se odmah primenjuje.</summary>
-public sealed class SettingsViewModel : ViewModelBase, IDisposable
+/// <summary>Podešavanja: pozadina, miš, dodirna tabla, tastatura, zaključavanje ekrana, datum i vreme. Svaka promena se odmah primenjuje.</summary>
+public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
 {
     public sealed record LockChoice(string Title, int Minutes);
 

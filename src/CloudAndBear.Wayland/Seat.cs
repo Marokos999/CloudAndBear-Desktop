@@ -97,11 +97,23 @@ internal sealed class Seat(Compositor compositor, Keymap keymap)
 
         if (pressed) _keys.Add(code);
         else _keys.Remove(code);
-        keymap.Update(code, pressed);
+        // Caps Lock (58) i Num Lock (69) vodi ulaz uređaja (SetLocks); inače bi se ovde promenili dvaput
+        if (!ExternalLocks || code is not (58 or 69)) keymap.Update(code, pressed);
         var state = pressed ? WlKeyboard.KeyStateEnum.Pressed : WlKeyboard.KeyStateEnum.Released;
         foreach (var keyboard in window.Surface.Client.Keyboards)
             keyboard.Key(compositor.NextSerial(), Compositor.Time, code, state);
         if (keymap.Modifiers != _sent)
+            foreach (var keyboard in window.Surface.Client.Keyboards)
+                SendModifiers(keyboard);
+    }
+
+    /// <summary>Stanje Caps Lock i Num Lock javlja neko drugi (uređaj).</summary>
+    public bool ExternalLocks { get; set; }
+
+    public void SetLocks(bool numLock, bool capsLock)
+    {
+        keymap.SetLocks(numLock, capsLock);
+        if (_keyboard is { } window)
             foreach (var keyboard in window.Surface.Client.Keyboards)
                 SendModifiers(keyboard);
     }

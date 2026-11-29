@@ -49,6 +49,131 @@
         </StackPanel>
       </Border>
 
+      <!-- miš -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="caption muted" Text="Miš" />
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Brzina pokazivača" />
+            </StackPanel>
+            <Slider x:Name="MouseSpeedSlider" Grid.Column="1" Width="260" Minimum="-100" Maximum="100" Value="{Binding MouseSpeed}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Ubrzanje pokazivača" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Brži pokret miša pomera pokazivač dalje." />
+            </StackPanel>
+            <ToggleSwitch x:Name="AccelerationSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding MouseAcceleration}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Zameni levi i desni taster" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Za levoruke (važi i za dodirnu tablu)." />
+            </StackPanel>
+            <ToggleSwitch x:Name="SwapSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding SwapButtons}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Desni klik" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Ako je desni taster pokvaren, neka ga zameni drugo dugme." />
+            </StackPanel>
+            <ComboBox x:Name="ExtraClickBox" Grid.Column="1" MinWidth="260" ItemsSource="{Binding ExtraClickChoices}" SelectedItem="{Binding SelectedExtraClick}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+ExtraClickChoice">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Brzina točkića" />
+            </StackPanel>
+            <Slider x:Name="MouseScrollSlider" Grid.Column="1" Width="260" Minimum="25" Maximum="400" Value="{Binding MouseScrollSpeed}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Obrnuto pomeranje točkićem" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Sadržaj prati točkić, kao na telefonu." />
+            </StackPanel>
+            <ToggleSwitch x:Name="MouseNaturalSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding MouseNaturalScroll}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- dodirna tabla -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="caption muted" Text="Dodirna tabla (touchpad)" />
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Dodirna tabla uključena" />
+            </StackPanel>
+            <ToggleSwitch x:Name="TouchpadSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding TouchpadEnabled}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Isključi dok je priključen miš" />
+            </StackPanel>
+            <ToggleSwitch x:Name="OffWithMouseSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding TouchpadOffWithMouse}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Brzina pokazivača" />
+            </StackPanel>
+            <Slider x:Name="TouchpadSpeedSlider" Grid.Column="1" Width="260" Minimum="-100" Maximum="100" Value="{Binding TouchpadSpeed}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Dodir je klik" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Jedan prst levi, dva desni, tri srednji." />
+            </StackPanel>
+            <ToggleSwitch x:Name="TapSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding TapToClick}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Dodir pa prevlačenje" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Dodirni, pa odmah vuci: pomera prozor ili bira." />
+            </StackPanel>
+            <ToggleSwitch x:Name="TapDragSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding TapDrag}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Desni klik pritiskom" />
+            </StackPanel>
+            <ComboBox x:Name="ClickBox" Grid.Column="1" MinWidth="260" ItemsSource="{Binding ClickChoices}" SelectedItem="{Binding SelectedClick}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+ClickChoice">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Brzina skrolovanja" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Pomeranje sa dva prsta." />
+            </StackPanel>
+            <Slider x:Name="TouchpadScrollSlider" Grid.Column="1" Width="260" Minimum="25" Maximum="400" Value="{Binding TouchpadScrollSpeed}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Obrnuto skrolovanje" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Sadržaj prati prste." />
+            </StackPanel>
+            <ToggleSwitch x:Name="TouchpadNaturalSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding TouchpadNaturalScroll}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Isključi dok kucaš" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Slučajni dodiri dlanom se ne primaju." />
+            </StackPanel>
+            <ToggleSwitch x:Name="TypingSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding DisableWhileTyping}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
       <!-- tastatura -->
       <Border Classes="card">
         <StackPanel Spacing="12">
@@ -67,6 +192,39 @@
               </ComboBox.ItemTemplate>
             </ComboBox>
           </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Odlaganje ponavljanja" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Koliko se taster drži pre ponavljanja." />
+              <TextBlock Classes="caption muted" Text="{Binding RepeatDelayText}" />
+            </StackPanel>
+            <Slider x:Name="DelaySlider" Grid.Column="1" Width="260" Minimum="150" Maximum="1500" Value="{Binding RepeatDelay}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Brzina ponavljanja" />
+              <TextBlock Classes="caption muted" Text="{Binding RepeatRateText}" />
+            </StackPanel>
+            <Slider x:Name="RateSlider" Grid.Column="1" Width="260" Minimum="2" Maximum="60" Value="{Binding RepeatRate}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Num Lock uključen" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Numerički deo piše brojeve; tako je i posle pokretanja." />
+            </StackPanel>
+            <ToggleSwitch x:Name="NumLockSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding NumLockOn}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- provera: šta stiže od miša i tastature -->
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="caption muted" Text="Provera miša i tastature" />
+          <Border x:Name="InputArea" Classes="inputtest" Focusable="True" MinHeight="72" Padding="12">
+            <TextBlock x:Name="InputText" Text="{Binding InputTest}" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Ako se pritisak ovde ne vidi, ne stiže do desktopa." />
         </StackPanel>
       </Border>
 

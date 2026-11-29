@@ -144,6 +144,22 @@ internal sealed class Compositor : IDisposable
 
     public uint NextSerial() => ++_serial;
 
+    /// <summary>Ponavljanje tastera koje programi rade sami: ponavljanja u sekundi i odlaganje u milisekundama.</summary>
+    public int RepeatRate { get; private set; } = 25;
+
+    public int RepeatDelay { get; private set; } = 600;
+
+    /// <summary>Novo ponavljanje dobijaju i programi koji već rade (na niti kompozitora).</summary>
+    internal void SetRepeat(int rate, int delay)
+    {
+        if ((rate, delay) == (RepeatRate, RepeatDelay)) return;
+
+        (RepeatRate, RepeatDelay) = (rate, delay);
+        foreach (var client in _clients.Values)
+            foreach (var keyboard in client.Keyboards.Where(k => k.Version >= 4 && !k.IsDisposed))
+                keyboard.RepeatInfo(rate, delay);
+    }
+
     public long NextVersion() => ++_version;
 
     public int ClientCount

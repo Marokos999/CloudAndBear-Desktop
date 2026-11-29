@@ -45,15 +45,24 @@ internal static class Program
 
         // raspored tastature je zajednički: ulaz ga menja (Alt+Shift), traka ga prikazuje
         var layouts = new KeyboardLayoutService(KeyboardLayoutService.DefaultStateFile());
+        // Num Lock i Caps Lock: vodi ih ulaz, a programi (Wayland) dobijaju isto stanje
+        var locks = new KeyboardLocks();
         // Wayland server za spoljne programe (null kad ne može da se pokrene: desktop radi i bez njega)
-        var wayland = WaylandHost.TryStart(layouts);
+        var wayland = WaylandHost.TryStart(layouts, locks: locks);
         _ = Task.Run(SessionSetup.RunAsync);   // posle Wayland servera, da korisnički servisi dobiju njegovu utičnicu
 
         // kao korisnik, desktop se podrazumevano pokreće zaključan: na njemu su njegovi fajlovi
         var screens = new ScreenService();
-        App.Services = DesktopServices.Create(layouts,
-            new SettingsService(SettingsService.DefaultFile(), userSession ? new DesktopSettings(LockOnStart: true) : null), wayland)
-            with { Screens = screens };
+        var preferences = new SettingsService(SettingsService.DefaultFile(), userSession ? new DesktopSettings(LockOnStart: true) : null);
+        App.Services = DesktopServices.Create(layouts, preferences, wayland) with { Screens = screens };
+        void Repeat()
+        {
+            var keys = preferences.Current.KeysOrDefault();
+            wayland?.SetKeyRepeat(keys.RepeatRate, keys.RepeatDelay);
+        }
+
+        preferences.Changed += Repeat;
+        Repeat();
 
         var card = Option(args, "--card") ?? FindCard();
         var scale = double.TryParse(Option(args, "--scale"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s) && s > 0 ? s : 1.0;
@@ -65,7 +74,7 @@ internal static class Program
             var panel = new DrmOutput(device, false, new DrmOutputOptions { Scaling = scale });
             // monitor na drugoj grafičkoj kartici proširuje radnu površinu ili prikazuje istu sliku (Podešavanja)
             var output = new ScreenOutput(panel);
-            var input = new KeyboardInputBackend(layouts);
+            var input = new KeyboardInputBackend(layouts, preferences, locks);
             var settings = App.Services!.Settings;
             var monitor = new ExternalMonitor(card, panel.PixelSize,
                 () => (settings.Current.ExtendDesktop, settings.Current.MonitorOnLeft),
