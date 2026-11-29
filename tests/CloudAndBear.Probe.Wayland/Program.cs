@@ -81,7 +81,7 @@ using var client = new TestClient(socket);
 Check(client.Globals.Keys.Order().SequenceEqual(new[]
     {
         "wl_compositor", "wl_data_device_manager", "wl_output", "wl_seat", "wl_shm", "wl_subcompositor", "wp_viewporter", "xdg_activation_v1",
-        "xdg_wm_base", "zxdg_decoration_manager_v1",
+        "xdg_wm_base",
     }) && client.Globals["wl_data_device_manager"].Version == 3 && client.Globals["wl_compositor"].Version == 5,
     $"objave: {string.Join(", ", client.Globals.Select(g => $"{g.Key} {g.Value.Version}"))}");
 Check(Until(client, () => client.Mode == (1280, 800)), $"ekran: veličina ({client.Mode})");
@@ -91,7 +91,7 @@ client.UseInput();
 Check(Until(client, () => client.Keymap.Contains("xkb_keymap") && client.Keymap.Contains("SR-US")), $"tastatura: raspored ({client.Keymap.Length} znakova)");
 
 client.MakeWindow("Proba č ć š");
-Check(client.Configured is (0, 0, "") && client.SurfaceConfigure > 0 && client.Decoration == "ServerSide", $"prozor: prvo podešavanje bira program sam ({client.Configured}, {client.Decoration})");
+Check(client.Configured is (0, 0, "") && client.SurfaceConfigure > 0, $"prozor: prvo podešavanje bira program sam ({client.Configured})");
 Check(opened.Count == 0, "prozor: bez slike se ne prikazuje");
 
 const uint Red = 0xFFFF0000, Green = 0xFF00FF00, Blue = 0xFF0000FF;

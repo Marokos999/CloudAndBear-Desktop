@@ -71,7 +71,7 @@ public sealed class WaylandHost : IExternalApps, IDisposable
                          ("ELECTRON_OZONE_PLATFORM_HINT", "wayland"),   // programi na Electronu (starije verzije inače traže X11)
                      })
                 Environment.SetEnvironmentVariable(key, value);
-            HideProgramButtons(directory);
+            ShowProgramButtons(directory);
             return host;
         }
         catch (Exception e)
@@ -81,9 +81,9 @@ public sealed class WaylandHost : IExternalApps, IDisposable
         }
     }
 
-    // GTK programi (i Firefox) sami crtaju dugmad za prozor i ne pitaju ko crta okvir; dugmad ima naš okvir, pa im se
-    // podešavanjem kaže da ih ne prikazuju. Korisnikov ~/.config/gtk-*/settings.ini i dalje ima prednost.
-    private static void HideProgramButtons(string directory)
+    // tuđi programi sami crtaju okvir: GTK-u (i Firefoxu i Chrome-u, koji ga slušaju) kaže se da pokažu sva tri dugmeta,
+    // kao u Windows-u. Korisnikov ~/.config/gtk-*/settings.ini i dalje ima prednost.
+    private static void ShowProgramButtons(string directory)
     {
         try
         {
@@ -91,7 +91,7 @@ public sealed class WaylandHost : IExternalApps, IDisposable
             foreach (var toolkit in new[] { "gtk-3.0", "gtk-4.0" })
             {
                 Directory.CreateDirectory(Path.Combine(config, toolkit));
-                File.WriteAllText(Path.Combine(config, toolkit, "settings.ini"), "[Settings]\ngtk-decoration-layout=:\n");
+                File.WriteAllText(Path.Combine(config, toolkit, "settings.ini"), "[Settings]\ngtk-decoration-layout=:minimize,maximize,close\n");
             }
 
             var others = Environment.GetEnvironmentVariable("XDG_CONFIG_DIRS");

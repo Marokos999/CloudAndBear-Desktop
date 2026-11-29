@@ -4,7 +4,6 @@ using CloudAndBear.Ui.Services;
 using NWayland.Protocols.Viewporter;
 using NWayland.Protocols.Wayland;
 using NWayland.Protocols.XdgActivationV1;
-using NWayland.Protocols.XdgDecorationUnstableV1;
 using NWayland.Protocols.XdgShell;
 using NWayland.Server;
 
@@ -43,11 +42,12 @@ internal sealed class Compositor : IDisposable
 {
     private const int OutputVersion = 4;
 
-    // ono što programima nudimo (dovoljno za terminal foot i Firefox)
+    // ono što programima nudimo (dovoljno za terminal foot i Firefox). "xdg-decoration" namerno nedostaje: tuđi programi
+    // tada sami crtaju naslovnu traku i dugmad (Chrome ih inače ne pokazuje)
     private static readonly (string Interface, int Version)[] Globals =
     [
         ("wl_compositor", 5), ("wl_subcompositor", 1), ("wl_shm", 1), ("wl_output", OutputVersion), ("wl_seat", 7),
-        ("wl_data_device_manager", 3), ("xdg_wm_base", 3), ("zxdg_decoration_manager_v1", 1), ("wp_viewporter", 1),
+        ("wl_data_device_manager", 3), ("xdg_wm_base", 3), ("wp_viewporter", 1),
         ("xdg_activation_v1", 1),
     ];
 
@@ -219,7 +219,7 @@ internal sealed class Compositor : IDisposable
         foreach (var popup in window.Shell.Popups.ToList()) popup.Dismiss();
         var next = new ClientWindow(this, window.Shell)
         {
-            Toplevel = window.Toplevel, Decoration = window.Decoration, Listener = window.Listener,
+            Toplevel = window.Toplevel, Listener = window.Listener,
         };
         next.SetTitle(window.Title);
         next.SetAppId(window.AppId);
@@ -375,9 +375,6 @@ internal sealed class Compositor : IDisposable
                 break;
             case "xdg_wm_base":
                 bind.Accept<XdgWmBase.Server>(new Listeners.ShellListener(this));
-                break;
-            case "zxdg_decoration_manager_v1":
-                bind.Accept<ZxdgDecorationManagerV1.Server>(new Listeners.DecorationManagerListener());
                 break;
         }
     }

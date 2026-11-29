@@ -4,7 +4,6 @@ using NWayland;
 using NWayland.Protocols.Viewporter;
 using NWayland.Protocols.Wayland;
 using NWayland.Protocols.XdgActivationV1;
-using NWayland.Protocols.XdgDecorationUnstableV1;
 using NWayland.Protocols.XdgShell;
 
 namespace CloudAndBear.Wayland;
@@ -19,7 +18,6 @@ internal static class Listeners
 
     private static Surface? SurfaceOf(WlSurface.Server? resource) => (resource?.Listener as SurfaceListener)?.Surface;
 
-    private static ToplevelListener? ToplevelOf(XdgToplevel.Server? resource) => resource?.Listener as ToplevelListener;
 
     // ---------- površine ----------
 
@@ -482,43 +480,6 @@ internal static class Listeners
 
         protected override void Destroy(XdgActivationTokenV1.Server resource)
         {
-        }
-    }
-
-    // ---------- ukrasi prozora ----------
-
-    public sealed class DecorationManagerListener : ZxdgDecorationManagerV1.ServerListener
-    {
-        protected override void Destroy(ZxdgDecorationManagerV1.Server resource)
-        {
-        }
-
-        protected override void GetToplevelDecoration(ZxdgDecorationManagerV1.Server resource,
-            NewId<ZxdgToplevelDecorationV1.Server, ZxdgToplevelDecorationV1.ServerListener> id, XdgToplevel.Server? toplevel)
-        {
-            var owner = ToplevelOf(toplevel);
-            var decoration = id.GetAndConsume(new DecorationListener(owner));
-            if (owner is null) return;
-
-            owner.Window.Decoration = decoration;
-            if (!owner.Window.NeedsFirstConfigure) owner.Window.SendConfigure();
-        }
-    }
-
-    private sealed class DecorationListener(ToplevelListener? owner) : ZxdgToplevelDecorationV1.ServerListener
-    {
-        protected override void Destroy(ZxdgToplevelDecorationV1.Server resource)
-        {
-            if (owner is not null) owner.Window.Decoration = null;
-        }
-
-        protected override void SetMode(ZxdgToplevelDecorationV1.Server resource, ZxdgToplevelDecorationV1.ModeEnum mode) => Answer();
-
-        protected override void UnsetMode(ZxdgToplevelDecorationV1.Server resource) => Answer();
-
-        private void Answer()
-        {
-            if (owner is { Window.NeedsFirstConfigure: false }) owner.Window.SendConfigure();
         }
     }
 

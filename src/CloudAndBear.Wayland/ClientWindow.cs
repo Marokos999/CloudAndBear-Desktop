@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using CloudAndBear.Ui.Services;
-using NWayland.Protocols.XdgDecorationUnstableV1;
 using NWayland.Protocols.XdgShell;
 
 namespace CloudAndBear.Wayland;
@@ -25,8 +24,6 @@ internal sealed class ClientWindow(Compositor compositor, ShellSurface shell) : 
     public Surface Surface => shell.Surface;
 
     public XdgToplevel.Server Toplevel { get; set; } = null!;
-
-    public ZxdgToplevelDecorationV1.Server? Decoration { get; set; }
 
     /// <summary>Obrada zahteva ovog toplevel-a (prelazi na novi prozor kad program sakrije pa opet prikaže).</summary>
     public Listeners.ToplevelListener Listener { get; set; } = null!;
@@ -103,7 +100,6 @@ internal sealed class ClientWindow(Compositor compositor, ShellSurface shell) : 
         if (_closed || Toplevel.IsDisposed) return;
 
         _configured = true;
-        Decoration?.Configure(ZxdgToplevelDecorationV1.ModeEnum.ServerSide);   // okvir crtamo mi
         // "priljubljen" sa svih strana: program popunjava tačno zadatu veličinu (terminal je ne zaokružuje na cela polja)
         // i ne crta senke oko prozora. Dok desktop ne zada veličinu bira je program, pa tada bez toga: GTK programi bi
         // se inače skupili na najmanju veličinu.

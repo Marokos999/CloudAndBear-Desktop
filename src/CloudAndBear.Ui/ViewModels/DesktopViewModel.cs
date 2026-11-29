@@ -1058,7 +1058,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
         var title = program.Name ?? (client.Title.Length > 0 ? client.Title : "Program");
         Open(new AppInfo(title, Icons.Program, () => new ClientWindowViewModel(client),
             Width: Math.Min(client.Width + WindowViewModel.ChromeWidth, CurrentWork.Width),
-            Height: Math.Min(client.Height + WindowViewModel.ChromeHeight, CurrentWork.Height), AllowMultiple: true,
+            Height: Math.Min(client.Height + WindowViewModel.ChromeWidth, CurrentWork.Height), AllowMultiple: true,   // samo ivica
             IconFile: program.Icon, Key: program.Id));
     }
 

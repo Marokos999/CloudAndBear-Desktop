@@ -2450,7 +2450,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Check(((Visual)xWindow).GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == apps.Error), "Spoljni programi: greška pri pokretanju se javlja");
     xd.DismissNotice();
 
-    // prozor u našem okviru, veličine programa
+    // tuđi prozor: samo ivica oko programa, naslovnu traku crta on sam
     const uint Red = 0xFFFF0000, Blue = 0xFF0000FF, Green = 0xFF00FF00;
     var client = new FakeClient("foot", 400, 300, Red);
     var programIcon = Path.Combine(outDir, "ikona-programa.png");
@@ -2464,8 +2464,10 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     XPump();
     var xw = xd.Windows.Single();
     var surfaceControl = ((Visual)xWindow).GetVisualDescendants().OfType<ClientSurfaceControl>().Single();
-    Check(xw.Title == "foot" && xw.Width == 402 && xw.Height == 338 && surfaceControl.Bounds.Size == new Size(400, 300) && surfaceControl.IsFocused,
+    Check(xw.Title == "foot" && xw.Width == 402 && xw.Height == 302 && surfaceControl.Bounds.Size == new Size(400, 300) && surfaceControl.IsFocused,
         $"Spoljni programi: prozor veličine programa ({xw.Width}x{xw.Height}, {surfaceControl.Bounds.Size})");
+    Check(!xw.HasTitleBar && !((Visual)xWindow).GetVisualDescendants().OfType<WindowFrame>().Single().FindControl<Border>("TitleBar")!.IsEffectivelyVisible,
+        "Spoljni programi: nema naše naslovne trake");
     Check(client.Log.Contains("focus True") && !client.Log.Any(l => l.StartsWith("resize")), $"Spoljni programi: fokus, bez nepotrebne promene veličine ({string.Join("; ", client.Log)})");
 
     (int R, int G, int B) At(double x, double y)
@@ -2562,7 +2564,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     client.Log.Clear();
     xw.IsMaximized = true;
     XPump();
-    Check(client.Log.Contains("resize 1280x716"), $"Spoljni programi: maksimizovan javlja veličinu ({string.Join("; ", client.Log.Where(l => l.StartsWith("resize")))})");
+    Check(client.Log.Contains("resize 1280x752"), $"Spoljni programi: maksimizovan javlja veličinu ({string.Join("; ", client.Log.Where(l => l.StartsWith("resize")))})");
     xw.IsMaximized = false;
     XPump();
 
@@ -2584,10 +2586,24 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
         XPump();
         return surfaceControl.IsFocused && client.Log.Contains("key 30 True");
     }
-    ClickCommand(xw.ToggleMaximizeCommand);
-    Check(xw.IsMaximized && Types(), "Spoljni programi: posle dugmeta za uvećanje tastatura ostaje programu");
-    ClickCommand(xw.ToggleMaximizeCommand);
-    Check(!xw.IsMaximized && Types(), "Spoljni programi: i posle dugmeta za vraćanje");
+    client.Ask(WindowRequest.Maximize);   // dugme u traci samog programa
+    XPump();
+    Check(xw.IsMaximized && Types(), "Spoljni programi: programovo dugme za uvećanje, tastatura ostaje njemu");
+    client.Ask(WindowRequest.Restore);
+    XPump();
+    Check(!xw.IsMaximized && Types(), "Spoljni programi: i njegovo dugme za vraćanje");
+    // širina i visina se menjaju povlačenjem ivice
+    client.Log.Clear();
+    var edge = new Point(xw.Left + xw.Width - 2, xw.Top + xw.Height / 2);
+    xWindow.MouseDown(edge, MouseButton.Left);
+    xWindow.MouseMove(edge + new Vector(60, 0), RawInputModifiers.LeftMouseButton);
+    xWindow.MouseUp(edge + new Vector(60, 0), MouseButton.Left);
+    XPump();
+    Check(xw.Width == 462 && client.Log.Contains("resize 460x300"), $"Spoljni programi: ivica menja veličinu ({xw.Width}; {string.Join("; ", client.Log.Where(l => l.StartsWith("resize")))})");
+    xw.ResizeBy(-60, 0);
+    XPump();
+    surfaceControl.Focus();
+    XPump();
     var layoutBefore = xd.LayoutName;
     ClickCommand(xd.NextLayoutCommand);
     Check(xd.LayoutName != layoutBefore && Types(), "Traka: promena rasporeda tastature ne uzima tastaturu programu");
@@ -2599,7 +2615,8 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     surfaceControl = ((Visual)xWindow).GetVisualDescendants().OfType<ClientSurfaceControl>().Single();
     Check(minimized && !xw.IsMinimized && Types(), "Traka: dugme prozora ga umanji i vrati, sa tastaturom");
     client.Log.Clear();
-    ClickCommand(xw.CloseCommand);
+    xd.Close(xw);   // Alt+F4 ili meni na traci
+    XPump();
     Check(client.Log.Contains("close") && Types(), "Spoljni programi: dok program ne zatvori prozor, tastatura ostaje njemu");
 
     client.Log.Clear();
@@ -2634,7 +2651,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     apps.Open(huge);
     XPump();
     var hugeWindow = xd.Windows.Single();
-    Check(hugeWindow is { Width: 1280, Height: 752, Left: 0, Top: 0 } && huge.Log.Contains("resize 1278x714"),
+    Check(hugeWindow is { Width: 1280, Height: 752, Left: 0, Top: 0 } && huge.Log.Contains("resize 1278x750"),
         $"Spoljni programi: prevelik staje na ekran ({hugeWindow.Width}x{hugeWindow.Height}, {string.Join("; ", huge.Log)})");
     xWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "36-spoljni-program.png"), new PngBitmapEncoderOptions());
     huge.Exit();
@@ -2652,7 +2669,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     surfaceControl = ((Visual)xWindow).GetVisualDescendants().OfType<ClientSurfaceControl>().Single();
     var layer = ((Visual)xWindow).GetVisualDescendants().OfType<ClientPopupLayer>().Single();
     var origin = surfaceControl.TranslatePoint(default, xWindow)!.Value;
-    Check(browser.Log.Contains($"place {bw.Left + 1},{bw.Top + 37}"), $"Meniji: program dobija mesto prozora ({string.Join("; ", browser.Log.Where(l => l.StartsWith("place")))})");
+    Check(browser.Log.Contains($"place {bw.Left + 1},{bw.Top + 1}"), $"Meniji: program dobija mesto prozora ({string.Join("; ", browser.Log.Where(l => l.StartsWith("place")))})");
     (int R, int G, int B) Screen(Point at)
     {
         using var frame = xWindow.CaptureRenderedFrame()!;
@@ -2681,10 +2698,10 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     XPump();
     Check(browser.Log.Contains("button 272 True") && !browser.Log.Contains("dismiss"), "Meniji: klik u prozor program rešava sam");
     browser.Log.Clear();
-    xWindow.MouseDown(new Point(bw.Left + 100, bw.Top + 15), MouseButton.Left);   // naslovna traka
-    xWindow.MouseUp(new Point(bw.Left + 100, bw.Top + 15), MouseButton.Left);
+    xWindow.MouseDown(new Point(bw.Left + 100, bw.Top + 2), MouseButton.Left);   // ivica prozora
+    xWindow.MouseUp(new Point(bw.Left + 100, bw.Top + 2), MouseButton.Left);
     XPump();
-    Check(browser.Log.Contains("dismiss"), "Meniji: klik na naslovnu traku ih zatvara");
+    Check(browser.Log.Contains("dismiss"), "Meniji: klik na ivicu prozora ih zatvara");
     browser.Log.Clear();
     xWindow.MouseDown(new Point(1200, 600), MouseButton.Left);
     xWindow.MouseUp(new Point(1200, 600), MouseButton.Left);
@@ -2693,7 +2710,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     bw.MoveBy(100, 20);
     XPump();
     origin = surfaceControl.TranslatePoint(default, xWindow)!.Value;
-    Check(Screen(origin + new Point(450, 350)) == (0, 0, 255) && browser.Log.Contains($"place {bw.Left + 1},{bw.Top + 37}"), "Meniji: prate prozor");
+    Check(Screen(origin + new Point(450, 350)) == (0, 0, 255) && browser.Log.Contains($"place {bw.Left + 1},{bw.Top + 1}"), "Meniji: prate prozor");
     await xd.LockAsync();
     XPump();
     browser.Log.Clear();
@@ -3219,7 +3236,7 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     xd.RestoreOrMinimizeActive();
     Pump();
     Check(!video.IsFullscreen && Place(video) == normal && !xd.IsSecondTaskbarCovered
-          && film.Log.Contains($"fullscreen False {normal.Width - 2}x{normal.Height - 38}"),
+          && film.Log.Contains($"fullscreen False {normal.Width - 2}x{normal.Height - 2}"),
         $"Ceo ekran: Alt+Dole vraća prozor, programu stiže i njegova veličina ({Place(video)})");
     video.IsMaximized = true;
     film.Ask(WindowRequest.Fullscreen);
@@ -3227,9 +3244,9 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     film.Log.Clear();
     film.Ask(WindowRequest.ExitFullscreen);
     Pump();
-    Check(film.Log.Contains("fullscreen False 1600x816") && film.Log.Where(l => l.StartsWith("resize")).All(l => l == "resize 1600x816"),
+    Check(film.Log.Contains("fullscreen False 1600x852") && film.Log.Where(l => l.StartsWith("resize")).All(l => l == "resize 1600x852"),
         $"Ceo ekran: veličina uz stanje je ista koju daje raspored ({string.Join("; ", film.Log)})");
-    Check(video.IsMaximized && !video.IsFullscreen && video.Height == 852 && frameOfVideo.FindControl<Border>("TitleBar")!.IsEffectivelyVisible,
+    Check(video.IsMaximized && !video.IsFullscreen && video.Height == 852 && !frameOfVideo.FindControl<Border>("TitleBar")!.IsEffectivelyVisible,
         $"Ceo ekran: izlaz vraća uvećan prozor ({video.Height})");
     video.IsMaximized = false;
     film.Ask(WindowRequest.Fullscreen);

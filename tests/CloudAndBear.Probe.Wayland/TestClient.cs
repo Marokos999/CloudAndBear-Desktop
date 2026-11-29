@@ -4,7 +4,6 @@ using NWayland;
 using NWayland.Protocols.Viewporter;
 using NWayland.Protocols.Wayland;
 using NWayland.Protocols.XdgActivationV1;
-using NWayland.Protocols.XdgDecorationUnstableV1;
 using NWayland.Protocols.XdgShell;
 
 /// <summary>Mali program za Wayland (preko prave libwayland-client): pravi prozor sa deljenom memorijom i beleži događaje.</summary>
@@ -15,7 +14,6 @@ public sealed class TestClient : IDisposable
     public (int Width, int Height, string States) Configured = (-1, -1, "");
     public uint SurfaceConfigure;
     public int Configures;
-    public string Decoration = "";
     public string Keymap = "";
     public (int Width, int Height) Mode;
     public readonly List<WlPointer.AxisSourceEnum> AxisSources = [];
@@ -42,7 +40,6 @@ public sealed class TestClient : IDisposable
     public WlShm Shm { get; }
     public XdgWmBase Shell { get; }
     public WlSeat Seat { get; }
-    public ZxdgDecorationManagerV1 Decorations { get; }
     public WpViewporter Viewporter { get; }
     public WlSurface Surface { get; }
     public XdgSurface? XdgSurface { get; private set; }
@@ -61,7 +58,6 @@ public sealed class TestClient : IDisposable
         Shell = Check("xdg_wm_base", (n, v) => XdgWmBase.Bind(registry, n, v, new ShellEvents(), null!));
         Seat = Check("wl_seat", (n, v) => WlSeat.Bind(registry, n, v, new SeatEvents(this), null!));
         Check("wl_output", (n, v) => BindOutput(n).Resource);
-        Decorations = Check("zxdg_decoration_manager_v1", (n, v) => ZxdgDecorationManagerV1.Bind(registry, n, v, new NoEvents.DecorationManager(), null!));
         _manager = Check("wl_data_device_manager", (n, v) => WlDataDeviceManager.Bind(registry, n, v, new NoEvents.DataManager(), null!));
         _device = _manager.GetDataDevice(Seat, new DeviceEvents(this), null!);
         Viewporter = Check("wp_viewporter", (n, v) => WpViewporter.Bind(registry, n, v, new NoEvents.Viewporter(), null!));
@@ -189,7 +185,6 @@ public sealed class TestClient : IDisposable
         Toplevel = XdgSurface.GetToplevel(new ToplevelEvents(this), null!);
         Toplevel.SetTitle(title);
         Toplevel.SetAppId("cab.probe");
-        Decorations.GetToplevelDecoration(Toplevel, new DecorationEvents(this), null!);
         Surface.Commit();   // prva potvrda bez slike: stiže veličina
         Display.Roundtrip();
     }
@@ -305,11 +300,6 @@ public sealed class TestClient : IDisposable
         protected override void Close(XdgToplevel sender) => c.CloseRequested = true;
     }
 
-    private sealed class DecorationEvents(TestClient c) : ZxdgToplevelDecorationV1.Listener
-    {
-        protected override void Configure(ZxdgToplevelDecorationV1 sender, ZxdgToplevelDecorationV1.ModeEnum mode) => c.Decoration = mode.ToString();
-    }
-
     private sealed class KeyboardEvents(TestClient c) : WlKeyboard.Listener
     {
         protected override void Keymap(WlKeyboard sender, WlKeyboard.KeymapFormatEnum format, WaylandFd fd, uint size)
@@ -414,7 +404,6 @@ public sealed class TestClient : IDisposable
         public sealed class Subcompositor : WlSubcompositor.Listener;
         public sealed class Subsurface : WlSubsurface.Listener;
         public sealed class Pool : WlShmPool.Listener;
-        public sealed class DecorationManager : ZxdgDecorationManagerV1.Listener;
         public sealed class DataManager : WlDataDeviceManager.Listener;
         public sealed class Viewporter : WpViewporter.Listener;
         public sealed class Viewport : WpViewport.Listener;

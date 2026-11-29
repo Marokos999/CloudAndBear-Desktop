@@ -128,14 +128,20 @@ public sealed class WindowViewModel : ViewModelBase
         }
     }
 
-    public bool HasTitleBar => !IsFullscreen;
+    /// <summary>
+    /// Naslovnu traku imaju naše aplikacije; tuđi programi je crtaju sami (sa dugmadima za prozor), pa im desktop daje
+    /// samo ivice za promenu veličine. Nema je ni preko celog ekrana.
+    /// </summary>
+    public bool HasTitleBar => !IsFullscreen && Content is not ClientWindowViewModel;
 
     // koliko od prozora ostaje sadržaju posle naslovne trake i ivice
     private (int Width, int Height) ContentSize
     {
         get
         {
-            var (aside, above) = IsFullscreen ? (0, 0) : IsMaximized ? (0, TitleBarHeight) : (ChromeWidth, ChromeHeight);
+            var (aside, above) = IsFullscreen ? (0, 0)
+                : IsMaximized ? (0, HasTitleBar ? TitleBarHeight : 0)
+                : (ChromeWidth, HasTitleBar ? ChromeHeight : ChromeWidth);
             return ((int)Math.Round(Width - aside), (int)Math.Round(Height - above));
         }
     }
