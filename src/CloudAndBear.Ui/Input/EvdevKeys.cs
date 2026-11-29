@@ -41,6 +41,7 @@ public static class EvdevKeys
         Row(102, PhysicalKey.Home, PhysicalKey.ArrowUp, PhysicalKey.PageUp, PhysicalKey.ArrowLeft, PhysicalKey.ArrowRight,
             PhysicalKey.End, PhysicalKey.ArrowDown, PhysicalKey.PageDown, PhysicalKey.Insert, PhysicalKey.Delete);
         Row(125, PhysicalKey.MetaLeft, PhysicalKey.MetaRight, PhysicalKey.ContextMenu);
+        Row(158, PhysicalKey.BrowserBack, PhysicalKey.BrowserForward);
         return codes;
     }
 }

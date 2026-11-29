@@ -47,6 +47,8 @@ public partial class DesktopView : UserControl
             if (e.PropertyName == nameof(DesktopViewModel.IsLauncherOpen) && _desktop.IsLauncherOpen)
                 Dispatcher.UIThread.Post(() => SearchBox.Focus());
             if (e.PropertyName == nameof(DesktopViewModel.TaskMenu)) PlaceMenu();
+            // meni na desni klik se postavlja po svojoj veličini, pa tek kad je vidljiv
+            if (e.PropertyName == nameof(DesktopViewModel.IsMenuOpen) && _desktop is { IsMenuOpen: true, TaskMenu.AtPointer: true }) PlaceMenu();
             // tastatura ide u ono što se otvorilo iznad trake (Escape ga zatvara)
             if (e.PropertyName == nameof(DesktopViewModel.OpenFlyout) && _desktop.IsFlyoutOpen)
                 Dispatcher.UIThread.Post(FocusFlyout, DispatcherPriority.Loaded);   // posle rasporeda: pogled tek tada postoji
@@ -106,6 +108,13 @@ public partial class DesktopView : UserControl
         const double width = 280;
         double left = 0, bottom = 12;
         var screen = CurrentScreen;
+        if (menu is { AtPointer: true, At: { } pointer })
+        {
+            if (_desktop.IsMenuOpen) PlaceAtPointer(pointer, width, screen);
+            return;
+        }
+
+        TaskMenuPopup.VerticalAlignment = VerticalAlignment.Bottom;
         var bar = _desktop.OnSecondScreen ? SecondTaskbar : Taskbar;
         if (menu.Item is { } item && bar?.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.DataContext == item) is { } button
             && button.TranslatePoint(new Point(button.Bounds.Width / 2, 0), this) is { } center)
@@ -118,6 +127,44 @@ public partial class DesktopView : UserControl
         }
 
         TaskMenuPopup.Margin = new Thickness(Math.Clamp(left, 8, Math.Max(8, screen.Width - width - 8)), 0, 0, bottom);
+    }
+
+    // od miša nadole i udesno; kad tako ne staje iznad trake, nagore ili ulevo
+    private void PlaceAtPointer(Point at, double width, Rect screen)
+    {
+        TaskMenuPopup.VerticalAlignment = VerticalAlignment.Top;
+        TaskMenuPopup.Margin = default;
+        UpdateLayout();
+
+        var height = TaskMenuPopup.Bounds.Height;
+        var workspace = screen.Height - Taskbar.Bounds.Height;
+        var left = at.X + width <= screen.Width ? at.X : at.X - width;
+        var top = at.Y + height <= workspace ? at.Y : at.Y - height;
+        TaskMenuPopup.Margin = new Thickness(Math.Clamp(left, 0, Math.Max(0, screen.Width - width)),
+            Math.Clamp(top, 0, Math.Max(0, workspace - height)), 0, 0);
+    }
+
+    /// <summary>Meni na desni klik iz neke aplikacije; tačka je u merama pogleda desktopa.</summary>
+    internal void ShowContextMenu(IReadOnlyList<TaskMenuEntry> entries, Point at) =>
+        _desktop.OpenContextMenu(entries, at - CurrentScreen.Position);
+
+    private void OnDesktopReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton != MouseButton.Right) return;
+
+        _desktop.OpenDesktopMenu(e.GetPosition(this) - CurrentScreen.Position);
+        e.Handled = true;
+    }
+
+    // klik van onoga što je otvoreno ga zatvara; desni klik po praznom desktopu odmah otvara meni na tom mestu
+    private bool OpenedDesktopMenu(PointerPressedEventArgs e)
+    {
+        var at = e.GetPosition(this);
+        if (!e.GetCurrentPoint(this).Properties.IsRightButtonPressed || !_desktop.IsDesktopAt(at)) return false;
+
+        _desktop.OpenDesktopMenu(at - CurrentScreen.Position);
+        e.Handled = true;
+        return true;
     }
 
     private void OnEntryReleased(object? sender, PointerReleasedEventArgs e)
@@ -294,14 +341,18 @@ public partial class DesktopView : UserControl
         Canvas.SetTop(ClientCursorImage, at.Y - cursor.HotspotY);
     }
 
-    private void OnBackdropPressed(object? sender, PointerPressedEventArgs e) =>
-        _desktop.CloseLauncher();
+    private void OnBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!OpenedDesktopMenu(e)) _desktop.CloseLauncher();
+    }
 
     private void OnNoticePressed(object? sender, PointerPressedEventArgs e) =>
         _desktop.DismissNotice();
 
-    private void OnFlyoutBackdropPressed(object? sender, PointerPressedEventArgs e) =>
-        _desktop.CloseFlyouts();
+    private void OnFlyoutBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!OpenedDesktopMenu(e)) _desktop.CloseFlyouts();
+    }
 
     // izabrana stavka dugačkog spiska ostaje vidljiva
     private void ShowSelected() => Dispatcher.UIThread.Post(() => LauncherList.GetVisualDescendants().OfType<Button>()

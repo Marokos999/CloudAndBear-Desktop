@@ -160,6 +160,28 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
 
     public bool HasSelection => Selected is not null;
 
+    /// <summary>Meni na desni klik: za izabrani red, ili za prazan prostor spiska.</summary>
+    public IReadOnlyList<TaskMenuEntry> ContextMenu(bool onItem)
+    {
+        if (IsTrash)
+            return onItem
+                ? [new("Vrati", Restore), new("Obriši trajno", Delete), new("Isprazni korpu", EmptyTrash, StartsGroup: true)]
+                : [new("Isprazni korpu", EmptyTrash)];
+
+        return onItem
+            ?
+            [
+                new("Otvori", Open), new("Iseci", Cut, StartsGroup: true), new("Kopiraj", Copy),
+                new("Preimenuj", Rename, StartsGroup: true), new("U korpu", Trash), new("Obriši trajno", Delete),
+            ]
+            :
+            [
+                new("Nova fascikla", NewFolder), new("Nalepi", Paste),
+                new(ShowHidden ? "Sakrij skrivene fajlove" : "Prikaži skrivene fajlove",
+                    new RelayCommand(() => ShowHidden = !ShowHidden), StartsGroup: true),
+            ];
+    }
+
     public bool ShowHidden
     {
         get => _showHidden;

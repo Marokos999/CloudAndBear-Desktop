@@ -38,6 +38,16 @@ Po uzoru na Windows 11 (2026-11-29), u bojama našeg izgleda.
 - **Nije urađeno** (ima ga Windows): vremenska prognoza levo (traži spoljni servis), upravljanje muzikom i videom u brzim podešavanjima, obaveštenja i skrivene ikone drugih programa (traže D-Bus), drugi redosled prevlačenjem, sličice prozora.
 - **Provereno** (2026-11-29): headless, i u VM-u (paket `+202611290801`) sa Firefoxom ESR: zakačen Firefox sa svojom ikonom, prozori pod njim, izbor između dva prozora, meni, brza podešavanja (žična veza), kalendar, Ctrl+Alt+A i Ctrl+Alt+N, kucanje posle zatvaranja. **Na laptopu** nova traka radi (potvrđeno ručno, 2026-11-29); Wi-Fi pločica, Bluetooth, baterija i svetlina nisu posebno potvrđeni.
 
+## Desni klik
+
+Kao u Windows-u (2026-11-29): meni se otvara od miša nadole i udesno, a uz ivicu na drugu stranu; Escape ili klik pored ga zatvara, a drugi desni klik ga seli.
+
+- **Prazan desktop:** Otvori Terminal, Fajlovi, zaustavljanje ili pokretanje animacije pozadine, Podešavanja i Zaključaj.
+- **Fajlovi, na stavci** (ona postaje izabrana): Otvori, Iseci, Kopiraj, Preimenuj, U korpu, Obriši trajno. U korpi: Vrati, Obriši trajno, Isprazni korpu.
+- **Fajlovi, prazan prostor:** Nova fascikla, Nalepi, skriveni fajlovi. Stavka koja sada ne može je siva.
+- Spoljni programi (Chrome, Firefox) crtaju svoje menije.
+- **Nije urađeno:** meni u uređivaču teksta i Terminalu, ikone na desktopu (pa ni "novo" i "sortiraj"), otvaranje menija tastaturom.
+
 ## Izgled "Čuvar oblaka" (2026-11-22)
 
 Tokeni u `Theme/Tokens.axaml` izvedeni iz pozadine i loga: tamnoplava noć (`Background #0A1420`, `Surface #0E1B2A`, `SurfaceRaised #15263A`, `Border #25405E`), **narandžasti akcenat** iz loga (`#FF7A1A`, malo svetliji od logoa #FF6A0E zbog tamne podloge), tekst `#E8EEF4` / prigušen `#8DA2B7`. Značenje boja: narandžasta = aktivno ili glavno (linija na naslovu aktivnog prozora, linija ispod aktivnog zadatka, glavno dugme, izabrana stavka u pokretaču, kursor terminala, okvir fokusa); plava (`Selection #2D4C70`) = izbor u listama; crvena (boja munje) samo upozorenje i opasnost; zelena ispravno; žuta oprez. Obično dugme i polje za unos su u bojama teme (Fluent resursi `ButtonBackground*`, `TextControlBackground*` u tokenima), okvir fokusa (`SystemControlFocusVisualPrimaryBrush`) je narandžast. Bez senki i prozirnosti prozora: DRM crta softverski, a pozadina se stalno menja.

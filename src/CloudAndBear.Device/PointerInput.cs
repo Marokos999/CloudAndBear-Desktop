@@ -163,8 +163,8 @@ public sealed class PointerInput
 
     private void ReleaseButtons()
     {
-        foreach (var (code, flag) in new[] { (0x110u, RawInputModifiers.LeftMouseButton), (0x111u, RawInputModifiers.RightMouseButton), (0x112u, RawInputModifiers.MiddleMouseButton) })
-            if (_buttons.HasFlag(flag)) Button(code, false);
+        foreach (var code in MouseButtons.All)
+            if (MouseButtons.Of(code, false) is var (_, flag) && _buttons.HasFlag(flag)) Button(code, false);
     }
 
     private void Move(double dx, double dy)
@@ -179,14 +179,9 @@ public sealed class PointerInput
 
     private void Button(uint button, bool down)
     {
-        var (type, flag) = button switch
-        {
-            0x110 => (down ? RawPointerEventType.LeftButtonDown : RawPointerEventType.LeftButtonUp, RawInputModifiers.LeftMouseButton),
-            0x111 => (down ? RawPointerEventType.RightButtonDown : RawPointerEventType.RightButtonUp, RawInputModifiers.RightMouseButton),
-            0x112 => (down ? RawPointerEventType.MiddleButtonDown : RawPointerEventType.MiddleButtonUp, RawInputModifiers.MiddleMouseButton),
-            _ => (RawPointerEventType.Move, RawInputModifiers.None),
-        };
-        if (flag == RawInputModifiers.None) return;
+        var known = MouseButtons.Of(button, down);
+        if (down) InputLog.Once($"miš, dugme 0x{button:X3}{(known is null ? " (ne prenosi se)" : "")}");
+        if (known is not var (type, flag)) return;
 
         _buttons = down ? _buttons | flag : _buttons & ~flag;
         Send(type);

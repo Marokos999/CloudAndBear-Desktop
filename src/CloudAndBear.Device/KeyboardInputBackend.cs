@@ -184,6 +184,9 @@ public sealed class KeyboardInputBackend : IInputBackend
 
         KeyResult? result;
         lock (_translator) result = _translator.OnKey(code, value);
+        // samo tasteri koji nisu slova: ono što se kuca se ne beleži
+        if (value == 1 && (result is null || code is 158 or 159))
+            InputLog.Once($"taster {code}{(result is null ? " (ne prenosi se)" : " (nazad ili napred)")}");
         if (result is not { } r) return;
 
         var time = (ulong)Environment.TickCount64;

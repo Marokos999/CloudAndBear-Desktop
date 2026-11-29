@@ -73,6 +73,9 @@
     <views:WallpaperView x:Name="Wallpaper" Animated="{Binding AnimatedWallpaper}" />
     <views:WallpaperView x:Name="SecondWallpaper" Animated="False" IsVisible="False" />
 
+    <!-- prazan desktop (pozadina ne hvata miša): desni klik otvara meni -->
+    <Border x:Name="Backdrop" Background="Transparent" PointerReleased="OnDesktopReleased" />
+
     <!-- radne površine: prozori, preko svih ekrana (isečeni na delove iznad trake) -->
     <Grid x:Name="WindowArea">
       <ItemsControl x:Name="WindowHost" ItemsSource="{Binding Windows}" Opacity="{Binding ShellOpacity}">
@@ -261,7 +264,8 @@
             <ContentControl.ContentTemplate>
               <DataTemplate x:DataType="vm:TaskMenuViewModel">
                 <StackPanel Spacing="2">
-                  <TextBlock Classes="caption muted" Text="{Binding Title}" Margin="10,4" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="caption muted" Text="{Binding Title}" Margin="10,4" TextTrimming="CharacterEllipsis"
+                             IsVisible="{Binding HasTitle}" />
                   <ItemsControl ItemsSource="{Binding Windows}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:TaskMenuEntry">
@@ -280,7 +284,10 @@
                   <ItemsControl ItemsSource="{Binding Actions}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:TaskMenuEntry">
-                        <Button Classes="flat menuentry action" Content="{Binding Text}" Command="{Binding Command}" />
+                        <StackPanel Spacing="2">
+                          <Border Classes="hline" IsVisible="{Binding StartsGroup}" />
+                          <Button Classes="flat menuentry action" Content="{Binding Text}" Command="{Binding Command}" />
+                        </StackPanel>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>

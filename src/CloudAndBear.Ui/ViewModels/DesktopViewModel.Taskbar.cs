@@ -372,6 +372,48 @@ public sealed partial class DesktopViewModel
         RefreshTaskbar();
     }
 
+    // ---- desni klik ----
+
+    /// <summary>Da li je tačka (u merama pogleda) na praznom desktopu, a ne na nekom prozoru.</summary>
+    public bool IsDesktopAt(Point point) =>
+        !Windows.Any(w => w.IsOnDesktop && new Rect(w.Left, w.Top, w.Width, w.Height).Contains(point));
+
+    /// <summary>Desni klik po praznom desktopu.</summary>
+    public void OpenDesktopMenu(Point at)
+    {
+        if (IsCovered) return;
+
+        var animated = Services.Settings.Current.AnimatedWallpaper;
+        TaskMenuEntry Item(string text, Action run, bool group = false) => new(text, new RelayCommand(run), StartsGroup: group);
+        OpenContextMenu(
+        [
+            Item("Otvori Terminal", () => OpenApp("Terminal")),
+            Item("Fajlovi", () => OpenApp("Fajlovi")),
+            Item(animated ? "Zaustavi animaciju pozadine" : "Pokreni animaciju pozadine",
+                () => Services.Settings.Update(s => s with { AnimatedWallpaper = !s.AnimatedWallpaper }), group: true),
+            Item("Podešavanja", () => OpenApp("Podešavanja")),
+            Item("Zaključaj", () => LockCommand.Execute(null), group: true),
+        ], at);
+    }
+
+    /// <summary>
+    /// Meni na desni klik, na mestu miša (tačka od ugla ekrana na kom se radi). Stavka prvo zatvara meni, a ona koja
+    /// sada ne može da se izvrši je siva.
+    /// </summary>
+    public void OpenContextMenu(IReadOnlyList<TaskMenuEntry> entries, Point at)
+    {
+        var wrapped = entries.Select(entry => entry with
+        {
+            Command = new RelayCommand(() =>
+            {
+                CloseFlyouts(restoreFocus: false);
+                ActiveWindow?.RequestFocus();   // pre radnje: ono što radnja otvori sme da uzme tastaturu
+                entry.Command.Execute(null);
+            }, () => entry.Command.CanExecute(null)),
+        }).ToList();
+        ShowMenu(new TaskMenuViewModel("", [], wrapped, At: at, AtPointer: true));
+    }
+
     private void ShowMenu(TaskMenuViewModel menu)
     {
         if (IsMenuOpen) CloseFlyouts(restoreFocus: false);

@@ -210,6 +210,27 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
     Check(!InputCapabilities.IsKeyboard("") && !InputCapabilities.IsKeyboard("0\n") && !InputCapabilities.IsKeyboard("nije broj"), "uređaji: prazno ili neispravno");
 }
 
+// ---- sva dugmad miša ----
+{
+    Check(MouseButtons.Of(0x110, true) is (RawPointerEventType.LeftButtonDown, RawInputModifiers.LeftMouseButton)
+          && MouseButtons.Of(0x111, true) is (RawPointerEventType.RightButtonDown, RawInputModifiers.RightMouseButton)
+          && MouseButtons.Of(0x111, false) is (RawPointerEventType.RightButtonUp, _)
+          && MouseButtons.Of(0x112, true) is (RawPointerEventType.MiddleButtonDown, _), "miš: levo, desno i srednje");
+    Check(MouseButtons.Of(0x113, true) is (RawPointerEventType.XButton1Down, RawInputModifiers.XButton1MouseButton)
+          && MouseButtons.Of(0x116, false) is (RawPointerEventType.XButton1Up, _), "miš: nazad (BTN_SIDE i BTN_BACK)");
+    Check(MouseButtons.Of(0x114, true) is (RawPointerEventType.XButton2Down, RawInputModifiers.XButton2MouseButton)
+          && MouseButtons.Of(0x115, false) is (RawPointerEventType.XButton2Up, _), "miš: napred (BTN_EXTRA i BTN_FORWARD)");
+    var flags = MouseButtons.All.Select(c => MouseButtons.Of(c, true)!.Value.Flag).ToList();
+    Check(MouseButtons.Of(0x117, true) is null && flags.Distinct().Count() == 5, "miš: pet dugmadi, nepoznato se preskače");
+
+    var (t, _, _) = Make();
+    var back = K(t, 158);
+    var forward = K(t, 159);
+    Check(back.Key == Key.BrowserBack && forward.Key == Key.BrowserForward && back.Text is null
+          && EvdevKeys.CodeOf(back.Physical) == 158 && EvdevKeys.CodeOf(forward.Physical) == 159, "miš: 'nazad' i 'napred' kao tasteri idu programima");
+    Check(InputCapabilities.IsKeyboard("c0000000 0 0"), "miš: uređaj samo sa tim tasterima se čita");
+}
+
 // ---- poruka kad ekran ne može da se otvori ----
 {
     var missing = DisplayError.Describe(new DirectoryNotFoundException("Could not find a part of the path '/dev/dri'."), null);

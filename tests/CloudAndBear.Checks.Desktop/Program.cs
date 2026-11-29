@@ -2559,6 +2559,15 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Check(mouse.Contains("move 50,60") && mouse.Contains("button 272 True") && mouse.Contains("move 500,400") && mouse.Contains("button 272 False")
           && mouse.Contains("button 273 True") && mouse.Contains("button 273 False") && mouse.Contains("scroll 0 1"),
         $"Spoljni programi: miš, prevlačenje van prozora i točkić ({string.Join("; ", mouse)})");
+    client.Log.Clear();
+    foreach (var side in new[] { MouseButton.XButton1, MouseButton.XButton2 })
+    {
+        xWindow.MouseDown(Inside(70, 80), side);
+        xWindow.MouseUp(Inside(70, 80), side);
+    }
+    XPump();
+    Check(client.Log.Where(l => l.StartsWith("button")).SequenceEqual(["button 275 True", "button 275 False", "button 276 True", "button 276 False"]),
+        $"Spoljni programi: bočna dugmad miša (nazad i napred) ({string.Join("; ", client.Log)})");
 
     // veličina, zaključavanje
     client.Log.Clear();
@@ -3157,6 +3166,15 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     xWindow.MouseUp(new Point(2700, 700), MouseButton.Left);
     Pump();
     Check(!xd.IsLauncherOpen, "Dva ekrana: klik na drugom zatvara pokretač");
+    xWindow.MouseDown(new Point(2700, 300), MouseButton.Right);
+    xWindow.MouseUp(new Point(2700, 300), MouseButton.Right);
+    Pump();
+    Pump();
+    var rightMenu = xView.FindControl<Border>("TaskMenuPopup")!;
+    var rightAt = rightMenu.TranslatePoint(default, xView)!.Value;
+    Check(xd.IsMenuOpen && xd.OnSecondScreen && Math.Abs(rightAt.X - 2420) < 1 && Math.Abs(rightAt.Y - 300) < 1, $"Dva ekrana: desni klik na drugom otvara meni tamo, uz ivicu ulevo ({rightAt})");
+    xd.CloseFlyouts();
+    Pump();
 
     // traka na drugom ekranu: Start, aplikacije i sat; ono što se sa nje otvori stoji na tom ekranu
     Button On(PanelView bar, Func<Button, bool> which) => bar.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && which(b));
@@ -3572,6 +3590,95 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(new[] { "alatka-linux.zip", "Cudo.AppImage" }.All(n => fromImage.Files.Any(f => f.Name == n)), "Instaler: zip i AppImage su na spisku preuzetih");
     iWindow.Close();
     Directory.Delete(home, true);
+}
+
+// ================= Desni klik (meni kao u Windows-u) =================
+{
+    var root = Path.Combine(Path.GetTempPath(), "cab-ui-meni-" + Guid.NewGuid().ToString("N"));
+    var service = SampleFiles.Create(root);
+    var mView = new DesktopView(DesktopServices.Create() with { Files = service, Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var mWindow = new Window { Width = 1280, Height = 800, Content = mView };
+    mWindow.Show();
+    Pump();
+    var md = (DesktopViewModel)mView.DataContext!;
+    var menu = mView.FindControl<Border>("TaskMenuPopup")!;
+    Rect Where(Visual visual) => new(visual.TranslatePoint(default, mView)!.Value, visual.Bounds.Size);
+    void Right(Point at, MouseButton button = MouseButton.Right)
+    {
+        mWindow.MouseMove(at);
+        mWindow.MouseDown(at, button);
+        mWindow.MouseUp(at, button);
+        Pump();
+        Pump();
+    }
+    List<Button> Items() => menu.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.Classes.Contains("action")).ToList();
+    string Texts() => string.Join(", ", Items().Select(b => b.Content));
+    Point Middle(Visual visual) => visual.TranslatePoint(new Point(visual.Bounds.Width / 2, visual.Bounds.Height / 2), mWindow)!.Value;
+    void Choose(string text) => Right(Middle(Items().Single(b => (string)b.Content! == text)), MouseButton.Left);
+
+    Right(new Point(300, 200), MouseButton.Left);
+    Check(!md.IsFlyoutOpen, "Desni klik: levi klik po desktopu ne otvara meni");
+    Right(new Point(300, 200));
+    Check(md.IsMenuOpen && menu.IsEffectivelyVisible && Where(menu).Position == new Point(300, 200)
+          && Texts() == "Otvori Terminal, Fajlovi, Zaustavi animaciju pozadine, Podešavanja, Zaključaj",
+        $"Desni klik: meni na desktopu, na mestu miša ({Where(menu)}; {Texts()})");
+    mWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "52-meni-desktopa.png"), new PngBitmapEncoderOptions());
+    Right(new Point(600, 350));
+    Check(md.IsMenuOpen && Where(menu).Position == new Point(600, 350), $"Desni klik: drugi desni klik seli meni ({Where(menu)})");
+    Right(new Point(1260, 730));
+    var corner = Where(menu);
+    Check(md.IsMenuOpen && corner.Right == 1260 && corner.Bottom == 730, $"Desni klik: u uglu se otvara nagore i ulevo ({corner})");
+    mWindow.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+    Pump();
+    Check(!md.IsFlyoutOpen, "Desni klik: Escape zatvara meni");
+    Right(new Point(300, 200));
+    Right(new Point(900, 600), MouseButton.Left);
+    Check(!md.IsFlyoutOpen, "Desni klik: klik pored zatvara meni");
+
+    Right(new Point(300, 200));
+    Choose("Zaustavi animaciju pozadine");
+    Right(new Point(300, 200));
+    Check(!md.Services.Settings.Current.AnimatedWallpaper && Texts().Contains("Pokreni animaciju pozadine"), $"Desni klik: animacija pozadine ({Texts()})");
+    Choose("Fajlovi");
+    for (var i = 0; i < 40; i++) { Thread.Sleep(10); Pump(); }
+    var folder = md.ActiveWindow!;
+    var files = (FilesViewModel)folder.Content;
+    Check(!md.IsFlyoutOpen && md.Windows.Count == 1, "Desni klik: stavka otvara Fajlove i zatvara meni");
+    Right(new Point(folder.Left + 100, folder.Top + 15));
+    Check(!md.IsFlyoutOpen, "Desni klik: na naslovnoj traci prozora nema menija desktopa");
+
+    // ---- Fajlovi ----
+    var list = ((Visual)mWindow).GetVisualDescendants().OfType<FileListBox>().Single();
+    var firstItem = (ListBoxItem)list.ContainerFromIndex(1)!;
+    var itemName = ((FileRow)firstItem.DataContext!).Name;
+    var onRow = Middle(firstItem);
+    Right(onRow);
+    Check(md.IsMenuOpen && files.Selected?.Name == itemName && Texts() == "Otvori, Iseci, Kopiraj, Preimenuj, U korpu, Obriši trajno"
+          && Math.Abs(Where(menu).X - onRow.X) < 1 && Math.Abs(Where(menu).Y - onRow.Y) < 1, $"Desni klik: meni fajla bira red ({files.Selected?.Name} / {itemName}; {Texts()}; {Where(menu).Position} / {onRow})");
+    mWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "53-meni-fajla.png"), new PngBitmapEncoderOptions());
+    Choose("Kopiraj");
+    Check(!md.IsFlyoutOpen && files.Paste.CanExecute(null), $"Desni klik: kopiranje iz menija ({files.Status})");
+    var empty = list.TranslatePoint(new Point(list.Bounds.Width / 2, list.Bounds.Height - 12), mWindow)!.Value;
+    Right(empty);
+    Check(md.IsMenuOpen && files.Selected is null && Texts() == "Nova fascikla, Nalepi, Prikaži skrivene fajlove" && Items().All(b => b.IsEffectivelyEnabled),
+        $"Desni klik: meni praznog prostora ({Texts()})");
+    Choose("Prikaži skrivene fajlove");
+    Check(files.ShowHidden, "Desni klik: skriveni fajlovi iz menija");
+    Right(empty);
+    Choose("Nova fascikla");
+    Pump();
+    var naming = ((Visual)mWindow).GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "NameBox");
+    Check(files.IsNaming && naming.IsFocused, $"Desni klik: nova fascikla pita za ime, sa tastaturom ({mWindow.FocusManager?.GetFocusedElement()?.GetType().Name})");
+    files.Cancel.Execute(null);
+
+    // ---- zaključano ----
+    md.Close(folder);
+    await md.LockAsync();
+    Pump();
+    Right(new Point(300, 200));
+    Check(md.Lock.IsLocked && !md.IsFlyoutOpen, "Desni klik: na zaključanom ekranu nema menija");
+    mWindow.Close();
+    Directory.Delete(root, true);
 }
 
 // ================= Traka kao u Windows-u =================
