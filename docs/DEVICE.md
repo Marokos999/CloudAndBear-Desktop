@@ -34,7 +34,7 @@ Od 2026-11-29 se sve podešava u Podešavanjima i važi odmah, za svaki priklju�
 - Dnevnik (`journalctl -b | grep "Unos:"`) beleži svaki miš i dodirnu tablu i svako dugme koje prvi put stigne.
 - **Nema:** drugi rasporedi osim US, SR i SR-US, brzina dvoklika, pokreti sa više prstiju, ekrani na dodir.
 - **Provereno** (2026-11-29): provere uređaja, ljuske i protokola (`wl_keyboard.repeat_info`, Num Lock i Caps Lock), i u VM-u (paket `+202611291503`): numerički deo u Terminalu sa Num Lock-om i bez njega i njegova lampica, ponavljanje 500 ms i 30 u sekundi na tastaturi, virtuelna dodirna tabla (dodir i pritisak sa dva prsta otvaraju meni), "desni klik" na dugmetu nazad, zamenjeni tasteri i taster "meni". **Na laptopu** (isti paket) po javljanju sve radi osim desnog tastera spoljnog miša; lampice i tasteri za muziku nisu posebno potvrđeni.
-- **Miš sa mrtvim desnim tasterom** (ARESON, `25a7:2410`, snimljeno na laptopu 2026-11-29): levi, srednji i bočni taster šalju zapise, a desni ne šalje ništa ni na jedan od tri HID interfejsa (`/dev/hidraw*`), iako miš prijavljuje pet tastera. Klik ne stiže do jezgra, pa je kvar u mišu; zaobilazi se preko "Desni klik" na bočnom dugmetu.
+- **Miš sa mrtvim desnim tasterom** (ARESON, `25a7:2410`, snimljeno na laptopu 2026-11-29): levi, srednji i bočni taster šalju zapise, a desni ne šalje ništa ni na jedan od tri HID interfejsa (`/dev/hidraw*`), iako miš prijavljuje pet tastera. Klik ne stiže do jezgra, pa je kvar u mišu; zaobilazi se preko "Desni klik" na bočnom dugmetu ("I dugme napred"), što na laptopu radi.
 
 ## Spoljni programi (Wayland)
 
