@@ -34,7 +34,7 @@ Po uzoru na Windows 11 (2026-11-29), u bojama našeg izgleda.
 - **Obaveštenja i kalendar:** poslednjih 50, uklanjanje jednog ili svih. "Ne uznemiravaj" sakriva ona koja niko nije tražio (disk, kraj fokusa); odgovori na radnju se i dalje vide, a poruke o jačini i svetlini se ne pamte. Kalendar počinje ponedeljkom, meseci se listaju, današnji dan je označen. **Fokus** (5 do 120 minuta) odbrojava i dok traje uključuje "Ne uznemiravaj".
 - Klik na traku ne uzima tastaturu aktivnom prozoru; Escape ili klik van zatvara ono što je otvoreno iznad nje.
 - **Nije urađeno** (ima ga Windows): vremenska prognoza levo (traži spoljni servis), upravljanje muzikom i videom u brzim podešavanjima, obaveštenja i skrivene ikone drugih programa (traže D-Bus), drugi redosled prevlačenjem, sličice prozora.
-- **Provereno** (2026-11-29): headless, i u VM-u (paket `+202611290801`) sa Firefoxom ESR: zakačen Firefox sa svojom ikonom, prozori pod njim, izbor između dva prozora, meni, brza podešavanja (žična veza), kalendar, Ctrl+Alt+A i Ctrl+Alt+N, kucanje posle zatvaranja. **Na laptopu još nije** (Wi-Fi pločica, Bluetooth, baterija i svetlina proverene su samo sa izmišljenim servisima).
+- **Provereno** (2026-11-29): headless, i u VM-u (paket `+202611290801`) sa Firefoxom ESR: zakačen Firefox sa svojom ikonom, prozori pod njim, izbor između dva prozora, meni, brza podešavanja (žična veza), kalendar, Ctrl+Alt+A i Ctrl+Alt+N, kucanje posle zatvaranja. **Na laptopu** nova traka radi (potvrđeno ručno, 2026-11-29); Wi-Fi pločica, Bluetooth, baterija i svetlina nisu posebno potvrđeni.
 
 ## Izgled "Čuvar oblaka" (2026-11-22)
 
