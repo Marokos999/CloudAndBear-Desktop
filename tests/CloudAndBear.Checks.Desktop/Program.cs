@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -2451,6 +2452,13 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     // prozor u našem okviru, veličine programa
     const uint Red = 0xFFFF0000, Blue = 0xFF0000FF, Green = 0xFF00FF00;
     var client = new FakeClient("foot", 400, 300, Red);
+    var programIcon = Path.Combine(outDir, "ikona-programa.png");
+    using (var drawn = new RenderTargetBitmap(new PixelSize(48, 48)))
+    {
+        using (var draw = drawn.CreateDrawingContext()) draw.DrawEllipse(Brushes.Orange, null, new Point(24, 24), 22, 22);
+        drawn.Save(programIcon, new PngBitmapEncoderOptions());
+    }
+    apps.Icons["fake"] = programIcon;
     apps.Open(client);
     XPump();
     var xw = xd.Windows.Single();
@@ -2489,6 +2497,15 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     client.Rename("marko@cab: ~");
     XPump();
     Check(xw.Title == "marko@cab: ~", "Spoljni programi: naslov prati program");
+
+    Button TaskOf(WindowViewModel window) => ((Visual)xWindow).GetVisualDescendants().OfType<Button>()
+        .Single(b => b.Classes.Contains("task") && ReferenceEquals(b.DataContext, window));
+    var task = TaskOf(xw);
+    Check(xw.HasImage && task.GetVisualDescendants().OfType<Image>().Single().IsEffectivelyVisible
+          && !task.GetVisualDescendants().OfType<Viewbox>().Single().IsEffectivelyVisible
+          && !task.GetVisualDescendants().OfType<TextBlock>().Any() && task.Bounds.Width == 44,
+        $"Traka: spoljni program ima samo svoju ikonu, bez teksta (širina {task.Bounds.Width})");
+    Check(ToolTip.GetTip(task)?.ToString() == "marko@cab: ~" && ToolTip.GetPlacement(task) == PlacementMode.Top, "Traka: naslov je u oblačiću iznad ikone");
 
     // tastatura: kodovi tastera, bez ponavljanja, prečice desktopa ostaju desktopu
     client.Log.Clear();
@@ -2547,6 +2564,42 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Check(client.Log.Contains("resize 1280x716"), $"Spoljni programi: maksimizovan javlja veličinu ({string.Join("; ", client.Log.Where(l => l.StartsWith("resize")))})");
     xw.IsMaximized = false;
     XPump();
+
+    // klik na dugmad prozora i trake ne uzima tastaturu programu
+    void ClickCommand(System.Windows.Input.ICommand command)
+    {
+        var button = ((Visual)xWindow).GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, command));
+        var at = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), xWindow)!.Value;
+        xWindow.MouseMove(at);
+        xWindow.MouseDown(at, MouseButton.Left);
+        xWindow.MouseUp(at, MouseButton.Left);
+        XPump();
+    }
+    bool Types()
+    {
+        client.Log.Clear();
+        xWindow.KeyPress(Key.A, RawInputModifiers.None, PhysicalKey.A, "a");
+        xWindow.KeyRelease(Key.A, RawInputModifiers.None, PhysicalKey.A, "a");
+        XPump();
+        return surfaceControl.IsFocused && client.Log.Contains("key 30 True");
+    }
+    ClickCommand(xw.ToggleMaximizeCommand);
+    Check(xw.IsMaximized && Types(), "Spoljni programi: posle dugmeta za uvećanje tastatura ostaje programu");
+    ClickCommand(xw.ToggleMaximizeCommand);
+    Check(!xw.IsMaximized && Types(), "Spoljni programi: i posle dugmeta za vraćanje");
+    var layoutBefore = xd.LayoutName;
+    ClickCommand(xd.NextLayoutCommand);
+    Check(xd.LayoutName != layoutBefore && Types(), "Traka: promena rasporeda tastature ne uzima tastaturu programu");
+    while (xd.LayoutName != layoutBefore) xd.NextLayoutCommand.Execute(null);
+    ClickCommand(xw.PanelCommand);
+    var minimized = xw.IsMinimized;
+    ClickCommand(xw.PanelCommand);
+    surfaceControl = ((Visual)xWindow).GetVisualDescendants().OfType<ClientSurfaceControl>().Single();
+    Check(minimized && !xw.IsMinimized && Types(), "Traka: dugme prozora ga umanji i vrati, sa tastaturom");
+    client.Log.Clear();
+    ClickCommand(xw.CloseCommand);
+    Check(client.Log.Contains("close") && Types(), "Spoljni programi: dok program ne zatvori prozor, tastatura ostaje njemu");
+
     client.Log.Clear();
     await xd.LockAsync();
     XPump();
@@ -2713,6 +2766,10 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     // pokrenut program traži da dođe napred (pregledač dobije nov link)
     xd.OpenApp("Terminal");
     XPump();
+    var terminalTask = TaskOf(xd.ActiveWindow!);
+    Check(!xd.ActiveWindow!.HasImage && terminalTask.GetVisualDescendants().OfType<Viewbox>().Single().IsEffectivelyVisible
+          && !terminalTask.GetVisualDescendants().OfType<TextBlock>().Any(), "Traka: naša aplikacija ima svoju ikonu, bez teksta");
+    xWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "38-traka-ikone.png"), new PngBitmapEncoderOptions());
     browser.Ask(WindowRequest.Activate);
     XPump();
     surfaceControl = ((Visual)xWindow).GetVisualDescendants().OfType<ClientSurfaceControl>().Single();

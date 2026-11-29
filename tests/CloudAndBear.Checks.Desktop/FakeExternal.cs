@@ -141,6 +141,11 @@ public sealed class FakeApps : IExternalApps
 
     public void SetScreens(IReadOnlyList<ScreenArea> screens) => Screens = screens.ToList();
 
+    /// <summary>Ikone programa po <c>app_id</c>.</summary>
+    public Dictionary<string, string> Icons { get; } = [];
+
+    public string? FindIcon(string appId) => Icons.GetValueOrDefault(appId);
+
     public event Action<string>? OpenRequested;
 
     /// <summary>Kao xdg-open koji traži da desktop otvori putanju.</summary>

@@ -18,22 +18,49 @@ public static class DesktopEntries
     {
         installed ??= IsInstalled;
         var directories = dataDirectories.Where(d => d.Length > 0).ToList();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
         var programs = new List<ExternalProgram>();
+        foreach (var (_, entry) in Entries(directories))
+        {
+            if (!Shown(entry, installed) || Program(entry, installed) is not { } program) continue;
+
+            programs.Add(program with { Icon = FindIcon(entry.GetValueOrDefault("Icon"), directories) });
+        }
+
+        return programs.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>
+    /// PNG ikona programa čiji je prozor: <paramref name="appId"/> (Wayland <c>app_id</c>) je ime njegovog
+    /// <c>.desktop</c> fajla (ili kraj tog imena, kao kod <c>org.primer.Program</c>) ili njegov <c>StartupWMClass</c>;
+    /// program sme biti i skriven iz pokretača. Bez takvog fajla traži se ikona sa tim imenom.
+    /// </summary>
+    public static string? WindowIcon(IEnumerable<string> dataDirectories, string appId)
+    {
+        if (appId.Length == 0 || appId.IndexOfAny(['/', '\\']) >= 0) return null;
+
+        var directories = dataDirectories.Where(d => d.Length > 0).ToList();
+        var entries = Entries(directories).ToList();
+        bool Same(string? value) => string.Equals(value, appId, StringComparison.OrdinalIgnoreCase);
+        var entry = entries.FirstOrDefault(e => Same(e.Id)).Keys
+                    ?? entries.FirstOrDefault(e => Same(e.Keys.GetValueOrDefault("StartupWMClass"))).Keys
+                    ?? entries.FirstOrDefault(e => e.Id.EndsWith("." + appId, StringComparison.OrdinalIgnoreCase)).Keys;
+        return FindIcon(entry?.GetValueOrDefault("Icon"), directories) ?? FindIcon(appId, directories);
+    }
+
+    // .desktop fajlovi redom važnosti fascikli (isti fajl se uzima samo iz prve), sa imenom bez nastavka
+    private static IEnumerable<(string Id, Dictionary<string, string> Keys)> Entries(IReadOnlyList<string> directories)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var data in directories)
         {
             var applications = Path.Combine(data, "applications");
             foreach (var file in Files(applications))
             {
-                if (!seen.Add(Path.GetRelativePath(applications, file))) continue;
-
-                if (Read(file) is not { } entry || !Shown(entry, installed) || Program(entry, installed) is not { } program) continue;
-
-                programs.Add(program with { Icon = FindIcon(entry.GetValueOrDefault("Icon"), directories) });
+                var relative = Path.GetRelativePath(applications, file);
+                if (seen.Add(relative) && Read(file) is { } keys)
+                    yield return (relative[..^".desktop".Length].Replace(Path.DirectorySeparatorChar, '-'), keys);
             }
         }
-
-        return programs.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     private static List<string> Files(string folder)

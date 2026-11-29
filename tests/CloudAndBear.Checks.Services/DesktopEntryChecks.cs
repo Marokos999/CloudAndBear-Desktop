@@ -105,6 +105,20 @@ public static class DesktopEntryChecks
                   && Handler("fali.desktop") is null && Handler("veza.desktop") is null, "programi: nepostojeći, neinstaliran i sumnjiv naziv");
             check(DesktopEntries.IsInstalled(Environment.ProcessPath!) && !DesktopEntries.IsInstalled("cab-nema-ovog-programa")
                   && !DesktopEntries.IsInstalled(Path.Combine(root, "nema")), "programi: provera da li program postoji");
+
+            // ikona prozora po app_id
+            var byClass = Icon(system, "pixmaps", "klasa.png");
+            var dotted = Icon(system, "pixmaps", "tacke.png");
+            var loose = Icon(system, "pixmaps", "samo-ikona.png");
+            Entry(system, "sa-klasom.desktop", App("Sa klasom", "foot", "StartupWMClass=Moja-Klasa", "Icon=klasa", "NoDisplay=true"));
+            Entry(system, "org.primer.Beleske.desktop", App("Beleške", "foot", "Icon=tacke"));
+            string? Window(string appId) => DesktopEntries.WindowIcon([user, system], appId);
+            check(Window("firefox-esr") == firefox && Window("Firefox-ESR") == firefox && Window("gimp") == gimp,
+                $"programi: ikona prozora po imenu .desktop fajla ({Window("firefox-esr")})");
+            check(Window("moja-klasa") == byClass && Window("org.primer.Beleske") == dotted && Window("beleske") == dotted,
+                $"programi: i po StartupWMClass i kraju imena sa tačkama ({Window("moja-klasa")}, {Window("beleske")})");
+            check(Window("samo-ikona") == loose && Window("htop") is null && Window("nema") is null && Window("") is null
+                  && Window("../pixmaps/gimp") is null, "programi: ikona istog imena, a bez PNG-a i za sumnjiv naziv je nema");
         }
         finally
         {

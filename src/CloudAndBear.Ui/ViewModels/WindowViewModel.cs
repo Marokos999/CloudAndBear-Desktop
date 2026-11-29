@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using Avalonia;
+using Avalonia.Media.Imaging;
 
 namespace CloudAndBear.Ui.ViewModels;
 
@@ -34,6 +35,7 @@ public sealed class WindowViewModel : ViewModelBase
         _y = y;
         _width = app.Width;
         _height = app.Height;
+        Image = IconImages.Load(app.IconFile, 48);
 
         ActivateCommand = new RelayCommand(() => desktop.Activate(this));
         MinimizeCommand = new RelayCommand(() => desktop.Minimize(this));
@@ -68,6 +70,12 @@ public sealed class WindowViewModel : ViewModelBase
     public AppInfo App { get; }
     public string Title => (Content as IWindowTitle)?.WindowTitle ?? App.Title;
     public string IconData => App.IconData;
+
+    /// <summary>Ikona instaliranog programa (traka); bez nje se crta <see cref="IconData"/>.</summary>
+    public Bitmap? Image { get; }
+
+    public bool HasImage => Image is not null;
+
     public object Content { get; }
 
     public ICommand ActivateCommand { get; }

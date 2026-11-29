@@ -84,10 +84,16 @@
     <Setter Property="Stroke" Value="{DynamicResource DangerBrush}" />
   </Style>
 
-  <!-- Dugme prozora na traci: aktivan je svetliji i ima liniju akcenta, minimizovan je zatamnjen -->
+  <!-- Dugme prozora na traci: svaki ima crticu ispod ikone; aktivan je svetliji, sa dužom crtom akcenta, a minimizovan
+       je zatamnjen -->
   <Style Selector="Button.task">
+    <Setter Property="Width" Value="44" />
     <Setter Property="Height" Value="36" />
-    <Setter Property="MinWidth" Value="120" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    <Setter Property="ToolTip.Placement" Value="Top" />
+    <Setter Property="ToolTip.VerticalOffset" Value="-10" />
   </Style>
   <Style Selector="Button.task.active">
     <Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}" />
@@ -96,13 +102,15 @@
     <Setter Property="Opacity" Value="0.6" />
   </Style>
   <Style Selector="Border.taskmark">
+    <Setter Property="Width" Value="8" />
     <Setter Property="Height" Value="2" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Bottom" />
-    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-    <Setter Property="IsVisible" Value="False" />
+    <Setter Property="Background" Value="{DynamicResource TextMutedBrush}" />
   </Style>
   <Style Selector="Button.task.active Border.taskmark">
-    <Setter Property="IsVisible" Value="True" />
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
   </Style>
 
 </Styles>

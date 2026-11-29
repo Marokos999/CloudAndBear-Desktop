@@ -945,7 +945,7 @@ public sealed class DesktopViewModel : ViewModelBase
         if (program.Terminal)
             Open(new AppInfo(program.Name, Icons.Terminal,
                 () => new TerminalViewModel(Services.Terminal, program.Command[0], program.Command.Skip(1).ToList(), 90, 26),
-                Width: 820, Height: 520, AllowMultiple: true));
+                Width: 820, Height: 520, AllowMultiple: true, IconFile: program.Icon));
         else if (Services.External.Launch(program) is { } error) Notify(error);
     }
 
@@ -957,7 +957,8 @@ public sealed class DesktopViewModel : ViewModelBase
         var title = client.Title.Length > 0 ? client.Title : "Program";
         Open(new AppInfo(title, Icons.Program, () => new ClientWindowViewModel(client),
             Width: Math.Min(client.Width + WindowViewModel.ChromeWidth, WorkWidth),
-            Height: Math.Min(client.Height + WindowViewModel.ChromeHeight, WorkHeight), AllowMultiple: true));
+            Height: Math.Min(client.Height + WindowViewModel.ChromeHeight, WorkHeight), AllowMultiple: true,
+            IconFile: Services.External.FindIcon(client.AppId)));
     }
 
     /// <summary>Otvara Fajlove u datom folderu (na primer disk iz trake).</summary>

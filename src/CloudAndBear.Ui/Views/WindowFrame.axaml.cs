@@ -17,6 +17,7 @@ public partial class WindowFrame : UserControl
     public WindowFrame()
     {
         InitializeComponent();
+        KeyboardStays.Ignore(TitleBar);
 
         // svaki klik u prozoru ga dovodi u prvi plan
         AddHandler(PointerPressedEvent, (_, _) => Vm?.ActivateCommand.Execute(null),

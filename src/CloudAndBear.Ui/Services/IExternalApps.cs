@@ -153,6 +153,9 @@ public interface IExternalApps
     /// <summary>Pokreće program; vraća poruku kad ne uspe.</summary>
     string? Launch(ExternalProgram program);
 
+    /// <summary>PNG ikona programa čiji prozor ima ovaj <see cref="IClientWindow.AppId"/>; null kad je nema.</summary>
+    string? FindIcon(string appId);
+
     /// <summary>
     /// Program (ili <c>xdg-open</c>) traži da desktop otvori fajl ili folder u svojoj aplikaciji (sa pozadinske niti).
     /// </summary>
@@ -190,6 +193,8 @@ public sealed class NoExternalApps : IExternalApps
     }
 
     public string? Launch(ExternalProgram program) => "Spoljni programi ovde ne rade.";
+
+    public string? FindIcon(string appId) => null;
 
     public event Action<string>? OpenRequested
     {
