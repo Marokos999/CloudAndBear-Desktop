@@ -97,7 +97,7 @@ public sealed class DockViewModel : ViewModelBase
             new("network", "Network", "Network", Icons.EnvNetwork,
                 ["Mreža", "Terminal", "Sistem", "Servisi"], Select),
             new("security", "Security", "Security", Icons.EnvSecurity,
-                ["Terminal", "Servisi", "Mreža", "Kontejneri", "Sistem"], Select),
+                ["Terminal", "Servisi", "Mreža", "Kontejneri", "Sistem", "Podešavanja"], Select),
         ];
         _selected = Environments[0];
         _selected.IsSelected = true;

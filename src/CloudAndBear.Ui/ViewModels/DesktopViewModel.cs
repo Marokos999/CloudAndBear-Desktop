@@ -129,7 +129,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
             new("Servisi", Icons.Services, () => new ServicesViewModel(services.Units, RunPackageCommand), Width: 980, Height: 620),
             new("Podešavanja", Icons.Settings, () => new SettingsViewModel(services.Settings, services.Keyboard, () => _ = LockAsync(), services.Time, services.Power,
                 services.Display, services.System.RestartDesktop, () => UnsavedWarning, services.LayoutCatalog, services.Users,
-                RunPackageCommand, services.System.Hostname),
+                RunPackageCommand, services.System.Hostname, services.Security),
                 Width: 680, Height: 600),
             new("Stil",Icons.Style, () => new StyleGuideViewModel(), Width: 760, Height: 520),
         ];

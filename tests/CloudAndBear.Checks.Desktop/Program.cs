@@ -4731,8 +4731,8 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     DClick(EnvButton("security"));
     Check(dd.Dock.Selected.Key == "security" && EnvButton("security").Classes.Contains("selected") && !EnvButton("network").Classes.Contains("selected"),
         "Dok: klik na Security ga izabere");
-    Check(Titles() == "Terminal, Servisi, Mreža, Kontejneri, Sistem", $"Dok: programi Security-ja ({Titles()})");
-    Check(DAll<Button>().Count(b => b.Classes.Contains("dockapp")) == 5, "Dok: Security ima pet programa");
+    Check(Titles() == "Terminal, Servisi, Mreža, Kontejneri, Sistem, Podešavanja", $"Dok: programi Security-ja ({Titles()})");
+    Check(DAll<Button>().Count(b => b.Classes.Contains("dockapp")) == 6, "Dok: Security ima šest programa (među njima Podešavanja sa karticom Bezbednost)");
     var dockLine = DAll<Border>().Single(b => b.Classes.Contains("dockline"));
     Check(DMiddle(EnvButton("security")).Y + EnvButton("security").Bounds.Height / 2 <= DMiddle(dockLine).Y,
         "Dok: sva četiri okruženja staju iznad razdelnika");
@@ -4810,7 +4810,7 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     foreach (var name in new[] { "b-planina", "a-more" })
     {
         using var generatedPk = WallpaperImages.Generate("magla", 160, 90);
-        generatedPk.Save(Path.Combine(picFolderPk, name + ".png"));
+        generatedPk.Save(Path.Combine(picFolderPk, name + ".png"), new PngBitmapEncoderOptions());
     }
     File.WriteAllText(Path.Combine(picFolderPk, "napomena.txt"), "nije slika");
 
@@ -4944,7 +4944,7 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     // pikseli pilule nisu puna boja: staklo preuzima nešto od pozadine ispod (u gornjem uglu pozadine ima svetlosti)
     var frame = gWindow.CaptureRenderedFrame()!;
     using var pixels = new MemoryStream();
-    frame.Save(pixels);
+    frame.Save(pixels, new PngBitmapEncoderOptions());
     Check(pixels.Length > 10000, "Staklo: slika sa pilulama se crta");
     gWindow.Close();
 }
@@ -5032,6 +5032,192 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(psys.Suspends == 1 && !pw.IsPowerMenuOpen, $"Napajanje: mirovanje zaključa pa traži suspend ({psys.Suspends})");
     pwWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "48-meni-napajanja.png"), new PngBitmapEncoderOptions());
     pwWindow.Close();
+}
+
+// ================= Bezbednost: kartica u Podešavanjima i čitanje stanja iz sistema =================
+{
+    // kartica: spisak iz usluge, rečenica na vrhu, "Proveri ponovo"
+    var secFake = new FakeSecurityService();
+    var secView = new DesktopView(DesktopServices.Create(null, new SettingsService()) with { Security = secFake });
+    var secWindow = new Window { Width = 1280, Height = 1400, Content = secView };
+    secWindow.Show();
+    Pump();
+    var secDesktop = (DesktopViewModel)secView.DataContext!;
+    secDesktop.OpenApp("Podešavanja");
+    secDesktop.ActiveWindow!.IsMaximized = true;
+    for (var i = 0; i < 4; i++) Pump();
+    T SecOne<T>(string name) where T : Control => ((Visual)secWindow).GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+    var secVm = (SettingsViewModel)secDesktop.ActiveWindow!.Content!;
+
+    Check(secVm.SecurityRows.Count == 8 && SecOne<ItemsControl>("SecurityList").ItemCount == 8, $"Bezbednost: osam provera u kartici ({secVm.SecurityRows.Count})");
+    Check(SecOne<TextBlock>("SecuritySummaryText").Text == "4 od 8 u redu, 1 je rupa.", $"Bezbednost: rečenica na vrhu ({secVm.SecuritySummary})");
+    var secDots = SecOne<ItemsControl>("SecurityList").GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>().Where(e => e.Classes.Contains("dot")).ToList();
+    Check(secDots.Count(d => d.Classes.Contains("good")) == 4 && secDots.Count(d => d.Classes.Contains("warn")) == 2 && secDots.Count(d => d.Classes.Contains("bad")) == 1
+          && secDots.Count(d => !d.Classes.Contains("good") && !d.Classes.Contains("warn") && !d.Classes.Contains("bad")) == 1,
+        "Bezbednost: tačke su zelene, žute, crvena i siva");
+    var secHints = SecOne<ItemsControl>("SecurityList").GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("securityhint") && t.IsEffectivelyVisible).ToList();
+    Check(secHints.Count == 3 && secHints.All(t => t.Text!.Length > 0), $"Bezbednost: saveti se vide samo uz žuto i crveno ({secHints.Count})");
+
+    // ponovna provera čita novo stanje
+    foreach (var (index, check) in secFake.Checks.Select((c, i) => (i, c)).ToList())
+        if (check.Level != SecurityLevel.Good) secFake.Checks[index] = check with { Level = SecurityLevel.Good, Hint = "" };
+    SecOne<Button>("SecurityRefreshButton").Command!.Execute(null);
+    for (var i = 0; i < 4; i++) Pump();
+    Check(secVm.SecuritySummary == "Sve provere su u redu (8 od 8)." && secVm.SecurityRows.All(r => r.IsGood) && !secVm.IsCheckingSecurity
+          && SecOne<Button>("SecurityRefreshButton").IsEnabled, $"Bezbednost: posle ispravke je sve zeleno ({secVm.SecuritySummary})");
+    secFake.Checks[3] = secFake.Checks[3] with { Level = SecurityLevel.Warn, Hint = "ispravi" };
+    await secVm.RefreshSecurityAsync();
+    Check(secVm.SecuritySummary == "7 od 8 u redu, 1 traži pažnju.", $"Bezbednost: samo žuto kaže da traži pažnju ({secVm.SecuritySummary})");
+    secWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "49-bezbednost.png"), new PngBitmapEncoderOptions());
+    secWindow.Close();
+
+    // usluga koja pukne ne ruši karticu
+    var secBrokenView = new DesktopView(DesktopServices.Create(null, new SettingsService()) with { Security = new ThrowingSecurityService() });
+    var secBrokenWindow = new Window { Width = 1280, Height = 1000, Content = secBrokenView };
+    secBrokenWindow.Show();
+    Pump();
+    var secBrokenDesktop = (DesktopViewModel)secBrokenView.DataContext!;
+    secBrokenDesktop.OpenApp("Podešavanja");
+    for (var i = 0; i < 4; i++) Pump();
+    var secBroken = (SettingsViewModel)secBrokenDesktop.ActiveWindow!.Content!;
+    Check(secBroken.SecuritySummary.StartsWith("Provera nije uspela") && secBroken.SecurityRows.Count == 0 && !secBroken.IsCheckingSecurity,
+        $"Bezbednost: greška se prijavljuje, kartica ostaje ({secBroken.SecuritySummary})");
+    secBrokenWindow.Close();
+
+    // čitanje iz sistema: izmišljen koren sa fajlovima i izmišljen systemctl, findmnt i lsblk
+    var secRoot = Path.Combine(Path.GetTempPath(), "cab-sec-" + Guid.NewGuid().ToString("N"));
+    void SecFile(string path, string text)
+    {
+        var full = Path.Combine(secRoot, path.TrimStart('/'));
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllText(full, text);
+    }
+
+    // sistem u kome je sve podešeno
+    HashSet<string> sec_active = ["cloudandbear-firewall.service", "apparmor.service", "ssh.service"];
+    HashSet<string> sec_enabled = ["cloudandbear-firewall.service", "apt-daily-upgrade.timer"];
+    HashSet<string> sec_installed = ["cloudandbear-firewall.service", "apparmor.service", "ssh.service"];
+    string sec_rootType = "ext4";
+    string sec_rootSource = "/dev/mapper/cryptroot";
+    string sec_rootChain = "crypt\npart\ndisk";
+    var secNow = new DateTime(2026, 12, 2, 12, 0, 0, DateTimeKind.Utc);
+    Task<CommandResult> SecRun(string program, string[] args)
+    {
+        static CommandResult Yes(string output = "") => new(0, output, "");
+        static CommandResult No() => new(1, "", "");
+        return Task.FromResult(program switch
+        {
+            "systemctl" when args[0] == "cat" => sec_installed.Contains(args[1]) ? Yes() : No(),
+            "systemctl" when args[0] == "is-active" => sec_active.Contains(args[1]) ? Yes("active") : No(),
+            "systemctl" when args[0] == "is-enabled" => sec_enabled.Contains(args[1]) ? Yes("enabled") : No(),
+            "findmnt" when args.Contains("FSTYPE") => Yes(sec_rootType),
+            "findmnt" when args.Contains("SOURCE") => Yes(sec_rootSource),
+            "lsblk" => Yes(sec_rootChain),
+            _ => No(),
+        });
+    }
+
+    SecFile("/sys/module/apparmor/parameters/enabled", "Y\n");
+    SecFile("/etc/apt/apt.conf.d/52cloudandbear-security", "// zakrpe\n");
+    SecFile("/usr/bin/unattended-upgrade", "");
+    SecFile("/var/lib/apt/periodic/unattended-upgrades-stamp", "");
+    File.SetLastWriteTimeUtc(Path.Combine(secRoot, "var/lib/apt/periodic/unattended-upgrades-stamp"), secNow.AddHours(-3));
+    SecFile("/etc/ssh/sshd_config", "Include /etc/ssh/sshd_config.d/*.conf\nPasswordAuthentication yes\n");
+    SecFile("/etc/ssh/sshd_config.d/10-cloudandbear.conf", "# naš\nPasswordAuthentication no\n");
+    SecFile("/proc/sys/kernel/kptr_restrict", "2\n");
+    SecFile("/proc/sys/kernel/dmesg_restrict", "1\n");
+    SecFile("/proc/sys/kernel/unprivileged_bpf_disabled", "2\n");
+    SecFile("/proc/sys/kernel/yama/ptrace_scope", "1\n");
+    SecFile("/etc/group", "root:x:0:\ndocker:x:998:\nsudo:x:27:marko\n");
+    Directory.CreateDirectory(Path.Combine(secRoot, "sys/firmware/efi/efivars"));
+    File.WriteAllBytes(Path.Combine(secRoot, "sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"), [6, 0, 0, 0, 1]);
+
+    async Task<Dictionary<string, SecurityCheck>> SecRead() =>
+        (await new LinuxSecurityService(secRoot, SecRun, () => secNow).CheckAsync()).ToDictionary(c => c.Id);
+
+    var secAll = await SecRead();
+    Check(secAll.Count == 8 && secAll.Values.All(c => c.Level == SecurityLevel.Good), $"Bezbednost: podešen sistem je ceo zelen ({string.Join(", ", secAll.Values.Where(c => c.Level != SecurityLevel.Good).Select(c => c.Id + ":" + c.Level))})");
+    Check(secAll["ssh"].Detail.Contains("samo uz ključ") && secAll["ssh"].Detail.Contains("lokalne mreže"), $"Bezbednost: SSH samo uz ključ ({secAll["ssh"].Detail})");
+
+    // zaštitni zid
+    sec_installed.Remove("cloudandbear-firewall.service");
+    var secFw = (await SecRead())["firewall"];
+    Check(secFw.Level == SecurityLevel.Warn && secFw.Hint.Contains("apt install cloudandbear-security"), "Bezbednost: bez paketa zid je žut, savet je instalacija");
+    sec_installed.Add("cloudandbear-firewall.service");
+    sec_active.Remove("cloudandbear-firewall.service");
+    secFw = (await SecRead())["firewall"];
+    Check(secFw.Level == SecurityLevel.Bad && secFw.Detail.Contains("ne radi") && secFw.Hint.Contains("start cloudandbear-firewall"), "Bezbednost: uključen a ne radi je rupa");
+    sec_enabled.Remove("cloudandbear-firewall.service");
+    secFw = (await SecRead())["firewall"];
+    Check(secFw.Level == SecurityLevel.Bad && secFw.Detail.StartsWith("Isključen") && secFw.Hint.Contains("enable --now"), "Bezbednost: isključen zid je rupa");
+    var secOpen = (await SecRead())["ssh"];
+    Check(secOpen.Level == SecurityLevel.Good && secOpen.Detail.Contains("dostupan odasvud"), $"Bezbednost: SSH samo uz ključ je zelen i bez zida, ali kaže da je dostupan odasvud ({secOpen.Detail})");
+    SecFile("/etc/ssh/sshd_config.d/10-cloudandbear.conf", "PasswordAuthentication yes\n");
+    var secSsh = (await SecRead())["ssh"];
+    Check(secSsh.Level == SecurityLevel.Warn && secSsh.Detail.Contains("dostupan odasvud") && secSsh.Hint.Contains("ssh-copy-id"), $"Bezbednost: lozinka i bez zida je žuto ({secSsh.Detail})");
+    SecFile("/etc/ssh/sshd_config.d/10-cloudandbear.conf", "# bez te vrednosti\n");
+    SecFile("/etc/ssh/sshd_config", "PasswordAuthentication no\n");
+    Check((await SecRead())["ssh"].Detail.StartsWith("Radi samo uz ključ"), "Bezbednost: vrednost iz sshd_config važi kad je drop-in ne menja");
+    SecFile("/etc/ssh/sshd_config", "# ništa\n");
+    Check((await SecRead())["ssh"].Level == SecurityLevel.Warn, "Bezbednost: bez zadate vrednosti lozinka je uključena");
+    sec_active.Remove("ssh.service");
+    Check((await SecRead())["ssh"].Level == SecurityLevel.Good && (await SecRead())["ssh"].Detail.StartsWith("Isključen"), "Bezbednost: isključen SSH nije rupa");
+    sec_installed.Remove("ssh.service");
+    Check((await SecRead())["ssh"].Detail.StartsWith("Nije instaliran"), "Bezbednost: bez SSH-a nema šta da se napadne");
+
+    // AppArmor
+    SecFile("/sys/module/apparmor/parameters/enabled", "N\n");
+    Check((await SecRead())["apparmor"].Level == SecurityLevel.Bad, "Bezbednost: AppArmor van jezgra je rupa");
+    SecFile("/sys/module/apparmor/parameters/enabled", "Y\n");
+    sec_active.Remove("apparmor.service");
+    Check((await SecRead())["apparmor"].Level == SecurityLevel.Warn, "Bezbednost: AppArmor bez učitanih profila je žut");
+    sec_active.Add("apparmor.service");
+
+    // zakrpe: stare provere i isključen časovnik
+    File.SetLastWriteTimeUtc(Path.Combine(secRoot, "var/lib/apt/periodic/unattended-upgrades-stamp"), secNow.AddDays(-12));
+    var secUp = (await SecRead())["updates"];
+    Check(secUp.Level == SecurityLevel.Warn && secUp.Detail.Contains("pre 12 dana"), $"Bezbednost: davno bez provere zakrpa je žuto ({secUp.Detail})");
+    File.SetLastWriteTimeUtc(Path.Combine(secRoot, "var/lib/apt/periodic/unattended-upgrades-stamp"), secNow.AddDays(-1));
+    Check((await SecRead())["updates"].Detail.Contains("juče"), "Bezbednost: poslednja provera juče");
+    sec_enabled.Remove("apt-daily-upgrade.timer");
+    Check((await SecRead())["updates"].Level == SecurityLevel.Warn && (await SecRead())["updates"].Hint.Contains("apt-daily-upgrade.timer"), "Bezbednost: isključen časovnik zakrpa je žut");
+    sec_enabled.Add("apt-daily-upgrade.timer");
+    File.Delete(Path.Combine(secRoot, "etc/apt/apt.conf.d/52cloudandbear-security"));
+    Check((await SecRead())["updates"].Level == SecurityLevel.Warn && (await SecRead())["updates"].Hint.Contains("cloudandbear-security"), "Bezbednost: bez podešavanja zakrpa je žuto");
+
+    // disk: nešifrovan, živi sistem, nepoznat izvor
+    sec_rootSource = "/dev/sda2";
+    sec_rootChain = "part\ndisk";
+    var secDisk = (await SecRead())["disk"];
+    Check(secDisk.Level == SecurityLevel.Warn && secDisk.Detail.Contains("nije šifrovan"), "Bezbednost: nešifrovan disk je žut");
+    sec_rootType = "overlay";
+    Check((await SecRead())["disk"].Level == SecurityLevel.Unknown && (await SecRead())["disk"].Detail.StartsWith("Živi sistem"), "Bezbednost: živi sistem nema šta da šifruje");
+    sec_rootType = "ext4";
+    sec_rootSource = "";
+    Check((await SecRead())["disk"].Level == SecurityLevel.Unknown, "Bezbednost: bez izvora koren je nepoznat");
+
+    // Secure Boot: isključen, bez UEFI-ja
+    File.WriteAllBytes(Path.Combine(secRoot, "sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"), [6, 0, 0, 0, 0]);
+    Check((await SecRead())["secureboot"].Level == SecurityLevel.Bad, "Bezbednost: Secure Boot isključen je rupa");
+    Directory.Delete(Path.Combine(secRoot, "sys/firmware/efi"), recursive: true);
+    Check((await SecRead())["secureboot"].Level == SecurityLevel.Unknown && (await SecRead())["secureboot"].Detail.Contains("BIOS"), "Bezbednost: BIOS nema Secure Boot");
+
+    // jezgro i grupe
+    SecFile("/proc/sys/kernel/dmesg_restrict", "0\n");
+    File.Delete(Path.Combine(secRoot, "proc/sys/kernel/yama/ptrace_scope"));
+    var secKernel = (await SecRead())["kernel"];
+    Check(secKernel.Level == SecurityLevel.Warn && secKernel.Detail.Contains("poruke jezgra") && secKernel.Detail.Contains("ptrace") && !secKernel.Detail.Contains("eBPF"),
+        $"Bezbednost: jezgro javlja šta nije primenjeno ({secKernel.Detail})");
+    SecFile("/etc/group", "root:x:0:\ndocker:x:998:marko,devops\n");
+    var secGroups = (await SecRead())["groups"];
+    Check(secGroups.Level == SecurityLevel.Warn && secGroups.Detail.Contains("marko, devops") && secGroups.Hint.Contains("Podman"), $"Bezbednost: nalozi u grupi docker se javljaju ({secGroups.Detail})");
+    File.Delete(Path.Combine(secRoot, "etc/group"));
+    Check((await SecRead())["groups"].Level == SecurityLevel.Unknown, "Bezbednost: bez spiska grupa je nepoznato");
+
+    // prazan koren (prazan sistem) ne ruši ništa
+    var secEmpty = await new LinuxSecurityService(Path.Combine(secRoot, "nema"), (_, _) => Task.FromResult(new CommandResult(1, "", "")), () => secNow).CheckAsync();
+    Check(secEmpty.Count == 8 && secEmpty.Any(c => c.Level != SecurityLevel.Good), "Bezbednost: prazan sistem se čita bez greške");
+    Directory.Delete(secRoot, recursive: true);
 }
 
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)

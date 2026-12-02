@@ -16,7 +16,7 @@ export DEBIAN_FRONTEND=noninteractive
 echo "== alati za izgradnju"
 apt-get update -qq
 apt-get install -y -qq live-build debootstrap xorriso squashfs-tools mtools dosfstools syslinux syslinux-common isolinux \
-  grub-pc-bin grub-efi-amd64-bin ca-certificates cpio > /dev/null
+  grub-pc-bin grub-efi-amd64-bin ca-certificates cpio nftables > /dev/null
 
 rm -rf "$work"
 mkdir -p "$work" "$out"
@@ -54,6 +54,23 @@ if [ "${CHECK_ONLY:-0}" != "1" ]; then
   [ -f "$repo/publish/CloudAndBear.Device" ] || { echo "NEMA $repo/publish/CloudAndBear.Device: prvo dotnet publish (vidi build.ps1 ili workflow)"; exit 1; }
   mkdir -p config/packages.chroot
   OUT="$PWD/config/packages.chroot" bash "$repo/package/build-deb.sh" ${DESKTOP_VERSION:+"$DESKTOP_VERSION"}
+
+  # zaštita: paket cloudandbear-security (zaštitni zid, SSH, sysctl, zakrpe, AppArmor); desktop ga traži kao zavisnost
+  echo "== zaštita: paket cloudandbear-security"
+  OUT="$PWD/config/packages.chroot" bash "$repo/package/build-security-deb.sh" ${SECURITY_VERSION:+"$SECURITY_VERSION"}
+fi
+
+# sintaksa pravila zaštitnog zida (nft -c ništa ne menja); bez prava za netlink u okruženju samo upozorenje, a prava greška prekida
+if [ "${CHECK_ONLY:-0}" != "1" ]; then
+  echo "== provera pravila zaštitnog zida (nft -c)"
+  if nft_out=$(nft -c -f "$repo/deploy/security/cloudandbear-firewall.nft" 2>&1); then
+    echo "OK    pravila zaštitnog zida su ispravna"
+  elif echo "$nft_out" | grep -qiE 'operation not permitted|permission|netlink|protocol not supported'; then
+    echo "UPOZORENJE: pravila zaštitnog zida nisu proverena (nema prava za nft u ovom okruženju): $nft_out"
+  else
+    echo "FAIL  pravila zaštitnog zida: $nft_out"
+    exit 1
+  fi
 fi
 
 echo "== provera spiska paketa (svaki mora da postoji u trixie)"
@@ -98,6 +115,16 @@ need "font DejaVu Sans Mono (terminal)" test -f chroot/usr/share/fonts/truetype/
 need "debian.sources za instalirani sistem" test -f chroot/usr/share/cloudandbear/debian.sources
 need "console-setup je naš (Lat2)" grep -q '^CODESET="Lat2"' chroot/etc/default/console-setup
 need "grub.d/cloudandbear.cfg" test -f chroot/etc/default/grub.d/cloudandbear.cfg
+# zaštita sistema
+need "paket cloudandbear-security je instaliran" grep -q '^Package: cloudandbear-security$' chroot/var/lib/dpkg/status
+need "zaštitni zid: pravila" test -f chroot/etc/cloudandbear/firewall.nft
+need "zaštitni zid je uključen" test -L chroot/etc/systemd/system/sysinit.target.wants/cloudandbear-firewall.service
+need "ojačan SSH (sshd_config.d)" test -f chroot/etc/ssh/sshd_config.d/10-cloudandbear.conf
+need "sysctl ojačavanje" test -f chroot/etc/sysctl.d/90-cloudandbear-hardening.conf
+need "automatske zakrpe (apt.conf.d)" test -f chroot/etc/apt/apt.conf.d/52cloudandbear-security
+for pkg in nftables apparmor apparmor-utils apparmor-profiles unattended-upgrades; do
+  need "paket $pkg je u slici" grep -q "^Package: $pkg\$" chroot/var/lib/dpkg/status
+done
 [ "$bad" -eq 0 ] || { echo "slika nije ispravna (vidi FAIL iznad)"; exit 1; }
 # PowerShell i oh-my-posh su dodatak (hook 0300 ne prekida izgradnju), pa se samo javlja da li su u slici
 # (pwsh je apsolutna veza u /opt, pa se proverava sama veza: ona se van chroot-a ne razrešava)

@@ -1,0 +1,44 @@
+#!/usr/sbin/nft -f
+# CloudAndBear zaštitni zid (nftables): dolazni saobraćaj ka ovom računaru se odbija, osim onoga što treba. Odlazni saobraćaj
+# i prosleđivanje (kontejneri, kind) se ne diraju. Pravila su u svojoj tabeli (inet cloudandbear), pa ne dodiruju ono što
+# Docker i Podman sami postavljaju; zato nema "flush ruleset".
+# Menja se u /etc/cloudandbear/firewall.nft (conffile), a primenjuje sa: sudo systemctl reload cloudandbear-firewall
+# Gledanje: sudo nft list table inet cloudandbear   |   odbijeni paketi: journalctl -k | grep cloudandbear-zid
+
+table inet cloudandbear
+delete table inet cloudandbear
+
+table inet cloudandbear {
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        # sopstveni računar i ono što je računar sam započeo
+        iif "lo" accept
+        ct state invalid drop
+        ct state established,related accept
+
+        # ping (uz ograničenje brzine) i ostali ICMP bez kojih mreža ne radi; IPv6 traži susedstvo i usmeravanje
+        ip protocol icmp icmp type { echo-request, destination-unreachable, time-exceeded, parameter-problem } limit rate 20/second accept
+        ip6 nexthdr icmpv6 icmpv6 type { echo-request, destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } limit rate 50/second accept
+
+        # odgovori DHCP servera (stižu pre nego što postoji veza koju bi pratio ct)
+        udp sport 67 udp dport 68 accept
+        udp sport 547 udp dport 546 accept
+
+        # SSH samo iz lokalne mreže, kućne ili preko VPN-a (Tailscale), i najviše 30 novih veza u minuti. Server radi samo kad je
+        # uključen u Podešavanjima (Nalozi i SSH); bez njega nema šta da primi.
+        tcp dport 22 ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10 } ct state new limit rate 30/minute accept
+        tcp dport 22 ip6 saddr { fe80::/10, fc00::/7 } ct state new limit rate 30/minute accept
+
+        # kontejneri i virtuelne mreže (Docker, Podman, kind, libvirt) razgovaraju sa domaćinom (DNS, registar i slično)
+        iifname "docker0" accept
+        iifname "br-*" accept
+        iifname "podman*" accept
+        iifname "cni-*" accept
+        iifname "virbr*" accept
+        iifname "veth*" accept
+
+        # sve ostalo se odbija; uz ograničenje zapisuje u dnevnik jezgra da se vidi šta je bilo
+        limit rate 5/minute log prefix "cloudandbear-zid: " flags all
+    }
+}

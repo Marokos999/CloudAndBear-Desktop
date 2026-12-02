@@ -1,0 +1,14 @@
+#!/bin/sh
+# prerm paketa cloudandbear-security: pri uklanjanju pravila se skidaju (nadogradnja ih ne dira)
+set -e
+
+case "$1" in
+remove)
+    if [ -d /run/systemd/system ]; then
+        systemctl stop cloudandbear-firewall.service > /dev/null 2>&1 || true
+    fi
+    systemctl disable cloudandbear-firewall.service > /dev/null 2>&1 || true
+    ;;
+esac
+
+exit 0

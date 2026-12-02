@@ -1,0 +1,22 @@
+[Unit]
+Description=CloudAndBear zaštitni zid (nftables, dolazni saobraćaj)
+Documentation=file:///etc/cloudandbear/firewall.nft
+# kao nftables.service: pravila stoje pre mreže; Debianov nftables.service ostaje isključen (njegov "flush ruleset" bi obrisao
+# i pravila koja postavlja Docker)
+DefaultDependencies=no
+# ako neko ipak uključi Debianov nftables.service, on se izvršava pre nas (njegov "flush ruleset" bi inače obrisao našu tabelu)
+After=nftables.service
+Before=network-pre.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/cloudandbear/firewall.nft
+ExecReload=/usr/sbin/nft -f /etc/cloudandbear/firewall.nft
+ExecStop=-/usr/sbin/nft delete table inet cloudandbear
+
+[Install]
+WantedBy=sysinit.target

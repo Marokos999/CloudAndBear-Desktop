@@ -1,6 +1,7 @@
 name: Paket
 
-# Pravi paket cloudandbear-desktop (.deb) i apt repozitorijum sa njim (package/build-deb.sh i build-repo.sh) i objavljuje
+# Pravi pakete cloudandbear-desktop i cloudandbear-security (.deb) i apt repozitorijum sa njima (package/build-deb.sh,
+# build-security-deb.sh i build-repo.sh) i objavljuje
 # repozitorijum na GitHub Pages: uređaj nove verzije povlači sa "sudo apt update" i "sudo apt upgrade".
 # Jednom, u podešavanjima repoa: Settings -> Pages -> Source: "GitHub Actions".
 # Potpis: ako postoji tajna APT_SIGNING_KEY_PRIVATE (tajni GPG ključ bez lozinke, u ASCII obliku), repozitorijum se potpisuje;
@@ -34,8 +35,10 @@ jobs:
       - name: objavi desktop (CloudAndBear.Device, linux-x64, sa .NET runtime-om)
         run: dotnet publish src/CloudAndBear.Device -c Release -r linux-x64 --self-contained -o publish
 
-      - name: napravi paket (.deb)
-        run: bash package/build-deb.sh
+      - name: napravi pakete (.deb): desktop i zaštita
+        run: |
+          bash package/build-deb.sh
+          bash package/build-security-deb.sh
 
       - name: uvezi ključ za potpis (ako je tajna zadata)
         env:

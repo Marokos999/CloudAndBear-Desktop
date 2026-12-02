@@ -1,0 +1,45 @@
+namespace CloudAndBear.Ui.Services;
+
+/// <summary>Ocena jedne provere: zeleno je u redu, žuto traži pažnju, crveno je rupa, sivo se ne može reći.</summary>
+public enum SecurityLevel
+{
+    Good,
+    Warn,
+    Bad,
+    Unknown,
+}
+
+/// <param name="Id">Kratko ime provere (firewall, apparmor, updates, disk, ssh, secureboot, kernel, groups).</param>
+/// <param name="Detail">Šta je nađeno, jednom rečenicom.</param>
+/// <param name="Hint">Šta uraditi (prazno kad je u redu).</param>
+public sealed record SecurityCheck(string Id, string Title, SecurityLevel Level, string Detail, string Hint = "");
+
+/// <summary>
+/// Stanje zaštite sistema za karticu "Bezbednost": samo čitanje, bez posebnih prava (stanje servisa, fajlovi u /sys, /proc i /etc).
+/// Ispravke ostaju u terminalu uz <c>sudo</c>; kartica kaže koju naredbu.
+/// </summary>
+public interface ISecurityService
+{
+    Task<IReadOnlyList<SecurityCheck>> CheckAsync();
+}
+
+/// <summary>Izmišljeno stanje za pregled na PC-u i provere (ima po jedan primer svake ocene).</summary>
+public sealed class FakeSecurityService : ISecurityService
+{
+    public List<SecurityCheck> Checks { get; } =
+    [
+        new("firewall", "Zaštitni zid", SecurityLevel.Good, "Radi: dolazni saobraćaj se odbija osim ping-a, SSH-a iz lokalne mreže i kontejnera."),
+        new("apparmor", "AppArmor", SecurityLevel.Good, "Uključen u jezgru, profili su učitani."),
+        new("updates", "Bezbednosne zakrpe", SecurityLevel.Good, "Instaliraju se same; poslednja provera je danas."),
+        new("disk", "Šifrovanje diska", SecurityLevel.Warn, "Disk nije šifrovan: ko dođe do laptopa, čita sve na njemu.",
+            "Šifrovanje se bira pri instalaciji; naknadno samo ponovnom instalacijom."),
+        new("ssh", "SSH server", SecurityLevel.Warn, "Radi, a lozinke su uključene.",
+            "Postavi ključ (ssh-copy-id), pa dodaj PasswordAuthentication no u /etc/ssh/sshd_config.d/10-cloudandbear.conf."),
+        new("secureboot", "Secure Boot", SecurityLevel.Bad, "Isključen: može da se podigne i nepotpisan sistem.",
+            "Uključi ga u UEFI podešavanjima računara (Debian ima potpisan pokretač)."),
+        new("kernel", "Ojačavanje jezgra", SecurityLevel.Good, "Primenjeno (adrese jezgra, eBPF, ptrace)."),
+        new("groups", "Grupe sa root pravima", SecurityLevel.Unknown, "Nema podataka u pregledu."),
+    ];
+
+    public Task<IReadOnlyList<SecurityCheck>> CheckAsync() => Task.FromResult<IReadOnlyList<SecurityCheck>>([.. Checks]);
+}

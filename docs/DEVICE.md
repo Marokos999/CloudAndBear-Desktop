@@ -168,7 +168,7 @@ wsl -d Ubuntu --cd "D:\CloudAndBear Desktop" -- bash package/build-deb.sh       
 ```
 
 ```bash
-sudo apt install ./cloudandbear-desktop_*.deb                                      # na uređaju: povuče i zavisnosti
+sudo apt install ./cloudandbear-desktop_*.deb ./cloudandbear-security_*.deb       # na uređaju: povuče i zavisnosti (desktop traži zaštitu)
 bash package/build-repo.sh                                                         # (neobavezno) apt repozitorijum od paketa u package/out
 ```
 
@@ -178,6 +178,30 @@ bash package/build-repo.sh                                                      
 - **Provereno (2026-11-28):** `.\tests\linux\probe-package-docker.ps1` (Docker Desktop, kontejner `debian:trixie`, 58 provera, paket `0.2.0+202611271933`) radi pravi `apt install ./paket`: zavisnosti (među njima `alsa-utils`) se razrešavaju iz Debiana 13, nalog `cloudandbear` nastaje (grupe video, input, render, audio, docker; bez lozinke), fajlovi i prava su pravilni (`dpkg -V`), `systemd-analyze verify` nema primedbi na servis, nijedna biblioteka ne nedostaje, program bez ekrana ispiše poruku i izađe sa kodom 1, `set-password` radi sa pravim `chpasswd`, `remove` i `purge` rade, a nadogradnja sa lažnog ranijeg GUI-ja (isto ime paketa, 0.1.x) uklanja njegove fajlove, vezu i pravilo i prenosi uključenost. Uz to postoje 24 provere skripti u izolovanom okruženju (`bash tests/linux/probe-package.sh`, kao root u WSL-u ili VM-u; poslednji put 2026-11-22).
 - **`lintian`:** greške su zbog samostalnog .NET programa u `/opt` (`dir-or-file-in-opt`, ugrađene biblioteke freetype, libjpeg, libpng, zlib u SkiaSharp, neočišćene `.so`) i neće se menjati; upozorenja su zbog `systemctl` u skriptama (umesto `deb-systemd-helper`).
 - **Provereno u VM-u (2026-11-27) i na laptopu (2026-11-28):** vidi odeljke niže. Kad ekran ne može da se otvori (nema `/dev/dri`, nema dozvole, kartica ne postoji ili je drži drugi program), program ispiše kratku poruku na stderr (u dnevniku servisa) i izađe sa kodom 1; servis ga restartuje i posle tri pada vraća konzolu (`OnFailure=getty`). Greške posle pokretanja i dalje padaju, da se vide. Provereno na Linuxu (WSL) bez `/dev/dri` i sa nepostojećom karticom (2026-11-27) i u kontejneru pri proveri paketa (2026-11-28).
+
+## Zaštita sistema (paket `cloudandbear-security`, 2026-12-02)
+
+Osnovni sloj zaštite (plan u `docs/SIGURNOST.md`): poseban paket, `package/build-security-deb.sh`, fajlovi u `deploy/security/`. `cloudandbear-desktop` ga traži kao zavisnost, pa ga dobijaju i ISO i uređaji koji nadograđuju sa apt repozitorijuma (workflow **Paket** pravi oba paketa).
+
+- **Zaštitni zid** (`cloudandbear-firewall.service`, pravila u `/etc/cloudandbear/firewall.nft`, nftables): dolazni saobraćaj se odbija osim petlje, već uspostavljenih veza, ping-a (uz ograničenje) i IPv6 susedstva, DHCP odgovora, **SSH-a iz lokalnih mreža** (10/8, 172.16/12, 192.168/16, 169.254/16, Tailscale 100.64/10, IPv6 fe80::/10 i fc00::/7; najviše 30 novih veza u minuti) i saobraćaja sa mreža kontejnera (`docker0`, `br-*`, `podman*`, `cni-*`, `virbr*`, `veth*`). Odlazni saobraćaj i prosleđivanje se ne diraju. Pravila su u sopstvenoj tabeli `inet cloudandbear` (nema `flush ruleset`, pa Docker i Podman zadržavaju svoja), a Debianov `nftables.service` se pri prvoj instalaciji isključuje (njegov `flush ruleset` bi obrisao tuđa pravila). Odbijeni paketi idu u dnevnik jezgra (`journalctl -k | grep cloudandbear-zid`, najviše 5 u minuti). Izmena: urediti fajl pa `sudo systemctl reload cloudandbear-firewall`. Greška u pravilima ne zaključava računar (servis samo ne uspe, a dolazno ostaje otvoreno).
+- **SSH** (`/etc/ssh/sshd_config.d/10-cloudandbear.conf`): bez root prijave i praznih lozinki, najviše 3 pokušaja, 30 s za prijavu, bez X11, prekid neaktivne veze posle 10 minuta. Lozinke ostaju uključene dok se ne postavi ključ. Server koji već radi učitava podešavanja tek pošto prođe `sshd -t`.
+- **Jezgro** (`/etc/sysctl.d/90-cloudandbear-hardening.conf`): zatvorene adrese i poruke jezgra za obične korisnike, bez neprivilegovanog eBPF-a, `ptrace_scope` 1, bez `kexec`, zaštita veza i fajlova u `/tmp`, bez preusmeravanja i izvornog usmeravanja, SYN kolačići, `rp_filter` blagi (2). Ne dira korisničke prostore imena (Chrome, Podman bez root-a) ni `ip_forward` (Docker, kind).
+- **Zakrpe** (`/etc/apt/apt.conf.d/52cloudandbear-security`): `unattended-upgrades` sa Debianovom podrazumevanom listom (trixie i trixie-security), bez automatskog restarta; naš apt repozitorijum se ne diže sam.
+- **AppArmor:** zavisnosti `apparmor`, `apparmor-utils`, `apparmor-profiles` (Debian 13 ga ima uključenog u jezgru). Profil za sam desktop i pomoćne skripte još ne postoji.
+- **Kartica "Bezbednost"** (Podešavanja, i u doku u okruženju Security): semafor sa osam provera, samo čitanje i bez posebnih prava (`LinuxSecurityService`): zid (`systemctl` za `cloudandbear-firewall`), AppArmor (`/sys/module/apparmor`), zakrpe (podešavanje, časovnik `apt-daily-upgrade` i starost `unattended-upgrades-stamp`), šifrovanje diska (`findmnt` i `lsblk`, na živom sistemu "nema šta da se šifruje"), SSH (lozinka ili ključ iz `sshd_config.d`, pa `sshd_config`), Secure Boot (`/sys/firmware/efi/efivars`), jezgro (četiri sysctl vrednosti) i grupa `docker`. Na uređaju treba da pokaže zeleno za zid, AppArmor, zakrpe, jezgro; žuto za šifrovanje diska, SSH (dok su lozinke uključene) i grupu `docker` ako je tu korisnik.
+- **Provera na uređaju:**
+
+```bash
+sudo nft list table inet cloudandbear
+systemctl status cloudandbear-firewall
+sudo aa-status
+sudo sshd -T | grep -E 'permitrootlogin|maxauthtries|x11forwarding'
+sysctl kernel.kptr_restrict kernel.yama.ptrace_scope
+systemctl list-timers 'apt-daily*'
+```
+
+- **Provereno** (2026-12-02): paket se pravi (`dpkg-deb` u WSL-u: sadržaj, prava, zavisnosti), skripte prolaze `bash -n`. **Nije provereno:** `nft -c` i `apt install` u kontejneru (`probe-package-docker.ps1` je dopunjen sa 20 provera zaštite, Docker nije pokretan), pravila na pravom jezgru, SSH sa PC-a posle uključivanja zida, Docker i kind uz zid, Chrome i Podman uz sysctl. ISO build (`image/build.sh`) proverava `nft -c` i da su paketi i fajlovi u slici.
+- **Poznato ograničenje:** portovi koje Docker objavi (`-p 8080:80`) ostaju dostupni sa mreže, jer ne prolaze kroz ulazni lanac; za samo lokalni pristup `-p 127.0.0.1:8080:80`.
 
 ## ISO (živa slika i instalacija)
 

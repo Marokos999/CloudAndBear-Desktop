@@ -1,6 +1,6 @@
-# Zaštita Cloud & Bear sistema: predlog (2026-12-02)
+# Zaštita Cloud & Bear sistema: plan (2026-12-02)
 
-Predlog, čeka Markovu odluku (AppArmor ili SELinux, pa redosled). Ništa od ovoga još nije urađeno. Security je i okruženje u doku (`docs/DESKTOP.md`).
+**Stanje:** Marko je potvrdio plan (AppArmor, ne SELinux) i **sloj 1 (osnova) je napravljen** kao paket `cloudandbear-security` (zaštitni zid, ojačan SSH, sysctl, automatske zakrpe, AppArmor); opis i način provere su u `docs/DEVICE.md` ("Zaštita sistema"). Nije još probano na uređaju. Ostali slojevi (2 do 5) čekaju. Security je i okruženje u doku (`docs/DESKTOP.md`).
 
 ## Stanje danas (iz repoa)
 
@@ -17,7 +17,7 @@ Preporuka: **AppArmor**. Debian ga ima uključenog od verzije 10 ([Debian wiki](
 
 1. **Osnova:** `nftables` (blokira dolazni saobraćaj, SSH samo kad je uključen u kartici), `apparmor` + `apparmor-utils` + `apparmor-profiles` u slici, `unattended-upgrades` samo za `trixie-security`, ojačan SSH (`sshd_config.d`: bez root prijave, `MaxAuthTries 3`, bez X11), sysctl ojačavanje jezgra.
 2. **Izolacija desktopa:** systemd sandbox servisa (sve što ne smeta osim `NoNewPrivileges`), AppArmor profil za desktop i pomoćne skripte (prvo complain, pa enforce), odluka o grupi `docker` (Podman bez root-a ili Docker uz upozorenje u kartici "Nalozi").
-3. **Kartica "Bezbednost" u Podešavanjima** (prvo izgled): semafor za firewall, AppArmor, zakrpe, šifrovanje diska, SSH (ključ ili lozinka), Secure Boot i grupe sa root pravima; gde može dugme "Popravi" preko `pkexec`.
+3. **Kartica "Bezbednost" u Podešavanjima** (**napravljena, samo čitanje**): semafor za firewall, AppArmor, zakrpe, šifrovanje diska, SSH (ključ ili lozinka), Secure Boot, ojačavanje jezgra i grupu `docker`; uz žuto i crveno stoji naredba za popravku (kuca se u Terminalu). Dugme "Popravi" preko `pkexec` ostaje za kasnije. Nije još probano na uređaju.
 4. **Nadzor:** trajni `journald`, `auditd` sa osnovnim pravilima (sudo, `/etc/passwd`, SSH), `lynis` u slici kao merilo, `debsums`.
 5. **Lanac isporuke:** potpisan ISO (SHA256SUMS potpis) pored potpisanog apt repoa.
 

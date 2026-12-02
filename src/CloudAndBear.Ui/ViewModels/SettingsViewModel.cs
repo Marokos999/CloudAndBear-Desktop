@@ -19,7 +19,7 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
     public SettingsViewModel(ISettingsService settings, IKeyboardLayoutService keyboard, Action lockNow, ITimeService time,
         IPowerHooks? power = null, IDisplayService? display = null, Action? restartDesktop = null, Func<string>? unsavedWarning = null,
         IReadOnlyList<LayoutEntry>? layoutCatalog = null, IUserAdminService? users = null,
-        Action<PackageCommand, Action>? runCommand = null, string hostname = "")
+        Action<PackageCommand, Action>? runCommand = null, string hostname = "", ISecurityService? security = null)
     {
         _settings = settings;
         _keyboard = keyboard;
@@ -29,6 +29,8 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         _runCommand = runCommand;
         _hostname = hostname;
         RefreshUsers();
+        _security = security ?? _security;
+        _ = RefreshSecurityAsync();
         _power = power ?? new NoPowerHooks();
         _restartDesktop = restartDesktop;
         _unsavedWarning = unsavedWarning;

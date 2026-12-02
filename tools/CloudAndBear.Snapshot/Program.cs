@@ -108,6 +108,22 @@ static void SnapshotDock(PixelSize size, string outDir)
                                  .OfType<Avalonia.Controls.Primitives.ToggleButton>().Where(t => t.Classes.Contains("sectionhead")))
                         toggle.IsChecked = true;
                 }),
+                ("bezbednost", () =>
+                {
+                    desktop.OpenApp("Podešavanja");
+                    for (var tick = 0; tick < 4; tick++)
+                    {
+                        Thread.Sleep(30);
+                        Render();
+                    }
+
+                    // kartica Bezbednost je ispod prvih: skroluje se do nje
+                    var list = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.Control>()
+                        .First(c => c.Name == "SecurityList");
+                    var scroll = Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(list).OfType<Avalonia.Controls.ScrollViewer>().First();
+                    if (list.TranslatePoint(default, (Avalonia.Visual)scroll.Content!) is { } at)
+                        scroll.Offset = new Avalonia.Vector(0, Math.Max(0, at.Y - 90));
+                }),
                 ("birac", () => desktop.IsWallpaperOpen = true),
                 ("birac-zora", () =>
                 {

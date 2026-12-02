@@ -12,17 +12,22 @@ check() { # opis, uslov (0 = ispunjen)
 }
 quiet() { "$@" > /dev/null 2>&1; }
 
-deb=$(ls /pkg/*.deb 2> /dev/null | head -1)
-[ -f "$deb" ] || { echo "nema paketa u /pkg"; exit 1; }
+deb=$(ls /pkg/cloudandbear-desktop_*.deb 2> /dev/null | head -1)
+[ -f "$deb" ] || { echo "nema paketa cloudandbear-desktop u /pkg"; exit 1; }
 cp "$deb" /tmp/new.deb
 chmod 644 /tmp/new.deb
+# desktop traži cloudandbear-security (zaštita sistema): oba paketa se instaliraju zajedno, kao iz apt repozitorijuma
+secdeb=$(ls /pkg/cloudandbear-security_*.deb 2> /dev/null | head -1)
+[ -f "$secdeb" ] || { echo "nema paketa cloudandbear-security u /pkg"; exit 1; }
+cp "$secdeb" /tmp/security.deb
+chmod 644 /tmp/security.deb
 
 echo "== apt update"
 apt-get update -qq > /dev/null 2>&1; check "apt-get update" $?
 quiet apt-get install -y -qq libxml2-utils; check "libxml2-utils (za proveru XML-a)" $?
 
-echo "== prva instalacija (apt install ./paket)"
-apt-get install -y /tmp/new.deb > /tmp/install.log 2>&1
+echo "== prva instalacija (apt install ./paket ./zaštita)"
+apt-get install -y /tmp/new.deb /tmp/security.deb > /tmp/install.log 2>&1
 check "apt install prolazi, zavisnosti se razrešavaju iz trixie" $?
 tail -5 /tmp/install.log | sed 's/^/      /'
 dpkg -s cloudandbear-desktop 2> /dev/null | grep -q '^Status: install ok installed'; check "paket je instaliran" $?
@@ -138,7 +143,7 @@ mkdir -p /etc/systemd/system/multi-user.target.wants
 ln -s /usr/lib/systemd/system/cloudandbear-gui.service /etc/systemd/system/multi-user.target.wants/cloudandbear-gui.service
 mkdir -p /etc/polkit-1/rules.d && echo '// staro' > /etc/polkit-1/rules.d/49-cloudandbear-gui.rules
 
-apt-get install -y /tmp/new.deb > /tmp/upgrade.log 2>&1; check "apt install nove verzije preko ranije (nadogradnja)" $?
+apt-get install -y /tmp/new.deb /tmp/security.deb > /tmp/upgrade.log 2>&1; check "apt install nove verzije preko ranije (nadogradnja)" $?
 [ "$(dpkg -s cloudandbear-desktop | awk '/^Version:/{print $2}' | cut -c1-5)" = 0.2.0 ]; check "instalirana je verzija 0.2.0" $?
 [ ! -e /opt/cloudandbear-gui ]; check "program ranijeg GUI-ja je uklonjen" $?
 [ ! -e /usr/lib/systemd/system/cloudandbear-gui.service ]; check "servis ranijeg GUI-ja je uklonjen" $?
@@ -147,6 +152,34 @@ apt-get install -y /tmp/new.deb > /tmp/upgrade.log 2>&1; check "apt install nove
 [ ! -e /etc/polkit-1/rules.d/49-cloudandbear-gui.rules ]; check "staro polkit pravilo je uklonjeno" $?
 [ -L /etc/systemd/system/multi-user.target.wants/cloudandbear-desktop.service ]; check "novi servis je uključen (prenos uključenosti)" $?
 id cloudandbear > /dev/null 2>&1; check "nalog postoji posle nadogradnje" $?
+
+echo "== zaštita sistema (paket cloudandbear-security)"
+dpkg -s cloudandbear-security 2> /dev/null | grep -q '^Status: install ok installed'; check "paket cloudandbear-security je instaliran" $?
+for dep in nftables apparmor apparmor-utils apparmor-profiles unattended-upgrades; do
+  dpkg -s "$dep" 2> /dev/null | grep -q '^Status: install ok installed'; check "zavisnost $dep je instalirana" $?
+done
+[ -f /etc/cloudandbear/firewall.nft ] && [ "$(stat -c %a /etc/cloudandbear/firewall.nft)" = 640 ]; check "pravila zaštitnog zida postoje (prava 640)" $?
+[ -f /usr/lib/systemd/system/cloudandbear-firewall.service ]; check "servis zaštitnog zida postoji" $?
+[ -L /etc/systemd/system/sysinit.target.wants/cloudandbear-firewall.service ]; check "zaštitni zid je uključen pri prvoj instalaciji" $?
+[ ! -L /etc/systemd/system/sysinit.target.wants/nftables.service ] && [ ! -L /etc/systemd/system/multi-user.target.wants/nftables.service ]; check "Debianov nftables.service ostaje isključen (njegov flush ruleset bi obrisao Docker pravila)" $?
+quiet systemd-analyze verify /usr/lib/systemd/system/cloudandbear-firewall.service; check "systemd-analyze verify nema primedbi na servis zaštitnog zida" $?
+nft_out=$(nft -c -f /etc/cloudandbear/firewall.nft 2>&1); nft_code=$?
+if [ "$nft_code" != 0 ] && echo "$nft_out" | grep -qiE 'operation not permitted|permission|netlink|protocol not supported'; then
+  echo "SKIP  nft -c: kontejner nema prava za netlink ($nft_out)"
+else
+  check "pravila zaštitnog zida su sintaksno ispravna (nft -c)" $nft_code
+  [ "$nft_code" = 0 ] || echo "$nft_out" | sed 's/^/      /'
+fi
+grep -q 'policy drop' /etc/cloudandbear/firewall.nft && grep -q 'tcp dport 22' /etc/cloudandbear/firewall.nft && ! grep -q 'flush ruleset' /etc/cloudandbear/firewall.nft; check "pravila: odbija dolazno, propušta SSH iz LAN-a i ne briše tuđa pravila" $?
+quiet apt-get install -y -qq openssh-server; check "openssh-server (za proveru ojačanog SSH-a)" $?
+ssh-keygen -A > /dev/null 2>&1
+[ -f /etc/ssh/sshd_config.d/10-cloudandbear.conf ]; check "ojačan SSH: sshd_config.d/10-cloudandbear.conf" $?
+sshd -t > /dev/null 2>&1; check "sshd -t prihvata podešavanja" $?
+sshd -T 2> /dev/null | grep -qx 'permitrootlogin no' && sshd -T 2> /dev/null | grep -qx 'maxauthtries 3' && sshd -T 2> /dev/null | grep -qx 'x11forwarding no'; check "sshd: bez root prijave, 3 pokušaja, bez X11" $?
+sshd -T 2> /dev/null | grep -qx 'passwordauthentication yes'; check "sshd: lozinke ostaju uključene dok se ne postavi ključ" $?
+[ -f /etc/sysctl.d/90-cloudandbear-hardening.conf ] && ! grep -q 'unprivileged_userns' /etc/sysctl.d/90-cloudandbear-hardening.conf && ! grep -q 'ip_forward' /etc/sysctl.d/90-cloudandbear-hardening.conf; check "sysctl: postoji, ne dira korisničke prostore imena ni ip_forward" $?
+apt-config dump 2> /dev/null | grep -q 'APT::Periodic::Unattended-Upgrade "1"'; check "apt: automatske zakrpe uključene" $?
+apt-config dump 2> /dev/null | grep -q 'Unattended-Upgrade::Automatic-Reboot "false"'; check "apt: bez automatskog restarta" $?
 
 [ "$fail" = 0 ] && echo "SVE U REDU" || echo "GRESAKA: $fail"
 exit "$fail"

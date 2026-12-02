@@ -1,0 +1,32 @@
+#!/bin/sh
+# postinst paketa cloudandbear-security
+set -e
+
+case "$1" in
+configure)
+    # zaštitni zid se uključuje samo pri prvoj instalaciji; ko ga je kasnije isključio, nadogradnja ga ne vraća.
+    # "systemctl enable" radi i u chroot-u pri izgradnji slike (bez pokrenutog systemd-a samo pravi vezu).
+    if [ -z "$2" ]; then
+        systemctl enable cloudandbear-firewall.service > /dev/null 2>&1 || true
+        # Debianov nftables.service (paket nftables ga uključuje) učitava /etc/nftables.conf sa "flush ruleset", što briše i
+        # tuđa pravila (Docker); naša pravila su u sopstvenoj tabeli i sopstvenom servisu, pa se on isključuje
+        systemctl disable nftables.service > /dev/null 2>&1 || true
+    fi
+
+    # na pokrenutom sistemu pravila i sysctl važe odmah; u chroot-u se ne pokreće ništa (sysctl bi menjao domaćina)
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || true
+        if systemctl is-enabled --quiet cloudandbear-firewall.service 2> /dev/null; then
+            systemctl reload-or-restart cloudandbear-firewall.service || true
+        fi
+        sysctl --system > /dev/null 2>&1 || true
+
+        # SSH server koji već radi učitava ojačana podešavanja, ali tek pošto prođe provera (loša podešavanja ga ne ruše)
+        if systemctl is-active --quiet ssh.service 2> /dev/null && command -v sshd > /dev/null 2>&1 && sshd -t 2> /dev/null; then
+            systemctl reload ssh.service || true
+        fi
+    fi
+    ;;
+esac
+
+exit 0

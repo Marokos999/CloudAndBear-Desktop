@@ -1,0 +1,8 @@
+// CloudAndBear: bezbednosne zakrpe se instaliraju same (unattended-upgrades). Debianova podrazumevana lista izvora u
+// /etc/apt/apt.conf.d/50unattended-upgrades obuhvata trixie i trixie-security; naš apt repozitorijum (cloudandbear-desktop) se
+// ne diže sam, nego ručno (sudo apt upgrade). Računar se nikad ne restartuje sam.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
+Unattended-Upgrade::Automatic-Reboot "false";
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "false";

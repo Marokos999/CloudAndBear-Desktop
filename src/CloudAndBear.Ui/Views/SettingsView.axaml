@@ -489,6 +489,35 @@
         </StackPanel>
       </Border>
 
+      <!-- bezbednost: semafor zaštite sistema (samo čitanje; ispravke su naredbe koje se kucaju u Terminalu) -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Classes="caption muted" Text="Bezbednost" VerticalAlignment="Center" />
+            <Button x:Name="SecurityRefreshButton" Grid.Column="1" Content="Proveri ponovo" Command="{Binding RefreshSecurityCommand}"
+                    IsEnabled="{Binding !IsCheckingSecurity}" />
+          </Grid>
+          <TextBlock x:Name="SecuritySummaryText" Text="{Binding SecuritySummary}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <ItemsControl x:Name="SecurityList" ItemsSource="{Binding SecurityRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SettingsViewModel+SecurityRow">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,6">
+                  <Ellipse Classes="dot" Classes.good="{Binding IsGood}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}"
+                           VerticalAlignment="Top" Margin="0,6,0,0" />
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                    <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="{Binding Detail}" />
+                    <TextBlock Classes="caption securityhint" TextWrapping="Wrap" Text="{Binding Hint}" IsVisible="{Binding HasHint}" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                     Text="Samo čitanje. Žuto traži pažnju, crveno je rupa, a naredbe iz saveta se kucaju u Terminalu (sudo)." />
+        </StackPanel>
+      </Border>
+
       <!-- zaključavanje -->
       <Border Classes="card">
         <StackPanel Spacing="12">
