@@ -47,6 +47,8 @@ getent passwd cloudandbear | grep -q ':/var/lib/cloudandbear:/usr/sbin/nologin$'
 [ "$(stat -c '%U:%a' /usr/lib/cloudandbear/user-admin)" = "root:755" ]; check "user-admin: root, 755" $?
 xmllint --noout /usr/share/polkit-1/actions/org.cloudandbear.users.policy 2> /dev/null; check "polkit akcija za naloge je ispravan XML" $?
 [ "$(stat -c '%U:%a' /usr/lib/systemd/system-generators/cloudandbear-desktop-generator)" = "root:755" ]; check "generator naloga desktopa: root, 755" $?
+grep -q '^docker)' /usr/lib/cloudandbear/user-admin; check "user-admin zna 'docker IME on|off' (grupa se daje po nalogu)" $?
+! grep -E '^for g in .*\bdocker\b' /usr/lib/systemd/system-generators/cloudandbear-desktop-generator > /dev/null; check "generator ne daje grupu docker sam (samo živi sistem, posebnim uslovom)" $?
 xmllint --noout /usr/share/polkit-1/actions/org.cloudandbear.apt.policy 2> /dev/null; check "polkit akcija za pakete je ispravan XML" $?
 [ -f /usr/lib/systemd/system/cloudandbear-desktop.service ]; check "servis je u /usr/lib/systemd/system" $?
 [ -f /etc/pam.d/cloudandbear-desktop ] && [ -f /etc/pam.d/cloudandbear-lock ]; check "PAM fajlovi su u /etc/pam.d" $?

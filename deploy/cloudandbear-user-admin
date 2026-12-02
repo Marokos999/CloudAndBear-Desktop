@@ -3,12 +3,14 @@
 # lozinku administratora. Radi se u prozoru terminala desktopa, pa se lozinka novog naloga kuca tu (passwd).
 #   user-admin add IME [admin|user]   novi nalog sa home folderom; administrator je i u grupi sudo
 #   user-admin ssh on|off             uključuje (i pokreće sa računarom) ili isključuje SSH server
+#   user-admin docker IME on|off      stavlja nalog u grupu docker ili ga izbacuje; docker je praktično root (kontejner može da
+#                                     montira ceo disk), pa se ne daje nikome sam. Važi od sledeće prijave.
 # Bez terminala (provera), lozinka novog naloga se čita sa standardnog ulaza (prva linija).
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH LC_ALL=C.UTF-8
 
-usage() { echo "upotreba: user-admin add IME [admin|user] | user-admin ssh on|off" >&2; exit 2; }
+usage() { echo "upotreba: user-admin add IME [admin|user] | user-admin ssh on|off | user-admin docker IME on|off" >&2; exit 2; }
 
 [ "$(id -u)" = 0 ] || { echo "mora da radi kao root (pkexec)" >&2; exit 2; }
 
@@ -54,6 +56,27 @@ ssh)
     off) systemctl disable --now ssh.service ;;
     *) usage ;;
     esac
+    ;;
+docker)
+    [ $# = 3 ] || usage
+    name=$2
+    case $3 in on | off) ;; *) usage ;; esac
+    case $name in '' | [!a-z_]* | *[!a-z0-9_-]*) echo "neispravno ime naloga" >&2; exit 2 ;; esac
+    # samo nalozi koji se prijavljuju (uid od 1000): root i sistemski nalozi se ovde ne diraju
+    uid=$(getent passwd "$name" | cut -d: -f3 || true)
+    case $uid in '' | *[!0-9]*) echo "nema takvog naloga: $name" >&2; exit 3 ;; esac
+    { [ "$uid" -ge 1000 ] && [ "$uid" -lt 60000 ]; } || { echo "nalog $name nije običan korisnik" >&2; exit 3; }
+    getent group docker > /dev/null || { echo "grupa docker ne postoji (paket docker.io nije instaliran)" >&2; exit 3; }
+    member=0
+    id -nG "$name" | tr ' ' '\n' | grep -qx docker && member=1
+    if [ "$3" = on ]; then
+        [ "$member" = 1 ] || adduser "$name" docker
+        echo "Nalog $name ima Docker pristup. Docker je praktično root: ko ga ima, ima ceo računar."
+    else
+        [ "$member" = 0 ] || deluser "$name" docker
+        echo "Nalog $name nema Docker pristup."
+    fi
+    echo "Važi od sledeće prijave: restartuj računar."
     ;;
 *) usage ;;
 esac

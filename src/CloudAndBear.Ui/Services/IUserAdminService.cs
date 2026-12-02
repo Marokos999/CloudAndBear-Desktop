@@ -3,7 +3,8 @@ using System.Text.RegularExpressions;
 namespace CloudAndBear.Ui.Services;
 
 /// <summary>Nalog na računaru (običan korisnik, ne sistemski).</summary>
-public sealed record LocalUser(string Name, int Uid, bool IsAdmin, bool IsCurrent);
+/// <param name="InDocker">U grupi docker, što je praktično root (kontejner može da montira ceo disk).</param>
+public sealed record LocalUser(string Name, int Uid, bool IsAdmin, bool IsCurrent, bool InDocker = false);
 
 /// <param name="Installed">Postoji SSH server (paket openssh-server).</param>
 /// <param name="Active">SSH server radi sada.</param>
@@ -29,6 +30,12 @@ public interface IUserAdminService
 
     /// <summary>Naredba za uključivanje (i pokretanje sa računarom) ili isključivanje SSH servera.</summary>
     PackageCommand Ssh(bool on);
+
+    /// <summary>Postoji grupa docker (paket docker.io je instaliran), pa ima smisla nuditi pristup.</summary>
+    bool DockerAvailable { get; }
+
+    /// <summary>Naredba koja stavlja nalog u grupu docker ili ga izbacuje; baca izuzetak za nalog kog nema.</summary>
+    PackageCommand Docker(string name, bool on);
 }
 
 public static partial class UserNames

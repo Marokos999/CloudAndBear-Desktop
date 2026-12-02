@@ -7,7 +7,12 @@ namespace CloudAndBear.Ui.ViewModels;
 // Nalozi i SSH. Spisak i stanje se čitaju bez prava, a izmene idu u prozor terminala (pkexec traži lozinku administratora).
 public sealed partial class SettingsViewModel
 {
-    public sealed record AccountRow(string Name, string Kind, bool IsCurrent);
+    /// <param name="CanDocker">Postoji grupa docker, pa red nudi dugme.</param>
+    /// <param name="InDocker">Nalog je u grupi docker (praktično root).</param>
+    public sealed record AccountRow(string Name, string Kind, bool IsCurrent, bool CanDocker, bool InDocker, ICommand ToggleDockerCommand)
+    {
+        public string DockerButtonText => InDocker ? "Isključi Docker" : "Uključi Docker";
+    }
 
     private IUserAdminService _users = new FakeUserAdminService();
     private Action<PackageCommand, Action>? _runCommand;
@@ -18,6 +23,15 @@ public sealed partial class SettingsViewModel
     private SshState _ssh = SshState.Missing;
 
     public ObservableCollection<AccountRow> Accounts { get; } = [];
+
+    private bool _dockerAvailable;
+
+    /// <summary>Računar ima grupu docker: pod spiskom naloga stoji objašnjenje i svaki red nudi prekidač.</summary>
+    public bool DockerAvailable
+    {
+        get => _dockerAvailable;
+        private set => Set(ref _dockerAvailable, value);
+    }
 
     public string NewUserName
     {
@@ -83,6 +97,18 @@ public sealed partial class SettingsViewModel
         NewUserAdmin = false;
     }
 
+    private void ToggleDocker(string name, bool on)
+    {
+        try
+        {
+            RunPrivileged(_users.Docker(name, on));
+        }
+        catch (ArgumentException e)
+        {
+            UserMessage = e.Message;
+        }
+    }
+
     private void RunPrivileged(PackageCommand command)
     {
         if (_runCommand is null)
@@ -99,9 +125,15 @@ public sealed partial class SettingsViewModel
     private void LoadUsers()
     {
         Accounts.Clear();
+        var docker = _users.DockerAvailable;
         foreach (var user in _users.Users())
-            Accounts.Add(new AccountRow(user.Name, (user.IsAdmin ? "administrator" : "običan nalog") + (user.IsCurrent ? " (ti)" : ""), user.IsCurrent));
+        {
+            var name = user.Name;
+            var kind = (user.IsAdmin ? "administrator" : "običan nalog") + (user.IsCurrent ? " (ti)" : "") + (user.InDocker ? ", Docker (root)" : "");
+            Accounts.Add(new AccountRow(name, kind, user.IsCurrent, docker, user.InDocker, new RelayCommand(() => ToggleDocker(name, !user.InDocker))));
+        }
 
+        DockerAvailable = docker;
         Raise(nameof(SshHint));
         Raise(nameof(HasSshHint));
     }

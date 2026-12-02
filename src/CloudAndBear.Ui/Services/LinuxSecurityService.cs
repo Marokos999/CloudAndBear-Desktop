@@ -214,6 +214,6 @@ public sealed class LinuxSecurityService(string root = "/", Func<string, string[
         return docker.Length == 0
             ? new("groups", title, SecurityLevel.Good, "Nijedan nalog nije u grupi docker.")
             : new("groups", title, SecurityLevel.Warn, $"U grupi docker: {string.Join(", ", docker)}. Ko je u njoj, ima root pristup preko kontejnera.",
-                "Za rad bez toga koristi Podman bez root-a (već je u sistemu), ili ukloni nalog iz grupe: sudo gpasswd -d NALOG docker");
+                "Isključi Docker nalogu u Podešavanjima (Nalozi i SSH), ili za kontejnere bez root-a koristi Podman (već je u sistemu).");
     }
 }

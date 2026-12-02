@@ -33,9 +33,14 @@ group=$(awk -F: -v g="$gid" '$3 == g { print $1; exit }' "$etc/group")
 # grupe za uređaje i servise, samo one koje postoje (nepostojeća bi sprečila pokretanje servisa)
 extra=
 # systemd-journal: aplikacija Servisi čita dnevnike
-for g in video input render audio docker bluetooth netdev systemd-journal; do
+for g in video input render audio bluetooth netdev systemd-journal; do
     if grep -q "^$g:" "$etc/group"; then extra="$extra $g"; fi
 done
+# docker je praktično root (kontejner može da montira ceo disk), pa ga servis ne daje sam: imaju ga samo nalozi koje je
+# administrator stavio u tu grupu (Podešavanja, Nalozi i SSH). Izuzetak je živi sistem: tamo je korisnik live ionako root
+# bez lozinke, a bez grupe aplikacija Kontejneri ne bi radila.
+cmdline=${CAB_CMDLINE:-/proc/cmdline}
+if grep -q "^docker:" "$etc/group" && grep -qE '(^| )boot=live( |$)' "$cmdline" 2> /dev/null; then extra="$extra docker"; fi
 
 dir="$out/cloudandbear-desktop.service.d"
 mkdir -p "$dir"

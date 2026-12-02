@@ -9,18 +9,47 @@ public sealed class LinuxUserAdminService(string passwd = "/etc/passwd", string 
 {
     private readonly string _current = current ?? Environment.UserName;
 
+    // članovi grupe iz /etc/group (ime:x:gid:član,član); prazno kad grupe nema ili se fajl ne čita
+    private string[] Members(string name)
+    {
+        try
+        {
+            return File.ReadLines(group).FirstOrDefault(l => l.StartsWith(name + ":", StringComparison.Ordinal))
+                ?.Split(':').ElementAtOrDefault(3)?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    public bool DockerAvailable
+    {
+        get
+        {
+            try
+            {
+                return File.ReadLines(group).Any(l => l.StartsWith("docker:", StringComparison.Ordinal));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+    }
+
     public IReadOnlyList<LocalUser> Users()
     {
         try
         {
-            var admins = File.ReadLines(group).FirstOrDefault(l => l.StartsWith("sudo:", StringComparison.Ordinal))
-                ?.Split(':').ElementAtOrDefault(3)?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
+            var admins = Members("sudo");
+            var docker = Members("docker");
 
             // ime:x:uid:gid:opis:home:ljuska; nalozi bez prijave (nologin, false) i sistemski (uid ispod 1000, nobody 65534) se preskaču
             return [.. File.ReadLines(passwd).Select(l => l.Split(':'))
                 .Where(p => p.Length >= 7 && int.TryParse(p[2], out var uid) && uid is >= 1000 and < 60000
                             && !p[6].EndsWith("nologin") && !p[6].EndsWith("/false"))
-                .Select(p => new LocalUser(p[0], int.Parse(p[2]), admins.Contains(p[0]), p[0] == _current))
+                .Select(p => new LocalUser(p[0], int.Parse(p[2]), admins.Contains(p[0]), p[0] == _current, docker.Contains(p[0])))
                 .OrderBy(u => u.Uid)];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -51,6 +80,15 @@ public sealed class LinuxUserAdminService(string passwd = "/etc/passwd", string 
     public PackageCommand Ssh(bool on) =>
         new(on ? "SSH: uključivanje" : "SSH: isključivanje", "/bin/sh",
             ["-c", "pkexec \"$1\" ssh \"$2\" && echo Gotovo.", "sh", helper, on ? "on" : "off"]);
+
+    public PackageCommand Docker(string name, bool on)
+    {
+        // samo nalog koji postoji (ime stiže iz spiska, ali ovde se ne veruje nikome); ime i radnja idu kao $2 i $3, ljuska ih ne tumači
+        if (!Users().Any(u => u.Name == name)) throw new ArgumentException($"Nema naloga „{name}“.", nameof(name));
+
+        return new PackageCommand(on ? $"Docker za {name}: uključivanje" : $"Docker za {name}: isključivanje", "/bin/sh",
+            ["-c", "pkexec \"$1\" docker \"$2\" \"$3\" && echo Gotovo.", "sh", helper, name, on ? "on" : "off"]);
+    }
 }
 
 /// <summary>Izmišljeni nalozi i SSH za pregled na PC-u i provere; izmene samo pamti.</summary>
@@ -63,6 +101,8 @@ public sealed class FakeUserAdminService : IUserAdminService
     ];
 
     public SshState State { get; set; } = new(true, false, false);
+
+    public bool DockerAvailable { get; set; } = true;
 
     public IReadOnlyList<LocalUser> Users() => Accounts;
 
@@ -80,6 +120,14 @@ public sealed class FakeUserAdminService : IUserAdminService
     {
         Last = on ? "ssh on" : "ssh off";
         return new PackageCommand(on ? "SSH: uključivanje" : "SSH: isključivanje", "echo", [Last]);
+    }
+
+    public PackageCommand Docker(string name, bool on)
+    {
+        if (Accounts.All(u => u.Name != name)) throw new ArgumentException($"Nema naloga „{name}“.", nameof(name));
+
+        Last = $"docker {name} {(on ? "on" : "off")}";
+        return new PackageCommand(on ? $"Docker za {name}: uključivanje" : $"Docker za {name}: isključivanje", "echo", [Last]);
     }
 
     /// <summary>Poslednja tražena radnja, za proveru u testu.</summary>

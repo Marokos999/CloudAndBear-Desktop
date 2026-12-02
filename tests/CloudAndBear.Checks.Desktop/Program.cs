@@ -4304,9 +4304,19 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(Throws(() => linuxUsers.AddUser("marko", false)) && Throws(() => linuxUsers.AddUser("a;rm -rf", false)), "Nalozi: loše ime ne stiže do naredbe");
     Check(linuxUsers.Ssh(true).Arguments[^1] == "on" && linuxUsers.Ssh(false).Arguments[^1] == "off" && linuxUsers.Ssh(true).Arguments[^2] == "/usr/lib/cloudandbear/user-admin",
         "Nalozi: naredba za SSH");
+    // docker: bez grupe nema ponude, a ko je član vidi se kao root pristup
+    Check(!linuxUsers.DockerAvailable && linuxUsers.Users().All(u => !u.InDocker), "Docker: bez grupe nema ponude");
+    File.WriteAllLines(groupFile, ["root:x:0:", "sudo:x:27:marko", "docker:x:998:devops,nepoznat"]);
+    Check(linuxUsers.DockerAvailable && linuxUsers.Users().Single(u => u.Name == "devops").InDocker && !linuxUsers.Users().Single(u => u.Name == "marko").InDocker,
+        "Docker: članstvo u grupi se vidi kod naloga");
+    var dockerOn = linuxUsers.Docker("devops", true);
+    Check(dockerOn.Program == "/bin/sh" && dockerOn.Arguments.SequenceEqual(["-c", "pkexec \"$1\" docker \"$2\" \"$3\" && echo Gotovo.", "sh", "/usr/lib/cloudandbear/user-admin", "devops", "on"])
+          && linuxUsers.Docker("marko", false).Arguments[^1] == "off", $"Docker: naredba za pristup ({string.Join(" ", dockerOn.Arguments)})");
+    Check(Throws(() => linuxUsers.Docker("nema", true)) && Throws(() => linuxUsers.Docker("a;rm -rf", true)) && Throws(() => linuxUsers.Docker("nepoznat", true)),
+        "Docker: ime koje nije nalog ne stiže do naredbe");
     File.Delete(passwdFile);
     File.Delete(groupFile);
-    Check(new LinuxUserAdminService(passwdFile, groupFile).Users().Count == 0, "Nalozi: bez fajla nema naloga");
+    Check(new LinuxUserAdminService(passwdFile, groupFile).Users().Count == 0 && !new LinuxUserAdminService(passwdFile, groupFile).DockerAvailable, "Nalozi: bez fajla nema naloga");
 
     // kartice u Podešavanjima
     var users = new FakeUserAdminService();
@@ -4388,6 +4398,31 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Thread.Sleep(30);
     Pump();
     Check(uvm.SshText.Contains("nije instaliran") && !One<Button>("SshButton").IsEnabled && !uvm.HasSshHint, "SSH: bez servera je dugme isključeno");
+
+    // Docker pristup: prekidač po nalogu, a stanje se vidi u opisu naloga (poslednje, jer pamti users.Last)
+    List<Button> DockerButtons() => One<ItemsControl>("AccountsList").GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("dockerswitch")).ToList();
+    Check(DockerButtons().Select(b => b.Content).SequenceEqual(["Uključi Docker", "Uključi Docker"]) && One<TextBlock>("DockerNote").IsEffectivelyVisible
+          && !uvm.Accounts.Any(a => a.Kind.Contains("Docker")), "Docker: svaki nalog nudi uključivanje, uz objašnjenje da je to root");
+    users.Accounts[1] = users.Accounts[1] with { InDocker = true };
+    uvm.RefreshUsers();
+    Pump();
+    Check(uvm.Accounts[1].Kind == "običan nalog, Docker (root)" && uvm.Accounts[0].Kind == "administrator (ti)"
+          && DockerButtons().Select(b => b.Content).SequenceEqual(["Uključi Docker", "Isključi Docker"]), $"Docker: nalog u grupi je označen ({uvm.Accounts[1].Kind})");
+    var dockerWindows = ud.Windows.Count;
+    DockerButtons()[1].Command!.Execute(null);
+    Pump();
+    Check(users.Last == "docker devops off" && ud.Windows.Count == dockerWindows + 1 && ud.Windows[^1].Title == "Docker za devops: isključivanje",
+        $"Docker: isključivanje ide u terminal ({users.Last}, {ud.Windows[^1].Title})");
+    ud.Close(ud.Windows[^1]);
+    DockerButtons()[0].Command!.Execute(null);
+    Pump();
+    Check(users.Last == "docker marko on" && ud.Windows[^1].Title == "Docker za marko: uključivanje", $"Docker: uključivanje ide u terminal ({users.Last})");
+    ud.Close(ud.Windows[^1]);
+    users.Accounts[1] = users.Accounts[1] with { InDocker = false };
+    users.DockerAvailable = false;
+    uvm.RefreshUsers();
+    Pump();
+    Check(DockerButtons().All(b => !b.IsEffectivelyVisible) && !One<TextBlock>("DockerNote").IsEffectivelyVisible, "Docker: bez grupe docker nema prekidača ni objašnjenja");
     uWindow.Close();
 }
 
