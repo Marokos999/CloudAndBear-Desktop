@@ -12,11 +12,15 @@ namespace CloudAndBear.Ui.Services;
 /// </param>
 /// <param name="DoNotDisturb">Ne uznemiravaj: obaveštenja koja niko nije tražio se ne prikazuju (ostaju u spisku).</param>
 /// <param name="Mouse">Miš; null = podrazumevano (isto važi za <c>Touchpad</c>, <c>Keys</c>, <c>Power</c> i <c>Display</c>).</param>
+/// <param name="Wallpaper">
+/// Izabrana pozadina (<see cref="WallpaperCatalog"/>: <c>bear</c>, generisana ili <c>file:putanja</c>); null = medved.
+/// </param>
 public sealed record DesktopSettings(bool AnimatedWallpaper = true, int AutoLockMinutes = 0, bool LockOnStart = false,
     bool PauseWallpaperOnBattery = true, bool ExtendDesktop = true, bool MonitorOnLeft = false,
     IReadOnlyList<string>? PinnedApps = null, bool DoNotDisturb = false, MouseSettings? Mouse = null,
     TouchpadSettings? Touchpad = null, InputKeyboardSettings? Keys = null, PowerSettings? Power = null,
-    DisplaySettings? Display = null, FormatSettings? Formats = null, AccessibilitySettings? Accessibility = null)
+    DisplaySettings? Display = null, FormatSettings? Formats = null, AccessibilitySettings? Accessibility = null,
+    string? Wallpaper = null)
 {
     public AccessibilitySettings AccessibilityOrDefault() => Accessibility ?? new AccessibilitySettings();
 

@@ -164,23 +164,22 @@
         <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="{Binding BrightnessProblem}"
                    IsVisible="{Binding HasBrightnessProblem}" />
 
-        <!-- Izgled: skupljeno, još ne radi -->
+        <!-- Izgled: skupljeno; pozadina radi, ostalo (providnost, zamućenje, ivica) još ne -->
         <ToggleButton x:Name="AppearanceToggle" Classes="sectionhead" IsChecked="False">
-          <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
             <Border Classes="sectionbar" />
             <TextBlock Grid.Column="1" Classes="sectiontitle" Text="Izgled" />
-            <TextBlock Grid.Column="2" Classes="caption muted" Text="uskoro" VerticalAlignment="Center" />
-            <Path Grid.Column="3" Classes="icon chev" Data="{x:Static vm:Icons.ChevronDown}" />
+            <Path Grid.Column="2" Classes="icon chev" Data="{x:Static vm:Icons.ChevronDown}" />
           </Grid>
         </ToggleButton>
         <StackPanel Spacing="10" IsVisible="{Binding #AppearanceToggle.IsChecked}">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Text="Pozadina" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Content="Izaberi" IsEnabled="False" />
+            <Button Grid.Column="1" Classes="openwallpapers" Content="Izaberi" Command="{Binding ToggleWallpaperCommand}" />
           </Grid>
           <Grid ColumnDefinitions="*,160,Auto" ColumnSpacing="8">
             <TextBlock Text="Providnost" VerticalAlignment="Center" />
-            <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="90" IsEnabled="False" />
+            <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="90" IsEnabled="False" ToolTip.Tip="Uskoro" />
             <TextBlock Grid.Column="2" Width="44" TextAlignment="Right" VerticalAlignment="Center" Text="90 %" />
           </Grid>
           <Grid ColumnDefinitions="*,Auto">

@@ -70,8 +70,8 @@
 
     <!-- pozadina po ekranima (ispod trake se ne vidi, ali zaključani ekran sakriva traku). Na drugom je uvek statična,
          da animacija ne troši procesor dva puta. Položaj ekrana zadaje kod (ApplyScreens). -->
-    <views:WallpaperView x:Name="Wallpaper" Animated="{Binding AnimatedWallpaper}" />
-    <views:WallpaperView x:Name="SecondWallpaper" Animated="False" IsVisible="False" />
+    <views:WallpaperView x:Name="Wallpaper" Animated="{Binding AnimatedWallpaper}" Choice="{Binding CurrentWallpaper}" />
+    <views:WallpaperView x:Name="SecondWallpaper" Animated="False" Choice="{Binding CurrentWallpaper}" IsVisible="False" />
 
     <!-- prazan desktop (pozadina ne hvata miša): desni klik otvara meni -->
     <Border x:Name="Backdrop" Background="Transparent" PointerReleased="OnDesktopReleased" />
@@ -219,6 +219,10 @@
 
         <views:CalendarFlyoutView x:Name="CalendarPopup" IsVisible="{Binding IsCalendarOpen}" HorizontalAlignment="Right"
                                   VerticalAlignment="Top" Margin="12,0,16,12" />
+
+        <!-- birač pozadine (uzor ML4W): fioka sa leve strane, desno od doka okruženja, mreža sličica -->
+        <views:WallpaperPickerView x:Name="WallpaperPopup" IsVisible="{Binding IsWallpaperOpen}" HorizontalAlignment="Left"
+                                   VerticalAlignment="Stretch" Margin="96,0,12,12" />
 
         <!-- meni napajanja (uzor ML4W): uska pilula sa desne ivice, pet dugmadi; restart, isključivanje i odjava traže potvrdu
              (isto pitanje kao u pokretaču) koja zamenjuje dugmad -->

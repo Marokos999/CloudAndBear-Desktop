@@ -40,6 +40,9 @@ public static class DesktopShortcuts
         // meni napajanja (zaključaj, mirovanje, odjava, restart, isključi)
         new(Key.P, KeyModifiers.Control | Alt, d => d.TogglePowerMenuCommand.Execute(null)),
 
+        // birač pozadine
+        new(Key.W, KeyModifiers.Control | Alt, d => d.ToggleWallpaperCommand.Execute(null)),
+
         // izlaz u konzolu kad ništa drugo ne radi (na uređaju zatvara desktop, servis vraća prijavu na tty1); radi i zaključano
         new(Key.Q, KeyModifiers.Control | Alt, d => d.Services.System.ExitToConsole(), WhenLocked: true),
 

@@ -137,6 +137,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
         _builtIn = apps.Select(a => new AppEntryViewModel(a, Open)).ToList();
         RefreshPrograms();
         CreateDock();
+        CreateWallpaperPicker();
         services.External.Opened += window => Dispatcher.UIThread.Post(() => OpenClientWindow(window));
         services.External.OpenRequested += path => Dispatcher.UIThread.Post(() => OpenRequest(path));
         ReportScreens();
@@ -155,6 +156,8 @@ public sealed partial class DesktopViewModel : ViewModelBase
             ReportScreens();   // razmera ekrana je možda drugačija: programi je dobijaju od desktopa
             UpdateClock();     // oblik sata i datuma je možda drugačiji
             Raise(nameof(AnimatedWallpaper));
+            Raise(nameof(CurrentWallpaper));
+            WallpaperPicker.SyncSelection();
             Notifications.Refresh();
             UpdateTiles();
             RefreshTaskbar();

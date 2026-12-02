@@ -33,6 +33,9 @@ public sealed record DesktopServices(
     /// <summary>Nalozi i SSH; na Linuxu pravi, drugde izmišljeni.</summary>
     public IUserAdminService Users { get; init; } = new FakeUserAdminService();
 
+    /// <summary>Pozadine koje se mogu izabrati (medved, generisane i slike iz foldera); na Linuxu se gledaju folderi.</summary>
+    public WallpaperCatalog Wallpapers { get; init; } = new([]);
+
     /// <summary>Priključeni ekrani i njihovi načini rada; uređaj daje svoje.</summary>
     public IDisplayService Display { get; init; } = new NoDisplayService();
 
@@ -55,7 +58,7 @@ public sealed record DesktopServices(
                 new LinuxAccountService(), new PipeWireAudioService(new AlsaAudioService()), new LinuxBrightnessService(), new LinuxUsbService(),
                 new LinuxBluetoothService(), new LinuxSoftwareService(),
                 new FileService(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "/media/" + Environment.UserName),
-                new LinuxUnitService(), new LinuxTimeService(), external) { Users = new LinuxUserAdminService() };
+                new LinuxUnitService(), new LinuxTimeService(), external) { Users = new LinuxUserAdminService(), Wallpapers = WallpaperCatalog.ForLinux() };
 
         // pregled na PC-u: isti izmišljeni nalog proverava lozinku i postavlja je; pri prvom pokretanju je nalog bez lozinke
         var account = new FakeAuthService { HasPassword = !settings.IsFirstRun };

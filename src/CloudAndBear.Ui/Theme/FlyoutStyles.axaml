@@ -69,6 +69,49 @@
     <Setter Property="CornerRadius" Value="2" />
     <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
   </Style>
+  <!-- birač pozadine: fioka od 420 px sa leve strane (kao bočna traka, neprozirna) -->
+  <Style Selector="Border.flyout.wallpapers">
+    <Setter Property="Width" Value="420" />
+    <Setter Property="Padding" Value="20,18,16,16" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+  </Style>
+  <Style Selector="Button.wallcard">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0,0,12,10" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+    <Setter Property="CornerRadius" Value="12" />
+  </Style>
+  <Style Selector="Border.wallthumb">
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+  <Style Selector="Button.wallcard:pointerover Border.wallthumb">
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderActiveBrush}" />
+  </Style>
+  <Style Selector="Button.wallcard.selected Border.wallthumb">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="Border.wallcheck">
+    <Setter Property="Width" Value="22" />
+    <Setter Property="Height" Value="22" />
+    <Setter Property="CornerRadius" Value="11" />
+    <Setter Property="Margin" Value="0,8,8,0" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="Border.wallcheck Path.icon">
+    <Setter Property="Stroke" Value="{DynamicResource BackgroundBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.wallname">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
   <!-- meni napajanja: uska zaobljena pilula (zaobljenje 40, razmak 15 i 20, uzor ML4W), neprozirna zbog prozora ispod -->
   <Style Selector="Border.flyout.powermenu">
     <Setter Property="Padding" Value="15,20" />

@@ -108,6 +108,13 @@ static void SnapshotDock(PixelSize size, string outDir)
                                  .OfType<Avalonia.Controls.Primitives.ToggleButton>().Where(t => t.Classes.Contains("sectionhead")))
                         toggle.IsChecked = true;
                 }),
+                ("birac", () => desktop.IsWallpaperOpen = true),
+                ("birac-zora", () =>
+                {
+                    desktop.IsWallpaperOpen = true;
+                    Render();
+                    desktop.WallpaperPicker.Items.First(item => item.Id == "zora").SelectCommand.Execute(null);   // posle ovoga se pozadina menja
+                }),
             ];
             foreach (var (name, open) in extras)
             {

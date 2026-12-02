@@ -15,6 +15,7 @@ public enum PanelFlyout
     Usb,
     Menu,
     Power,
+    Wallpaper,
 }
 
 /// <summary>Traka po uzoru na Windows: dugmad aplikacija, brza podešavanja, kalendar i obaveštenja.</summary>
@@ -173,11 +174,14 @@ public sealed partial class DesktopViewModel
         }
 
         foreach (var name in new[] { nameof(OpenFlyout), nameof(IsFlyoutOpen), nameof(IsQuickOpen), nameof(IsCalendarOpen),
-                     nameof(IsOverflowOpen), nameof(IsUsbOpen), nameof(IsMenuOpen), nameof(IsPowerMenuOpen) })
+                     nameof(IsOverflowOpen), nameof(IsUsbOpen), nameof(IsMenuOpen), nameof(IsPowerMenuOpen), nameof(IsWallpaperOpen) })
             Raise(name);
 
         switch (next)
         {
+            case PanelFlyout.Wallpaper:
+                WallpaperPicker.Refresh();
+                break;
             case PanelFlyout.Quick:
                 RefreshBrightness();
                 _ = RefreshAudioAsync();

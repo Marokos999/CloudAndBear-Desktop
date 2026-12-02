@@ -119,6 +119,9 @@ public static class Icons
         "M9.5,3.5 A1.5,1.5 0 1 1 6.5,3.5 A1.5,1.5 0 1 1 9.5,3.5 M5,12.5 A1.5,1.5 0 1 1 2,12.5 A1.5,1.5 0 1 1 5,12.5 " +
         "M14,12.5 A1.5,1.5 0 1 1 11,12.5 A1.5,1.5 0 1 1 14,12.5 M8,5 V8 M8,8 L3.8,11.2 M8,8 L12.2,11.2";
 
+    // kvačica (izabrana pozadina)
+    public const string Check = "M3.5,8.5 L6.5,11.5 L12.5,4.5";
+
     // bočna traka: tema (kružić sa pola popune), birač boje, snimak ekrana i tastatura (prečice)
     public const string ThemeToggle = "M8,2.5 A5.5,5.5 0 1 0 8,13.5 A5.5,5.5 0 1 0 8,2.5 M8,2.5 V13.5";
 

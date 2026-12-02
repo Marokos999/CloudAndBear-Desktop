@@ -120,6 +120,9 @@ public partial class DesktopView : UserControl
             case PanelFlyout.Power:
                 First(PowerPopup);
                 break;
+            case PanelFlyout.Wallpaper:
+                First(WallpaperPopup);
+                break;
             case PanelFlyout.Menu:
                 First(TaskMenuPopup);
                 break;

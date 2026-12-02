@@ -6,6 +6,8 @@ using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using CloudAndBear.Ui.Services;
+using CloudAndBear.Ui.ViewModels;
 
 namespace CloudAndBear.Ui.Views;
 
@@ -24,6 +26,10 @@ public partial class WallpaperView : UserControl
     private const string StaticUri = "avares://CloudAndBear.Ui/Assets/wallpaper-bear.jpg";
     private const int Fps = 12;
 
+    public static readonly StyledProperty<WallpaperChoice?> ChoiceProperty =
+        AvaloniaProperty.Register<WallpaperView, WallpaperChoice?>(nameof(Choice));
+
+    private Bitmap? _custom;                    // slika izabrane pozadine (preliv ili fajl), uništava se kad se zameni
     private readonly List<byte[]> _frames = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(1000.0 / Fps) };
     private Bitmap? _frameBitmap;   // sličica koju smo mi napravili (uništava se kad se zameni)
@@ -34,6 +40,16 @@ public partial class WallpaperView : UserControl
     {
         InitializeComponent();
         _timer.Tick += (_, _) => Step();
+    }
+
+    /// <summary>
+    /// Izabrana pozadina; medved (ili ništa) je animacija ili statična slika, a ostale (preliv, slika iz foldera) su uvek
+    /// statične.
+    /// </summary>
+    public WallpaperChoice? Choice
+    {
+        get => GetValue(ChoiceProperty);
+        set => SetValue(ChoiceProperty, value);
     }
 
     /// <summary>Da li se pozadina animira (inače je statična slika).</summary>
@@ -67,7 +83,7 @@ public partial class WallpaperView : UserControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == AnimatedProperty && TopLevel.GetTopLevel(this) is not null)
+        if ((change.Property == AnimatedProperty || change.Property == ChoiceProperty) && TopLevel.GetTopLevel(this) is not null)
             Apply();
     }
 
@@ -85,6 +101,12 @@ public partial class WallpaperView : UserControl
     /// <summary>Postavlja ono što treba po trenutnim podešavanjima: animaciju, zaustavljenu sličicu ili statičnu sliku.</summary>
     private void Apply()
     {
+        if (Choice is { Kind: not WallpaperKind.Bear } choice)
+        {
+            ShowChoice(choice);
+            return;
+        }
+
         var forcedStatic = string.Equals(Environment.GetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER"), "static", StringComparison.OrdinalIgnoreCase);
         if (forcedStatic || !Animated)
         {
@@ -134,6 +156,7 @@ public partial class WallpaperView : UserControl
         Frame.Source = _frameBitmap;
         Shown?.Invoke(_frameBitmap);
         previous?.Dispose();
+        ReleaseCustom();
     }
 
     private void ShowStatic()
@@ -146,5 +169,37 @@ public partial class WallpaperView : UserControl
         Frame.Source = _static;
         Shown?.Invoke(_static);
         previous?.Dispose();
+        ReleaseCustom();
+    }
+
+    // izabrana pozadina koja nije medved: preliv ili slika iz foldera; nikad se ne animira
+    private void ShowChoice(WallpaperChoice choice)
+    {
+        _timer.Stop();
+        Bitmap bitmap;
+        try
+        {
+            bitmap = WallpaperImages.Load(choice);
+        }
+        catch (Exception)
+        {
+            ShowStatic();   // slika koja se ne čita (obrisana, oštećena): ostaje medved
+            return;
+        }
+
+        var previousFrame = _frameBitmap;
+        var previousCustom = _custom;
+        _frameBitmap = null;
+        _custom = bitmap;
+        Frame.Source = bitmap;
+        Shown?.Invoke(bitmap);
+        previousFrame?.Dispose();
+        previousCustom?.Dispose();
+    }
+
+    private void ReleaseCustom()
+    {
+        _custom?.Dispose();
+        _custom = null;
     }
 }

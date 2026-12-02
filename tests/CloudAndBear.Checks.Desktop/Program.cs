@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -4800,6 +4800,123 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(gear.TranslatePoint(default, sWindow)!.Value.Y + gear.Bounds.Height <= 800 - 84 + 1, "Bočna traka: zupčanik u podnožju je iznad doka programa");
     sWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "47-bocna-traka.png"), new PngBitmapEncoderOptions());
     sWindow.Close();
+}
+
+// ================= Birač pozadine =================
+{
+    // katalog: medved i četiri generisane; slike iz foldera samo odatle (sortirane, bez drugih tipova)
+    var picFolderPk = Path.Combine(Path.GetTempPath(), "cab-wall-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(picFolderPk);
+    foreach (var name in new[] { "b-planina", "a-more" })
+    {
+        using var generatedPk = WallpaperImages.Generate("magla", 160, 90);
+        generatedPk.Save(Path.Combine(picFolderPk, name + ".png"));
+    }
+    File.WriteAllText(Path.Combine(picFolderPk, "napomena.txt"), "nije slika");
+
+    var plainPk = new WallpaperCatalog([]);
+    Check(plainPk.List().Select(c => c.Id).SequenceEqual(["bear", "noc", "zora", "magla", "ugalj"]), "Pozadine: bez foldera medved i četiri generisane");
+    var withFilesPk = new WallpaperCatalog([picFolderPk, Path.Combine(picFolderPk, "nema")]);
+    var wlistPk = withFilesPk.List();
+    Check(wlistPk.Count == 7 && wlistPk[5].Title == "a-more" && wlistPk[6].Title == "b-planina" && wlistPk[5].Kind == WallpaperKind.File && wlistPk[5].Id.StartsWith("file:"),
+        $"Pozadine: slike iz foldera, sortirane, bez drugih fajlova ({string.Join(", ", wlistPk.Select(c => c.Title))})");
+    Check(plainPk.Find(null).Id == "bear" && plainPk.Find("nepoznato").Id == "bear" && plainPk.Find("zora").Title == "Zora" && withFilesPk.Find(wlistPk[6].Id) == wlistPk[6],
+        "Pozadine: nepoznat ili prazan id daje medveda");
+
+    // generisane su neprozirne slike tražene veličine, a Zora ima svetliju narandžastu mrlju dole desno
+    using (var zoraPk = WallpaperImages.Generate("zora", 96, 54))
+    using (var nocPk = WallpaperImages.Generate("noc", 96, 54))
+    {
+        Check(zoraPk.PixelSize == new PixelSize(96, 54) && nocPk.PixelSize == new PixelSize(96, 54), "Pozadine: generisana slika ima traženu veličinu");
+        using var framebufferPk = zoraPk.Lock();
+        var cornerPk = System.Runtime.InteropServices.Marshal.ReadInt32(framebufferPk.Address + 50 * framebufferPk.RowBytes + 85 * 4);
+        var topLeftPk = System.Runtime.InteropServices.Marshal.ReadInt32(framebufferPk.Address + 2 * framebufferPk.RowBytes + 4);
+        Check(((cornerPk >> 16) & 0xFF) > ((topLeftPk >> 16) & 0xFF) + 20, "Pozadine: Zora ima narandžasti sjaj dole desno");
+    }
+
+    // birač: izbor se pamti i primenjuje
+    var wallFilePk = Path.Combine(picFolderPk, "podesavanja.json");
+    var wallSettingsPk = new SettingsService(wallFilePk);
+    wallSettingsPk.CompleteFirstRun();   // bez fajla desktop pokazuje ekran prvog pokretanja, koji prekriva prečice
+    var wallViewPk = new DesktopView(DesktopServices.Create(settings: wallSettingsPk) with { Wallpapers = withFilesPk, Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var wallWindowPk = new Window { Width = 1280, Height = 800, Content = wallViewPk };
+    wallWindowPk.Show();
+    var wdPk = (DesktopViewModel)wallViewPk.DataContext!;
+    void WPumpPk()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    WPumpPk();
+    IEnumerable<T> WAllPk<T>() where T : Visual => ((Visual)wallWindowPk).GetVisualDescendants().OfType<T>();
+    Point WMiddlePk(Visual control) => control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), wallWindowPk)!.Value;
+    void WClickPk(Visual control)
+    {
+        var at = WMiddlePk(control);
+        wallWindowPk.MouseMove(at);
+        wallWindowPk.MouseDown(at, MouseButton.Left);
+        wallWindowPk.MouseUp(at, MouseButton.Left);
+        WPumpPk();
+    }
+
+    Check(wdPk.CurrentWallpaper.Id == "bear" && !wdPk.IsWallpaperOpen, "Pozadina: na početku medved, birač zatvoren");
+    wallWindowPk.KeyPress(Key.W, RawInputModifiers.Control | RawInputModifiers.Alt, PhysicalKey.W, null);
+    WPumpPk();
+    var popupPk = WAllPk<WallpaperPickerView>().Single();
+    var cardsPk = WAllPk<Button>().Where(b => b.Classes.Contains("wallcard")).ToList();
+    Check(wdPk.IsWallpaperOpen && popupPk.IsEffectivelyVisible && cardsPk.Count == 7 && cardsPk[0].Classes.Contains("selected") && cardsPk.Count(c => c.Classes.Contains("selected")) == 1,
+        $"Pozadina: Ctrl+Alt+W otvara birač sa {cardsPk.Count} sličica, izabran je medved");
+    var popupAtPk = popupPk.TranslatePoint(default, wallWindowPk)!.Value;
+    Check(Math.Abs(popupAtPk.X - 96) < 1 && popupAtPk.Y >= 68 && popupAtPk.Y + popupPk.Bounds.Height <= 800 - 84 + 1 && popupPk.Bounds.Width == 420,
+        $"Pozadina: fioka desno od doka okruženja, između pilula ({popupAtPk}, {popupPk.Bounds.Size})");
+    Check(wdPk.WallpaperPicker.Items.Where(i => i.Choice.Kind != WallpaperKind.File).All(i => i.HasThumbnail), "Pozadina: sličice medveda i generisanih su odmah tu");
+
+    // slike iz foldera se čitaju u pozadini
+    for (var wait = 0; wait < 100 && !wdPk.WallpaperPicker.Items.All(i => i.HasThumbnail); wait++)
+    {
+        Thread.Sleep(30);
+        WPumpPk();
+    }
+    Check(wdPk.WallpaperPicker.Items.All(i => i.HasThumbnail), "Pozadina: i sličice slika iz foldera se učitaju");
+
+    // klik na sličicu bira pozadinu: pamti se, pozadina i staklo se menjaju, izabrana je istaknuta
+    var glassPk = Glass.GetSource(wallViewPk)!;
+    var glassChangesPk = 0;
+    glassPk.Changed += () => glassChangesPk++;
+    var wallpaperViewPk = WAllPk<WallpaperView>().First();
+    WClickPk(WAllPk<Button>().Single(b => b.Classes.Contains("wallcard") && b.DataContext is WallpaperItemViewModel { Id: "zora" }));
+    Check(wallSettingsPk.Current.Wallpaper == "zora" && new SettingsService(wallFilePk).Current.Wallpaper == "zora" && wdPk.CurrentWallpaper.Id == "zora",
+        "Pozadina: izbor se pamti u podešavanjima");
+    Check(wallpaperViewPk.Choice?.Id == "zora" && glassChangesPk >= 1 && wdPk.WallpaperPicker.Items.Single(i => i.IsSelected).Id == "zora" && wdPk.IsWallpaperOpen,
+        $"Pozadina: pozadina i staklo se menjaju odmah, birač ostaje ({glassChangesPk})");
+    Check(!wallpaperViewPk.IsRunning, "Pozadina: izabrana pozadina nije animirana");
+    wallWindowPk.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "49-birac-pozadine.png"), new PngBitmapEncoderOptions());
+
+    // slika iz foldera
+    WClickPk(WAllPk<Button>().Single(b => b.Classes.Contains("wallcard") && b.DataContext is WallpaperItemViewModel { Title: "b-planina" }));
+    Check(wallpaperViewPk.Choice is { Kind: WallpaperKind.File, Title: "b-planina" } && wallSettingsPk.Current.Wallpaper!.StartsWith("file:"), "Pozadina: slika iz foldera se bira");
+
+    // nazad na medveda: u podešavanjima nema ničega
+    WClickPk(WAllPk<Button>().Single(b => b.Classes.Contains("wallcard") && b.DataContext is WallpaperItemViewModel { Id: "bear" }));
+    Check(wallSettingsPk.Current.Wallpaper is null && wallpaperViewPk.Choice?.Id == "bear", "Pozadina: izbor medveda briše pamćenu pozadinu");
+
+    // obrisana slika: pamćeni id više ne postoji, vraća se medved
+    wallSettingsPk.Update(s => s with { Wallpaper = withFilesPk.List()[5].Id });
+    WPumpPk();
+    File.Delete(withFilesPk.List()[5].Path!);
+    Check(wdPk.CurrentWallpaper.Id == "bear", "Pozadina: obrisana slika znači medveda");
+
+    // Escape zatvara birač; iz bočne trake se otvara dugmetom "Izaberi"
+    wallWindowPk.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+    WPumpPk();
+    Check(!wdPk.IsWallpaperOpen, "Pozadina: Escape zatvara birač");
+    wdPk.IsQuickOpen = true;
+    WPumpPk();
+    var choosePk = WAllPk<Button>().Single(b => b.Classes.Contains("openwallpapers"));
+    choosePk.Command!.Execute(null);
+    WPumpPk();
+    Check(wdPk.IsWallpaperOpen && !wdPk.IsQuickOpen, "Pozadina: dugme Izaberi u bočnoj traci otvara birač i zatvara traku");
+    wallWindowPk.Close();
+    try { Directory.Delete(picFolderPk, true); } catch (IOException) { }
 }
 
 // ================= Staklo od pozadine (zamućen isečak ispod pilula) =================
