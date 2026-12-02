@@ -114,6 +114,10 @@ public static class Icons
         "M9.5,3.5 A1.5,1.5 0 1 1 6.5,3.5 A1.5,1.5 0 1 1 9.5,3.5 M5,12.5 A1.5,1.5 0 1 1 2,12.5 A1.5,1.5 0 1 1 5,12.5 " +
         "M14,12.5 A1.5,1.5 0 1 1 11,12.5 A1.5,1.5 0 1 1 14,12.5 M8,5 V8 M8,8 L3.8,11.2 M8,8 L12.2,11.2";
 
+    // štit sa kvačicom (okruženje Security)
+    public const string EnvSecurity =
+        "M8,1.5 L13.5,3.5 V8 C13.5,11 11,13.3 8,14.5 C5,13.3 2.5,11 2.5,8 V3.5 Z M5.5,8 L7.3,9.8 L10.6,6.3";
+
     // zvono precrtano: ne uznemiravaj
     public const string BellOff = "M4,11.5 V7 A4,4 0 0 1 6,3.6 M8.5,3 A4,4 0 0 1 12,7 V9 M4,11.5 H10 M7,13.5 H9 M2.5,2.5 L13.5,13.5";
 }

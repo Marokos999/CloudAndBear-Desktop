@@ -40,13 +40,13 @@ Po uzoru na Windows 11 (2026-11-29), u bojama našeg izgleda.
 
 ## Dok i okruženja (samo izgled, 2026-12-02)
 
-Uz levu ivicu glavnog ekrana, od vrha do trake: tri okruženja (**DevOps**, **Cloud** za Cloud i Platform, **Network**) i ispod njih programi izabranog okruženja. Traka ostaje kakva jeste, preko cele širine; radna površina prozora (maksimizovan prozor, novi prozori, spoljni programi) počinje desno od doka (`DockViewModel.Width` = 72). Preko celog ekrana (video) dok se skriva kao i traka.
+Uz levu ivicu glavnog ekrana, od vrha do trake: četiri okruženja (**DevOps**, **Cloud** za Cloud i Platform, **Network**, **Security**) i ispod njih programi izabranog okruženja. Traka ostaje kakva jeste, preko cele širine; radna površina prozora (maksimizovan prozor, novi prozori, spoljni programi) počinje desno od doka (`DockViewModel.Width` = 72). Preko celog ekrana (video) dok se skriva kao i traka.
 
 - **Okruženje** (`DockEnvironmentViewModel`): ikona (`Icons.EnvDevOps`, `EnvCloud`, `EnvNetwork`), naziv ispod, broj otvorenih prozora u uglu (vidi se tek kad je veći od nule; kod izabranog u akcentu). Izabrano ima svetliju pločicu, liniju akcenta levo i ikonu u akcentu.
-- **Programi** (`DockAppViewModel`, samo ikona, naziv u oblačiću desno): DevOps Terminal, Kontejneri, Servisi, Uređivač teksta, Fajlovi; Cloud Kubernetes, Kontejneri, Terminal, Firefox, Uređivač teksta; Network Mreža, Terminal, Sistem, Servisi. Neinstalirani se preskaču. Klik otvara program.
+- **Programi** (`DockAppViewModel`, samo ikona, naziv u oblačiću desno): DevOps Terminal, Kontejneri, Servisi, Uređivač teksta, Fajlovi; Cloud Kubernetes, Kontejneri, Terminal, Firefox, Uređivač teksta; Network Mreža, Terminal, Sistem, Servisi; Security Terminal, Servisi, Mreža, Kontejneri, Sistem (kartica "Bezbednost" i alati za proveru dolaze sa planom iz `docs/SIGURNOST.md`). Neinstalirani se preskaču. Klik otvara program.
 - **Još nije:** razdvajanje prozora po okruženju (svi prozori su i dalje zajednički, a broj uz okruženje je za sada samo prikaz), prebacivanje tasterima, pamćenje izbora, kačenje i otkačivanje programa, dok na drugom monitoru, kartica u Podešavanjima.
-- **Snimci:** `dotnet run --project tools/CloudAndBear.Snapshot -- snapshots 1280x800 --dok` pravi `snapshots/dok-devops-*.png`, `dok-cloud-*.png` i `dok-network-*.png`.
-- **Provereno** (2026-12-02): 13 headless provera (raspored, tri dugmeta, izbor, programi po okruženju, broj prozora, otvaranje programa) i snimci; postojeće provere radne površine su prilagođene doku. Na uređaju još nije.
+- **Snimci:** `dotnet run --project tools/CloudAndBear.Snapshot -- snapshots 1280x800 --dok` pravi `snapshots/dok-devops-*.png`, `dok-cloud-*.png`, `dok-network-*.png` i `dok-security-*.png`.
+- **Provereno** (2026-12-02): 17 headless provera (raspored, četiri dugmeta, izbor, programi po okruženju, broj prozora, otvaranje programa) i snimci; postojeće provere radne površine su prilagođene doku. Na uređaju još nije.
 
 ## Desni klik
 

@@ -4709,12 +4709,12 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(dd.WorkAreas[0] == new Rect(DockViewModel.Width, 0, 1280 - DockViewModel.Width, 752), $"Dok: radna površina je desno od doka ({dd.WorkAreas[0]})");
 
     // tri okruženja, prvo je izabrano
-    Check(string.Join(", ", dd.Dock.Environments.Select(e => e.Title)) == "DevOps, Cloud, Network"
-          && dd.Dock.Environments.Select(e => e.IsSelected).SequenceEqual([true, false, false]), "Dok: DevOps, Cloud i Network, prvo je izabrano");
+    Check(string.Join(", ", dd.Dock.Environments.Select(e => e.Title)) == "DevOps, Cloud, Network, Security"
+          && dd.Dock.Environments.Select(e => e.IsSelected).SequenceEqual([true, false, false, false]), "Dok: DevOps, Cloud, Network i Security, prvo je izabrano");
     Check(Titles() == "Terminal, Kontejneri, Servisi, Uređivač teksta, Fajlovi", $"Dok: programi DevOps-a ({Titles()})");
     var envButtons = DAll<Button>().Where(b => b.Classes.Contains("env")).ToList();
-    Check(envButtons.Count == 3 && envButtons.Count(b => b.Classes.Contains("selected")) == 1 && envButtons[0].Classes.Contains("selected"),
-        "Dok: tri dugmeta okruženja, izabrano je istaknuto");
+    Check(envButtons.Count == 4 && envButtons.Count(b => b.Classes.Contains("selected")) == 1 && envButtons[0].Classes.Contains("selected"),
+        "Dok: četiri dugmeta okruženja, izabrano je istaknuto");
     Check(DAll<Button>().Count(b => b.Classes.Contains("dockapp")) == 5, "Dok: pet programa ispod okruženja");
 
     // klik na drugo okruženje menja istaknuto dugme i programe
@@ -4725,6 +4725,14 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     DClick(EnvButton("network"));
     Check(Titles() == "Mreža, Terminal, Sistem, Servisi", $"Dok: programi Network-a ({Titles()})");
     Check(DAll<Button>().Count(b => b.Classes.Contains("dockapp")) == 4, "Dok: Network ima četiri programa");
+    DClick(EnvButton("security"));
+    Check(dd.Dock.Selected.Key == "security" && EnvButton("security").Classes.Contains("selected") && !EnvButton("network").Classes.Contains("selected"),
+        "Dok: klik na Security ga izabere");
+    Check(Titles() == "Terminal, Servisi, Mreža, Kontejneri, Sistem", $"Dok: programi Security-ja ({Titles()})");
+    Check(DAll<Button>().Count(b => b.Classes.Contains("dockapp")) == 5, "Dok: Security ima pet programa");
+    var dockLine = DAll<Border>().Single(b => b.Classes.Contains("dockline"));
+    Check(DMiddle(EnvButton("security")).Y + EnvButton("security").Bounds.Height / 2 <= DMiddle(dockLine).Y,
+        "Dok: sva četiri okruženja staju iznad razdelnika");
 
     // broj prozora uz dugme se vidi samo kad ih ima
     var badge = EnvButton("devops").GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("envbadge"));

@@ -63,6 +63,7 @@ static void SnapshotDock(PixelSize size, string outDir)
         ("devops", ["Terminal", "Kontejneri"]),
         ("cloud", ["Terminal", "Kubernetes"]),
         ("network", ["Terminal", "Mreža"]),
+        ("security", ["Terminal", "Servisi"]),
     ];
 
     for (var i = 0; i < scenes.Length; i++)

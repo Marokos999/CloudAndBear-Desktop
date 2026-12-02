@@ -4,7 +4,7 @@ using Avalonia.Media.Imaging;
 
 namespace CloudAndBear.Ui.ViewModels;
 
-/// <summary>Jedno okruženje u doku (DevOps, Cloud i Platform, Network): dugme gore, a ispod njegovi programi.</summary>
+/// <summary>Jedno okruženje u doku (DevOps, Cloud i Platform, Network, Security): dugme gore, a ispod njegovi programi.</summary>
 public sealed class DockEnvironmentViewModel : ViewModelBase
 {
     private bool _isSelected;
@@ -73,7 +73,7 @@ public sealed class DockAppViewModel : ViewModelBase
 }
 
 /// <summary>
-/// Dok uz levu ivicu: tri okruženja i programi izabranog. Za sada samo izgled; okruženja još ne razdvajaju prozore.
+/// Dok uz levu ivicu: četiri okruženja i programi izabranog. Za sada samo izgled; okruženja još ne razdvajaju prozore.
 /// </summary>
 public sealed class DockViewModel : ViewModelBase
 {
@@ -96,6 +96,8 @@ public sealed class DockViewModel : ViewModelBase
                 ["Kubernetes", "Kontejneri", "Terminal", "firefox-esr", "Uređivač teksta"], Select),
             new("network", "Network", "Network", Icons.EnvNetwork,
                 ["Mreža", "Terminal", "Sistem", "Servisi"], Select),
+            new("security", "Security", "Security", Icons.EnvSecurity,
+                ["Terminal", "Servisi", "Mreža", "Kontejneri", "Sistem"], Select),
         ];
         _selected = Environments[0];
         _selected.IsSelected = true;
