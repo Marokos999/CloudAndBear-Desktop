@@ -1215,8 +1215,8 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Pump();
     Check(ad.IsMuted && ad.AudioIconData == Icons.SoundOff && ad.AudioTooltip == "Zvuk je isključen" && ad.VolumeText == "isključen" && !ad.IsNoticeVisible,
         "Zvuk: utišavanje iz klizača menja ikonu i tekst, bez obaveštenja preko klizača");
-    Check(((Visual)aWindow).GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("tray")).All(b => ToolTip.GetPlacement(b) == PlacementMode.Top),
-        "Traka: oblačići su iznad dugmadi (ne gutaju prvi klik)");
+    Check(((Visual)aWindow).GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("tray")).All(b => ToolTip.GetPlacement(b) is PlacementMode.Top or PlacementMode.Bottom),
+        "Traka: oblačići su iznad ili ispod dugmadi, ne uz kursor (ne gutaju prvi klik)");
     await ad.ToggleMuteAsync();
     await ad.ToggleMuteAsync();
     slider.Value = 80;
@@ -4800,6 +4800,91 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(gear.TranslatePoint(default, sWindow)!.Value.Y + gear.Bounds.Height <= 800 - 84 + 1, "Bočna traka: zupčanik u podnožju je iznad doka programa");
     sWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "47-bocna-traka.png"), new PngBitmapEncoderOptions());
     sWindow.Close();
+}
+
+// ================= Meni napajanja (uzor ML4W) =================
+{
+    var psys = new FakeSystemService();
+    var pwView = new DesktopView(DesktopServices.Create() with { System = psys, Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var pwWindow = new Window { Width = 1280, Height = 800, Content = pwView };
+    pwWindow.Show();
+    var pw = (DesktopViewModel)pwView.DataContext!;
+    void PwPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    PwPump();
+    IEnumerable<T> PwAll<T>() where T : Visual => ((Visual)pwWindow).GetVisualDescendants().OfType<T>();
+    Button PwButton(string css) => PwAll<Button>().Single(b => b.Classes.Contains("powerbtn") && b.Classes.Contains(css));
+    Point PwMiddle(Visual control) => control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), pwWindow)!.Value;
+    void PwClick(Visual control)
+    {
+        var at = PwMiddle(control);
+        pwWindow.MouseMove(at);
+        pwWindow.MouseDown(at, MouseButton.Left);
+        pwWindow.MouseUp(at, MouseButton.Left);
+        PwPump();
+    }
+
+    // dugme na desnom kraju statusne pilule otvara meni; isto radi Ctrl+Alt+P
+    var powerButton = PwAll<Button>().Single(b => b.Classes.Contains("powerbutton"));
+    Check(powerButton.IsEffectivelyVisible && PwMiddle(powerButton).Y < 68, "Napajanje: dugme je u statusnoj pilulici gore");
+    PwClick(powerButton);
+    Check(pw.IsPowerMenuOpen && PwAll<Border>().Single(b => b.Name == "PowerPopup").IsEffectivelyVisible && powerButton.Classes.Contains("open"),
+        "Napajanje: klik na dugme otvara meni");
+    var popup = PwAll<Border>().Single(b => b.Name == "PowerPopup");
+    var popupAt = popup.TranslatePoint(default, pwWindow)!.Value;
+    Check(Math.Abs(popupAt.X + popup.Bounds.Width - (1280 - 16)) < 1 && popup.Bounds.Width == 82 && popupAt.Y >= 68 && popupAt.Y + popup.Bounds.Height <= 800 - 84,
+        $"Napajanje: pilula uz desnu ivicu, između pilula ({popupAt}, {popup.Bounds.Size})");
+    Check(PwAll<Button>().Count(b => b.Classes.Contains("powerbtn") && b.IsEffectivelyVisible) == 5
+          && PwButton("lock").Bounds.Width == 50 && PwButton("shutdown").Bounds.Height == 50, "Napajanje: pet dugmadi od 50 px");
+    pwWindow.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+    PwPump();
+    Check(!pw.IsPowerMenuOpen, "Napajanje: Escape zatvara meni");
+    pwWindow.KeyPress(Key.P, RawInputModifiers.Control | RawInputModifiers.Alt, PhysicalKey.P, null);
+    PwPump();
+    Check(pw.IsPowerMenuOpen && PwAll<Button>().Where(b => b.Classes.Contains("powerbtn") && b.IsEffectivelyVisible).Any(b => b.IsFocused || b.IsKeyboardFocusWithin),
+        "Napajanje: Ctrl+Alt+P otvara meni, tastatura je na njegovom prvom dugmetu");
+
+    // restart i isključivanje traže potvrdu, a Ne vraća dugmad
+    PwClick(PwButton("restart"));
+    Check(pw.PowerPending == "restart" && pw.PowerQuestion == "Restartovati računar?" && PwAll<Button>().Count(b => b.Classes.Contains("powerbtn") && b.IsEffectivelyVisible) == 0,
+        $"Napajanje: restart pita pre nego što uradi ({pw.PowerQuestion})");
+    pw.CancelPowerCommand.Execute(null);
+    PwPump();
+    Check(pw.PowerPending is null && pw.IsPowerMenuOpen && psys.LastAction is null && PwButton("restart").IsEffectivelyVisible, "Napajanje: Ne vraća dugmad, ništa nije urađeno");
+    PwClick(PwButton("shutdown"));
+    Check(pw.PowerPending == "shutdown", "Napajanje: gašenje pita");
+    await pw.ConfirmPowerCommand.ExecuteAsync();
+    PwPump();
+    Check(psys.LastAction == "shutdown" && !pw.IsPowerMenuOpen, "Napajanje: potvrda gasi računar i zatvara meni");
+
+    // odjava je izlaz u konzolu, takođe uz potvrdu; zatvaranje menija poništava pitanje
+    pw.IsPowerMenuOpen = true;
+    PwPump();
+    PwClick(PwButton("logout"));
+    Check(pw.PowerPending == "console" && pw.PowerQuestion.Contains("konzolu"), $"Napajanje: odjava pita ({pw.PowerQuestion})");
+    pw.IsPowerMenuOpen = false;
+    PwPump();
+    Check(pw.PowerPending is null, "Napajanje: zatvaranje menija poništava pitanje");
+    pw.IsPowerMenuOpen = true;
+    PwPump();
+    PwClick(PwButton("logout"));
+    await pw.ConfirmPowerCommand.ExecuteAsync();
+    Check(psys.LastAction == "console", "Napajanje: potvrđena odjava izlazi u konzolu");
+
+    // mirovanje i zaključavanje rade odmah
+    pw.IsPowerMenuOpen = true;
+    PwPump();
+    PwClick(PwButton("suspend"));
+    for (var wait = 0; wait < 30 && psys.Suspends == 0; wait++)   // zaključa, pa posle kratke pauze traži mirovanje (bez await: Avalonia kontekst)
+    {
+        Thread.Sleep(30);
+        PwPump();
+    }
+    Check(psys.Suspends == 1 && !pw.IsPowerMenuOpen, $"Napajanje: mirovanje zaključa pa traži suspend ({psys.Suspends})");
+    pwWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "48-meni-napajanja.png"), new PngBitmapEncoderOptions());
+    pwWindow.Close();
 }
 
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)

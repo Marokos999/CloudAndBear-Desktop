@@ -69,6 +69,25 @@
     <Setter Property="CornerRadius" Value="2" />
     <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
   </Style>
+  <!-- meni napajanja: uska zaobljena pilula (zaobljenje 40, razmak 15 i 20, uzor ML4W), neprozirna zbog prozora ispod -->
+  <Style Selector="Border.flyout.powermenu">
+    <Setter Property="Padding" Value="15,20" />
+    <Setter Property="CornerRadius" Value="40" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+  </Style>
+  <Style Selector="Button.powerbtn">
+    <Setter Property="Width" Value="50" />
+    <Setter Property="Height" Value="50" />
+    <Setter Property="CornerRadius" Value="25" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="ToolTip.Placement" Value="Left" />
+    <Setter Property="ToolTip.HorizontalOffset" Value="-10" />
+  </Style>
+  <Style Selector="Button.powerbtn.shutdown:pointerover Path.icon, Button.powerbtn.restart:pointerover Path.icon">
+    <Setter Property="Stroke" Value="{DynamicResource DangerBrush}" />
+  </Style>
+
   <!-- prozor sa prenosivim diskovima je širi (imena i putanje) -->
   <Style Selector="Border.flyout.usbdrives">
     <Setter Property="Width" Value="440" />

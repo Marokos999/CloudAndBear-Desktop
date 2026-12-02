@@ -14,6 +14,7 @@ public enum PanelFlyout
     Overflow,
     Usb,
     Menu,
+    Power,
 }
 
 /// <summary>Traka po uzoru na Windows: dugmad aplikacija, brza podešavanja, kalendar i obaveštenja.</summary>
@@ -45,6 +46,7 @@ public sealed partial class DesktopViewModel
     public ICommand ToggleCalendarCommand { get; private set; } = null!;
     public ICommand ToggleOverflowCommand { get; private set; } = null!;
     public ICommand ToggleUsbCommand { get; private set; } = null!;
+    public ICommand TogglePowerMenuCommand { get; private set; } = null!;
     public ICommand OpenSettingsCommand { get; private set; } = null!;
 
     private void CreateTaskbar()
@@ -60,6 +62,7 @@ public sealed partial class DesktopViewModel
         ToggleCalendarCommand = new RelayCommand(() => Toggle(PanelFlyout.Calendar));
         ToggleOverflowCommand = new RelayCommand(() => Toggle(PanelFlyout.Overflow));
         ToggleUsbCommand = new RelayCommand(() => IsUsbOpen = !IsUsbOpen);
+        TogglePowerMenuCommand = new RelayCommand(() => Toggle(PanelFlyout.Power));
         OpenSettingsCommand = new RelayCommand(() => OpenFromFlyout("Podešavanja"));
 
         _wifiTile = new QuickTileViewModel("network", "Mreža", Icons.Network, ToggleWifi, () => OpenFromFlyout("Mreža"));
@@ -129,6 +132,13 @@ public sealed partial class DesktopViewModel
 
     public bool IsMenuOpen => _flyout == PanelFlyout.Menu;
 
+    /// <summary>Meni napajanja (zaključaj, mirovanje, odjava, restart, isključi): fioka sa desne ivice.</summary>
+    public bool IsPowerMenuOpen
+    {
+        get => _flyout == PanelFlyout.Power;
+        set => SetOpen(PanelFlyout.Power, value);
+    }
+
     /// <summary>Meni iznad dugmeta na traci (ili stavke pokretača).</summary>
     public TaskMenuViewModel? TaskMenu
     {
@@ -155,6 +165,7 @@ public sealed partial class DesktopViewModel
         if (next == _flyout) return;
 
         _flyout = next;
+        PowerPending = null;   // pitanje "restartovati?" ne ostaje otvoreno kad se meni zatvori
         if (next != PanelFlyout.None)
         {
             CloseLauncher(restoreFocus: false);
@@ -162,7 +173,7 @@ public sealed partial class DesktopViewModel
         }
 
         foreach (var name in new[] { nameof(OpenFlyout), nameof(IsFlyoutOpen), nameof(IsQuickOpen), nameof(IsCalendarOpen),
-                     nameof(IsOverflowOpen), nameof(IsUsbOpen), nameof(IsMenuOpen) })
+                     nameof(IsOverflowOpen), nameof(IsUsbOpen), nameof(IsMenuOpen), nameof(IsPowerMenuOpen) })
             Raise(name);
 
         switch (next)

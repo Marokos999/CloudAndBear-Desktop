@@ -31,6 +31,11 @@
   <Style Selector="Border.panel.pill.appdock Button.task">
     <Setter Property="Height" Value="46" />
   </Style>
+  <!-- oblačići dugmadi statusne pilule su ispod nje (gore nema mesta), a ne uz kursor: uz kursor bi progutali prvi klik -->
+  <Style Selector="Border.panel.pill.statuspill Button.tray">
+    <Setter Property="ToolTip.Placement" Value="Bottom" />
+    <Setter Property="ToolTip.VerticalOffset" Value="10" />
+  </Style>
   <!-- izabrano okruženje u statusnoj pilulici -->
   <Style Selector="Border.envchip">
     <Setter Property="Padding" Value="10,0" />

@@ -220,6 +220,38 @@
         <views:CalendarFlyoutView x:Name="CalendarPopup" IsVisible="{Binding IsCalendarOpen}" HorizontalAlignment="Right"
                                   VerticalAlignment="Top" Margin="12,0,16,12" />
 
+        <!-- meni napajanja (uzor ML4W): uska pilula sa desne ivice, pet dugmadi; restart, isključivanje i odjava traže potvrdu
+             (isto pitanje kao u pokretaču) koja zamenjuje dugmad -->
+        <Border x:Name="PowerPopup" Classes="flyout powermenu" IsVisible="{Binding IsPowerMenuOpen}"
+                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,16,12">
+          <Panel>
+            <StackPanel Spacing="12" IsVisible="{Binding !IsPowerPending}">
+              <Button Classes="flat powerbtn lock" Command="{Binding LockCommand}" ToolTip.Tip="Zaključaj (Ctrl+Alt+L)">
+                <Viewbox Width="22" Height="22"><Panel Width="16" Height="16"><Path Classes="icon" Data="{x:Static vm:Icons.Lock}" /></Panel></Viewbox>
+              </Button>
+              <Button Classes="flat powerbtn suspend" Command="{Binding SuspendCommand}" ToolTip.Tip="Mirovanje">
+                <Viewbox Width="22" Height="22"><Panel Width="16" Height="16"><Path Classes="icon" Data="{x:Static vm:Icons.Suspend}" /></Panel></Viewbox>
+              </Button>
+              <Button Classes="flat powerbtn logout" Command="{Binding ConsoleCommand}" ToolTip.Tip="Odjava: izlaz u konzolu (Ctrl+Alt+Q)">
+                <Viewbox Width="22" Height="22"><Panel Width="16" Height="16"><Path Classes="icon" Data="{x:Static vm:Icons.Logout}" /></Panel></Viewbox>
+              </Button>
+              <Button Classes="flat powerbtn restart" Command="{Binding RestartCommand}" ToolTip.Tip="Restartuj">
+                <Viewbox Width="22" Height="22"><Panel Width="16" Height="16"><Path Classes="icon" Data="{x:Static vm:Icons.Restart}" /></Panel></Viewbox>
+              </Button>
+              <Button Classes="flat powerbtn shutdown" Command="{Binding ShutdownCommand}" ToolTip.Tip="Isključi">
+                <Viewbox Width="22" Height="22"><Panel Width="16" Height="16"><Path Classes="icon" Data="{x:Static vm:Icons.Power}" /></Panel></Viewbox>
+              </Button>
+            </StackPanel>
+            <StackPanel Spacing="12" Width="230" IsVisible="{Binding IsPowerPending}">
+              <TextBlock Classes="powerquestion" Text="{Binding PowerQuestion}" TextWrapping="Wrap" />
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Classes="accent" Content="Da" Command="{Binding ConfirmPowerCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                <Button Grid.Column="1" Content="Ne" Command="{Binding CancelPowerCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+              </Grid>
+            </StackPanel>
+          </Panel>
+        </Border>
+
         <!-- skrivene ikone -->
         <Border x:Name="OverflowPopup" Classes="flyout overflowicons" IsVisible="{Binding IsOverflowOpen}"
                 HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12,0,16,12">

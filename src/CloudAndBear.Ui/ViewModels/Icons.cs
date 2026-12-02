@@ -76,6 +76,11 @@ public static class Icons
 
     public const string Power = "M8,2 V7.5 M4.6,4.6 A5,5 0 1 0 11.4,4.6";
 
+    // mirovanje (mesec) i odjava (vrata sa strelicom)
+    public const string Suspend = "M13.5,9.5 A6,6 0 1 1 6.5,2.5 A4.5,4.5 0 0 0 13.5,9.5 Z";
+
+    public const string Logout = "M6,2.5 H3 V13.5 H6 M7,8 H14 M11.5,5.5 L14,8 L11.5,10.5";
+
     public const string Battery = "M1.5,5 H12 V11 H1.5 Z M12,7 H14 V9 H12";
 
     public const string Bolt = "M9,1.5 L4.5,9 H8 L7,14.5 L11.5,7 H8 Z";

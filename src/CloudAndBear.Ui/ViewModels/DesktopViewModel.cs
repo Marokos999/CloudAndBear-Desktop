@@ -77,6 +77,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
         _noticeTimer.Tick += (_, _) => DismissNotice();
         RestartCommand = new RelayCommand(() => PowerPending = "restart");
         ShutdownCommand = new RelayCommand(() => PowerPending = "shutdown");
+        ConsoleCommand = new RelayCommand(() => PowerPending = "console");
         CancelPowerCommand = new RelayCommand(() => PowerPending = null);
         ConfirmPowerCommand = new AsyncRelayCommand(ConfirmPowerAsync);
         OpenNetworkCommand = new RelayCommand(() => OpenFromFlyout("Mreža"));
@@ -288,10 +289,13 @@ public sealed partial class DesktopViewModel : ViewModelBase
 
     public ICommand RestartCommand { get; }
     public ICommand ShutdownCommand { get; }
+
+    /// <summary>Odjava: izlaz u konzolu (zatvara desktop i sve otvorene programe), uz potvrdu.</summary>
+    public ICommand ConsoleCommand { get; }
     public ICommand CancelPowerCommand { get; }
     public AsyncRelayCommand ConfirmPowerCommand { get; }
 
-    /// <summary>Radnja koja čeka potvrdu ("restart" ili "shutdown"), inače null.</summary>
+    /// <summary>Radnja koja čeka potvrdu ("restart", "shutdown" ili "console"), inače null.</summary>
     public string? PowerPending
     {
         get => _powerPending;
@@ -306,7 +310,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
     public bool IsPowerPending => PowerPending is not null;
 
     public string PowerQuestion =>
-        $"{UnsavedWarning} {(PowerPending == "restart" ? "Restartovati računar?" : "Isključiti računar?")}".TrimStart();
+        $"{UnsavedWarning} {PowerPending switch { "restart" => "Restartovati računar?", "console" => "Izaći u konzolu? Otvoreni programi se zatvaraju.", _ => "Isključiti računar?" }}".TrimStart();
 
     /// <summary>Koji prozori imaju nesačuvane izmene; prazno kad nijedan.</summary>
     public string UnsavedWarning
@@ -321,10 +325,19 @@ public sealed partial class DesktopViewModel : ViewModelBase
     private async Task ConfirmPowerAsync()
     {
         var restart = PowerPending == "restart";
+        var console = PowerPending == "console";
         PowerPending = null;
+        if (console)
+        {
+            CloseLauncher(restoreFocus: false);
+            CloseFlyouts(restoreFocus: false);
+            Services.System.ExitToConsole();
+            return;
+        }
 
         var error = await (restart ? Services.System.RestartAsync() : Services.System.ShutdownAsync());
         CloseLauncher(restoreFocus: false);
+        CloseFlyouts(restoreFocus: false);
         if (!string.IsNullOrEmpty(error)) Notify(error);
     }
 

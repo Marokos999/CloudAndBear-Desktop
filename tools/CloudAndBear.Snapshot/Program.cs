@@ -94,6 +94,12 @@ static void SnapshotDock(PixelSize size, string outDir)
                 ("pokretac", () => desktop.IsLauncherOpen = true),
                 ("brza", () => desktop.IsQuickOpen = true),
                 ("kalendar", () => desktop.IsCalendarOpen = true),
+                ("napajanje", () => desktop.IsPowerMenuOpen = true),
+                ("napajanje-pita", () =>
+                {
+                    desktop.IsPowerMenuOpen = true;
+                    desktop.RestartCommand.Execute(null);
+                }),
                 ("bocna-sve", () =>
                 {
                     desktop.IsQuickOpen = true;

@@ -76,7 +76,7 @@ Alternativa: zadržati Windows traku, a ostalo uzeti iz ML4W.
 
 ## Stanje (2026-12-02)
 
-Urađeno kao izgled: pilule (statusna gore, dok okruženja levo, dok programa dole), radna površina između njih i **bočna traka** (fioka 420 px; sekcije Zvuk i Svetlina rade, Izgled i Sistem su prigušeni). Detalji u `docs/DESKTOP.md`. Sledi staklo od pozadine, meni napajanja, birač pozadine, boje iz pozadine, pokretač u dve ploče, pregled okruženja.
+Urađeno kao izgled: pilule (statusna gore, dok okruženja levo, dok programa dole), radna površina između njih, **bočna traka** (fioka 420 px; sekcije Zvuk i Svetlina rade, Izgled i Sistem su prigušeni) i **meni napajanja** (pilula sa pet dugmadi, Ctrl+Alt+P; sve radi). Detalji u `docs/DESKTOP.md`. Sledi staklo od pozadine, birač pozadine, boje iz pozadine, pokretač u dve ploče, pregled okruženja.
 
 ## Plan koraka
 

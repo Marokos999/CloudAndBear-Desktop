@@ -98,6 +98,12 @@
             </StackPanel>
           </Button>
 
+          <!-- napajanje (ML4W: dugme na desnom kraju statusne pilule): otvara meni sa zaključavanjem, mirovanjem, odjavom, restartom i gašenjem -->
+          <Button Classes="flat tray powerbutton" Classes.open="{Binding IsPowerMenuOpen}" Command="{Binding TogglePowerMenuCommand}"
+                  ToolTip.Tip="Napajanje (Ctrl+Alt+P)">
+            <Path Classes="icon" Data="{x:Static vm:Icons.Power}" />
+          </Button>
+
         </StackPanel>
 
         <!-- sat i datum: obaveštenja i kalendar; broj kaže koliko obaveštenja nije viđeno -->
