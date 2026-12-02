@@ -3,7 +3,7 @@
 
   <!-- Pokretač -->
   <Style Selector="Border.launcher">
-    <Setter Property="Width" Value="360" />
+    <Setter Property="Width" Value="400" />
     <Setter Property="Padding" Value="12" />
     <Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
@@ -23,6 +23,7 @@
   </Style>
   <Style Selector="Button.power">
     <Setter Property="Height" Value="36" />
+    <Setter Property="Padding" Value="4,0" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
   </Style>

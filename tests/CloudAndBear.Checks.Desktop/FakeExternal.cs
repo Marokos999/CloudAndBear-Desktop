@@ -122,6 +122,7 @@ public sealed class FakeApps : IExternalApps
     public List<string> Launched { get; } = [];
     public List<string> Clipboard { get; } = [];
     public string? Error { get; set; }
+    public bool InhibitsIdle { get; set; }
     public (int W, int H) Screen => Screens is [var main, ..] ? (main.Width, main.Height) : default;
     public IReadOnlyList<ScreenArea> Screens { get; private set; } = [];
     public event Action<IClientWindow>? Opened;

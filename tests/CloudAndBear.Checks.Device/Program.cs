@@ -166,7 +166,7 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
     a.Changed += () => changed++;
     Check(a.Current == KeyboardLayout.Us, "pamćenje: bez fajla je US");
     a.Next();
-    Check(changed == 1 && File.ReadAllText(file) == "SR", $"pamćenje: izbor se upisuje i javlja se promena ('{File.ReadAllText(file)}')");
+    Check(changed == 1 && File.ReadAllLines(file) is ["SR", "US;SR;SR-US"], $"pamćenje: izbor i uključeni rasporedi se upisuju i javlja se promena ('{File.ReadAllText(file).ReplaceLineEndings("|")}')");
     var b = new KeyboardLayoutService(file);
     Check(b.Current == KeyboardLayout.Serbian, "pamćenje: novi servis čita sačuvani raspored");
     File.WriteAllText(file, "nepoznato");
@@ -465,6 +465,129 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
           && commands[2].StartsWith("start --no-block pipewire.socket ") && commands[2].Contains("wireplumber.service"),
         $"sesija: novo učitavanje, okruženje pa zvuk ({string.Join(" | ", commands)})");
     Check(SessionSetup.Commands(_ => null).Select(c => c[0]).SequenceEqual(["daemon-reload", "start"]), "sesija: bez promenljivih ništa se ne uvozi");
+}
+
+// ================= Poklopac i tasteri za napajanje =================
+{
+    Check(PowerInput.KeyOf(116) == PowerKey.Power && PowerInput.KeyOf(142) == PowerKey.Sleep && PowerInput.KeyOf(205) == PowerKey.Sleep
+          && PowerInput.KeyOf(30) is null, "napajanje: kodovi tastera (116 napajanje, 142 i 205 mirovanje)");
+    Check(InputCapabilities.Has("10000000000000 0", 116) && !InputCapabilities.Has("10000000000000 0", 117)
+          && InputCapabilities.Has("1", 0) && !InputCapabilities.Has("0", 0) && !InputCapabilities.Has("", 5),
+        "napajanje: bitovi iz sysfs-a (taster 116, prekidač poklopca)");
+
+    var power = new PowerInput(inhibit: false);
+    var lids = new List<bool>();
+    var keys = new List<PowerKey>();
+    power.LidChanged += lids.Add;
+    power.KeyPressed += keys.Add;
+    Check(!power.HasLid && !power.IsLidClosed, "napajanje: bez uređaja nema poklopca");
+    power.Handle(5, 0, 1);
+    power.Handle(5, 0, 1);   // isto stanje se ne javlja ponovo
+    Check(lids.SequenceEqual([true]) && power.IsLidClosed, "napajanje: poklopac zatvoren (EV_SW SW_LID)");
+    power.Handle(5, 0, 0);
+    Check(lids.SequenceEqual([true, false]) && !power.IsLidClosed, "napajanje: poklopac otvoren");
+    power.Handle(5, 1, 1);   // drugi prekidač (SW_TABLET_MODE) nije poklopac
+    Check(lids.Count == 2, "napajanje: drugi prekidači se ignorišu");
+    power.Handle(1, 116, 1);
+    power.Handle(1, 116, 0);   // puštanje tastera se ne računa
+    Check(keys.SequenceEqual([PowerKey.Power]), "napajanje: pritisak tastera za napajanje");
+    power.Handle(1, 116, 1);   // isti taster javlja i drugi uređaj, odmah posle
+    Check(keys.Count == 1, "napajanje: dvostruka prijava istog pritiska se računa jednom");
+    Thread.Sleep(450);
+    power.Handle(1, 142, 1);
+    Check(keys.SequenceEqual([PowerKey.Power, PowerKey.Sleep]), "napajanje: taster za mirovanje");
+
+    // uređaji iz foldera: poklopac i taster napajanja se nalaze po sysfs-u, a tastatura bez njih se preskače
+    var root = Path.Combine(Path.GetTempPath(), "cab-power-" + Guid.NewGuid().ToString("N"));
+    var input = Directory.CreateDirectory(Path.Combine(root, "dev")).FullName;
+    var sys = Path.Combine(root, "sys");
+    void Device(string name, string sw, string key, params (int Type, int Code, int Value)[] events)
+    {
+        var capabilities = Directory.CreateDirectory(Path.Combine(sys, name, "device", "capabilities")).FullName;
+        File.WriteAllText(Path.Combine(capabilities, "sw"), sw);
+        File.WriteAllText(Path.Combine(capabilities, "key"), key);
+        var bytes = new List<byte>();
+        foreach (var (type, code, value) in events)
+        {
+            bytes.AddRange(new byte[16]);
+            bytes.AddRange(BitConverter.GetBytes((ushort)type));
+            bytes.AddRange(BitConverter.GetBytes((ushort)code));
+            bytes.AddRange(BitConverter.GetBytes(value));
+        }
+
+        File.WriteAllBytes(Path.Combine(input, name), bytes.ToArray());
+    }
+
+    Device("event2", "0", "0 fffffffffffffffe", (1, 116, 1));      // tastatura bez tastera napajanja: preskače se
+    Device("event3", "1", "0", (5, 0, 1));                        // poklopac
+    Device("event4", "0", "10000000000000 0");                    // taster napajanja
+    Device("event5", "0", "0");                                   // ni jedno ni drugo
+    var found = new PowerInput(inhibit: false, inputDir: input, sysDir: sys);
+    var seen = new List<bool>();
+    var done = new ManualResetEventSlim();
+    found.LidChanged += closed =>
+    {
+        seen.Add(closed);
+        done.Set();
+    };
+    found.Start();
+    Check(done.Wait(5000) && seen.SequenceEqual([true]), $"napajanje: poklopac se nalazi među uređajima ({string.Join(",", seen)})");
+    found.Dispose();
+    Directory.Delete(root, true);
+}
+
+// ================= Ekran: načini rada =================
+{
+    Kms.Mode Raw(int width, int height, uint refresh, uint type = 0, uint clock = 0, ushort htotal = 0, ushort vtotal = 0) =>
+        new() { Width = (ushort)width, Height = (ushort)height, Refresh = refresh, Type = type, Clock = clock, HTotal = htotal, VTotal = vtotal };
+
+    var fast = DisplayModes.Of(Raw(1920, 1080, 144, Kms.PreferredMode));
+    Check(fast == new DisplayMode(1920, 1080, 144, true) && fast.Key == "1920x1080@144" && fast.Title == "1920 × 1080, 144 Hz",
+        $"ekran: način iz jezgra ({fast.Key}, {fast.Title})");
+    Check(DisplayModes.Of(Raw(1280, 720, 0, 0, 74250, 1650, 750)).Hz == 60, "ekran: osvežavanje se računa iz takta kad ga jezgro ne daje");
+    Check(DisplayModes.Of(Raw(640, 480, 0)).Hz == 60, "ekran: bez ičega osvežavanje je 60");
+
+    DisplayMode Parsed(string text) => DisplayMode.TryParse(text, out var mode) ? mode : default;
+    Check(Parsed("2560x1440@60") == new DisplayMode(2560, 1440, 60) && Parsed("1920x1080@143") != default, "ekran: čitanje ključa načina");
+    Check(Parsed("") == default && Parsed("1920x1080") == default && Parsed("x@1") == default && Parsed("1920x1080@0") == default
+          && Parsed("99999x1080@60") == default && Parsed("1920x1080@abc") == default && Parsed("-1x5@5") == default && !DisplayMode.TryParse(null, out _),
+        "ekran: loši ključevi se odbijaju");
+
+    List<DisplayMode> Modes() =>
+    [
+        new(1920, 1080, 144, true), new(1920, 1080, 60), new(1280, 720, 60), new(1920, 1080, 120), new(1280, 720, 30),
+    ];
+    Check(DisplayModes.Choose(Modes(), null) == 0, "ekran: bez izbora je preporučeni");
+    Check(DisplayModes.Choose(Modes(), "1920x1080@60") == 1 && DisplayModes.Choose(Modes(), "1280x720@30") == 4, "ekran: tačan izbor");
+    Check(DisplayModes.Choose(Modes(), "1920x1080@75") == 0, "ekran: ista rezolucija bira najveće osvežavanje");
+    Check(DisplayModes.Choose(Modes(), "1280x720@75") == 2, "ekran: manja rezolucija bira svoje najveće osvežavanje");
+    Check(DisplayModes.Choose(Modes(), "800x600@60") == 0 && DisplayModes.Choose(Modes(), "loše") == 0, "ekran: nepoznat izbor je preporučeni");
+    List<DisplayMode> plain = [new(1024, 768, 60), new(800, 600, 60)];
+    Check(DisplayModes.Choose(plain, null) == 0 && DisplayModes.Choose(plain, "800x600@60") == 1, "ekran: bez preporučenog je prvi");
+    Check(DisplayModes.Choose([], "1920x1080@60") == -1, "ekran: bez načina nema izbora");
+
+    Check(DisplayModes.SameOrder(Modes(), Modes().Select(m => new PixelSize(m.Width, m.Height)).ToList()), "ekran: isti spisak se poklapa");
+    Check(!DisplayModes.SameOrder(Modes(), [new PixelSize(1920, 1080), new PixelSize(1920, 1080)])
+          && !DisplayModes.SameOrder(Modes(), Modes().Select(m => new PixelSize(m.Width, m.Height)).Reverse().ToList()),
+        "ekran: drugačiji spisak se ne poklapa");
+
+    Check(DisplayModes.IsInternal("eDP-1") && DisplayModes.IsInternal("LVDS-1") && DisplayModes.IsInternal("DSI-1")
+          && !DisplayModes.IsInternal("HDMI-A-1") && !DisplayModes.IsInternal("DP-2"), "ekran: unutrašnji ekran se prepoznaje po priključku");
+
+    var service = new DisplayService(Path.Combine(Path.GetTempPath(), "cab-nema-drm-" + Guid.NewGuid().ToString("N")));
+    service.PanelCurrent = "1920x1080@144";
+    service.Scale = 1.5;
+    Check(service.Outputs().Count == 0 && service.Scale == 1.5 && service.PanelCurrent == "1920x1080@144", "ekran: bez kartica nema ekrana");
+}
+
+// ================= Dvoklik =================
+{
+    var tapSettings = new SettingsService();
+    var taps = new TapSettings(tapSettings);
+    Check(taps.GetDoubleTapTime(PointerType.Mouse) == TimeSpan.FromMilliseconds(500), "dvoklik: podrazumevano 500 ms");
+    tapSettings.Update(s => s with { Mouse = new MouseSettings(DoubleClickMs: 350) });
+    Check(taps.GetDoubleTapTime(PointerType.Mouse) == TimeSpan.FromMilliseconds(350) && taps.GetDoubleTapTime(PointerType.Touch) == TimeSpan.FromMilliseconds(350),
+        "dvoklik: promena važi odmah, za miš i dodir");
 }
 
 Console.WriteLine(failures == 0 ? "SVE U REDU" : $"GRESAKA: {failures}");

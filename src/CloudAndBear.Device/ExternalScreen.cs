@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Avalonia;
+using CloudAndBear.Ui.Services;
 
 namespace CloudAndBear.Device;
 
@@ -22,10 +23,16 @@ internal sealed class ExternalScreen : IDisposable
 
     public PixelSize Size { get; private set; }
 
+    /// <summary>Način rada (rezolucija i osvežavanje) u kom monitor radi.</summary>
+    public DisplayMode Mode { get; private set; }
+
     private ExternalScreen(int card) => _card = card;
 
-    /// <summary>Otvara priključak i uključuje ga u rezoluciji koju daje <see cref="FrameCopy.ChooseMode"/>.</summary>
-    public static ExternalScreen Open(string device, string connector, PixelSize? picture)
+    /// <summary>
+    /// Otvara priključak i uključuje ga u rezoluciji koju daje <see cref="FrameCopy.ChooseMode"/>; kad slika nije zadata
+    /// (proširena radna površina), u načinu koji je korisnik izabrao (<paramref name="wanted"/>), inače preporučenom.
+    /// </summary>
+    public static ExternalScreen Open(string device, string connector, PixelSize? picture, string? wanted = null)
     {
         var card = Kms.open(device, Kms.ReadWrite | Kms.CloseOnExec);
         if (card < 0) throw Failed($"otvaranje {device}", -Marshal.GetLastPInvokeError());
@@ -33,7 +40,7 @@ internal sealed class ExternalScreen : IDisposable
         var screen = new ExternalScreen(card);
         try
         {
-            screen.TurnOn(connector, picture);
+            screen.TurnOn(connector, picture, wanted);
             return screen;
         }
         catch
@@ -57,7 +64,7 @@ internal sealed class ExternalScreen : IDisposable
         _flipping = true;
     }
 
-    private void TurnOn(string connectorName, PixelSize? picture)
+    private void TurnOn(string connectorName, PixelSize? picture, string? wanted)
     {
         var resourcesPointer = Kms.drmModeGetResources(_card);
         if (resourcesPointer == IntPtr.Zero) throw Failed("čitanje priključaka", -Marshal.GetLastPInvokeError());
@@ -81,12 +88,17 @@ internal sealed class ExternalScreen : IDisposable
             if (connectorPointer == IntPtr.Zero) throw new IOException($"priključak {connectorName} nema monitor ili rezoluciju");
 
             var step = Marshal.SizeOf<Kms.Mode>();
-            var modes = Enumerable.Range(0, connector.CountModes)
+            var all = Enumerable.Range(0, connector.CountModes)
                 .Select(i => Marshal.PtrToStructure<Kms.Mode>(connector.Modes + i * step))
+                .ToList();
+            var modes = all
                 .Select(m => (Size: new PixelSize(m.Width, m.Height), Preferred: (m.Type & Kms.PreferredMode) != 0))
                 .ToList();
-            var chosen = FrameCopy.ChooseMode(modes, picture);
+            var chosen = picture is null && wanted is not null
+                ? DisplayModes.Choose(all.Select(DisplayModes.Of).ToList(), wanted)
+                : FrameCopy.ChooseMode(modes, picture);
             Size = modes[chosen].Size;
+            Mode = DisplayModes.Of(all[chosen]);
             _crtc = FindCrtc(resources, connector);
 
             _buffers.Add(CreateBuffer());

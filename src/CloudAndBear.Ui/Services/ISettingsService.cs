@@ -11,12 +11,21 @@ namespace CloudAndBear.Ui.Services;
 /// Programi zakačeni na traku, redom: naziv naše aplikacije ili ime <c>.desktop</c> fajla programa. null = podrazumevani.
 /// </param>
 /// <param name="DoNotDisturb">Ne uznemiravaj: obaveštenja koja niko nije tražio se ne prikazuju (ostaju u spisku).</param>
-/// <param name="Mouse">Miš; null = podrazumevano (isto važi za <c>Touchpad</c> i <c>Keys</c>).</param>
+/// <param name="Mouse">Miš; null = podrazumevano (isto važi za <c>Touchpad</c>, <c>Keys</c>, <c>Power</c> i <c>Display</c>).</param>
 public sealed record DesktopSettings(bool AnimatedWallpaper = true, int AutoLockMinutes = 0, bool LockOnStart = false,
     bool PauseWallpaperOnBattery = true, bool ExtendDesktop = true, bool MonitorOnLeft = false,
     IReadOnlyList<string>? PinnedApps = null, bool DoNotDisturb = false, MouseSettings? Mouse = null,
-    TouchpadSettings? Touchpad = null, InputKeyboardSettings? Keys = null)
+    TouchpadSettings? Touchpad = null, InputKeyboardSettings? Keys = null, PowerSettings? Power = null,
+    DisplaySettings? Display = null, FormatSettings? Formats = null, AccessibilitySettings? Accessibility = null)
 {
+    public AccessibilitySettings AccessibilityOrDefault() => Accessibility ?? new AccessibilitySettings();
+
+    public DisplaySettings DisplayOrDefault() => Display ?? new DisplaySettings();
+
+    public FormatSettings FormatsOrDefault() => Formats ?? new FormatSettings();
+
+    public PowerSettings PowerOrDefault() => Power ?? new PowerSettings();
+
     public MouseSettings MouseOrDefault() => Mouse ?? new MouseSettings();
 
     public TouchpadSettings TouchpadOrDefault() => Touchpad ?? new TouchpadSettings();

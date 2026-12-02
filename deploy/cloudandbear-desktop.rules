@@ -1,4 +1,4 @@
-// CloudAndBear Desktop: nalog pod kojim radi desktop sme bez lozinke da restartuje i iskljuci racunar, da upravlja
+// CloudAndBear Desktop: nalog pod kojim radi desktop sme bez lozinke da restartuje, iskljuci i uspava racunar, da upravlja
 // mrezom (Wi-Fi), da montira i uklanja prenosive diskove i da osvezi spiskove paketa. Sistemski nalog cloudandbear sme
 // jos i da jednom postavi svoju lozinku (org.cloudandbear.setpassword; skripta radi samo dok nalog nema lozinku).
 // Ide u /usr/share/polkit-1/rules.d/49-cloudandbear-desktop.rules.
@@ -21,6 +21,13 @@ polkit.addRule(function(action, subject) {
         action.id == "org.freedesktop.login1.reboot-multiple-sessions" ||
         action.id == "org.freedesktop.login1.power-off" ||
         action.id == "org.freedesktop.login1.power-off-multiple-sessions" ||
+        // mirovanje, i da logind ne obradjuje poklopac i tastere napajanja dok desktop radi (desktop sam odlucuje sta rade)
+        action.id == "org.freedesktop.login1.suspend" ||
+        action.id == "org.freedesktop.login1.suspend-multiple-sessions" ||
+        action.id == "org.freedesktop.login1.inhibit-handle-lid-switch" ||
+        action.id == "org.freedesktop.login1.inhibit-handle-power-key" ||
+        action.id == "org.freedesktop.login1.inhibit-handle-suspend-key" ||
+        action.id == "org.freedesktop.login1.inhibit-handle-hibernate-key" ||
         // prenosivi diskovi (udisks2); unutrasnji diskovi traze zasebnu dozvolu (filesystem-mount-system), koja se ne daje
         action.id == "org.freedesktop.udisks2.filesystem-mount" ||
         action.id == "org.freedesktop.udisks2.eject-media" ||

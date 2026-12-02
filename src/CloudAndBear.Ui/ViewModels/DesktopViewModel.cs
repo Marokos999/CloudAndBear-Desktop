@@ -120,7 +120,9 @@ public sealed partial class DesktopViewModel : ViewModelBase
             new("Kubernetes", Icons.Kubernetes, () => new KubernetesViewModel(services.Kube), Width: 960, Height: 580),
             new("Sistem", Icons.System, () => new SystemViewModel(services.System, () => UnsavedWarning), Width: 720, Height: 620),
             new("Servisi", Icons.Services, () => new ServicesViewModel(services.Units, RunPackageCommand), Width: 980, Height: 620),
-            new("Podešavanja", Icons.Settings, () => new SettingsViewModel(services.Settings, services.Keyboard, () => _ = LockAsync(), services.Time),
+            new("Podešavanja", Icons.Settings, () => new SettingsViewModel(services.Settings, services.Keyboard, () => _ = LockAsync(), services.Time, services.Power,
+                services.Display, services.System.RestartDesktop, () => UnsavedWarning, services.LayoutCatalog, services.Users,
+                RunPackageCommand, services.System.Hostname),
                 Width: 680, Height: 600),
             new("Stil",Icons.Style, () => new StyleGuideViewModel(), Width: 760, Height: 520),
         ];
@@ -142,6 +144,8 @@ public sealed partial class DesktopViewModel : ViewModelBase
         // pozadina, zakačeni i "Ne uznemiravaj" prate podešavanja (menjaju se na UI niti)
         services.Settings.Changed += () => Dispatcher.UIThread.Post(() =>
         {
+            ReportScreens();   // razmera ekrana je možda drugačija: programi je dobijaju od desktopa
+            UpdateClock();     // oblik sata i datuma je možda drugačiji
             Raise(nameof(AnimatedWallpaper));
             Notifications.Refresh();
             UpdateTiles();
@@ -157,6 +161,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
         };
 
         UpdateClock();
+        InitPower();
         RefreshBattery();
         RefreshBrightness();
         _ = RefreshNetworkAsync();
@@ -170,6 +175,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
         {
             UpdateClock();
             Notifications.Tick();
+            CheckResume();
             CheckIdle(DateTime.UtcNow);
             _tick++;
             if (_tick % 5 == 0) RefreshBattery();             // baterija se čita ređe od sata
@@ -205,7 +211,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
 
     /// <summary>Da li se pozadina sada animira: uključeno u Podešavanjima, a ne radi na bateriji (ako je tada pauzirana).</summary>
     public bool AnimatedWallpaper =>
-        Services.Settings.Current.AnimatedWallpaper && !(Services.Settings.Current.PauseWallpaperOnBattery && _onBattery);
+        Services.Settings.Current.AnimatedWallpaper && !(Services.Settings.Current.PauseWallpaperOnBattery && _onBattery) && !_screenOff;
 
     public LockViewModel Lock { get; }
 
@@ -703,7 +709,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
     public ICommand NextLayoutCommand { get; }
 
     /// <summary>Oznaka rasporeda tastature u traci (US, SR, SR-US).</summary>
-    public string LayoutName => Services.Keyboard.Current.Name;
+    public string LayoutName => Services.Keyboard.Current.Label;
 
     public WindowViewModel? ActiveWindow => Windows.FirstOrDefault(w => w.IsActive);
 
@@ -819,7 +825,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
 
     // spoljni programi vide iste ekrane: radne površine, glavna prva
     private void ReportScreens() => Services.External.SetScreens(
-        WorkAreas.Select(a => new ScreenArea((int)a.X, (int)a.Y, (int)a.Width, (int)a.Height)).ToList());
+        WorkAreas.Select(a => new ScreenArea((int)a.X, (int)a.Y, (int)a.Width, (int)a.Height, Services.Display.Scale)).ToList());
 
     public string ClockText
     {
@@ -1196,14 +1202,17 @@ public sealed partial class DesktopViewModel : ViewModelBase
     // ---- zaključavanje ----
 
     /// <summary>Zaključava ekran, ali samo ako nalog ima lozinku (inače bi ostao zaključan zauvek).</summary>
-    public async Task LockAsync()
+    public Task LockAsync() => LockCoreAsync(quiet: false);
+
+    /// <param name="quiet">Bez poruke kad nalog nema lozinku (mirovanje i poklopac rade i bez zaključavanja).</param>
+    private async Task LockCoreAsync(bool quiet)
     {
         if (IsCovered) return;
 
         var check = await Services.Auth.CheckAsync();
         if (!check.Allowed)
         {
-            Notify(check.Message);
+            if (!quiet) Notify(check.Message);
             return;
         }
 
@@ -1213,21 +1222,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
         Lock.Show();
     }
 
-    /// <summary>Svaki unos (miš, tastatura) odlaže automatsko zaključavanje.</summary>
-    public void NotifyActivity() => _lastActivity = DateTime.UtcNow;
-
-    /// <summary>
-    /// Zaključava ekran kad je mirovanje duže od podešenog. Posle pokušaja (čak i neuspelog, na primer kad nalog nema
-    /// lozinku) odbrojavanje kreće ispočetka, da se poruka ne ponavlja svake sekunde.
-    /// </summary>
-    public void CheckIdle(DateTime nowUtc)
-    {
-        var minutes = Services.Settings.Current.AutoLockMinutes;
-        if (minutes <= 0 || IsCovered || nowUtc - _lastActivity < TimeSpan.FromMinutes(minutes)) return;
-
-        _lastActivity = nowUtc;
-        _ = LockAsync();
-    }
+    // Unos, mirovanje, crn ekran i poklopac: DesktopViewModel.Power.cs
 
     /// <summary>Čita bateriju: oznaku u traci i da li se radi na bateriji (tada pozadina može da stane).</summary>
     public void RefreshBattery()
@@ -1258,8 +1253,9 @@ public sealed partial class DesktopViewModel : ViewModelBase
     private void UpdateClock()
     {
         var now = DateTime.Now;
-        ClockText = now.ToString("HH:mm");
-        ClockDateText = $"{now.Day}.{now.Month}.{now.Year}.";
+        var formats = Services.Settings.Current.FormatsOrDefault();
+        ClockText = formats.Time(now);
+        ClockDateText = formats.ShortDate(now);
         DateText = CalendarViewModel.LongDate(DateOnly.FromDateTime(now));
         Calendar.Refresh();
     }

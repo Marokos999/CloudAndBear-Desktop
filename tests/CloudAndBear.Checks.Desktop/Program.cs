@@ -1041,7 +1041,8 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
         Shot("18-podesavanja-pre");
         setWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "18-podesavanja.png"), new PngBitmapEncoderOptions());
 
-        // automatsko zaključavanje
+        // automatsko zaključavanje (crn ekran i mirovanje isključeni, da ne smetaju: za njih postoji zaseban odeljak)
+        sd.Services.Settings.Update(s => s with { Power = new PowerSettings(0, 0, 0) });
         svm.SelectedLock = svm.LockChoices.First(c => c.Minutes == 5);
         Check(sd.Services.Settings.Current.AutoLockMinutes == 5, "Podešavanja: automatsko zaključavanje 5 minuta");
         sd.CheckIdle(DateTime.UtcNow.AddMinutes(4));
@@ -3769,6 +3770,619 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(sd.IsMenuOpen && sd.TaskMenu!.Actions[0].Text == "Otvori" && files.Selected == files.Rows[0], $"Taster meni: u Fajlovima meni izabranog reda ({sd.TaskMenu?.Actions.FirstOrDefault()?.Text})");
     sWindow.Close();
     Directory.Delete(root, true);
+}
+
+// ================= Napajanje =================
+{
+    var hooks = new FakePowerHooks();
+    var pAuth = new FakeAuthService(delay: TimeSpan.Zero) { HasPassword = true };
+    var pApps = new FakeApps();
+    var pSystem = new FakeSystemService();
+    var pBright = new FakeBrightnessService();
+    var pSettings = new SettingsService();
+    var pScreens = new ScreenService();
+    var pView = new DesktopView(DesktopServices.Create(null, pSettings, pApps)
+        with { Auth = pAuth, System = pSystem, Brightness = pBright, Power = hooks, Screens = pScreens });
+    var pWindow = new Window { Width = 1280, Height = 800, Content = pView };
+    pWindow.Show();
+    Pump();
+    var pd = (DesktopViewModel)pView.DataContext!;
+    pd.SuspendLockDelay = TimeSpan.Zero;
+    T One<T>(string name) where T : Control => ((Visual)pWindow).GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+    PowerSettings P() => pSettings.Current.PowerOrDefault();
+    void SetPower(PowerSettings power) => pSettings.Update(s => s with { Power = power });
+    // sinhrono (čekanje na Task u kontekstu Avalonije bi stalo): pozadinski zadaci se završe, pa se obrade poruke
+    void Settle()
+    {
+        for (var i = 0; i < 4; i++)
+        {
+            Thread.Sleep(15);
+            Pump();
+        }
+    }
+
+    // podrazumevano i granice
+    Check(P() == new PowerSettings(10, 30, 0, LidAction.Suspend, PowerButtonAction.Ask), $"Napajanje: podrazumevano ({P()})");
+    SetPower(new PowerSettings(-5, 9999, 3, (LidAction)99, (PowerButtonAction)99));
+    Check(P() == new PowerSettings(0, 600, 3, LidAction.Suspend, PowerButtonAction.Ask), $"Napajanje: granice i nepoznate vrednosti ({P()})");
+
+    // kartica u Podešavanjima
+    SetPower(new PowerSettings());
+    pd.OpenApp("Podešavanja");
+    pd.ActiveWindow!.IsMaximized = true;
+    Pump();
+    Check(One<Grid>("LidRow").IsVisible, "Napajanje: laptop sa poklopcem ima podešavanje poklopca");
+    One<ComboBox>("ScreenOffBox").SelectedIndex = 3;
+    One<ComboBox>("SuspendBatteryBox").SelectedIndex = 0;
+    One<ComboBox>("SuspendPowerBox").SelectedIndex = 2;
+    One<ComboBox>("LidBox").SelectedIndex = 1;
+    One<ComboBox>("PowerButtonBox").SelectedIndex = 1;
+    Pump();
+    Check(P() == new PowerSettings(5, 0, 10, LidAction.Lock, PowerButtonAction.Suspend), $"Napajanje: kartica menja podešavanja ({P()})");
+    pd.Close(pd.Windows[^1]);
+    Pump();
+
+    // crn ekran posle mirovanja; unos ga vraća
+    SetPower(new PowerSettings(5, 0, 10));
+    pd.NotifyActivity();
+    var idleStart = DateTime.UtcNow;
+    pd.CheckIdle(idleStart.AddMinutes(4));
+    Check(!pd.IsScreenOff, "Napajanje: posle 4 minuta ekran je još upaljen");
+    pd.CheckIdle(idleStart.AddMinutes(6));
+    Pump();
+    Check(pd.IsScreenOff && One<Border>("ScreenOffCover").IsVisible, "Napajanje: posle 6 minuta ekran je crn");
+    Check(pBright.Get().Percent == LinuxBrightnessService.MinimumPercent, $"Napajanje: pozadinsko svetlo je spušteno ({pBright.Get().Percent} %)");
+    pd.NotifyActivity();
+    Pump();
+    Check(!pd.IsScreenOff && !One<Border>("ScreenOffCover").IsVisible && pBright.Get().Percent == 70, "Napajanje: unos vraća ekran i svetlinu");
+
+    // prvi taster samo budi ekran, a ne ukucava slovo
+    pd.CheckIdle(DateTime.UtcNow.AddMinutes(6));
+    Pump();
+    Check(pd.IsScreenOff, "Napajanje: ekran je ponovo crn");
+    pWindow.KeyPress(Key.A, RawInputModifiers.None, PhysicalKey.A, null);
+    Pump();
+    Check(!pd.IsScreenOff, "Napajanje: taster budi crn ekran");
+
+    // program koji traži da ekran ostane upaljen (video) i program preko celog ekrana drže ekran
+    pApps.InhibitsIdle = true;
+    pd.CheckIdle(DateTime.UtcNow.AddMinutes(60));
+    Check(!pd.IsScreenOff && pSystem.Suspends == 0, "Napajanje: idle-inhibit drži ekran upaljen i sprečava mirovanje");
+    pApps.InhibitsIdle = false;
+    var video = new FakeClient("Video", 640, 480, 0xFF202020) { WantsFullscreen = true };
+    pApps.Open(video);
+    Pump();
+    Check(pd.Windows[^1].IsFullscreen, "Napajanje: video je preko celog ekrana");
+    pd.CheckIdle(DateTime.UtcNow.AddMinutes(120));
+    Check(!pd.IsScreenOff && pSystem.Suspends == 0, "Napajanje: program preko celog ekrana drži ekran upaljen");
+    video.Exit();
+    Pump();
+
+    // mirovanje na struji: prvo se zaključava, pa suspend; posle budenja odbrojavanje kreće ispočetka
+    pd.NotifyActivity();
+    pd.CheckIdle(DateTime.UtcNow.AddMinutes(11));
+    Settle();
+    Check(pSystem.Suspends == 1 && pd.Lock.IsLocked, $"Napajanje: mirovanje na struji posle 11 minuta ({pSystem.Suspends}, zaključano {pd.Lock.IsLocked})");
+    Check(!pd.IsScreenOff, "Napajanje: posle budenja ekran nije crn");
+    pd.Lock.Release();
+
+    // na bateriji važi drugo vreme
+    pSystem.Unplugged = true;
+    pd.RefreshBattery();
+    pd.NotifyActivity();
+    pd.CheckIdle(DateTime.UtcNow.AddMinutes(100));
+    Settle();
+    Check(pSystem.Suspends == 1, "Napajanje: na bateriji 'Nikad' ne uspavljuje");
+    SetPower(new PowerSettings(5, 15, 10));
+    pd.NotifyActivity();
+    pd.CheckIdle(DateTime.UtcNow.AddMinutes(16));
+    Settle();
+    Check(pSystem.Suspends == 2, "Napajanje: mirovanje na bateriji posle 16 minuta");
+    pd.Lock.Release();
+    pSystem.Unplugged = false;
+    pd.RefreshBattery();
+
+    // neuspeo suspend se vidi, a ne gubi
+    pSystem.SuspendError = "Sleep verb 'suspend' not supported";
+    await pd.SuspendAsync();
+    Pump();
+    Check(pd.Notice.Contains("nije uspelo") && pd.Notice.Contains("not supported"), $"Napajanje: greška mirovanja se prikazuje ({pd.Notice})");
+    pSystem.SuspendError = null;
+    pd.Lock.Release();
+
+    // nalog bez lozinke: mirovanje radi, ali bez zaključavanja
+    pAuth.HasPassword = false;
+    var suspendsBefore = pSystem.Suspends;
+    await pd.SuspendAsync();
+    Check(pSystem.Suspends == suspendsBefore + 1 && !pd.Lock.IsLocked, "Napajanje: bez lozinke mirovanje ne zaključava");
+    pAuth.HasPassword = true;
+
+    // poklopac laptopa
+    SetPower(new PowerSettings(0, 0, 0, LidAction.Suspend));
+    suspendsBefore = pSystem.Suspends;
+    hooks.SetLid(true);
+    Settle();
+    Check(pSystem.Suspends == suspendsBefore + 1 && pd.Lock.IsLocked, "Napajanje: zatvoren poklopac uspavljuje i zaključava");
+    hooks.SetLid(false);
+    Pump();
+    pd.Lock.Release();
+    SetPower(new PowerSettings(0, 0, 0, LidAction.Lock));
+    suspendsBefore = pSystem.Suspends;
+    hooks.SetLid(true);
+    Settle();
+    Check(pSystem.Suspends == suspendsBefore && pd.Lock.IsLocked, "Napajanje: poklopac 'samo zaključaj' ne uspavljuje");
+    pd.Lock.Release();
+    hooks.SetLid(false);
+    SetPower(new PowerSettings(0, 0, 0, LidAction.Nothing));
+    hooks.SetLid(true);
+    Settle();
+    Check(pSystem.Suspends == suspendsBefore && !pd.Lock.IsLocked, "Napajanje: poklopac 'ništa' ne radi ništa");
+    hooks.SetLid(false);
+    SetPower(new PowerSettings(0, 0, 0, LidAction.Suspend));
+    pScreens.Set(new ScreenLayout(new Rect(0, 0, 1280, 800), new Rect(1280, 0, 1920, 1080)));
+    Pump();
+    hooks.SetLid(true);
+    Settle();
+    Check(pSystem.Suspends == suspendsBefore && pd.Lock.IsLocked, "Napajanje: uz spoljni monitor poklopac samo zaključava (dok stanica)");
+    pd.Lock.Release();
+    hooks.SetLid(false);
+    pScreens.Set(null);
+    Pump();
+
+    // taster za napajanje i taster za mirovanje
+    SetPower(new PowerSettings(0, 0, 0, LidAction.Suspend, PowerButtonAction.Ask));
+    hooks.Press(PowerKey.Power);
+    Pump();
+    Check(pd.IsLauncherOpen && pd.PowerPending == "shutdown" && pd.IsPowerPending, "Napajanje: taster pita da li da isključi računar");
+    pd.CancelPowerCommand.Execute(null);
+    pd.CloseLauncher();
+    SetPower(new PowerSettings(0, 0, 0, LidAction.Suspend, PowerButtonAction.Suspend));
+    suspendsBefore = pSystem.Suspends;
+    hooks.Press(PowerKey.Power);
+    Settle();
+    Check(pSystem.Suspends == suspendsBefore + 1, "Napajanje: taster za napajanje uspavljuje kad je tako podešeno");
+    pd.Lock.Release();
+    SetPower(new PowerSettings(0, 0, 0, LidAction.Suspend, PowerButtonAction.Nothing));
+    suspendsBefore = pSystem.Suspends;
+    hooks.Press(PowerKey.Power);
+    Settle();
+    Check(pSystem.Suspends == suspendsBefore && !pd.IsLauncherOpen, "Napajanje: taster 'ništa' ne radi ništa");
+    hooks.Press(PowerKey.Sleep);
+    Settle();
+    Check(pSystem.Suspends == suspendsBefore + 1, "Napajanje: taster za mirovanje uvek uspavljuje");
+    pd.Lock.Release();
+    SetPower(new PowerSettings(5, 0, 0, LidAction.Suspend, PowerButtonAction.Ask));
+    pd.CheckIdle(DateTime.UtcNow.AddMinutes(6));
+    hooks.Press(PowerKey.Power);
+    Pump();
+    Check(!pd.IsScreenOff && !pd.IsLauncherOpen, "Napajanje: taster na crnom ekranu samo budi ekran");
+    pd.NotifyActivity();
+
+    // zaključan ekran: taster ne otvara pitanje iznad lozinke
+    await pd.LockAsync();
+    hooks.Press(PowerKey.Power);
+    Pump();
+    Check(pd.Lock.IsLocked && !pd.IsLauncherOpen, "Napajanje: na zaključanom ekranu taster ne otvara pitanje");
+    pd.Lock.Release();
+
+    // budenje iz mirovanja koje je pokrenuo neko drugi (sat se ne gleda, nego vreme od pokretanja i monotono vreme)
+    Check(!pd.DetectResume(100, 1000), "Napajanje: prvo očitavanje ne znači budenje");
+    Check(!pd.DetectResume(110, 11000), "Napajanje: obično proticanje vremena nije budenje");
+    Check(pd.DetectResume(250, 12000), "Napajanje: skok vremena od pokretanja bez monotonog je budenje");
+    Settle();
+    Check(pd.Lock.IsLocked, "Napajanje: posle budenja se ekran zaključava");
+    pd.Lock.Release();
+
+    // dugme u pokretaču
+    Check(One<Button>("SuspendButton").Command == pd.SuspendCommand, "Napajanje: pokretač ima dugme Mirovanje");
+    suspendsBefore = pSystem.Suspends;
+    pd.SuspendCommand.Execute(null);
+    Settle();
+    Check(pSystem.Suspends == suspendsBefore + 1, "Napajanje: dugme Mirovanje u pokretaču");
+    pd.Lock.Release();
+
+    // pregled bez poklopca (NoPowerHooks): podešavanje poklopca se ne prikazuje
+    var plainView = new DesktopView(DesktopServices.Create());
+    var plainWindow = new Window { Width = 1280, Height = 800, Content = plainView };
+    plainWindow.Show();
+    Pump();
+    var plain = (DesktopViewModel)plainView.DataContext!;
+    plain.OpenApp("Podešavanja");
+    plain.ActiveWindow!.IsMaximized = true;
+    Pump();
+    Check(!((Visual)plainWindow).GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "LidRow").IsVisible, "Napajanje: računar bez poklopca nema podešavanje poklopca");
+    plainWindow.Close();
+    pWindow.Close();
+
+    // pozadinsko svetlo se vraća i posle pada desktopa dok je ekran bio crn
+    var dir = Path.Combine(Path.GetTempPath(), "cab-blank-" + Guid.NewGuid().ToString("N"));
+    var stateFile = Path.Combine(dir, "screen-off-brightness");
+    var lamp = new FakeBrightnessService();
+    var first = new ScreenBlanker(lamp, stateFile);
+    first.Blank();
+    first.Blank();
+    Check(lamp.Get().Percent == 5 && File.Exists(stateFile) && first.IsBlank, "Napajanje: svetlina se spušta i pamti u fajl");
+    var after = new ScreenBlanker(lamp, stateFile);   // novo pokretanje desktopa
+    Check(after.IsBlank, "Napajanje: novo pokretanje vidi da je ekran bio crn");
+    after.Restore();
+    Check(lamp.Get().Percent == 70 && !File.Exists(stateFile) && !after.IsBlank, "Napajanje: posle pada se svetlina vraća");
+    after.Restore();
+    Check(lamp.Get().Percent == 70, "Napajanje: vraćanje bez crnog ekrana ne menja svetlinu");
+    var noLamp = new FakeBrightnessService { Available = false };
+    var none = new ScreenBlanker(noLamp, stateFile);
+    none.Blank();
+    Check(!none.IsBlank && !File.Exists(stateFile), "Napajanje: bez pozadinskog svetla se ništa ne pamti");
+    Directory.Delete(dir, true);
+}
+
+// ================= Ekran =================
+{
+    // podešavanja: razmera u koracima od 25, načini rada se proveravaju
+    Check(new DesktopSettings().DisplayOrDefault() == new DisplaySettings(100, null, null) && new DisplaySettings(150).Scale == 1.5, "Ekran: podrazumevano 100 %");
+    Check(DisplaySettings.Normalize(new DisplaySettings(130)).ScalePercent == 125 && DisplaySettings.Normalize(new DisplaySettings(999)).ScalePercent == 300
+          && DisplaySettings.Normalize(new DisplaySettings(10)).ScalePercent == 100 && DisplaySettings.Normalize(new DisplaySettings(-50)).ScalePercent == 100,
+        "Ekran: razmera ima granice i korak 25");
+    var bad = DisplaySettings.Normalize(new DisplaySettings(100, "loše", "1920x1080@60"));
+    Check(bad.PanelMode is null && bad.MonitorMode == "1920x1080@60", "Ekran: loš način rada se odbacuje, dobar ostaje");
+
+    var eFile = Path.Combine(Path.GetTempPath(), "cab-ekran-" + Guid.NewGuid().ToString("N") + ".json");
+    new SettingsService(eFile).Update(s => s with { Display = new DisplaySettings(175, "1280x720@60", "2560x1440@60") });
+    Check(new SettingsService(eFile).Current.DisplayOrDefault() == new DisplaySettings(175, "1280x720@60", "2560x1440@60"), "Ekran: podešavanja se pamte u fajlu");
+    File.Delete(eFile);
+
+    // kartica u Podešavanjima
+    var eDisplay = new FakeDisplayService();
+    var eApps = new FakeApps();
+    var eSystem = new FakeSystemService();
+    var eSettings = new SettingsService();
+    var eView = new DesktopView(DesktopServices.Create(null, eSettings, eApps) with { Display = eDisplay, System = eSystem });
+    var eWindow = new Window { Width = 1280, Height = 800, Content = eView };
+    eWindow.Show();
+    Pump();
+    var ed = (DesktopViewModel)eView.DataContext!;
+    T One<T>(string name) where T : Control => ((Visual)eWindow).GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+    DisplaySettings Display() => eSettings.Current.DisplayOrDefault();
+    ed.OpenApp("Podešavanja");
+    ed.ActiveWindow!.IsMaximized = true;
+    Pump();
+    var settingsView = ed.ActiveWindow!.Content as SettingsViewModel;
+
+    One<ComboBox>("ScaleBox").SelectedIndex = 2;
+    Pump();
+    Check(Display().ScalePercent == 150, $"Ekran: razmera 150 % ({Display().ScalePercent})");
+    Check(settingsView!.PanelModeChoices.Select(c => c.Title).SequenceEqual(
+              ["1920 × 1080, 144 Hz (preporučeno)", "1920 × 1080, 60 Hz", "1280 × 720, 60 Hz"]),
+        $"Ekran: načini ekrana računara ({string.Join(" | ", settingsView.PanelModeChoices.Select(c => c.Title))})");
+    Check(settingsView.MonitorModeChoices.Select(c => c.Key).SequenceEqual([null, "1920x1080@60", "1920x1080@50"]), "Ekran: načini spoljnog monitora");
+    Check(One<Grid>("PanelModeRow").IsVisible && One<Grid>("MonitorModeRow").IsVisible && !One<Grid>("PanelRestartRow").IsVisible,
+        "Ekran: redovi su vidljivi, a ponovno pokretanje nije potrebno dok je izbor isti");
+
+    // ekran računara: drugi način važi tek posle ponovnog pokretanja
+    One<ComboBox>("PanelModeBox").SelectedIndex = 2;
+    Pump();
+    Check(Display().PanelMode == "1280x720@60" && One<Grid>("PanelRestartRow").IsVisible, "Ekran: drugi način ekrana računara traži ponovno pokretanje");
+    One<ComboBox>("PanelModeBox").SelectedIndex = 1;
+    Pump();
+    Check(Display().PanelMode == "1920x1080@60" && One<Grid>("PanelRestartRow").IsVisible, "Ekran: isti izbor sa drugim osvežavanjem takođe");
+    One<ComboBox>("PanelModeBox").SelectedIndex = 0;
+    Pump();
+    Check(Display().PanelMode is null && !One<Grid>("PanelRestartRow").IsVisible, "Ekran: povratak na preporučeno ne traži ponovno pokretanje");
+
+    One<ComboBox>("PanelModeBox").SelectedIndex = 2;
+    Pump();
+    One<Button>("RestartAskButton").Command!.Execute(null);
+    Pump();
+    Check(settingsView.RestartPending && settingsView.RestartQuestion.Contains("Ponovo pokrenuti desktop") && One<Button>("RestartYesButton").IsVisible,
+        $"Ekran: pitanje pre ponovnog pokretanja ({settingsView.RestartQuestion})");
+    One<Button>("RestartNoButton").Command!.Execute(null);
+    Pump();
+    Check(!settingsView.RestartPending && eSystem.LastAction != "restart-desktop", "Ekran: 'Ne' odustaje");
+    One<Button>("RestartAskButton").Command!.Execute(null);
+    One<Button>("RestartYesButton").Command!.Execute(null);
+    Pump();
+    Check(eSystem.LastAction == "restart-desktop" && !settingsView.RestartPending, "Ekran: 'Da' ponovo pokreće desktop");
+
+    // spoljni monitor: važi odmah, bez pitanja
+    One<ComboBox>("MonitorModeBox").SelectedIndex = 2;
+    Pump();
+    Check(Display().MonitorMode == "1920x1080@50", $"Ekran: način spoljnog monitora ({Display().MonitorMode})");
+    One<ComboBox>("MonitorModeBox").SelectedIndex = 0;
+    Pump();
+    Check(Display().MonitorMode is null, "Ekran: monitor se vraća na preporučeni");
+
+    // razmera stiže do spoljnih programa (od desktopa, ne od podešavanja)
+    eDisplay.Scale = 1.5;
+    eSettings.Update(s => s with { Display = new DisplaySettings(150) });
+    Pump();
+    Check(eApps.Screens.Count > 0 && eApps.Screens.All(a => a.Scale == 1.5), $"Ekran: programi dobijaju razmeru ({string.Join(", ", eApps.Screens)})");
+    eDisplay.Scale = 1;
+    eSettings.Update(s => s with { Display = new DisplaySettings(100) });
+    Pump();
+    Check(eApps.Screens.All(a => a.Scale == 1), "Ekran: i povratak na 100 %");
+    ed.Close(ed.Windows[^1]);
+    Pump();
+    eWindow.Close();
+
+    // bez monitora i sa jednim načinom rada: redovi se ne prikazuju
+    var lone = new FakeDisplayService { HasMonitor = false };
+    var loneView = new DesktopView(DesktopServices.Create() with { Display = lone });
+    var loneWindow = new Window { Width = 1280, Height = 800, Content = loneView };
+    loneWindow.Show();
+    Pump();
+    var loneDesktop = (DesktopViewModel)loneView.DataContext!;
+    loneDesktop.OpenApp("Podešavanja");
+    loneDesktop.ActiveWindow!.IsMaximized = true;
+    Pump();
+    T Lone<T>(string name) where T : Control => ((Visual)loneWindow).GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+    Check(Lone<Grid>("PanelModeRow").IsVisible && !Lone<Grid>("MonitorModeRow").IsVisible, "Ekran: bez spoljnog monitora nema njegovog načina rada");
+    loneWindow.Close();
+
+    var plainView = new DesktopView(DesktopServices.Create());
+    var plainWindow = new Window { Width = 1280, Height = 800, Content = plainView };
+    plainWindow.Show();
+    Pump();
+    var plainDesktop = (DesktopViewModel)plainView.DataContext!;
+    plainDesktop.OpenApp("Podešavanja");
+    plainDesktop.ActiveWindow!.IsMaximized = true;
+    Pump();
+    Check(!((Visual)plainWindow).GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "PanelModeRow").IsVisible, "Ekran: bez podataka o ekranu nema izbora načina rada");
+    plainWindow.Close();
+}
+
+// ================= Rasporedi tastature i formati =================
+{
+    // katalog iz xkeyboard-config-a
+    string[] sample =
+    [
+        "! model", "  pc105           Generic 105-key PC", "! layout", "  us              English (US)", "  de              German",
+        "  fr              French", "  ru              Russian", "  rs              Serbian", "! variant", "  nodeadkeys      de: German (no dead keys)",
+        "  latin           rs: Serbian (Latin)", "  intl            us: English (US, intl., with dead keys)", "! option", "  grp             Switching",
+    ];
+    var catalog = LayoutCatalog.Parse(sample);
+    Check(string.Join(",", catalog.Select(e => e.Id)) == "us,us(intl),fr,de,de(nodeadkeys),ru,rs,rs(latin)"
+          && catalog.First(e => e.Id == "de(nodeadkeys)").Title == "German (no dead keys)" && catalog.First(e => e.Id == "rs(latin)").Title == "Serbian (Latin)",
+        $"Rasporedi: katalog ({string.Join(", ", catalog.Select(e => e.Id))})");
+    Check(LayoutCatalog.Load(Path.Combine(Path.GetTempPath(), "cab-nema-evdev-" + Guid.NewGuid().ToString("N"))).Count == 0, "Rasporedi: bez fajla katalog je prazan");
+
+    // pamćenje uključenih rasporeda
+    var layoutFile = Path.Combine(Path.GetTempPath(), "cab-layout-" + Guid.NewGuid().ToString("N"));
+    var service = new KeyboardLayoutService(layoutFile);
+    Check(service.Layouts.SequenceEqual(KeyboardLayout.All) && service.Current == KeyboardLayout.Us, "Rasporedi: podrazumevano US, SR i SR-US");
+    var german = KeyboardLayout.FromXkb("de(nodeadkeys)")!;
+    Check(ReferenceEquals(german, KeyboardLayout.FromXkb("de(nodeadkeys)")) && german.XkbId == "de(nodeadkeys)" && german.Label == "DE" && ReferenceEquals(KeyboardLayout.FromXkb("us"), KeyboardLayout.Us),
+        "Rasporedi: isti objekat za istu oznaku, a 'us' je naš US");
+    var listChanges = 0;
+    var currentChanges = 0;
+    service.LayoutsChanged += () => listChanges++;
+    service.Changed += () => currentChanges++;
+    service.SetLayouts([KeyboardLayout.Us, KeyboardLayout.Serbian, KeyboardLayout.SerbianUs, german]);
+    Check(service.Layouts.Count == 4 && listChanges == 1 && currentChanges == 0, "Rasporedi: dodat raspored, izabrani ostaje");
+    service.SetLayouts([KeyboardLayout.Us, KeyboardLayout.Serbian, KeyboardLayout.SerbianUs, german]);
+    service.SetLayouts([]);
+    Check(listChanges == 1 && service.Layouts.Count == 4, "Rasporedi: isti spisak i prazan spisak se ne primaju");
+    service.Select(german);
+    Check(service.Current == german && currentChanges == 1, "Rasporedi: izbor raspored iz spiska");
+    service.Select(KeyboardLayout.FromXkb("fr")!);
+    Check(service.Current == german, "Rasporedi: raspored koji nije uključen se ne bira");
+    var reloaded = new KeyboardLayoutService(layoutFile);
+    Check(reloaded.Layouts.SequenceEqual(service.Layouts) && reloaded.Current == german && File.ReadAllLines(layoutFile).Length == 2, "Rasporedi: spisak i izbor se pamte u fajlu");
+    service.Next();
+    Check(service.Current == KeyboardLayout.Us, "Rasporedi: Alt+Shift kruži kroz uključene");
+    service.Select(german);
+    service.SetLayouts([KeyboardLayout.Us, KeyboardLayout.Serbian]);
+    Check(service.Current == KeyboardLayout.Us && currentChanges >= 3 && service.Layouts.Count == 2, "Rasporedi: kad se izabrani ukloni, prvi postaje izabran");
+    File.WriteAllText(layoutFile, "SR\n");
+    var legacy = new KeyboardLayoutService(layoutFile);
+    Check(legacy.Current == KeyboardLayout.Serbian && legacy.Layouts.Count == 3, "Rasporedi: stariji fajl sa jednom linijom ostaje podrazumevan");
+    File.WriteAllText(layoutFile, "xx\nUS;;SR;US");   // nepoznat izabrani, prazan unos i ponavljanje (nepoznat raspored odbija xkbcommon: proba na Linuxu)
+    var broken = new KeyboardLayoutService(layoutFile);
+    Check(broken.Layouts.SequenceEqual([KeyboardLayout.Us, KeyboardLayout.Serbian]) && broken.Current == KeyboardLayout.Us, "Rasporedi: prazni i ponovljeni unosi u fajlu se preskaču");
+    File.WriteAllText(layoutFile, "SR\n");
+    Check(new KeyboardLayoutService(layoutFile).Layouts.Count == 3 && new KeyboardLayoutService(layoutFile).Layouts.Count <= KeyboardLayoutService.MaxLayouts,
+        "Rasporedi: najviše četiri uključena");
+    var overflow = new KeyboardLayoutService();
+    overflow.SetLayouts([KeyboardLayout.Us, KeyboardLayout.Serbian, KeyboardLayout.SerbianUs, german, KeyboardLayout.FromXkb("fr")!, KeyboardLayout.FromXkb("ru")!]);
+    Check(overflow.Layouts.Count == KeyboardLayoutService.MaxLayouts, "Rasporedi: više od četiri se ne uključuje");
+    File.Delete(layoutFile);
+
+    // kartica u Podešavanjima
+    var lService = new KeyboardLayoutService();
+    var lSettings = new SettingsService();
+    var lView = new DesktopView(DesktopServices.Create(lService, lSettings) with { LayoutCatalog = catalog });
+    var lWindow = new Window { Width = 1280, Height = 900, Content = lView };
+    lWindow.Show();
+    Pump();
+    var ld = (DesktopViewModel)lView.DataContext!;
+    T One<T>(string name) where T : Control => ((Visual)lWindow).GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+    ld.OpenApp("Podešavanja");
+    ld.ActiveWindow!.IsMaximized = true;
+    Pump();
+    var lvm = (SettingsViewModel)ld.ActiveWindow!.Content!;
+    Check(lvm.EnabledLayouts.Count == 3 && lvm.LayoutChoices.Count == 3 && One<ItemsControl>("EnabledLayoutsList").ItemCount == 3, "Rasporedi: kartica pokazuje tri uključena");
+    Check(lvm.LayoutResults.Count == catalog.Count - 1, $"Rasporedi: bez pretrage svi osim US ({lvm.LayoutResults.Count})");
+    One<TextBox>("LayoutSearchBox").Text = "germ";
+    Pump();
+    Check(lvm.LayoutResults.Select(e => e.Id).SequenceEqual(["de", "de(nodeadkeys)"]), $"Rasporedi: pretraga po nazivu ({string.Join(", ", lvm.LayoutResults.Select(e => e.Id))})");
+    One<TextBox>("LayoutSearchBox").Text = "ru";
+    Pump();
+    Check(lvm.LayoutResults.Any(e => e.Id == "ru"), "Rasporedi: pretraga po oznaci");
+    One<TextBox>("LayoutSearchBox").Text = "germ";
+    Pump();
+    One<ComboBox>("AddLayoutBox").SelectedIndex = 1;
+    Pump();
+    Check(lService.Layouts.Count == 4 && lService.Layouts[3].XkbId == "de(nodeadkeys)" && lvm.EnabledLayouts.Count == 4 && lvm.LayoutSearch == "",
+        $"Rasporedi: izbor iz liste dodaje raspored ({string.Join(", ", lService.Layouts.Select(l => l.Name))})");
+    Check(lvm.LayoutChoices.Count == 4 && lvm.LayoutChoices[3].Title == "German (no dead keys)" && !lvm.LayoutResults.Any(e => e.Id == "de(nodeadkeys)"),
+        "Rasporedi: dodat raspored ima naziv i nestaje iz ponude");
+    lvm.SelectedLayout = lvm.LayoutChoices[3];
+    Pump();
+    Check(lService.Current.XkbId == "de(nodeadkeys)" && ld.LayoutName == "DE", $"Rasporedi: traka pokazuje oznaku izabranog ({ld.LayoutName})");
+    lvm.EnabledLayouts[3].Remove.Execute(null);
+    Pump();
+    Check(lService.Layouts.Count == 3 && lService.Current == KeyboardLayout.Us && ld.LayoutName == "US", "Rasporedi: uklanjanje izabranog vraća prvi");
+    lvm.EnabledLayouts[2].Remove.Execute(null);
+    lvm.EnabledLayouts[1].Remove.Execute(null);
+    Pump();
+    Check(lService.Layouts.Count == 1 && lvm.EnabledLayouts.All(e => !e.CanRemove), "Rasporedi: poslednji uključeni se ne uklanja");
+
+    // sat i datum
+    var stamp = new DateTime(2026, 12, 2, 14, 5, 0);
+    var f = new FormatSettings();
+    Check(f.Time(stamp) == "14:05" && f.ShortDate(stamp) == "2.12.2026.", $"Formati: podrazumevano ({f.Time(stamp)}, {f.ShortDate(stamp)})");
+    Check((f with { Hours24 = false }).Time(stamp) == "2:05 PM" && (f with { Date = DateStyle.European }).ShortDate(stamp) == "02/12/2026"
+          && (f with { Date = DateStyle.Iso }).ShortDate(stamp) == "2026-12-02" && (f with { Date = DateStyle.American }).ShortDate(stamp) == "12/2/2026",
+        "Formati: 12 sati i oblici datuma");
+    Check(FormatSettings.Normalize(new FormatSettings(true, (DateStyle)42)).Date == DateStyle.Serbian, "Formati: nepoznat oblik postaje podrazumevan");
+    One<ComboBox>("HoursBox").SelectedIndex = 1;
+    One<ComboBox>("DateBox").SelectedIndex = 2;
+    Pump();
+    Check(lSettings.Current.FormatsOrDefault() == new FormatSettings(false, DateStyle.Iso), $"Formati: kartica menja podešavanja ({lSettings.Current.FormatsOrDefault()})");
+    Check(ld.ClockText.EndsWith("AM") || ld.ClockText.EndsWith("PM"), $"Formati: sat u traci je na 12 sati ({ld.ClockText})");
+    Check(System.Text.RegularExpressions.Regex.IsMatch(ld.ClockDateText, @"^\d{4}-\d{2}-\d{2}$"), $"Formati: datum u traci je ISO ({ld.ClockDateText})");
+    One<ComboBox>("HoursBox").SelectedIndex = 0;
+    One<ComboBox>("DateBox").SelectedIndex = 0;
+    Pump();
+    Check(!ld.ClockText.Contains('M') && ld.ClockDateText.EndsWith('.'), $"Formati: povratak na podrazumevano ({ld.ClockText}, {ld.ClockDateText})");
+    ld.Close(ld.Windows[^1]);
+    Pump();
+    lWindow.Close();
+}
+
+// ================= Pristupačnost, dvoklik, nalozi i SSH =================
+{
+    // pristupačnost: dozvoljene vrednosti
+    Check(AccessibilitySettings.Normalize(new AccessibilitySettings(127, 999)) == new AccessibilitySettings(125, 300)
+          && AccessibilitySettings.Normalize(new AccessibilitySettings(120, 120)) == new AccessibilitySettings(125, 100)
+          && AccessibilitySettings.Normalize(new AccessibilitySettings(-5, 0)) == new AccessibilitySettings(100, 100)
+          && AccessibilitySettings.Normalize(new AccessibilitySettings(999, 175)).TextPercent == 150, "Pristupačnost: vrednosti se vraćaju na ponuđene");
+    var aSettings = new SettingsService();
+    aSettings.Update(s => s with { Mouse = new MouseSettings(DoubleClickMs: 50) });
+    Check(aSettings.Current.MouseOrDefault().DoubleClickMs == 200, "Dvoklik: najmanje 200 ms");
+    aSettings.Update(s => s with { Mouse = new MouseSettings(DoubleClickMs: 5000) });
+    Check(aSettings.Current.MouseOrDefault().DoubleClickMs == 1000 && new MouseSettings().DoubleClickMs == 500, "Dvoklik: najviše 1000 ms, podrazumevano 500");
+
+    // nalozi: ime, spisak iz passwd-a i naredbe
+    string[] taken = ["marko", "devops"];
+    Check(UserNames.Validate("novi-nalog_1", taken) is null && UserNames.Validate("_x", taken) is null, "Nalozi: dobra imena");
+    Check(UserNames.Validate("", taken) is not null && UserNames.Validate("Marko", taken) is not null && UserNames.Validate("1abc", taken) is not null
+          && UserNames.Validate("a b", taken) is not null && UserNames.Validate("ćirilica", taken) is not null && UserNames.Validate(new string('a', 32), taken) is not null
+          && UserNames.Validate("marko", taken)!.Contains("već postoji"), "Nalozi: loša imena i postojeći nalog");
+    var passwdFile = Path.Combine(Path.GetTempPath(), "cab-passwd-" + Guid.NewGuid().ToString("N"));
+    var groupFile = Path.Combine(Path.GetTempPath(), "cab-group-" + Guid.NewGuid().ToString("N"));
+    File.WriteAllLines(passwdFile,
+    [
+        "root:x:0:0:root:/root:/bin/bash", "daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin", "marko:x:1000:1000:Marko:/home/marko:/bin/bash",
+        "svc:x:999:999::/var/lib/svc:/usr/sbin/nologin", "devops:x:1001:1001::/home/devops:/bin/zsh", "stranac:x:1002:1002::/home/stranac:/usr/sbin/nologin",
+        "nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin", "pokvaren red",
+    ]);
+    File.WriteAllLines(groupFile, ["root:x:0:", "sudo:x:27:marko,devops2", "audio:x:29:marko"]);
+    var linuxUsers = new LinuxUserAdminService(passwdFile, groupFile, "marko");
+    Check(linuxUsers.Users().SequenceEqual([new LocalUser("marko", 1000, true, true), new LocalUser("devops", 1001, false, false)]),
+        $"Nalozi: spisak iz passwd-a ({string.Join(", ", linuxUsers.Users())})");
+    var addCommand = linuxUsers.AddUser("novi", true);
+    Check(addCommand.Program == "/bin/sh" && addCommand.Arguments.SequenceEqual(["-c", "pkexec \"$1\" add \"$2\" \"$3\" && echo Gotovo.", "sh", "/usr/lib/cloudandbear/user-admin", "novi", "admin"])
+          && linuxUsers.AddUser("drugi", false).Arguments[^1] == "user", $"Nalozi: naredba za novi nalog ({string.Join(" ", addCommand.Arguments)})");
+    bool Throws(Action action)
+    {
+        try
+        {
+            action();
+            return false;
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
+    }
+
+    Check(Throws(() => linuxUsers.AddUser("marko", false)) && Throws(() => linuxUsers.AddUser("a;rm -rf", false)), "Nalozi: loše ime ne stiže do naredbe");
+    Check(linuxUsers.Ssh(true).Arguments[^1] == "on" && linuxUsers.Ssh(false).Arguments[^1] == "off" && linuxUsers.Ssh(true).Arguments[^2] == "/usr/lib/cloudandbear/user-admin",
+        "Nalozi: naredba za SSH");
+    File.Delete(passwdFile);
+    File.Delete(groupFile);
+    Check(new LinuxUserAdminService(passwdFile, groupFile).Users().Count == 0, "Nalozi: bez fajla nema naloga");
+
+    // kartice u Podešavanjima
+    var users = new FakeUserAdminService();
+    var uSettings = new SettingsService();
+    var uView = new DesktopView(DesktopServices.Create(null, uSettings) with { Users = users });
+    var uWindow = new Window { Width = 1280, Height = 1000, Content = uView };
+    uWindow.Show();
+    Pump();
+    var ud = (DesktopViewModel)uView.DataContext!;
+    T One<T>(string name) where T : Control => ((Visual)uWindow).GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+    ud.OpenApp("Podešavanja");
+    ud.ActiveWindow!.IsMaximized = true;
+    Pump();
+    var uvm = (SettingsViewModel)ud.ActiveWindow!.Content!;
+
+    // pristupačnost i dvoklik
+    One<ComboBox>("TextSizeBox").SelectedIndex = 3;
+    One<ComboBox>("CursorSizeBox").SelectedIndex = 2;
+    One<Slider>("DoubleClickSlider").Value = 350;
+    Pump();
+    Check(uSettings.Current.AccessibilityOrDefault() == new AccessibilitySettings(150, 200) && uSettings.Current.MouseOrDefault().DoubleClickMs == 350 && uvm.DoubleClickText == "350 ms",
+        $"Pristupačnost: kartica menja podešavanja ({uSettings.Current.AccessibilityOrDefault()}, {uSettings.Current.MouseOrDefault().DoubleClickMs} ms)");
+    Check(Application.Current!.Resources["FontSizeBody"] is 24.0 && Application.Current.Resources["FontSizeCaption"] is 19.5 && Application.Current.Resources["FontSizeTitle"] is 33.0,
+        $"Pristupačnost: slova su veća za 50 % ({Application.Current.Resources["FontSizeBody"]})");
+    uWindow.MouseMove(new Point(300, 300));
+    Pump();
+    Check(One<Avalonia.Controls.Shapes.Path>("MouseCursor").RenderTransform is ScaleTransform { ScaleX: 2, ScaleY: 2 }, "Pristupačnost: kursor je dvostruko veći");
+    One<ComboBox>("TextSizeBox").SelectedIndex = 0;
+    One<ComboBox>("CursorSizeBox").SelectedIndex = 0;
+    Pump();
+    Check(Application.Current.Resources["FontSizeBody"] is 16.0 && One<Avalonia.Controls.Shapes.Path>("MouseCursor").RenderTransform is ScaleTransform { ScaleX: 1 },
+        "Pristupačnost: povratak na uobičajeno");
+
+    // nalozi
+    Check(uvm.Accounts.Select(a => a.Name).SequenceEqual(["marko", "devops"]) && uvm.Accounts[0].Kind == "administrator (ti)" && uvm.Accounts[1].Kind == "običan nalog"
+          && One<ItemsControl>("AccountsList").ItemCount == 2, "Nalozi: spisak u kartici");
+    One<TextBox>("NewUserBox").Text = "Loše Ime";
+    One<Button>("AddUserButton").Command!.Execute(null);
+    Pump();
+    Check(uvm.UserMessage.Contains("mala slova") && One<TextBlock>("UserMessageText").IsVisible && users.Last is null, $"Nalozi: loše ime se prijavljuje ({uvm.UserMessage})");
+    One<TextBox>("NewUserBox").Text = "devops";
+    One<Button>("AddUserButton").Command!.Execute(null);
+    Check(uvm.UserMessage.Contains("već postoji") && users.Last is null, "Nalozi: postojeći nalog se ne pravi ponovo");
+    One<TextBox>("NewUserBox").Text = "novi";
+    One<ToggleSwitch>("NewUserAdminSwitch").IsChecked = true;
+    Pump();
+    var windows = ud.Windows.Count;
+    One<Button>("AddUserButton").Command!.Execute(null);
+    Pump();
+    Check(users.Last == "add novi admin" && ud.Windows.Count == windows + 1 && ud.Windows[^1].Title == "Novi nalog: novi" && uvm.NewUserName == "" && !uvm.NewUserAdmin,
+        $"Nalozi: novi nalog se pravi u terminalu ({users.Last}, {ud.Windows[^1].Title})");
+    ud.Close(ud.Windows[^1]);
+    Pump();
+
+    // SSH
+    Check(uvm.SshText == "SSH server je isključen." && uvm.SshButtonText.StartsWith("Uključi SSH") && One<Button>("SshButton").IsEnabled, $"SSH: isključen ({uvm.SshText})");
+    One<Button>("SshButton").Command!.Execute(null);
+    Pump();
+    Check(users.Last == "ssh on" && ud.Windows[^1].Title == "SSH: uključivanje", "SSH: uključivanje ide u terminal");
+    ud.Close(ud.Windows[^1]);
+    Pump();
+    users.State = new SshState(true, true, true);
+    uvm.RefreshUsers();
+    Thread.Sleep(30);
+    Pump();
+    Check(uvm.SshText == "SSH server radi i pokreće se sa računarom." && uvm.SshButtonText.StartsWith("Isključi SSH") && uvm.SshHint == "Prijava sa drugog računara: ssh marko@cloudandbear",
+        $"SSH: uključen ({uvm.SshText}; {uvm.SshHint})");
+    One<Button>("SshButton").Command!.Execute(null);
+    Pump();
+    Check(users.Last == "ssh off", "SSH: isključivanje");
+    ud.Close(ud.Windows[^1]);
+    users.State = new SshState(true, true, false);
+    uvm.RefreshUsers();
+    Thread.Sleep(30);
+    Pump();
+    Check(uvm.SshText.Contains("do isključenja računara"), "SSH: radi, ali ne i posle ponovnog pokretanja");
+    users.State = SshState.Missing;
+    uvm.RefreshUsers();
+    Thread.Sleep(30);
+    Pump();
+    Check(uvm.SshText.Contains("nije instaliran") && !One<Button>("SshButton").IsEnabled && !uvm.HasSshHint, "SSH: bez servera je dugme isključeno");
+    uWindow.Close();
 }
 
 // ================= Traka kao u Windows-u =================

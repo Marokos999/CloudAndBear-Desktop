@@ -103,6 +103,7 @@ internal sealed class SurfaceState
     public (bool Changed, Region? Value) InputRegion { get; set; }
     public (bool Changed, SourceArea? Value) Source { get; set; }
     public (bool Changed, (int Width, int Height)? Value) Destination { get; set; }
+    public (bool Changed, int Value) BufferScale { get; set; }
 
     /// <summary>Dodaje novije izmene; noviji bafer zamenjuje stari koji nije stigao da se prikaže.</summary>
     public void Merge(SurfaceState newer)
@@ -117,6 +118,7 @@ internal sealed class SurfaceState
         if (newer.InputRegion.Changed) InputRegion = newer.InputRegion;
         if (newer.Source.Changed) Source = newer.Source;
         if (newer.Destination.Changed) Destination = newer.Destination;
+        if (newer.BufferScale.Changed) BufferScale = newer.BufferScale;
     }
 }
 
@@ -130,6 +132,7 @@ internal sealed class Surface(Compositor compositor, ClientState client)
     private Region? _inputRegion;
     private SourceArea? _source;
     private (int Width, int Height)? _destination;
+    private int _bufferScale = 1;   // slika je ovoliko puta veća od površine (program crta oštro na većoj razmeri)
 
     public ClientState Client { get; } = client;
 
@@ -183,9 +186,12 @@ internal sealed class Surface(Compositor compositor, ClientState client)
     public ClientWindow? Window => Parent is not null ? Parent.Window : Shell?.Owner;
 
     /// <summary>Veličina na ekranu (viewporter je menja).</summary>
-    public int Width => _destination?.Width ?? (_source is { } area ? (int)area.Width : Image?.Width ?? 0);
+    public int Width => _destination?.Width ?? (_source is { } area ? (int)area.Width : Scaled(Image?.Width ?? 0));
 
-    public int Height => _destination?.Height ?? (_source is { } area ? (int)area.Height : Image?.Height ?? 0);
+    public int Height => _destination?.Height ?? (_source is { } area ? (int)area.Height : Scaled(Image?.Height ?? 0));
+
+    // veličina slike u površini: slika od 400 tačaka sa razmerom 2 je površina od 200
+    private int Scaled(int pixels) => (pixels + _bufferScale - 1) / _bufferScale;
 
     public SourceArea SourceArea => _source ?? new SourceArea(0, 0, Image?.Width ?? 0, Image?.Height ?? 0);
 
@@ -206,6 +212,11 @@ internal sealed class Surface(Compositor compositor, ClientState client)
     public void SetSource(SourceArea? area) => _pending.Source = (true, area);
 
     public void SetDestination((int, int)? size) => _pending.Destination = (true, size);
+
+    public void SetBufferScale(int scale) => _pending.BufferScale = (true, scale);
+
+    /// <summary>Razmera slike koju je program poslao (1 = slika je iste veličine kao površina).</summary>
+    public int BufferScale => _bufferScale;
 
     public void Commit()
     {
@@ -243,6 +254,7 @@ internal sealed class Surface(Compositor compositor, ClientState client)
         if (state.InputRegion.Changed) _inputRegion = state.InputRegion.Value;
         if (state.Source.Changed) _source = state.Source.Value;
         if (state.Destination.Changed) _destination = state.Destination.Value;
+        if (state.BufferScale.Changed) _bufferScale = state.BufferScale.Value;
         if (state.Attached)
         {
             if (state.Buffer is not { } buffer) Image = null;

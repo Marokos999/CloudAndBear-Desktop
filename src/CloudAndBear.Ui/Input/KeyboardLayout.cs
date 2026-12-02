@@ -14,10 +14,43 @@ public sealed class KeyboardLayout
     private KeyboardLayout(string name, Dictionary<int, Letters> keys)
     {
         Name = name;
+        Label = name;
         _keys = keys;
     }
 
+    /// <summary>Ime po kome se raspored pamti: "US", "SR", "SR-US", a za ostale oznaka iz xkeyboard-config-a (<c>de(nodeadkeys)</c>).</summary>
     public string Name { get; }
+
+    /// <summary>Kratka oznaka za traku ("DE").</summary>
+    public string Label { get; private init; }
+
+    /// <summary>Oznaka rasporeda u xkeyboard-config-u kad je preuzet odatle; null za ručne tabele (US, SR, SR-US).</summary>
+    public string? XkbId { get; private init; }
+
+    private static readonly Dictionary<string, KeyboardLayout> FromXkbCache = [];
+
+    /// <summary>
+    /// Raspored iz xkeyboard-config-a (na primer <c>de</c>, <c>fr</c>, <c>ru</c>, <c>rs(latinyz)</c>); isti objekat za istu oznaku.
+    /// Null kad ga xkbcommon ne poznaje. Oznaka <c>us</c> je naš US.
+    /// </summary>
+    public static KeyboardLayout? FromXkb(string id)
+    {
+        if (id == "us") return Us;
+
+        lock (FromXkbCache)
+        {
+            if (FromXkbCache.TryGetValue(id, out var known)) return known;
+
+            var keys = XkbTables.Build(id);
+            if (keys is null) return null;
+
+            var (layout, _) = XkbTables.Split(id);
+            return FromXkbCache[id] = new KeyboardLayout(id, keys) { XkbId = id, Label = layout.ToUpperInvariant() };
+        }
+    }
+
+    /// <summary>Raspored po imenu kako se pamti (<see cref="Name"/>); null kad ga nema.</summary>
+    public static KeyboardLayout? Find(string name) => All.FirstOrDefault(l => l.Name == name) ?? FromXkb(name);
 
     public bool TryGet(int code, out Letters letters) => _keys.TryGetValue(code, out letters);
 
@@ -71,5 +104,6 @@ public sealed class KeyboardLayout
         [43] = new("ž", "Ž", "\\", "|"),
     });
 
+    /// <summary>Podrazumevani rasporedi (uključeni dok korisnik ne izabere druge) i oni sa ručnim tabelama.</summary>
     public static IReadOnlyList<KeyboardLayout> All { get; } = [Us, Serbian, SerbianUs];
 }

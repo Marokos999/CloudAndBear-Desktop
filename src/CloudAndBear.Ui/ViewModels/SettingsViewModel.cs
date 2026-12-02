@@ -14,16 +14,31 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
 
     private readonly ISettingsService _settings;
     private readonly IKeyboardLayoutService _keyboard;
+    private readonly IPowerHooks _power;
 
-    public SettingsViewModel(ISettingsService settings, IKeyboardLayoutService keyboard, Action lockNow, ITimeService time)
+    public SettingsViewModel(ISettingsService settings, IKeyboardLayoutService keyboard, Action lockNow, ITimeService time,
+        IPowerHooks? power = null, IDisplayService? display = null, Action? restartDesktop = null, Func<string>? unsavedWarning = null,
+        IReadOnlyList<LayoutEntry>? layoutCatalog = null, IUserAdminService? users = null,
+        Action<PackageCommand, Action>? runCommand = null, string hostname = "")
     {
         _settings = settings;
         _keyboard = keyboard;
+        _catalog = layoutCatalog ?? [];
+        RefreshLayouts();
+        _users = users ?? _users;
+        _runCommand = runCommand;
+        _hostname = hostname;
+        RefreshUsers();
+        _power = power ?? new NoPowerHooks();
+        _restartDesktop = restartDesktop;
+        _unsavedWarning = unsavedWarning;
+        LoadDisplays(display ?? new NoDisplayService());
         LockNowCommand = new RelayCommand(lockNow);
         Time = new TimeViewModel(time);
 
         // raspored može da se promeni i sa tastature (Alt+Shift), na niti ulaza
         _keyboard.Changed += OnKeyboardChanged;
+        _keyboard.LayoutsChanged += OnLayoutsChanged;
     }
 
     public IReadOnlyList<LockChoice> LockChoices { get; } =
@@ -43,7 +58,8 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         new("Američka sa srpskim slovima (SR-US)", KeyboardLayout.SerbianUs),
     ];
 
-    public IReadOnlyList<LayoutChoice> LayoutChoices => AllLayoutChoices;
+    /// <summary>Uključeni rasporedi (među njima se bira, a menja ih i Alt+Shift).</summary>
+    public IReadOnlyList<LayoutChoice> LayoutChoices { get; private set; } = [];
 
     public ICommand LockNowCommand { get; }
 
@@ -114,7 +130,7 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
 
     public LayoutChoice SelectedLayout
     {
-        get => LayoutChoices.First(c => ReferenceEquals(c.Layout, _keyboard.Current));
+        get => LayoutChoices.FirstOrDefault(c => ReferenceEquals(c.Layout, _keyboard.Current)) ?? LayoutChoices[0];
         set
         {
             if (value is null) return;
@@ -123,7 +139,13 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         }
     }
 
-    public void Dispose() => _keyboard.Changed -= OnKeyboardChanged;
+    public void Dispose()
+    {
+        _keyboard.Changed -= OnKeyboardChanged;
+        _keyboard.LayoutsChanged -= OnLayoutsChanged;
+    }
 
     private void OnKeyboardChanged() => Dispatcher.UIThread.Post(() => Raise(nameof(SelectedLayout)));
+
+    private void OnLayoutsChanged() => Dispatcher.UIThread.Post(RefreshLayouts);
 }

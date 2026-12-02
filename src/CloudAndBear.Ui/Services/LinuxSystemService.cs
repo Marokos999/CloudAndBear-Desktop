@@ -153,7 +153,12 @@ public sealed class LinuxSystemService : ISystemService
 
     public Task<string?> ShutdownAsync() => SystemctlAsync("poweroff");
 
+    public Task<string?> SuspendAsync() => SystemctlAsync("suspend");
+
     public void ExitToConsole() => Environment.Exit(0);
+
+    // izlaz sa greškom: servis se ponovo pokreće posle dve sekunde (Restart=on-failure), a čist izlaz bi vratio konzolu
+    public void RestartDesktop() => Environment.Exit(75);
 
     private static async Task<string?> SystemctlAsync(string verb)
     {

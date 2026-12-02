@@ -34,6 +34,14 @@ public partial class DesktopView : UserControl
         InitializeComponent();
         DataContext = _desktop;
 
+        // veličina teksta i kursora iz Podešavanja (Pristupačnost) važi odmah
+        AccessibilityTheme.Apply(Application.Current, services.Settings.Current.AccessibilityOrDefault().TextPercent);
+        services.Settings.Changed += () => Dispatcher.UIThread.Post(() =>
+        {
+            AccessibilityTheme.Apply(Application.Current, services.Settings.Current.AccessibilityOrDefault().TextPercent);
+            UpdateCursor();
+        });
+
         // maksimizovan prozor popunjava radnu površinu (sve iznad trake)
         Workspace.SizeChanged += (_, e) => _desktop.SetWorkArea(e.NewSize.Width, e.NewSize.Height);
         Taskbar.SizeChanged += (_, e) => _desktop.SetPanelHeight(e.NewSize.Height);
@@ -243,7 +251,16 @@ public partial class DesktopView : UserControl
             });
         }
 
-        // svaki unos odlaže automatsko zaključavanje (i kad ga neka kontrola obradi)
+        // crn ekran: prvi taster ga samo vraća, a ne ukucava slovo u program ispod (miš hvata crni sloj)
+        top.AddHandler(KeyDownEvent, (_, pressed) =>
+        {
+            if (!_desktop.IsScreenOff) return;
+
+            _desktop.NotifyActivity();
+            pressed.Handled = true;
+        }, RoutingStrategies.Tunnel);
+
+        // svaki unos odlaže mirovanje i automatsko zaključavanje (i kad ga neka kontrola obradi)
         void Activity(object? sender, RoutedEventArgs args) => _desktop.NotifyActivity();
         top.AddHandler(PointerMovedEvent, Activity, RoutingStrategies.Tunnel, handledEventsToo: true);
         top.AddHandler(PointerPressedEvent, Activity, RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -343,12 +360,24 @@ public partial class DesktopView : UserControl
         if (_pointerAt is not { } at) return;
 
         var cursor = PointerCursor;
+        // veličina kursora iz Podešavanja (Pristupačnost)
+        var size = _desktop.Services.Settings.Current.AccessibilityOrDefault().CursorPercent / 100.0;
         MouseCursor.IsVisible = _drawsCursor && cursor.Kind == CursorKind.Default;
         ClientCursorImage.IsVisible = _drawsCursor && cursor.Kind == CursorKind.Image;
+        MouseCursor.RenderTransformOrigin = RelativePoint.TopLeft;
+        MouseCursor.RenderTransform = new ScaleTransform(size, size);
         Canvas.SetLeft(MouseCursor, at.X);
         Canvas.SetTop(MouseCursor, at.Y);
-        Canvas.SetLeft(ClientCursorImage, at.X - cursor.HotspotX);
-        Canvas.SetTop(ClientCursorImage, at.Y - cursor.HotspotY);
+        // slika kursora može biti veća od kursora (program crta za veću razmeru): prikazuje se u merama desktopa
+        if (cursor is { Kind: CursorKind.Image, Image: { } cursorPixels })
+        {
+            var divisor = Math.Max(1, cursor.Scale);
+            ClientCursorImage.Width = cursorPixels.Width / (double)divisor * size;
+            ClientCursorImage.Height = cursorPixels.Height / (double)divisor * size;
+        }
+
+        Canvas.SetLeft(ClientCursorImage, at.X - cursor.HotspotX * size);
+        Canvas.SetTop(ClientCursorImage, at.Y - cursor.HotspotY * size);
     }
 
     private void OnBackdropPressed(object? sender, PointerPressedEventArgs e)

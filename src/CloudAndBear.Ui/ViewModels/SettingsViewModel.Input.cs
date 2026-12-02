@@ -55,6 +55,19 @@ public sealed partial class SettingsViewModel
         set => SetMouse(m => m with { NaturalScroll = value });
     }
 
+    /// <summary>Najviše milisekundi između dva klika da bi bili dvoklik.</summary>
+    public double DoubleClickMs
+    {
+        get => Mouse.DoubleClickMs;
+        set
+        {
+            SetMouse(m => m with { DoubleClickMs = (int)Math.Round(value) });
+            Raise(nameof(DoubleClickText));
+        }
+    }
+
+    public string DoubleClickText => $"{Mouse.DoubleClickMs} ms";
+
     public double MouseScrollSpeed
     {
         get => Mouse.ScrollSpeed;

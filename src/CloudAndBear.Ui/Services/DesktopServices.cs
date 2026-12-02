@@ -27,6 +27,18 @@ public sealed record DesktopServices(
     /// <summary>Raspored ekrana; uređaj daje svoj kad se priključi monitor.</summary>
     public IScreenService Screens { get; init; } = new ScreenService();
 
+    /// <summary>Rasporedi tastature koji se mogu uključiti (xkeyboard-config); prazno kad ih nema (pregled na PC-u).</summary>
+    public IReadOnlyList<CloudAndBear.Ui.Input.LayoutEntry> LayoutCatalog { get; init; } = CloudAndBear.Ui.Input.LayoutCatalog.Load();
+
+    /// <summary>Nalozi i SSH; na Linuxu pravi, drugde izmišljeni.</summary>
+    public IUserAdminService Users { get; init; } = new FakeUserAdminService();
+
+    /// <summary>Priključeni ekrani i njihovi načini rada; uređaj daje svoje.</summary>
+    public IDisplayService Display { get; init; } = new NoDisplayService();
+
+    /// <summary>Poklopac laptopa i tasteri za napajanje; uređaj daje svoje.</summary>
+    public IPowerHooks Power { get; init; } = new NoPowerHooks();
+
     /// <summary>
     /// Na Linuxu pravi servisi (uređaj), drugde izmišljeni (pregled na PC-u). Raspored tastature deli sa ulazom
     /// uređaja: <c>CloudAndBear.Device</c> daje svoj, a bez njega se raspored ne pamti. Isto važi za podešavanja.
@@ -43,7 +55,7 @@ public sealed record DesktopServices(
                 new LinuxAccountService(), new PipeWireAudioService(new AlsaAudioService()), new LinuxBrightnessService(), new LinuxUsbService(),
                 new LinuxBluetoothService(), new LinuxSoftwareService(),
                 new FileService(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "/media/" + Environment.UserName),
-                new LinuxUnitService(), new LinuxTimeService(), external);
+                new LinuxUnitService(), new LinuxTimeService(), external) { Users = new LinuxUserAdminService() };
 
         // pregled na PC-u: isti izmišljeni nalog proverava lozinku i postavlja je; pri prvom pokretanju je nalog bez lozinke
         var account = new FakeAuthService { HasPassword = !settings.IsFirstRun };

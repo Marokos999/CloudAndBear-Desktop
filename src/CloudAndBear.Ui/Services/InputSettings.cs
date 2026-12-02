@@ -23,8 +23,9 @@ public enum ExtraRightClick
 /// <param name="LeftHanded">Zamenjeni levi i desni taster.</param>
 /// <param name="Acceleration">Brži pokret miša pomera pokazivač dalje.</param>
 /// <param name="NaturalScroll">Sadržaj prati točkić (obrnuto od uobičajenog).</param>
+/// <param name="DoubleClickMs">Najviše milisekundi između dva klika da bi bili dvoklik (na uređaju, i za dodirnu tablu).</param>
 public sealed record MouseSettings(bool LeftHanded = false, int Speed = 0, bool Acceleration = true, bool NaturalScroll = false,
-    int ScrollSpeed = 100, ExtraRightClick ExtraRightClick = ExtraRightClick.None);
+    int ScrollSpeed = 100, ExtraRightClick ExtraRightClick = ExtraRightClick.None, int DoubleClickMs = 500);
 
 /// <summary>Dodirna tabla (touchpad); brzine kao kod miša.</summary>
 /// <param name="TapToClick">Dodir je klik: jednim prstom levi, sa dva desni, sa tri srednji.</param>
@@ -48,9 +49,12 @@ public static class InputLimits
     public const int MinDelay = 150, MaxDelay = 1500;
     public const int MinRate = 2, MaxRate = 60;
 
+    public const int MinDoubleClick = 200, MaxDoubleClick = 1000;
+
     public static MouseSettings Normalize(MouseSettings m) => m with
     {
         Speed = Math.Clamp(m.Speed, MinSpeed, MaxSpeed), ScrollSpeed = Math.Clamp(m.ScrollSpeed, MinScroll, MaxScroll),
+        DoubleClickMs = Math.Clamp(m.DoubleClickMs, MinDoubleClick, MaxDoubleClick),
     };
 
     public static TouchpadSettings Normalize(TouchpadSettings t) => t with

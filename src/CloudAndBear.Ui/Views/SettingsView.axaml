@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             xmlns:inp="using:CloudAndBear.Ui.Input"
              x:Class="CloudAndBear.Ui.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
 
@@ -30,10 +31,112 @@
         </StackPanel>
       </Border>
 
+      <!-- ekran: razmera i način rada ekrana računara -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="caption muted" Text="Ekran" />
+
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Razmera" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                         Text="Veličina svega na ekranu, i na spoljnom monitoru. Važi odmah." />
+            </StackPanel>
+            <ComboBox x:Name="ScaleBox" Grid.Column="1" MinWidth="200" ItemsSource="{Binding ScaleChoices}"
+                      SelectedItem="{Binding SelectedScale}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+ScaleChoice">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+
+          <Grid x:Name="PanelModeRow" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasPanelModes}">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Rezolucija ekrana računara" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="{Binding PanelNow}" />
+            </StackPanel>
+            <ComboBox x:Name="PanelModeBox" Grid.Column="1" MinWidth="260" ItemsSource="{Binding PanelModeChoices}"
+                      SelectedItem="{Binding SelectedPanelMode}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+ModeChoice">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+
+          <!-- drugi način ekrana računara važi tek kad se desktop ponovo pokrene -->
+          <Grid x:Name="PanelRestartRow" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8"
+                IsVisible="{Binding PanelRestartNeeded}">
+            <TextBlock Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center"
+                       Text="Izabrani način važi kad se desktop ponovo pokrene." IsVisible="{Binding !RestartPending}" />
+            <TextBlock Classes="powerquestion" TextWrapping="Wrap" VerticalAlignment="Center"
+                       Text="{Binding RestartQuestion}" IsVisible="{Binding RestartPending}" />
+            <Button x:Name="RestartAskButton" Grid.Column="1" Content="Primeni (ponovo pokreni desktop)"
+                    Command="{Binding AskRestartCommand}" IsVisible="{Binding !RestartPending}" />
+            <Button x:Name="RestartYesButton" Grid.Column="1" Classes="accent" Content="Da" Command="{Binding ConfirmRestartCommand}"
+                    IsVisible="{Binding RestartPending}" />
+            <Button x:Name="RestartNoButton" Grid.Column="2" Content="Ne" Command="{Binding CancelRestartCommand}"
+                    IsVisible="{Binding RestartPending}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- pristupačnost -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="caption muted" Text="Pristupačnost" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Veličina teksta" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Samo slova; ceo ekran uvećava Razmera iznad." />
+            </StackPanel>
+            <ComboBox x:Name="TextSizeBox" Grid.Column="1" MinWidth="200" ItemsSource="{Binding TextSizeChoices}"
+                      SelectedItem="{Binding SelectedTextSize}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+SizeChoice">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Veličina kursora" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Kursor miša na desktopu i u spoljnim programima." />
+            </StackPanel>
+            <ComboBox x:Name="CursorSizeBox" Grid.Column="1" MinWidth="200" ItemsSource="{Binding CursorSizeChoices}"
+                      SelectedItem="{Binding SelectedCursorSize}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+SizeChoice">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+        </StackPanel>
+      </Border>
+
       <!-- spoljni monitor -->
       <Border Classes="card">
         <StackPanel Spacing="12">
           <TextBlock Classes="caption muted" Text="Spoljni monitor" />
+          <Grid x:Name="MonitorModeRow" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasMonitor}">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Rezolucija monitora" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Važi odmah, uz kratko treperenje slike." />
+            </StackPanel>
+            <ComboBox x:Name="MonitorModeBox" Grid.Column="1" MinWidth="260" ItemsSource="{Binding MonitorModeChoices}"
+                      SelectedItem="{Binding SelectedMonitorMode}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+ModeChoice">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Spacing="2" VerticalAlignment="Center">
               <TextBlock Text="Proširi radnu površinu" />
@@ -91,6 +194,13 @@
               <TextBlock Text="Brzina točkića" />
             </StackPanel>
             <Slider x:Name="MouseScrollSlider" Grid.Column="1" Width="260" Minimum="25" Maximum="400" Value="{Binding MouseScrollSpeed}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Brzina dvoklika" />
+              <TextBlock Classes="caption muted" Text="{Binding DoubleClickText}" />
+            </StackPanel>
+            <Slider x:Name="DoubleClickSlider" Grid.Column="1" Width="260" Minimum="200" Maximum="1000" Value="{Binding DoubleClickMs}" />
           </Grid>
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Spacing="2" VerticalAlignment="Center">
@@ -192,6 +302,37 @@
               </ComboBox.ItemTemplate>
             </ComboBox>
           </Grid>
+
+          <!-- uključeni rasporedi: svi iz xkeyboard-config-a, redom kojim ih menja Alt+Shift -->
+          <StackPanel Spacing="6">
+            <TextBlock Text="Uključeni rasporedi" />
+            <ItemsControl x:Name="EnabledLayoutsList" ItemsSource="{Binding EnabledLayouts}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+EnabledLayout">
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="1" Classes="flat" Content="Ukloni" Command="{Binding Remove}"
+                            IsVisible="{Binding CanRemove}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding CanAddLayouts}">
+              <TextBox x:Name="LayoutSearchBox" PlaceholderText="Dodaj raspored: ukucaj naziv (nemački, ruski, ...)"
+                       Text="{Binding LayoutSearch}" />
+              <ComboBox x:Name="AddLayoutBox" Grid.Column="1" MinWidth="300" PlaceholderText="Izaberi raspored za dodavanje"
+                        ItemsSource="{Binding LayoutResults}" SelectedItem="{Binding SelectedNewLayout}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="inp:LayoutEntry">
+                    <TextBlock Text="{Binding Title}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+            <TextBlock x:Name="LayoutMessageText" Classes="caption" TextWrapping="Wrap" Text="{Binding LayoutMessage}"
+                       IsVisible="{Binding HasLayoutMessage}" />
+          </StackPanel>
+
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Spacing="2" VerticalAlignment="Center">
               <TextBlock Text="Odlaganje ponavljanja" />
@@ -225,6 +366,126 @@
             <TextBlock x:Name="InputText" Text="{Binding InputTest}" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
           <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Ako se pritisak ovde ne vidi, ne stiže do desktopa." />
+        </StackPanel>
+      </Border>
+
+      <!-- napajanje -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="caption muted" Text="Napajanje" />
+
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Ekran postaje crn" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                         Text="Posle mirovanja bez miša i tastature; video i prezentacije ga drže upaljenim." />
+            </StackPanel>
+            <ComboBox x:Name="ScreenOffBox" Grid.Column="1" MinWidth="200" ItemsSource="{Binding ScreenOffChoices}"
+                      SelectedItem="{Binding SelectedScreenOff}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+LockChoice">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Text="Mirovanje na bateriji" VerticalAlignment="Center" />
+            <ComboBox x:Name="SuspendBatteryBox" Grid.Column="1" MinWidth="200" ItemsSource="{Binding SuspendChoices}"
+                      SelectedItem="{Binding SelectedSuspendOnBattery}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+LockChoice">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Text="Mirovanje na struji" VerticalAlignment="Center" />
+            <ComboBox x:Name="SuspendPowerBox" Grid.Column="1" MinWidth="200" ItemsSource="{Binding SuspendChoices}"
+                      SelectedItem="{Binding SelectedSuspendOnPower}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+LockChoice">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+
+          <Grid x:Name="LidRow" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasLid}">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Zatvaranje poklopca" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                         Text="Uz spoljni monitor se samo zaključava (laptop je u dok stanici)." />
+            </StackPanel>
+            <ComboBox x:Name="LidBox" Grid.Column="1" MinWidth="200" ItemsSource="{Binding LidChoices}"
+                      SelectedItem="{Binding SelectedLid}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+LidChoice">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Text="Taster za napajanje" VerticalAlignment="Center" />
+            <ComboBox x:Name="PowerButtonBox" Grid.Column="1" MinWidth="200" ItemsSource="{Binding ButtonChoices}"
+                      SelectedItem="{Binding SelectedPowerButton}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+ButtonChoice">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- nalozi i SSH -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="caption muted" Text="Nalozi i SSH" />
+
+          <StackPanel Spacing="6">
+            <TextBlock Text="Nalozi na računaru" />
+            <ItemsControl x:Name="AccountsList" ItemsSource="{Binding Accounts}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+AccountRow">
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="caption muted" Text="{Binding Kind}" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <TextBox x:Name="NewUserBox" PlaceholderText="Ime novog naloga (mala slova)" Text="{Binding NewUserName}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBlock Text="Administrator" VerticalAlignment="Center" />
+              <ToggleSwitch x:Name="NewUserAdminSwitch" OnContent="" OffContent="" IsChecked="{Binding NewUserAdmin}" />
+            </StackPanel>
+            <Button x:Name="AddUserButton" Grid.Column="2" Content="Dodaj nalog" Command="{Binding AddUserCommand}" />
+          </Grid>
+          <TextBlock x:Name="UserMessageText" Classes="caption" TextWrapping="Wrap" Text="{Binding UserMessage}"
+                     IsVisible="{Binding HasUserMessage}" />
+          <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                     Text="Lozinka administratora i lozinka novog naloga se kucaju u prozoru terminala koji se otvori." />
+
+          <Border Classes="hline" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="SSH pristup" />
+              <TextBlock x:Name="SshStateText" Classes="caption muted" TextWrapping="Wrap" Text="{Binding SshText}" />
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding SshHint}" IsVisible="{Binding HasSshHint}" />
+            </StackPanel>
+            <Button x:Name="SshButton" Grid.Column="1" Content="{Binding SshButtonText}" Command="{Binding ToggleSshCommand}"
+                    IsEnabled="{Binding CanToggleSsh}" VerticalAlignment="Center" />
+          </Grid>
         </StackPanel>
       </Border>
 
@@ -266,6 +527,34 @@
       <Border Classes="card">
         <StackPanel Spacing="12">
           <TextBlock Classes="caption muted" Text="Datum i vreme" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Sat" />
+              <TextBlock Classes="caption muted" Text="Oblik sata u traci." />
+            </StackPanel>
+            <ComboBox x:Name="HoursBox" Grid.Column="1" MinWidth="200" ItemsSource="{Binding HoursChoices}"
+                      SelectedItem="{Binding SelectedHours}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+HoursChoice">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Datum" />
+              <TextBlock Classes="caption muted" Text="Oblik datuma ispod sata." />
+            </StackPanel>
+            <ComboBox x:Name="DateBox" Grid.Column="1" MinWidth="200" ItemsSource="{Binding DateChoices}"
+                      SelectedItem="{Binding SelectedDate}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+DateChoice">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Spacing="2" VerticalAlignment="Center">
               <TextBlock Text="Vreme preko mreže" />

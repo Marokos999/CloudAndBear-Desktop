@@ -5,8 +5,9 @@ using CloudAndBear.Ui.Input;
 namespace CloudAndBear.Wayland;
 
 /// <summary>
-/// XKB raspored koji dobijaju programi: tri grupe redom kao u desktopu (US, SR, SR-US), preko <c>libxkbcommon</c>.
-/// Stanje pamti pritisnute tastere i javlja modifikatore.
+/// XKB raspored koji dobijaju programi: po jedna grupa za svaki uključeni raspored desktopa, istim redom, preko
+/// <c>libxkbcommon</c>. Rasporedi iz xkeyboard-config-a se uključuju svojom oznakom, a naši (SR, SR-US) iz istih tabela
+/// koje koristi desktop. Stanje pamti pritisnute tastere i javlja modifikatore.
 /// </summary>
 public sealed class Keymap : IDisposable
 {
@@ -20,30 +21,67 @@ public sealed class Keymap : IDisposable
     private IntPtr _state;
     private uint _group;
 
-    public Keymap()
+    public Keymap(IReadOnlyList<KeyboardLayout>? layouts = null)
     {
         _context = xkb_context_new(0);
-        _keymap = _context == IntPtr.Zero ? IntPtr.Zero : xkb_keymap_new_from_string(_context, Source(KeyboardLayout.All), FormatText, 0);
+        _keymap = _context == IntPtr.Zero ? IntPtr.Zero : xkb_keymap_new_from_string(_context, Source(layouts ?? KeyboardLayout.All), FormatText, 0);
         if (_keymap == IntPtr.Zero) throw new InvalidOperationException("xkbcommon ne može da sastavi raspored tastature (paket xkb-data?)");
 
-        var text = xkb_keymap_get_as_string(_keymap, FormatText);
-        Text = Marshal.PtrToStringUTF8(text)!;
-        free(text);
+        Text = TextOf(_keymap);
         _state = xkb_state_new(_keymap);
     }
 
-    // Grupe se prave iz istih tabela koje koristi desktop (osnova je US), pa programi dobijaju potpuno ista slova;
-    // AltGr je desni Alt na svim rasporedima osim US.
+    private static string TextOf(IntPtr keymap)
+    {
+        var text = xkb_keymap_get_as_string(keymap, FormatText);
+        var result = Marshal.PtrToStringUTF8(text)!;
+        free(text);
+        return result;
+    }
+
+    /// <summary>
+    /// Sastavlja raspored iznova za druge uključene rasporede (izabran je <paramref name="group"/>); Caps Lock i Num Lock ostaju.
+    /// Vraća false kad xkbcommon ne može da sastavi novi raspored: tada ostaje stari.
+    /// </summary>
+    public bool Rebuild(IReadOnlyList<KeyboardLayout> layouts, uint group)
+    {
+        var keymap = _context == IntPtr.Zero ? IntPtr.Zero : xkb_keymap_new_from_string(_context, Source(layouts), FormatText, 0);
+        if (keymap == IntPtr.Zero) return false;
+
+        var locked = xkb_state_serialize_mods(_state, Locked);
+        xkb_state_unref(_state);
+        xkb_keymap_unref(_keymap);
+        _keymap = keymap;
+        Text = TextOf(keymap);
+        _group = group;
+        _state = xkb_state_new(keymap);
+        xkb_state_update_mask(_state, 0, 0, locked, 0, 0, group);
+        return true;
+    }
+
+    // Grupe nasih rasporeda (SR, SR-US) se prave iz istih tabela koje koristi desktop (osnova je US), pa programi dobijaju
+    // potpuno ista slova, a rasporedi iz xkeyboard-config-a se uključuju svojom oznakom. AltGr je desni Alt na svim našim
+    // rasporedima osim US (ostali ga sami određuju).
     private static string Source(IReadOnlyList<KeyboardLayout> layouts)
     {
-        var symbols = new StringBuilder("include \"pc+us");
-        for (var group = 2; group <= layouts.Count; group++) symbols.Append($"+us:{group}+level3(ralt_switch):{group}");
-        symbols.AppendLine("+inet(evdev)\"");
-
-        for (var group = 2; group <= layouts.Count; group++)
+        var symbols = new StringBuilder("include \"pc");
+        for (var group = 1; group <= layouts.Count; group++)
         {
             var layout = layouts[group - 1];
-            symbols.AppendLine($"name[Group{group}] = \"{layout.Name}\";");
+            var suffix = group == 1 ? "" : $":{group}";
+            // AltGr (desni Alt) je treći nivo svuda osim na US-u; neki rasporedi (ruski) to sami ne određuju
+            var altGr = ReferenceEquals(layout, KeyboardLayout.Us) ? "" : $"+level3(ralt_switch){suffix}";
+            symbols.Append($"+{layout.XkbId ?? "us"}{suffix}{altGr}");
+        }
+
+        symbols.AppendLine("+inet(evdev)\"");
+
+        for (var group = 1; group <= layouts.Count; group++)
+        {
+            var layout = layouts[group - 1];
+            symbols.AppendLine($"name[Group{group}] = \"{layout.Label}\";");
+            if (layout.XkbId is not null) continue;
+
             for (var code = 1; code < 100; code++)
             {
                 if (!layout.TryGet(code, out var letters) || KeyName(code) is not { } key) continue;
@@ -76,7 +114,7 @@ public sealed class Keymap : IDisposable
     };
 
     /// <summary>Ceo raspored kao tekst, koji se šalje programima.</summary>
-    public string Text { get; }
+    public string Text { get; private set; }
 
     /// <summary>Novi memfd sa rasporedom (sa nulom na kraju) i njegova dužina; zatvara ga onaj ko ga dobije.</summary>
     public (int Fd, uint Size) CreateFile()

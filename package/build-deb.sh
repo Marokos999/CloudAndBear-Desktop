@@ -18,7 +18,7 @@ deploy=$root/deploy
 [ -f "$publish/CloudAndBear.Device" ] || { echo "nema $publish/CloudAndBear.Device: prvo dotnet publish (vidi zaglavlje)"; exit 1; }
 for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam \
   cloudandbear-desktop.rules cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules \
-  cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-desktop-generator \
+  cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-user-admin org.cloudandbear.users.policy cloudandbear-desktop-generator \
   cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list; do
   [ -f "$deploy/$f" ] || { echo "nema $deploy/$f"; exit 1; }
 done
@@ -55,6 +55,8 @@ put "$deploy/cloudandbear-backlight.rules" usr/lib/udev/rules.d/90-cloudandbear-
 put "$deploy/cloudandbear-apt-run" usr/lib/cloudandbear/apt-run 755
 put "$deploy/cloudandbear-desktop-generator" usr/lib/systemd/system-generators/cloudandbear-desktop-generator 755
 put "$deploy/org.cloudandbear.apt.policy" usr/share/polkit-1/actions/org.cloudandbear.apt.policy
+put "$deploy/cloudandbear-user-admin" usr/lib/cloudandbear/user-admin 755
+put "$deploy/org.cloudandbear.users.policy" usr/share/polkit-1/actions/org.cloudandbear.users.policy
 # otvaranje fajlova iz programa i xdg-open-a u našim aplikacijama
 for f in cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list; do
   put "$deploy/$f" "usr/share/applications/$f"

@@ -126,7 +126,7 @@ internal sealed class Seat(Compositor compositor, Keymap keymap)
                 SendModifiers(keyboard);
     }
 
-    private void SendModifiers(WlKeyboard.Server keyboard)
+    internal void SendModifiers(WlKeyboard.Server keyboard)
     {
         _sent = keymap.Modifiers;
         var (depressed, latched, locked, group) = _sent;
@@ -280,7 +280,7 @@ internal sealed class Seat(Compositor compositor, Keymap keymap)
             // kopija: slika kursora se ne menja dok je desktop crta
             var copy = new SurfaceImage(image.Width, image.Height, image.Stride, image.Opaque) { Version = image.Version };
             image.Pixels.CopyTo(copy.Pixels, 0);
-            window.SetCursor(new ClientCursor(CursorKind.Image, copy, client.CursorHotspot.X, client.CursorHotspot.Y));
+            window.SetCursor(new ClientCursor(CursorKind.Image, copy, client.CursorHotspot.X, client.CursorHotspot.Y, surface.BufferScale));
         }
     }
 

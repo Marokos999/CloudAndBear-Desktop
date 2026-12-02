@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- CloudAndBear Desktop: novi nalozi i SSH (Podešavanja, pomoćna skripta user-admin).
+     Ide u /usr/share/polkit-1/actions/org.cloudandbear.users.policy.
+     Uvek traži lozinku administratora (grupa sudo); pravilo iz cloudandbear-desktop.rules ne pušta ovu radnju bez nje. -->
+<policyconfig>
+  <action id="org.cloudandbear.users">
+    <description>Novi nalozi i SSH pristup</description>
+    <message>Za pravljenje naloga i izmenu SSH pristupa potrebna je lozinka administratora</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/cloudandbear/user-admin</annotate>
+  </action>
+</policyconfig>

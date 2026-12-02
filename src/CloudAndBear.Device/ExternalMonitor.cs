@@ -11,8 +11,8 @@ namespace CloudAndBear.Device;
 /// slike iz grafike (<see cref="Capture"/>), a sve ostalo radi ova nit, pa spor ili neispravan monitor ne zaustavlja
 /// desktop: greška ga samo isključi i ode u dnevnik.
 /// </summary>
-internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Func<(bool Extend, bool OnLeft)> settings,
-    Action<ScreenArrangement?> arranged, Action redraw, Action<string> log)
+internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Func<(bool Extend, bool OnLeft, string? Mode)> settings,
+    Action<ScreenArrangement?> arranged, Action redraw, Action<string> log, Action<string?>? currentMode = null)
 {
     private static readonly bool Timing = Environment.GetEnvironmentVariable("CLOUDANDBEAR_MONITOR_TIMING") == "1";
 
@@ -85,7 +85,7 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Fu
     {
         ExternalScreen? screen = null;
         MonitorTracker.Port? port = null;
-        (bool Extend, bool OnLeft) applied = default;
+        (bool Extend, bool OnLeft, string? Mode) applied = default;
         var canExtend = true;
         var sinceCheck = Stopwatch.StartNew();
         var sinceReport = Stopwatch.StartNew();
@@ -98,17 +98,19 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Fu
             screen?.Dispose();
             screen = null;
             port = null;
+            currentMode?.Invoke(null);
         }
 
         void Arrange(PixelSize monitor, bool onLeft) => arranged(ScreenArrangement.SideBySide(panel, monitor, onLeft));
 
-        void TurnOn(MonitorTracker.Port wanted, (bool Extend, bool OnLeft) how)
+        void TurnOn(MonitorTracker.Port wanted, (bool Extend, bool OnLeft, string? Mode) how)
         {
             port = wanted;
-            // proširen monitor radi u svojoj rezoluciji, a za istu sliku bira se ona kao na računaru
-            screen = ExternalScreen.Open(wanted.Device, wanted.Connector, how.Extend ? null : panel);
+            // proširen monitor radi u izabranom načinu (inače preporučenom), a za istu sliku bira se rezolucija kao na računaru
+            screen = ExternalScreen.Open(wanted.Device, wanted.Connector, how.Extend ? null : panel, how.Extend ? how.Mode : null);
             applied = how;
-            var size = $"{screen.Size.Width}x{screen.Size.Height}";
+            currentMode?.Invoke(screen.Mode.Key);
+            var size = $"{screen.Size.Width}x{screen.Size.Height}@{screen.Mode.Hz}";
             log(how.Extend
                 ? $"Spoljni monitor {port}: proširena radna površina, {size}, {(how.OnLeft ? "levo" : "desno")}."
                 : $"Spoljni monitor {port}: preslikavanje u {size}.");
@@ -159,7 +161,7 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Fu
                         TurnOff();
                         if (wanted is not null) TurnOn(wanted, how);
                     }
-                    else if (screen is not null && how.Extend != applied.Extend)
+                    else if (screen is not null && (how.Extend != applied.Extend || how.Extend && how.Mode != applied.Mode))
                     {
                         var same = port!;
                         TurnOff();   // druga rezolucija, pa se monitor uključuje iznova

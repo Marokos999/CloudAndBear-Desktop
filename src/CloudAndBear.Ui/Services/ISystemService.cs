@@ -40,6 +40,12 @@ public interface ISystemService
 
     Task<string?> ShutdownAsync();
 
+    /// <summary>Mirovanje (suspend): računar se budi tasterom; vraća tekst greške, a null kad je naredba prihvaćena.</summary>
+    Task<string?> SuspendAsync();
+
     /// <summary>Zatvara desktop i vraća računar na konzolu.</summary>
     void ExitToConsole();
+
+    /// <summary>Ponovo pokreće desktop (otvoreni prozori se zatvaraju): tako počinje da važi novi mod ekrana.</summary>
+    void RestartDesktop();
 }

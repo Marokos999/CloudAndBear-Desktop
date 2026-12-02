@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using NWayland;
+using NWayland.Protocols.IdleInhibitUnstableV1;
 using NWayland.Protocols.Viewporter;
 using NWayland.Protocols.Wayland;
 using NWayland.Protocols.XdgActivationV1;
@@ -16,6 +17,7 @@ public sealed class TestClient : IDisposable
     public int Configures;
     public string Keymap = "";
     public (int Width, int Height) Mode;
+    public int OutputScale = 1;   // razmera glavnog ekrana (wl_output.scale)
     public readonly List<WlPointer.AxisSourceEnum> AxisSources = [];
     public WlSeat.CapabilityEnum Capabilities;
     public bool CloseRequested;
@@ -157,6 +159,18 @@ public sealed class TestClient : IDisposable
         protected override void Done(XdgActivationTokenV1 sender, string token) => done(token);
     }
 
+    // ---- ekran ostaje upaljen (idle-inhibit) ----
+
+    /// <summary>Traži da ekran ostane upaljen dok je površina na njemu (kao pregledač koji pušta video).</summary>
+    public ZwpIdleInhibitorV1 InhibitIdle(WlSurface surface)
+    {
+        var manager = ZwpIdleInhibitManagerV1.Bind(_registry, Globals["zwp_idle_inhibit_manager_v1"].Name, 1, new NoEvents.IdleManager(), null!);
+        var inhibitor = manager.CreateInhibitor(surface, new NoEvents.Inhibitor(), null!);
+        manager.Destroy();
+        Display.Roundtrip();
+        return inhibitor;
+    }
+
     // ---- međuspremnik ----
 
     public ClipboardSource Copy(string text, params string[] types)
@@ -254,6 +268,11 @@ public sealed class TestClient : IDisposable
         {
             o.Mode = (width, height);
             if (c._screens[0] == o) c.Mode = (width, height);   // Mode: glavni ekran
+        }
+
+        protected override void Scale(WlOutput sender, int factor)
+        {
+            if (c._screens[0] == o) c.OutputScale = factor;
         }
 
         protected override void Name(WlOutput sender, string name) => o.Name = name;
@@ -412,6 +431,8 @@ public sealed class TestClient : IDisposable
         public sealed class Positioner : XdgPositioner.Listener;
         public sealed class Region : WlRegion.Listener;
         public sealed class Activation : XdgActivationV1.Listener;
+        public sealed class IdleManager : ZwpIdleInhibitManagerV1.Listener;
+        public sealed class Inhibitor : ZwpIdleInhibitorV1.Listener;
     }
 
     public WpViewport Viewport(WlSurface surface) => Viewporter.GetViewport(surface, new NoEvents.Viewport(), null!);

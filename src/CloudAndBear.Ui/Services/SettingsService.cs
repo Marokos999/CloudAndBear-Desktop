@@ -55,6 +55,10 @@ public sealed class SettingsService : ISettingsService
         Mouse = s.Mouse is { } mouse ? InputLimits.Normalize(mouse) : null,
         Touchpad = s.Touchpad is { } pad ? InputLimits.Normalize(pad) : null,
         Keys = s.Keys is { } keys ? InputLimits.Normalize(keys) : null,
+        Power = s.Power is { } power ? PowerSettings.Normalize(power) : null,
+        Display = s.Display is { } display ? DisplaySettings.Normalize(display) : null,
+        Formats = s.Formats is { } formats ? FormatSettings.Normalize(formats) : null,
+        Accessibility = s.Accessibility is { } accessibility ? AccessibilitySettings.Normalize(accessibility) : null,
     };
 
     private DesktopSettings Load()

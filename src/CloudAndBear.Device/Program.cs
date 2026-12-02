@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.LinuxFramebuffer;
 using Avalonia.LinuxFramebuffer.Output;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using CloudAndBear.Ui;
 using CloudAndBear.Ui.Input;
@@ -54,7 +55,12 @@ internal static class Program
         // kao korisnik, desktop se podrazumevano pokreće zaključan: na njemu su njegovi fajlovi
         var screens = new ScreenService();
         var preferences = new SettingsService(SettingsService.DefaultFile(), userSession ? new DesktopSettings(LockOnStart: true) : null);
-        App.Services = DesktopServices.Create(layouts, preferences, wayland) with { Screens = screens };
+        // poklopac i tasteri za napajanje: desktop odlučuje šta rade, a logind ih za to vreme ne obrađuje
+        var power = new PowerInput(message => Console.WriteLine(message));
+        power.Start();
+        // ekrani za Podešavanja: koje načine rada nude i koji sada radi
+        var display = new DisplayService();
+        App.Services = DesktopServices.Create(layouts, preferences, wayland) with { Screens = screens, Power = power, Display = display };
         void Repeat()
         {
             var keys = preferences.Current.KeysOrDefault();
@@ -65,26 +71,38 @@ internal static class Program
         Repeat();
 
         var card = Option(args, "--card") ?? FindCard();
-        var scale = double.TryParse(Option(args, "--scale"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s) && s > 0 ? s : 1.0;
+        display.PrimaryCard = card is null ? null : Path.GetFileName(card);
+        // razmera: --scale ima prednost, inače Podešavanja (važi i dok desktop radi)
+        var scaleOption = double.TryParse(Option(args, "--scale"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s) && s > 0;
+        var scale = scaleOption ? s : preferences.Current.DisplayOrDefault().Scale;
+        display.Scale = scale;
 
         var started = false;
         try
         {
             var device = CardWait.Open(() => new DrmCard(card), c => CardWait.IsMaster(c.Fd), Console.Error.WriteLine);
-            var panel = new DrmOutput(device, false, new DrmOutputOptions { Scaling = scale });
+            // ekran računara u načinu rada iz Podešavanja (važi tek pri pokretanju), inače u preporučenom
+            var panel = PanelOutput.Create(device, scale, preferences.Current.DisplayOrDefault().PanelMode, Console.WriteLine, out var panelMode);
+            display.PanelCurrent = panelMode;
             // monitor na drugoj grafičkoj kartici proširuje radnu površinu ili prikazuje istu sliku (Podešavanja)
             var output = new ScreenOutput(panel);
             var input = new KeyboardInputBackend(layouts, preferences, locks);
             var settings = App.Services!.Settings;
             var monitor = new ExternalMonitor(card, panel.PixelSize,
-                () => (settings.Current.ExtendDesktop, settings.Current.MonitorOnLeft),
-                arrangement => Arrange(output, input.Pointer, screens, arrangement), Redraw, Console.Error.WriteLine);
+                () => (settings.Current.ExtendDesktop, settings.Current.MonitorOnLeft, settings.Current.DisplayOrDefault().MonitorMode),
+                arrangement => Arrange(output, input.Pointer, screens, arrangement), Redraw, Console.Error.WriteLine,
+                mode => display.MonitorCurrent = mode);
             output.Monitor = monitor;
+            // razmera iz Podešavanja važi odmah (sa --scale ostaje ona iz komande)
+            if (!scaleOption)
+                preferences.Changed += () => ApplyScale(output, input.Pointer, screens, display, preferences.Current.DisplayOrDefault().Scale);
 
             return BuildAvaloniaApp()
                 .AfterSetup(_ =>
                 {
                     started = true;
+                    // brzina dvoklika iz Podešavanja (Avalonia je pita od platforme)
+                    AvaloniaLocator.CurrentMutable.Bind<IPlatformSettings>().ToConstant(new TapSettings(preferences));
                     SilenceConsole();   // tek kad ekran radi: pri grešci terminal ostaje kakav je bio
                     monitor.Start();
                 })
@@ -114,6 +132,26 @@ internal static class Program
             // Avalonia na DRM-u sama ne javlja novu veličinu površine
             if (MainView is { } view && TopLevel.GetTopLevel(view)?.PlatformImpl is { } window)
                 window.Resized?.Invoke(output.PixelSize.ToSize(output.Scaling), WindowResizeReason.Unspecified);
+            MainView?.InvalidateVisual();
+        });
+
+    // nova razmera: veličina u merama desktopa, raspored ekrana i ono što programi vide; Avalonia sama ne javlja promenu
+    private static void ApplyScale(ScreenOutput output, PointerInput pointer, ScreenService screens, DisplayService display, double scale) =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (Math.Abs(output.Scaling - scale) < 0.001) return;
+
+            output.Scaling = scale;
+            display.Scale = scale;
+            var layout = output.Arrangement?.ToLayout(scale);
+            pointer.Screens = layout is null ? null : [layout.Primary, layout.Secondary];
+            screens.Set(layout);
+            if (MainView is { } view && TopLevel.GetTopLevel(view)?.PlatformImpl is { } window)
+            {
+                window.ScalingChanged?.Invoke(scale);
+                window.Resized?.Invoke(output.PixelSize.ToSize(scale), WindowResizeReason.DpiChange);
+            }
+
             MainView?.InvalidateVisual();
         });
 

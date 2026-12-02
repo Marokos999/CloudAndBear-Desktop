@@ -62,5 +62,19 @@ public sealed class FakeSystemService : ISystemService
         return Task.FromResult<string?>(null);
     }
 
+    /// <summary>Koliko puta je tražen suspend, i greška koju treba vratiti (za proveru u testu).</summary>
+    public int Suspends { get; private set; }
+
+    public string? SuspendError { get; set; }
+
+    public Task<string?> SuspendAsync()
+    {
+        Suspends++;
+        LastAction = "suspend";
+        return Task.FromResult(SuspendError);
+    }
+
     public void ExitToConsole() => LastAction = "console";
+
+    public void RestartDesktop() => LastAction = "restart-desktop";
 }

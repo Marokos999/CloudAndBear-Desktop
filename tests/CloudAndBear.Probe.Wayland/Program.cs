@@ -81,7 +81,7 @@ using var client = new TestClient(socket);
 Check(client.Globals.Keys.Order().SequenceEqual(new[]
     {
         "wl_compositor", "wl_data_device_manager", "wl_output", "wl_seat", "wl_shm", "wl_subcompositor", "wp_viewporter", "xdg_activation_v1",
-        "xdg_wm_base",
+        "xdg_wm_base", "zwp_idle_inhibit_manager_v1",
     }) && client.Globals["wl_data_device_manager"].Version == 3 && client.Globals["wl_compositor"].Version == 5,
     $"objave: {string.Join(", ", client.Globals.Select(g => $"{g.Key} {g.Value.Version}"))}");
 Check(Until(client, () => client.Mode == (1280, 800)), $"ekran: veličina ({client.Mode})");
@@ -383,6 +383,37 @@ external.Resource.Release();
 window.Place(0, 0);
 Check(Until(client, () => client.OutputNames.Count == 1), "ekrani: objava monitora je uklonjena");
 
+// ---- razmera ekrana: oštra slika programa ----
+host.SetScreens([new ScreenArea(0, 0, 1280, 800, 1.5)]);
+Check(Until(client, () => client.OutputScale == 2 && client.Mode == (2560, 1600)), $"razmera: ekran od 150 % se javlja kao 2 ({client.OutputScale}, {client.Mode})");
+host.SetScreens([new ScreenArea(0, 0, 1280, 800, 2)]);
+Check(Until(client, () => client.OutputScale == 2 && client.Mode == (2560, 1600)), "razmera: 200 % je 2");
+host.SetScreens([new ScreenArea(0, 0, 1280, 800)]);
+Check(Until(client, () => client.OutputScale == 1 && client.Mode == (1280, 800)), $"razmera: 100 % je opet 1 ({client.OutputScale}, {client.Mode})");
+
+(int W, int H, double SourceW, double SourceH) Drawn()
+{
+    var r = (0, 0, 0.0, 0.0);
+    window.Read(layers => r = (layers[0].Width, layers[0].Height, layers[0].Source.Width, layers[0].Source.Height));
+    return r;
+}
+
+var (beforeW, beforeH, _, _, beforePixel) = Layers(window)[0];   // slika kakva je bila: vraća se na kraju
+var (sharp, sharpFile) = client.Buffer(400, 200, Green);
+client.Surface.SetBufferScale(2);
+client.Surface.Attach(sharp, 0, 0);
+client.Surface.Commit();
+Check(Until(client, () => Drawn() == (200, 100, 400, 200)), $"razmera: slika 400x200 sa razmerom 2 je površina 200x100 ({Drawn()})");
+var (odd, oddFile) = client.Buffer(401, 201, Green);
+client.Surface.Attach(odd, 0, 0);
+client.Surface.Commit();
+Check(Until(client, () => Drawn() is (201, 101, _, _)), $"razmera: neparna slika se zaokružuje naviše ({Drawn()})");
+client.Surface.SetBufferScale(1);
+var (plain, plainFile) = client.Buffer(beforeW, beforeH, beforePixel);
+client.Surface.Attach(plain, 0, 0);
+client.Surface.Commit();
+Check(Until(client, () => Drawn() == (beforeW, beforeH, beforeW, beforeH)), $"razmera: bez razmere slika je površina ({Drawn()})");
+
 // ---- kursor ----
 var cursorChanges = 0;
 window.CursorChanged += () => Interlocked.Increment(ref cursorChanges);
@@ -490,6 +521,22 @@ var token = client.Activate(client.Surface);
 Check(token.Length > 0 && Asked(WindowRequest.Activate), $"zahtevi: aktiviranje žetonom (da dođe napred) ({token.Length} znakova)");
 client.Activate(client.NewSurface());
 Check(Asked(), "zahtevi: površina koja nije prozor se ne aktivira");
+
+// ---- ekran ostaje upaljen (idle-inhibit) ----
+Check(!host.InhibitsIdle, "idle-inhibit: dok niko ne traži, mirovanje se računa");
+var inhibitor = client.InhibitIdle(client.Surface);
+Check(Wait(() => host.InhibitsIdle), "idle-inhibit: program traži da ekran ostane upaljen");
+inhibitor.Destroy();
+client.Display.Roundtrip();
+Check(Wait(() => !host.InhibitsIdle), "idle-inhibit: kad program odustane, mirovanje se opet računa");
+using (var video = new TestClient(socket))
+{
+    video.MakeWindow("Video");
+    video.InhibitIdle(video.Surface);
+    Check(Wait(() => host.InhibitsIdle), "idle-inhibit: drugi program traži isto");
+}
+
+Check(Wait(() => !host.InhibitsIdle), "idle-inhibit: program koji nestane ne drži ekran");
 
 // ---- pokvarena memorija ----
 var (shrunk, shrunkFile) = client.Buffer(100, 100, Red);
@@ -773,6 +820,72 @@ using (var keymap = new Keymap())
     keymap.Update(58, false);
     keymap.ReleaseAll();
     Check(keymap.Letter(30) == "A", "raspored: Caps Lock ostaje posle gubitka fokusa");
+}
+
+// ---- rasporedi iz xkeyboard-config-a (pravi xkbcommon) ----
+{
+    var de = KeyboardLayout.FromXkb("de(nodeadkeys)");
+    var fr = KeyboardLayout.FromXkb("fr");
+    var ru = KeyboardLayout.FromXkb("ru");
+    var rs = KeyboardLayout.FromXkb("rs(latin)");
+    Check(de is not null && fr is not null && ru is not null && rs is not null && KeyboardLayout.FromXkb("nema-takvog") is null,
+        "xkb: rasporedi se učitavaju, nepoznat ne");
+    string Of(KeyboardLayout layout, int code, bool shift = false, bool altGr = false) =>
+        layout.TryGet(code, out var x) ? (altGr ? shift ? x.ShiftAltGr ?? x.AltGr : x.AltGr : shift ? x.Shifted : x.Normal) ?? "" : "";
+    Check(Of(de!, 21) == "z" && Of(de!, 44) == "y" && Of(de!, 16, altGr: true) == "@" && Of(de!, 16, shift: true) == "Q" && Of(de!, 3, shift: true) == "\"",
+        "xkb: nemački (z i y zamenjuju mesta, AltGr+q je @)");
+    Check(Of(fr!, 16) == "a" && Of(fr!, 30) == "q" && Of(fr!, 2) == "&" && Of(fr!, 2, shift: true) == "1", "xkb: francuski (AZERTY)");
+    Check(Of(ru!, 16) == "й" && Of(ru!, 30) == "ф" && Of(ru!, 16, shift: true) == "Й", "xkb: ruski");
+    Check(Of(rs!, 26) == "š" && Of(rs!, 21) == "z" && Of(rs!, 44) == "y", "xkb: srpska latinica");
+    Check(Of(KeyboardLayout.FromXkb("de")!, 13) == "´" && Of(KeyboardLayout.FromXkb("de")!, 13, shift: true) == "`", "xkb: mrtvi taster daje sam znak");
+
+    // programi dobijaju ista slova kao desktop i za ove rasporede (grupe su po redu uključenih)
+    // (najviše 4 grupe: toliko xkbcommon dozvoljava)
+    var wrong = new List<string>();
+    var compared = 0;
+    foreach (var mixed in new IReadOnlyList<KeyboardLayout>[] { [KeyboardLayout.Serbian, de!, KeyboardLayout.Us, fr!], [ru!, KeyboardLayout.SerbianUs, rs!, KeyboardLayout.Us] })
+    {
+        using var keymap = new Keymap(mixed);
+        foreach (var (layout, index) in mixed.Select((l, i) => (l, (uint)i)))
+        foreach (var code in Enumerable.Range(1, 90).Select(c => (uint)c))
+        {
+            if (!layout.TryGet((int)code, out var letters)) continue;
+            foreach (var (shift, altgr, expected) in new[]
+                     {
+                         (false, false, letters.Normal), (true, false, letters.Shifted), (false, true, letters.AltGr),
+                         (true, true, layout.XkbId is not null ? letters.ShiftAltGr : letters.ShiftAltGr ?? letters.AltGr),
+                     })
+            {
+                if (expected is null) continue;
+                keymap.ReleaseAll();
+                keymap.SetLayout(index);
+                if (shift) keymap.Update(42, true);
+                if (altgr) keymap.Update(100, true);
+                var got = keymap.Letter(code);
+                // mrtvi taster: programi ga spajaju sa sledećim slovom, a desktop upisuje sam znak
+                if (layout.XkbId is not null && got == "" && "`´^~¯˘˙¨˚˝ˇ¸˛".Contains(expected)) continue;
+                // taster pored levog Shift-a (86): kad ga prvi raspored određuje, drugi bez svoje definicije dobijaju njegova slova
+                // (ponašanje xkb-a pri spajanju rasporeda), pa se tu desktop i programi razilaze
+                if (layout.XkbId is not null && code == 86) continue;
+
+                compared++;
+                if (got != expected) wrong.Add($"{layout.Name} {code}{(shift ? " Shift" : "")}{(altgr ? " AltGr" : "")}: '{got}' umesto '{expected}'");
+            }
+        }
+    }
+
+    Check(wrong.Count == 0 && compared > 500, $"xkb: grupe po redu uključenih daju ista slova kao desktop ({compared} poređenja) {string.Join("; ", wrong.Take(8))}");
+
+    // spisak uključenih rasporeda se menja u hodu: programi dobijaju novi raspored
+    var live = new KeyboardLayoutService();
+    using var liveHost = WaylandHost.TryStart(live, directory, "wayland-rasporedi")!;
+    using var liveProgram = new TestClient(Path.Combine(directory, "wayland-rasporedi"));
+    liveProgram.UseInput();
+    Check(Until(liveProgram, () => liveProgram.Keymap.Contains("xkb_keymap") && !liveProgram.Keymap.Contains("\"DE\"")), "xkb: program dobija raspored pri pokretanju");
+    live.SetLayouts([.. KeyboardLayout.All, de!]);
+    Check(Until(liveProgram, () => liveProgram.Keymap.Contains("\"DE\"") && liveProgram.Keymap.Contains("SR-US")), "xkb: uključen raspored stiže do pokrenutih programa");
+    live.SetLayouts([de!, KeyboardLayout.Us]);
+    Check(Until(liveProgram, () => !liveProgram.Keymap.Contains("SR-US") && liveProgram.Keymap.Contains("\"DE\"")), "xkb: uklonjeni rasporedi nestaju iz njihove tastature");
 }
 
 // ---- ponavljanje tastera, Num Lock i Caps Lock sa uređaja ----

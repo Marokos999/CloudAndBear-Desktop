@@ -1,0 +1,59 @@
+#!/bin/sh
+# user-admin: novi nalog i SSH iz desktopa. Ide u /usr/lib/cloudandbear/user-admin; zove se preko pkexec, a polkit uvek traži
+# lozinku administratora. Radi se u prozoru terminala desktopa, pa se lozinka novog naloga kuca tu (passwd).
+#   user-admin add IME [admin|user]   novi nalog sa home folderom; administrator je i u grupi sudo
+#   user-admin ssh on|off             uključuje (i pokreće sa računarom) ili isključuje SSH server
+# Bez terminala (provera), lozinka novog naloga se čita sa standardnog ulaza (prva linija).
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C.UTF-8
+
+usage() { echo "upotreba: user-admin add IME [admin|user] | user-admin ssh on|off" >&2; exit 2; }
+
+[ "$(id -u)" = 0 ] || { echo "mora da radi kao root (pkexec)" >&2; exit 2; }
+
+case "${1:-}" in
+add)
+    [ $# -ge 2 ] && [ $# -le 3 ] || usage
+    name=$2
+    kind=${3:-user}
+    case $kind in admin | user) ;; *) usage ;; esac
+    # ime kao u Debianu: počinje malim slovom ili _, pa mala slova, cifre, _ i -; najviše 31 znak
+    case $name in '' | [!a-z_]* | *[!a-z0-9_-]*) echo "ime sme da ima samo mala slova bez kvačica, cifre, _ i -, a počinje slovom" >&2; exit 2 ;; esac
+    [ "${#name}" -le 31 ] || { echo "ime je predugo (najviše 31 znak)" >&2; exit 2; }
+    if getent passwd "$name" > /dev/null || getent group "$name" > /dev/null; then
+        echo "nalog ili grupa $name već postoji" >&2
+        exit 3
+    fi
+    adduser --disabled-password --gecos "" "$name"
+    # isto što i prvi nalog: zvuk, grafika, tastatura, Bluetooth i mreža (samo grupe koje na ovom računaru postoje)
+    for group in audio video render input bluetooth netdev plugdev; do
+        getent group "$group" > /dev/null && adduser --quiet "$name" "$group" > /dev/null 2>&1 || true
+    done
+    [ "$kind" != admin ] || adduser --quiet "$name" sudo > /dev/null 2>&1
+    if [ -t 0 ]; then
+        echo "Lozinka za $name:"
+        tries=0
+        until passwd "$name"; do
+            tries=$((tries + 1))
+            [ "$tries" -lt 3 ] || { echo "Lozinka nije postavljena; nalog $name je napravljen bez nje (sudo passwd $name)." >&2; exit 5; }
+            echo "Pokušaj ponovo."
+        done
+    else
+        IFS= read -r password || true
+        [ "${#password}" -ge 6 ] || { echo "lozinka je prekratka (najmanje 6 znakova)" >&2; exit 4; }
+        printf '%s:%s\n' "$name" "$password" | chpasswd
+    fi
+    echo "Nalog $name je napravljen."
+    ;;
+ssh)
+    [ $# = 2 ] || usage
+    systemctl cat ssh.service > /dev/null 2>&1 || { echo "SSH server nije instaliran (paket openssh-server)" >&2; exit 3; }
+    case $2 in
+    on) systemctl enable --now ssh.service ;;
+    off) systemctl disable --now ssh.service ;;
+    *) usage ;;
+    esac
+    ;;
+*) usage ;;
+esac

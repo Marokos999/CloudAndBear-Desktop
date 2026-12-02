@@ -61,14 +61,17 @@ public readonly record struct SurfaceLayer(SurfaceImage Image, int X, int Y, boo
     public SourceArea Source { get; init; } = new(0, 0, Image.Width, Image.Height);
 }
 
-/// <summary>Ekran kako ga vide spoljni programi: njegova radna površina u koordinatama desktopa.</summary>
-public readonly record struct ScreenArea(int X, int Y, int Width, int Height);
+/// <summary>
+/// Ekran kako ga vide spoljni programi: njegova radna površina u koordinatama desktopa. <paramref name="Scale"/> je
+/// razmera desktopa (1 = 100 %): programi crtaju sliku većom za ceo broj (<c>wl_output.scale</c>), pa je oštra.
+/// </summary>
+public readonly record struct ScreenArea(int X, int Y, int Width, int Height, double Scale = 1);
 
 /// <summary>Kako program želi da izgleda kursor nad njegovim prozorom.</summary>
 public enum CursorKind { Default, Hidden, Image }
 
-/// <summary>Kursor programa; slika se ne menja posle predaje.</summary>
-public readonly record struct ClientCursor(CursorKind Kind, SurfaceImage? Image = null, int HotspotX = 0, int HotspotY = 0);
+/// <summary>Kursor programa; slika se ne menja posle predaje. <paramref name="Scale"/>: slika je toliko puta veća od kursora.</summary>
+public readonly record struct ClientCursor(CursorKind Kind, SurfaceImage? Image = null, int HotspotX = 0, int HotspotY = 0, int Scale = 1);
 
 /// <summary>
 /// Šta program traži od svog prozora (dugmad i traka koju sam crta; <see cref="Activate"/> da dođe napred, na primer
@@ -185,6 +188,12 @@ public interface IExternalApps
     /// ekranu na kom se otvaraju.
     /// </summary>
     void SetScreens(IReadOnlyList<ScreenArea> screens);
+
+    /// <summary>
+    /// Neki program traži da ekran ostane upaljen (<c>zwp_idle_inhibit_manager_v1</c>: video, prezentacija). Dok je
+    /// tako, mirovanje se ne računa (ekran se ne gasi, ne zaključava i računar ne prelazi u mirovanje).
+    /// </summary>
+    bool InhibitsIdle { get; }
 }
 
 /// <summary>Bez spoljnih programa (pregled na PC-u, i uređaj bez Wayland servera).</summary>
@@ -224,4 +233,6 @@ public sealed class NoExternalApps : IExternalApps
     public void SetScreens(IReadOnlyList<ScreenArea> screens)
     {
     }
+
+    public bool InhibitsIdle => false;
 }

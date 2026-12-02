@@ -26,7 +26,7 @@ public sealed class WaylandHost : IExternalApps, IDisposable
         _directory = directory;
         _path = Path.Combine(directory, name);
         Display = name;
-        _compositor = new Compositor();
+        _compositor = new Compositor(layouts: layouts.Layouts);
         _compositor.Opened += window => Opened?.Invoke(window);
         _compositor.Copied += text => Copied?.Invoke(text);
 
@@ -38,15 +38,29 @@ public sealed class WaylandHost : IExternalApps, IDisposable
         _open = new OpenRequests(OpenRequests.SocketPath(directory));
         _open.Requested += file => OpenRequested?.Invoke(file);
 
+        uint GroupOf(IReadOnlyList<KeyboardLayout> all, KeyboardLayout current)
+        {
+            for (var i = 0; i < all.Count; i++)
+                if (ReferenceEquals(all[i], current)) return (uint)i;
+
+            return 0;
+        }
+
         void Layout()
         {
-            var index = 0;
-            for (var i = 0; i < KeyboardLayout.All.Count; i++)
-                if (ReferenceEquals(KeyboardLayout.All[i], layouts.Current)) index = i;
-            _compositor.Post(() => _compositor.Seat.SetLayout((uint)index));
+            var group = GroupOf(layouts.Layouts, layouts.Current);
+            _compositor.Post(() => _compositor.Seat.SetLayout(group));
+        }
+
+        // drugi uključeni rasporedi: programi dobijaju novi raspored (grupe su po redu uključenih)
+        void LayoutList()
+        {
+            var (all, current) = (layouts.Layouts, layouts.Current);
+            _compositor.Post(() => _compositor.SetLayouts(all, GroupOf(all, current)));
         }
 
         layouts.Changed += Layout;
+        layouts.LayoutsChanged += LayoutList;
         Layout();
         if (locks is null) return;
 
@@ -193,6 +207,8 @@ public sealed class WaylandHost : IExternalApps, IDisposable
     public WindowProgram Identify(string appId) => DesktopEntries.Identify(DataDirectories(), appId);
 
     public void SetScreens(IReadOnlyList<ScreenArea> screens) => _compositor.SetScreens(screens);
+
+    public bool InhibitsIdle => _compositor.InhibitsIdle;
 
     private void Accept()
     {

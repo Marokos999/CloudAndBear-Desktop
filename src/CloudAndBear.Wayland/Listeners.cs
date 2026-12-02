@@ -1,6 +1,7 @@
 using CloudAndBear.Ui.Services;
 using Microsoft.Win32.SafeHandles;
 using NWayland;
+using NWayland.Protocols.IdleInhibitUnstableV1;
 using NWayland.Protocols.Viewporter;
 using NWayland.Protocols.Wayland;
 using NWayland.Protocols.XdgActivationV1;
@@ -81,6 +82,8 @@ internal static class Listeners
 
         protected override void SetBufferScale(WlSurface.Server resource, int scale)
         {
+            if (scale < 1) resource.PostError(WlSurface.ErrorEnum.InvalidScale, "razmera mora biti bar 1");
+            else Surface.SetBufferScale(Math.Min(scale, 8));
         }
 
         protected override void Offset(WlSurface.Server resource, int x, int y)
@@ -445,6 +448,28 @@ internal static class Listeners
         }
     }
 
+    // ---------- ekran ostaje upaljen (idle-inhibit) ----------
+
+    public sealed class IdleInhibitListener(ClientState client) : ZwpIdleInhibitManagerV1.ServerListener
+    {
+        protected override void Destroy(ZwpIdleInhibitManagerV1.Server resource)
+        {
+        }
+
+        protected override void CreateInhibitor(ZwpIdleInhibitManagerV1.Server resource,
+            NewId<ZwpIdleInhibitorV1.Server, ZwpIdleInhibitorV1.ServerListener> id, WlSurface.Server? surface)
+        {
+            var inhibitor = new IdleInhibitor(SurfaceOf(surface));
+            client.IdleInhibitors.Add(inhibitor);
+            id.GetAndConsume(new IdleInhibitorListener(client, inhibitor));
+        }
+    }
+
+    private sealed class IdleInhibitorListener(ClientState client, IdleInhibitor inhibitor) : ZwpIdleInhibitorV1.ServerListener
+    {
+        protected override void Destroy(ZwpIdleInhibitorV1.Server resource) => client.IdleInhibitors.Remove(inhibitor);
+    }
+
     // ---------- aktiviranje prozora (xdg-activation) ----------
 
     public sealed class ActivationListener : XdgActivationV1.ServerListener
@@ -487,8 +512,11 @@ internal static class Listeners
 
     public static void Describe(WlOutput.Server output, ScreenArea area, int screen)
     {
+        // razmera desktopa 150 % se programima javlja kao 2: crtaju sliku dvostruko veću (oštru), a desktop je smanji;
+        // veličina ekrana je u istim merama kao površine, pa "veličina / razmera" daje veličinu u merama desktopa
+        var scale = Math.Max(1, (int)Math.Ceiling(area.Scale - 0.001));
         output.Geometry(area.X, area.Y, 0, 0, WlOutput.SubpixelEnum.Unknown, "CloudAndBear", "Desktop", WlOutput.TransformEnum.Normal);
-        output.Mode(WlOutput.ModeEnum.Current | WlOutput.ModeEnum.Preferred, area.Width, area.Height, 60000);
+        output.Mode(WlOutput.ModeEnum.Current | WlOutput.ModeEnum.Preferred, area.Width * scale, area.Height * scale, 60000);
         if (output.Version >= 4)
         {
             output.Name($"CAB-{screen + 1}");
@@ -497,7 +525,7 @@ internal static class Listeners
 
         if (output.Version < 2) return;
 
-        output.Scale(1);
+        output.Scale(scale);
         output.Done();
     }
 

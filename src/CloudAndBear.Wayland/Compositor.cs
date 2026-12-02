@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Net.Sockets;
+using CloudAndBear.Ui.Input;
 using CloudAndBear.Ui.Services;
+using NWayland.Protocols.IdleInhibitUnstableV1;
 using NWayland.Protocols.Viewporter;
 using NWayland.Protocols.Wayland;
 using NWayland.Protocols.XdgActivationV1;
@@ -8,6 +10,12 @@ using NWayland.Protocols.XdgShell;
 using NWayland.Server;
 
 namespace CloudAndBear.Wayland;
+
+/// <summary>Zahtev programa da ekran ostane upaljen dok traje njegova površina.</summary>
+internal sealed class IdleInhibitor(Surface? surface)
+{
+    public Surface? Surface { get; } = surface;
+}
 
 /// <summary>Veza jednog programa i ono što je napravio.</summary>
 internal sealed class ClientState(WaylandClient wayland)
@@ -26,6 +34,9 @@ internal sealed class ClientState(WaylandClient wayland)
     public List<WlKeyboard.Server> Keyboards { get; } = [];
     public List<WlPointer.Server> Pointers { get; } = [];
     public List<WlDataDevice.Server> DataDevices { get; } = [];
+
+    /// <summary>Zahtevi da ekran ostane upaljen, dok ih program ne ukine (idle-inhibit).</summary>
+    public List<IdleInhibitor> IdleInhibitors { get; } = [];
 
     /// <summary>Površina koju program koristi kao kursor (null: sakriven).</summary>
     public Surface? CursorSurface { get; set; }
@@ -48,7 +59,7 @@ internal sealed class Compositor : IDisposable
     [
         ("wl_compositor", 5), ("wl_subcompositor", 1), ("wl_shm", 1), ("wl_output", OutputVersion), ("wl_seat", 7),
         ("wl_data_device_manager", 3), ("xdg_wm_base", 3), ("wp_viewporter", 1),
-        ("xdg_activation_v1", 1),
+        ("xdg_activation_v1", 1), ("zwp_idle_inhibit_manager_v1", 1),
     ];
 
     private readonly WaylandServer _server;
@@ -60,7 +71,7 @@ internal sealed class Compositor : IDisposable
     private uint _serial;
     private long _version;
 
-    public Compositor(Action<string>? log = null)
+    public Compositor(Action<string>? log = null, IReadOnlyList<KeyboardLayout>? layouts = null)
     {
         _log = log ?? (message => Console.Error.WriteLine("Wayland: " + message));
         // za traženje grešaka: CLOUDANDBEAR_WAYLAND_TRACE=1 ispisuje sve poruke (kao WAYLAND_DEBUG)
@@ -71,7 +82,7 @@ internal sealed class Compositor : IDisposable
             Tracer = trace ? new CallbackWaylandServerTracer(_log) : null,
         });
         if (trace) _tracing = true;
-        Seat = new Seat(this, new Keymap());
+        Seat = new Seat(this, new Keymap(layouts));
         Clipboard = new Clipboard(this);
         _thread = new Thread(Run) { IsBackground = true, Name = "wayland" };
         _thread.Start();
@@ -160,6 +171,24 @@ internal sealed class Compositor : IDisposable
                 keyboard.RepeatInfo(rate, delay);
     }
 
+    /// <summary>Drugi uključeni rasporedi (izabrana je grupa <paramref name="group"/>): programi dobijaju novi raspored (na niti kompozitora).</summary>
+    internal void SetLayouts(IReadOnlyList<KeyboardLayout> layouts, uint group)
+    {
+        if (!Seat.Keymap.Rebuild(layouts, group))
+        {
+            _log("raspored tastature se ne može sastaviti, programi ostaju sa starim");
+            return;
+        }
+
+        foreach (var client in _clients.Values)
+            foreach (var keyboard in client.Keyboards.Where(k => !k.IsDisposed))
+            {
+                var (fd, size) = Seat.Keymap.CreateFile();
+                keyboard.Keymap(WlKeyboard.KeymapFormatEnum.XkbV1, fd, size);
+                Seat.SendModifiers(keyboard);
+            }
+    }
+
     public long NextVersion() => ++_version;
 
     public int ClientCount
@@ -167,6 +196,16 @@ internal sealed class Compositor : IDisposable
         get
         {
             lock (Sync) return _clients.Count;
+        }
+    }
+
+    /// <summary>Neki program (čiji prozor nije zatvoren) traži da ekran ostane upaljen (idle-inhibit).</summary>
+    public bool InhibitsIdle
+    {
+        get
+        {
+            lock (Sync)
+                return _clients.Values.Any(c => c.IdleInhibitors.Any(i => i.Surface?.Shell?.Window is not { IsClosed: true }));
         }
     }
 
@@ -388,6 +427,9 @@ internal sealed class Compositor : IDisposable
                 break;
             case "xdg_activation_v1":
                 bind.Accept<XdgActivationV1.Server>(new Listeners.ActivationListener());
+                break;
+            case "zwp_idle_inhibit_manager_v1":
+                bind.Accept<ZwpIdleInhibitManagerV1.Server>(new Listeners.IdleInhibitListener(client));
                 break;
             case "xdg_wm_base":
                 bind.Accept<XdgWmBase.Server>(new Listeners.ShellListener(this));
