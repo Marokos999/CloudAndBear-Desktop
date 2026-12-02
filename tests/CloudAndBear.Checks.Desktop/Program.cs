@@ -93,11 +93,13 @@ var style = desktop.Windows.Single(w => w.Title == "Stil");
 Check(desktop.Windows.Count == 2, "dva prozora posle otvaranja");
 Check(style.IsActive && !terminal.IsActive, "Stil je aktivan");
 Check(style.ZIndex > terminal.ZIndex, "Stil je iznad Terminala");
-Check(Math.Abs(desktop.WorkWidth - 1280) < 1 && Math.Abs(desktop.WorkHeight - 672) < 1, $"radna površina {desktop.WorkWidth}x{desktop.WorkHeight} (720 minus traka 48)");
+Check(Math.Abs(desktop.WorkWidth - (1280 - DockViewModel.Width)) < 1 && Math.Abs(desktop.WorkHeight - 672) < 1,
+    $"radna površina {desktop.WorkWidth}x{desktop.WorkHeight} (1280 minus dok {DockViewModel.Width}, 720 minus traka 48)");
 
 // klik u vidljivi deo Terminala (levo od Stila) ga dovodi u prvi plan
-window.MouseDown(new Point(75, 300), MouseButton.Left);
-window.MouseUp(new Point(75, 300), MouseButton.Left);
+var dockedX = DockViewModel.Width;
+window.MouseDown(new Point(75 + dockedX, 300), MouseButton.Left);
+window.MouseUp(new Point(75 + dockedX, 300), MouseButton.Left);
 Pump();
 Check(terminal.IsActive && !style.IsActive, "klik aktivira Terminal");
 Check(terminal.ZIndex > style.ZIndex, "Terminal je sada iznad");
@@ -136,7 +138,8 @@ terminal.Resize("SE", terminal.Left, terminal.Top, terminal.Width, terminal.Heig
 // maksimizuj
 terminal.ToggleMaximizeCommand.Execute(null);
 Pump();
-Check(terminal.Left == 0 && terminal.Top == 0 && terminal.Width == desktop.WorkWidth && terminal.Height == desktop.WorkHeight, "maksimizovan popunjava radnu površinu");
+Check(terminal.Left == DockViewModel.Width && terminal.Top == 0 && terminal.Width == desktop.WorkWidth && terminal.Height == desktop.WorkHeight,
+    "maksimizovan popunjava radnu površinu (desno od doka)");
 Shot("2-maksimizovan");
 terminal.ToggleMaximizeCommand.Execute(null);
 
@@ -2439,7 +2442,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     {
         for (var i = 0; i < 4; i++) Pump();
     }
-    Check(apps.Screen == (1280, 752), $"Spoljni programi: radna površina kao ekran ({apps.Screen})");
+    Check(apps.Screen == (1280 - (int)DockViewModel.Width, 752), $"Spoljni programi: radna površina kao ekran ({apps.Screen})");
     var entry = xd.FilteredApps.Single(a => a.Title == "Foot (proba)");
     xd.IsLauncherOpen = true;
     entry.OpenCommand.Execute(null);
@@ -2574,7 +2577,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     client.Log.Clear();
     xw.IsMaximized = true;
     XPump();
-    Check(client.Log.Contains("resize 1280x752"), $"Spoljni programi: maksimizovan javlja veličinu ({string.Join("; ", client.Log.Where(l => l.StartsWith("resize")))})");
+    Check(client.Log.Contains($"resize {1280 - (int)DockViewModel.Width}x752"), $"Spoljni programi: maksimizovan javlja veličinu ({string.Join("; ", client.Log.Where(l => l.StartsWith("resize")))})");
     xw.IsMaximized = false;
     XPump();
 
@@ -2661,7 +2664,8 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     apps.Open(huge);
     XPump();
     var hugeWindow = xd.Windows.Single();
-    Check(hugeWindow is { Width: 1280, Height: 752, Left: 0, Top: 0 } && huge.Log.Contains("resize 1278x750"),
+    Check(hugeWindow.Width == 1280 - DockViewModel.Width && hugeWindow is { Height: 752, Left: DockViewModel.Width, Top: 0 }
+          && huge.Log.Contains($"resize {1278 - (int)DockViewModel.Width}x750"),
         $"Spoljni programi: prevelik staje na ekran ({hugeWindow.Width}x{hugeWindow.Height}, {string.Join("; ", huge.Log)})");
     xWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "36-spoljni-program.png"), new PngBitmapEncoderOptions());
     huge.Exit();
@@ -3121,13 +3125,13 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     var other = bars.Single(p => p.IsSecondary);
     Check(Bounds(panel) == new Rect(0, 672, 1280, 48) && Bounds(other) == new Rect(1280, 852, 1600, 48),
         $"Dva ekrana: svaki ima traku ({Bounds(panel)} | {Bounds(other)})");
-    Check(xd.WorkAreas.SequenceEqual([new Rect(0, 0, 1280, 672), new Rect(1280, 0, 1600, 852)]),
+    Check(xd.WorkAreas.SequenceEqual([new Rect(DockViewModel.Width, 0, 1280 - DockViewModel.Width, 672), new Rect(1280, 0, 1600, 852)]),
         $"Dva ekrana: radne površine ({string.Join(" | ", xd.WorkAreas)})");
     var walls = ((Visual)xWindow).GetVisualDescendants().OfType<WallpaperView>().ToList();
     Check(walls.Count == 2 && Bounds(walls[0]) == right.Primary && Bounds(walls[1]) == right.Secondary && !walls[1].IsRunning,
         $"Dva ekrana: pozadina na svakom, na drugom statična ({string.Join(" | ", walls.Select(Bounds))})");
     Check(stays.Left == homeLeft && stays.Top == homeTop, "Dva ekrana: otvoreni prozor ostaje na svom mestu");
-    Check(programs.Screens.SequenceEqual([new ScreenArea(0, 0, 1280, 672), new ScreenArea(1280, 0, 1600, 852)]),
+    Check(programs.Screens.SequenceEqual([new ScreenArea((int)DockViewModel.Width, 0, 1280 - (int)DockViewModel.Width, 672), new ScreenArea(1280, 0, 1600, 852)]),
         $"Dva ekrana: programi vide oba ({string.Join(" | ", programs.Screens)})");
 
     xd.OpenApp("Sistem");
@@ -3155,7 +3159,7 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     travels.MoveTo(1400, 120);
     stays.IsMaximized = true;
     Pump();
-    Check(stays.Width == 1280 && stays.Height == 672, "Dva ekrana: uvećan na glavnom staje iznad trake");
+    Check(stays.Width == 1280 - DockViewModel.Width && stays.Height == 672, "Dva ekrana: uvećan na glavnom staje iznad trake i desno od doka");
     stays.IsMaximized = false;
     Pump();
     xWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "24-dva-ekrana.png"), new PngBitmapEncoderOptions());
@@ -3296,11 +3300,11 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     xWindow.Width = 1280;
     xWindow.Height = 720;
     Pump();
-    Check(xd.WorkAreas.Count == 1 && stays.Left == homeLeft && travels.Left == 120 && travels.Top == 0 + Math.Min(120, 672 - travels.Height),
+    Check(xd.WorkAreas.Count == 1 && stays.Left == homeLeft && travels.Left == DockViewModel.Width + 120 && travels.Top == 0 + Math.Min(120, 672 - travels.Height),
         $"Dva ekrana: posle isključivanja svi prozori su na ekranu računara ({stays.Left}; {travels.Left},{travels.Top})");
     Check(Bounds(panel) == new Rect(0, 672, 1280, 48) && !walls[1].IsEffectivelyVisible
           && ((Visual)xWindow).GetVisualDescendants().OfType<PanelView>().Single() == panel && !xd.OnSecondScreen, "Dva ekrana: posle isključivanja sve je kao pre");
-    Check(programs.Screens.SequenceEqual([new ScreenArea(0, 0, 1280, 672)]), $"Dva ekrana: programi posle vide jedan ({string.Join(" | ", programs.Screens)})");
+    Check(programs.Screens.SequenceEqual([new ScreenArea((int)DockViewModel.Width, 0, 1280 - (int)DockViewModel.Width, 672)]), $"Dva ekrana: programi posle vide jedan ({string.Join(" | ", programs.Screens)})");
 
     // video sa isključenog monitora ostaje preko celog preostalog ekrana
     xd.Activate(video);
@@ -4672,6 +4676,69 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     TPump();
     Check(td.Lock.IsLocked && !td.IsFlyoutOpen, "Traka: zaključavanje zatvara ono iznad nje");
     tWindow.Close();
+}
+
+// ================= Dok: okruženja i programi (samo izgled) =================
+{
+    var dView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var dWindow = new Window { Width = 1280, Height = 800, Content = dView };
+    dWindow.Show();
+    var dd = (DesktopViewModel)dView.DataContext!;
+    void DPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    DPump();
+    IEnumerable<T> DAll<T>() where T : Visual => ((Visual)dWindow).GetVisualDescendants().OfType<T>();
+    Button EnvButton(string key) => DAll<Button>().Single(b => b.Classes.Contains("env") && b.DataContext is DockEnvironmentViewModel e && e.Key == key);
+    string Titles() => string.Join(", ", dd.Dock.Apps.Select(a => a.Title));
+    Point DMiddle(Visual control) => control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), dWindow)!.Value;
+    void DClick(Visual control)
+    {
+        var at = DMiddle(control);
+        dWindow.MouseMove(at);
+        dWindow.MouseDown(at, MouseButton.Left);
+        dWindow.MouseUp(at, MouseButton.Left);
+        DPump();
+    }
+
+    // raspored: uz levu ivicu, od vrha do trake, a radna površina prozora je desno od njega
+    var dock = DAll<DockView>().Single();
+    Check(dock.Bounds.X == 0 && dock.Bounds.Y == 0 && dock.Bounds.Width == DockViewModel.Width && dock.Bounds.Height == 752,
+        $"Dok: uz levu ivicu, od vrha do trake ({dock.Bounds})");
+    Check(dd.WorkAreas[0] == new Rect(DockViewModel.Width, 0, 1280 - DockViewModel.Width, 752), $"Dok: radna površina je desno od doka ({dd.WorkAreas[0]})");
+
+    // tri okruženja, prvo je izabrano
+    Check(string.Join(", ", dd.Dock.Environments.Select(e => e.Title)) == "DevOps, Cloud, Network"
+          && dd.Dock.Environments.Select(e => e.IsSelected).SequenceEqual([true, false, false]), "Dok: DevOps, Cloud i Network, prvo je izabrano");
+    Check(Titles() == "Terminal, Kontejneri, Servisi, Uređivač teksta, Fajlovi", $"Dok: programi DevOps-a ({Titles()})");
+    var envButtons = DAll<Button>().Where(b => b.Classes.Contains("env")).ToList();
+    Check(envButtons.Count == 3 && envButtons.Count(b => b.Classes.Contains("selected")) == 1 && envButtons[0].Classes.Contains("selected"),
+        "Dok: tri dugmeta okruženja, izabrano je istaknuto");
+    Check(DAll<Button>().Count(b => b.Classes.Contains("dockapp")) == 5, "Dok: pet programa ispod okruženja");
+
+    // klik na drugo okruženje menja istaknuto dugme i programe
+    DClick(EnvButton("cloud"));
+    Check(dd.Dock.Selected.Key == "cloud" && EnvButton("cloud").Classes.Contains("selected") && !EnvButton("devops").Classes.Contains("selected"),
+        "Dok: klik na Cloud ga izabere");
+    Check(Titles().StartsWith("Kubernetes, Kontejneri, Terminal") && !Titles().Contains("Servisi"), $"Dok: programi Cloud-a ({Titles()})");
+    DClick(EnvButton("network"));
+    Check(Titles() == "Mreža, Terminal, Sistem, Servisi", $"Dok: programi Network-a ({Titles()})");
+    Check(DAll<Button>().Count(b => b.Classes.Contains("dockapp")) == 4, "Dok: Network ima četiri programa");
+
+    // broj prozora uz dugme se vidi samo kad ih ima
+    var badge = EnvButton("devops").GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("envbadge"));
+    Check(!badge.IsVisible, "Dok: bez prozora nema broja");
+    dd.Dock.Environments[0].Count = 3;
+    DPump();
+    Check(badge.IsVisible && badge.GetVisualDescendants().OfType<TextBlock>().Single().Text == "3", "Dok: broj prozora uz okruženje");
+
+    // program iz doka se otvara
+    var termIcon = DAll<Button>().Single(b => b.Classes.Contains("dockapp") && b.DataContext is DockAppViewModel { Title: "Terminal" });
+    DClick(termIcon);
+    Check(dd.Windows.Count == 1 && dd.Windows[0].Title == "Terminal" && dd.Windows[0].Left >= DockViewModel.Width, "Dok: klik na program ga otvara desno od doka");
+    dWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "46-dok.png"), new PngBitmapEncoderOptions());
+    dWindow.Close();
 }
 
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)

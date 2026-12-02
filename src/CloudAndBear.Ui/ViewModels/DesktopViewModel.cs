@@ -129,6 +129,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
 
         _builtIn = apps.Select(a => new AppEntryViewModel(a, Open)).ToList();
         RefreshPrograms();
+        CreateDock();
         services.External.Opened += window => Dispatcher.UIThread.Post(() => OpenClientWindow(window));
         services.External.OpenRequested += path => Dispatcher.UIThread.Post(() => OpenRequest(path));
         ReportScreens();
@@ -721,7 +722,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
     /// <summary>Radne površine ekrana (sve iznad trake) u merama pogleda: prvo glavni, pa drugi kad je radna površina proširena.</summary>
     public IReadOnlyList<Rect> WorkAreas => _screens is null ? [PrimaryWork] : [PrimaryWork, SecondaryWork];
 
-    private Rect PrimaryWork => new(_screens?.Primary.X ?? 0, _screens?.Primary.Y ?? 0, _workWidth, _workHeight);
+    private Rect PrimaryWork => new((_screens?.Primary.X ?? 0) + _dockWidth, _screens?.Primary.Y ?? 0, _workWidth, _workHeight);
 
     private Rect SecondaryWork => _screens is { Secondary: var screen }
         ? screen.WithHeight(Math.Max(0, screen.Height - _panelHeight))
@@ -730,7 +731,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
     // celi ekrani, istim redom kao radne površine
     private IReadOnlyList<Rect> ScreenAreas => _screens is { } screens
         ? [screens.Primary, screens.Secondary]
-        : [new Rect(0, 0, _workWidth, _workHeight + _panelHeight)];
+        : [new Rect(0, 0, _workWidth + _dockWidth, _workHeight + _panelHeight)];
 
     /// <summary>Ceo ekran (sa trakom) na kom je tačka.</summary>
     public Rect ScreenAreaAt(Point point) => ScreenAreas[WorkAreas.ToList().IndexOf(WorkAreaAt(point))];
@@ -902,6 +903,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
         _entries = [.. _builtIn.SkipLast(1), .. installed, _builtIn[^1]];
         Raise(nameof(FilteredApps));
         RefreshTaskbar();
+        Dock?.Refresh();   // još ne postoji pri prvom pozivu iz konstruktora
     }
 
     public void SetWorkArea(double width, double height)

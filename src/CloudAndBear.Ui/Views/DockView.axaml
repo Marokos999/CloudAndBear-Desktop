@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             x:Class="CloudAndBear.Ui.Views.DockView"
+             x:DataType="vm:DesktopViewModel">
+
+  <!-- dok uz levu ivicu: gore tri okruženja (ikona, naziv, broj prozora), ispod programi izabranog -->
+  <Border Classes="dock">
+    <Grid RowDefinitions="Auto,Auto,*">
+
+      <ItemsControl Grid.Row="0" ItemsSource="{Binding Dock.Environments}" HorizontalAlignment="Center">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Vertical" Spacing="4" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:DockEnvironmentViewModel">
+            <Button Classes="flat env" Classes.selected="{Binding IsSelected}"
+                    Command="{Binding SelectCommand}" ToolTip.Tip="{Binding Tooltip}">
+              <Grid>
+                <Border Classes="envmark" />
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="4">
+                  <Viewbox Width="24" Height="24" HorizontalAlignment="Center">
+                    <Panel Width="16" Height="16">
+                      <Path Classes="icon" Data="{Binding IconData}" />
+                    </Panel>
+                  </Viewbox>
+                  <TextBlock Classes="envname" Text="{Binding Title}" HorizontalAlignment="Center" />
+                </StackPanel>
+                <Border Classes="envbadge" IsVisible="{Binding HasCount}">
+                  <TextBlock Text="{Binding Count}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+              </Grid>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Border Grid.Row="1" Classes="dockline" />
+
+      <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+        <ItemsControl ItemsSource="{Binding Dock.Apps}" HorizontalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Vertical" Spacing="4" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:DockAppViewModel">
+              <Button Classes="flat dockapp" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Title}">
+                <Grid>
+                  <Image Source="{Binding Image}" IsVisible="{Binding HasImage}" Width="26" Height="26"
+                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <Viewbox IsVisible="{Binding !HasImage}" Width="24" Height="24"
+                           HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Panel Width="16" Height="16">
+                      <Path Classes="icon" Data="{Binding IconData}" />
+                    </Panel>
+                  </Viewbox>
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+    </Grid>
+  </Border>
+</UserControl>

@@ -113,10 +113,14 @@
       </Panel>
     </Grid>
 
-    <Grid x:Name="PrimaryScreen" RowDefinitions="*,Auto">
-      <!-- mera radne površine glavnog ekrana (sve iznad trake) -->
-      <Border x:Name="Workspace" IsHitTestVisible="False" />
-      <Panel Grid.Row="1" Classes="taskbarhost" Classes.covered="{Binding IsPrimaryTaskbarCovered}">
+    <Grid x:Name="PrimaryScreen" RowDefinitions="*,Auto" ColumnDefinitions="Auto,*">
+      <!-- dok uz levu ivicu glavnog ekrana; radna površina prozora je desno od njega -->
+      <Panel Classes="taskbarhost" Classes.covered="{Binding IsPrimaryTaskbarCovered}">
+        <views:DockView x:Name="DockBar" Opacity="{Binding ShellOpacity}" />
+      </Panel>
+      <!-- mera radne površine glavnog ekrana (sve iznad trake, desno od doka) -->
+      <Border x:Name="Workspace" Grid.Column="1" IsHitTestVisible="False" />
+      <Panel Grid.Row="1" Grid.ColumnSpan="2" Classes="taskbarhost" Classes.covered="{Binding IsPrimaryTaskbarCovered}">
         <views:PanelView x:Name="Taskbar" Opacity="{Binding ShellOpacity}" />
       </Panel>
     </Grid>

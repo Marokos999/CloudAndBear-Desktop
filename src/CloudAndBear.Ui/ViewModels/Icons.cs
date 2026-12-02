@@ -104,6 +104,16 @@ public static class Icons
     // kutija sa plusom: instaler
     public const string Installer = "M2.5,5 H13.5 V14 H2.5 Z M2.5,5 L4.5,2 H11.5 L13.5,5 M8,7.5 V11.5 M6,9.5 H10";
 
+    // okruženja u doku: beskonačna petlja (DevOps), oblak (Cloud i Platform) i tri povezana čvora (Network)
+    public const string EnvDevOps =
+        "M8,8 C9.5,5.5 10.8,4.5 12,4.5 A3.5,3.5 0 0 1 12,11.5 C10.8,11.5 9.5,10.5 8,8 C6.5,5.5 5.2,4.5 4,4.5 A3.5,3.5 0 0 0 4,11.5 C5.2,11.5 6.5,10.5 8,8 Z";
+
+    public const string EnvCloud = "M4.5,12.5 A3,3 0 0 1 4.2,6.6 A4,4 0 0 1 11.8,5.6 A3.5,3.5 0 0 1 11.5,12.5 Z";
+
+    public const string EnvNetwork =
+        "M9.5,3.5 A1.5,1.5 0 1 1 6.5,3.5 A1.5,1.5 0 1 1 9.5,3.5 M5,12.5 A1.5,1.5 0 1 1 2,12.5 A1.5,1.5 0 1 1 5,12.5 " +
+        "M14,12.5 A1.5,1.5 0 1 1 11,12.5 A1.5,1.5 0 1 1 14,12.5 M8,5 V8 M8,8 L3.8,11.2 M8,8 L12.2,11.2";
+
     // zvono precrtano: ne uznemiravaj
     public const string BellOff = "M4,11.5 V7 A4,4 0 0 1 6,3.6 M8.5,3 A4,4 0 0 1 12,7 V9 M4,11.5 H10 M7,13.5 H9 M2.5,2.5 L13.5,13.5";
 }

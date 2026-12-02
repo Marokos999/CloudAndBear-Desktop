@@ -38,6 +38,16 @@ Po uzoru na Windows 11 (2026-11-29), u bojama našeg izgleda.
 - **Nije urađeno** (ima ga Windows): vremenska prognoza levo (traži spoljni servis), upravljanje muzikom i videom u brzim podešavanjima, obaveštenja i skrivene ikone drugih programa (traže D-Bus), drugi redosled prevlačenjem, sličice prozora.
 - **Provereno** (2026-11-29): headless, i u VM-u (paket `+202611290801`) sa Firefoxom ESR: zakačen Firefox sa svojom ikonom, prozori pod njim, izbor između dva prozora, meni, brza podešavanja (žična veza), kalendar, Ctrl+Alt+A i Ctrl+Alt+N, kucanje posle zatvaranja. **Na laptopu** nova traka radi (potvrđeno ručno, 2026-11-29); Wi-Fi pločica, Bluetooth, baterija i svetlina nisu posebno potvrđeni.
 
+## Dok i okruženja (samo izgled, 2026-12-02)
+
+Uz levu ivicu glavnog ekrana, od vrha do trake: tri okruženja (**DevOps**, **Cloud** za Cloud i Platform, **Network**) i ispod njih programi izabranog okruženja. Traka ostaje kakva jeste, preko cele širine; radna površina prozora (maksimizovan prozor, novi prozori, spoljni programi) počinje desno od doka (`DockViewModel.Width` = 72). Preko celog ekrana (video) dok se skriva kao i traka.
+
+- **Okruženje** (`DockEnvironmentViewModel`): ikona (`Icons.EnvDevOps`, `EnvCloud`, `EnvNetwork`), naziv ispod, broj otvorenih prozora u uglu (vidi se tek kad je veći od nule; kod izabranog u akcentu). Izabrano ima svetliju pločicu, liniju akcenta levo i ikonu u akcentu.
+- **Programi** (`DockAppViewModel`, samo ikona, naziv u oblačiću desno): DevOps Terminal, Kontejneri, Servisi, Uređivač teksta, Fajlovi; Cloud Kubernetes, Kontejneri, Terminal, Firefox, Uređivač teksta; Network Mreža, Terminal, Sistem, Servisi. Neinstalirani se preskaču. Klik otvara program.
+- **Još nije:** razdvajanje prozora po okruženju (svi prozori su i dalje zajednički, a broj uz okruženje je za sada samo prikaz), prebacivanje tasterima, pamćenje izbora, kačenje i otkačivanje programa, dok na drugom monitoru, kartica u Podešavanjima.
+- **Snimci:** `dotnet run --project tools/CloudAndBear.Snapshot -- snapshots 1280x800 --dok` pravi `snapshots/dok-devops-*.png`, `dok-cloud-*.png` i `dok-network-*.png`.
+- **Provereno** (2026-12-02): 13 headless provera (raspored, tri dugmeta, izbor, programi po okruženju, broj prozora, otvaranje programa) i snimci; postojeće provere radne površine su prilagođene doku. Na uređaju još nije.
+
 ## Desni klik
 
 Kao u Windows-u (2026-11-29): meni se otvara od miša nadole i udesno, a uz ivicu na drugu stranu; Escape ili klik pored ga zatvara, a drugi desni klik ga seli.

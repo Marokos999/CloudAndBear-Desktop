@@ -45,6 +45,7 @@ public partial class DesktopView : UserControl
         // maksimizovan prozor popunjava radnu površinu (sve iznad trake)
         Workspace.SizeChanged += (_, e) => _desktop.SetWorkArea(e.NewSize.Width, e.NewSize.Height);
         Taskbar.SizeChanged += (_, e) => _desktop.SetPanelHeight(e.NewSize.Height);
+        DockBar.SizeChanged += (_, e) => _desktop.SetDockWidth(e.NewSize.Width);
         ApplyScreens();
 
         // kad se pokretač otvori, kursor ide u polje za pretragu

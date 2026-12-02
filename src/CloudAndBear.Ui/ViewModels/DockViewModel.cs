@@ -1,0 +1,134 @@
+using System.Collections.ObjectModel;
+using System.Windows.Input;
+using Avalonia.Media.Imaging;
+
+namespace CloudAndBear.Ui.ViewModels;
+
+/// <summary>Jedno okruženje u doku (DevOps, Cloud i Platform, Network): dugme gore, a ispod njegovi programi.</summary>
+public sealed class DockEnvironmentViewModel : ViewModelBase
+{
+    private bool _isSelected;
+    private int _count;
+
+    public DockEnvironmentViewModel(string key, string title, string tooltip, string iconData, IReadOnlyList<string> apps,
+        Action<DockEnvironmentViewModel> select)
+    {
+        Key = key;
+        Title = title;
+        Tooltip = tooltip;
+        IconData = iconData;
+        Apps = apps;
+        SelectCommand = new RelayCommand(() => select(this));
+    }
+
+    public string Key { get; }
+    public string Title { get; }
+    public string Tooltip { get; }
+    public string IconData { get; }
+
+    /// <summary>Programi okruženja: nazivi naših aplikacija i imena <c>.desktop</c> fajlova (kao zakačeni na traci).</summary>
+    public IReadOnlyList<string> Apps { get; }
+
+    public ICommand SelectCommand { get; }
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        internal set => Set(ref _isSelected, value);
+    }
+
+    /// <summary>Koliko je prozora otvoreno u okruženju (broj uz dugme; bez prozora se ne vidi).</summary>
+    public int Count
+    {
+        get => _count;
+        set
+        {
+            if (Set(ref _count, value)) Raise(nameof(HasCount));
+        }
+    }
+
+    public bool HasCount => _count > 0;
+}
+
+/// <summary>Program u doku: ikona koja ga otvara.</summary>
+public sealed class DockAppViewModel : ViewModelBase
+{
+    public DockAppViewModel(AppInfo app, Action<AppInfo> open)
+    {
+        App = app;
+        Image = IconImages.Load(app.IconFile, 32);
+        OpenCommand = new RelayCommand(() => open(app));
+    }
+
+    public AppInfo App { get; }
+    public string Title => App.Title;
+    public string IconData => App.IconData;
+
+    /// <summary>Ikona instaliranog programa; bez nje se crta <see cref="IconData"/>.</summary>
+    public Bitmap? Image { get; }
+
+    public bool HasImage => Image is not null;
+
+    public ICommand OpenCommand { get; }
+}
+
+/// <summary>
+/// Dok uz levu ivicu: tri okruženja i programi izabranog. Za sada samo izgled; okruženja još ne razdvajaju prozore.
+/// </summary>
+public sealed class DockViewModel : ViewModelBase
+{
+    /// <summary>Širina doka u merama pogleda (radna površina prozora počinje desno od njega).</summary>
+    public const double Width = 72;
+
+    private readonly Func<string, AppInfo?> _find;
+    private readonly Action<AppInfo> _open;
+    private DockEnvironmentViewModel _selected;
+
+    public DockViewModel(Func<string, AppInfo?> find, Action<AppInfo> open)
+    {
+        _find = find;
+        _open = open;
+        Environments =
+        [
+            new("devops", "DevOps", "DevOps", Icons.EnvDevOps,
+                ["Terminal", "Kontejneri", "Servisi", "Uređivač teksta", "Fajlovi"], Select),
+            new("cloud", "Cloud", "Cloud i Platform", Icons.EnvCloud,
+                ["Kubernetes", "Kontejneri", "Terminal", "firefox-esr", "Uređivač teksta"], Select),
+            new("network", "Network", "Network", Icons.EnvNetwork,
+                ["Mreža", "Terminal", "Sistem", "Servisi"], Select),
+        ];
+        _selected = Environments[0];
+        _selected.IsSelected = true;
+        Refresh();
+    }
+
+    public IReadOnlyList<DockEnvironmentViewModel> Environments { get; }
+
+    /// <summary>Programi izabranog okruženja (oni koji nisu instalirani se preskaču).</summary>
+    public ObservableCollection<DockAppViewModel> Apps { get; } = [];
+
+    public DockEnvironmentViewModel Selected => _selected;
+
+    public void Select(int index) => Select(Environments[Math.Clamp(index, 0, Environments.Count - 1)]);
+
+    public void Select(DockEnvironmentViewModel environment)
+    {
+        if (environment == _selected) return;
+
+        _selected.IsSelected = false;
+        _selected = environment;
+        environment.IsSelected = true;
+        Raise(nameof(Selected));
+        Refresh();
+    }
+
+    /// <summary>Spisak programa izabranog okruženja iznova (pri izboru i kad se promeni spisak instaliranih programa).</summary>
+    public void Refresh()
+    {
+        var apps = _selected.Apps.Select(_find).OfType<AppInfo>().ToList();
+        if (apps.Select(a => a.Group).SequenceEqual(Apps.Select(a => a.App.Group))) return;
+
+        Apps.Clear();
+        foreach (var app in apps) Apps.Add(new DockAppViewModel(app, _open));
+    }
+}
