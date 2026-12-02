@@ -125,6 +125,15 @@ need "automatske zakrpe (apt.conf.d)" test -f chroot/etc/apt/apt.conf.d/52clouda
 for pkg in nftables apparmor apparmor-utils apparmor-profiles unattended-upgrades; do
   need "paket $pkg je u slici" grep -q "^Package: $pkg\$" chroot/var/lib/dpkg/status
 done
+# potpisani lanac pokretača za Secure Boot: live-build u koraku grub-efi može da ukloni ove pakete iz chroot-a posle pravljenja
+# slike, pa se gleda i spisak paketa slike (binary/live/filesystem.packages); samo upozorenje, jer tačan naziv fajla nije proveren
+for pkg in shim-signed grub-efi-amd64-signed; do
+  if grep -q "^Package: $pkg\$" chroot/var/lib/dpkg/status || grep -qE "^$pkg(:amd64)?[[:space:]]" binary/live/filesystem.packages 2> /dev/null; then
+    echo "OK    paket $pkg je u slici (Secure Boot)"
+  else
+    echo "UPOZORENJE: paket $pkg NIJE nađen u slici: instalirani sistem neće imati potpisan pokretač"
+  fi
+done
 [ "$bad" -eq 0 ] || { echo "slika nije ispravna (vidi FAIL iznad)"; exit 1; }
 # PowerShell i oh-my-posh su dodatak (hook 0300 ne prekida izgradnju), pa se samo javlja da li su u slici
 # (pwsh je apsolutna veza u /opt, pa se proverava sama veza: ona se van chroot-a ne razrešava)

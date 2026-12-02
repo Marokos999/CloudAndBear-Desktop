@@ -113,6 +113,13 @@ e2fsprogs
 dosfstools
 btrfs-progs
 
+# UEFI Secure Boot: instalater (grub-installer) na UEFI-ju sam instalira grub-efi-amd64 i shim-signed, a potpisani GRUB
+# (grub-efi-amd64-signed) je samo preporučen paket, koji --apt-recommends false preskače. Bez njega shim pod Secure Boot-om
+# ne bi pokrenuo GRUB i računar se ne bi podigao (viđeno na laptopu 2026-12-02). Kad su oba paketa u slici, grub-install
+# stavlja potpisani lanac (shim, potpisan GRUB) u EFI particiju.
+shim-signed
+grub-efi-amd64-signed
+
 # DevOps (što Debian 13 ima; helm, k9s, argocd, terraform/opentofu nema: ide u sopstveni apt repo)
 docker.io
 docker-cli

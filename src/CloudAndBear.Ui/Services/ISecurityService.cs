@@ -36,7 +36,7 @@ public sealed class FakeSecurityService : ISecurityService
         new("ssh", "SSH server", SecurityLevel.Warn, "Radi, a lozinke su uključene.",
             "Postavi ključ (ssh-copy-id), pa dodaj PasswordAuthentication no u /etc/ssh/sshd_config.d/10-cloudandbear.conf."),
         new("secureboot", "Secure Boot", SecurityLevel.Bad, "Isključen: može da se podigne i nepotpisan sistem.",
-            "Uključi ga u UEFI podešavanjima računara (Debian ima potpisan pokretač)."),
+            "Ne uključuj ga dok sistem nema ceo potpisan lanac: dpkg --no-pager -l shim-signed grub-efi-amd64-signed mora da pokaže ii za oba."),
         new("kernel", "Ojačavanje jezgra", SecurityLevel.Good, "Primenjeno (adrese jezgra, eBPF, ptrace)."),
         new("groups", "Grupe sa root pravima", SecurityLevel.Unknown, "Nema podataka u pregledu."),
     ];

@@ -181,7 +181,7 @@ public sealed class LinuxSecurityService(string root = "/", Func<string, string[
         return data.Length >= 5 && data[4] == 1
             ? new("secureboot", title, SecurityLevel.Good, "Uključen: dižu se samo potpisani pokretač i jezgro.")
             : new("secureboot", title, SecurityLevel.Bad, "Isključen: može da se podigne i nepotpisan sistem.",
-                "Uključi ga u UEFI podešavanjima računara (Debian ima potpisan pokretač).");
+                "Ne uključuj ga dok sistem nema ceo potpisan lanac: dpkg --no-pager -l shim-signed grub-efi-amd64-signed mora da pokaže ii za oba.");
     }
 
     private SecurityCheck Kernel()
