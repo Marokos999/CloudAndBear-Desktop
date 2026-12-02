@@ -35,7 +35,7 @@ jobs:
       - name: objavi desktop (CloudAndBear.Device, linux-x64, sa .NET runtime-om)
         run: dotnet publish src/CloudAndBear.Device -c Release -r linux-x64 --self-contained -o publish
 
-      - name: napravi pakete (.deb): desktop i zaštita
+      - name: napravi pakete (.deb) desktopa i zaštite
         run: |
           bash package/build-deb.sh
           bash package/build-security-deb.sh
