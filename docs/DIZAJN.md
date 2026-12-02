@@ -2,6 +2,8 @@
 
 Cilj: da Cloud & Bear izgleda kao jedna celina, ne kao skup programa. Uzor je estetika Linux desktopa koji se deli po društvenim mrežama ("rice"), ali sa onim što naš desktop može i hoće: Debian, naš kompozitor, tema "Čuvar oblaka" (tamnoplava noć, narandžasti akcenat, medved).
 
+> **Dopuna (2026-12-02):** Marko hoće da sistem izgleda i radi kao ML4W OS. Istraživanje sa tačnim vrednostima i novim planom je u `docs/DIZAJN-ML4W.md`; ovaj plan ostaje kao prvi nacrt, a redosled važi onaj iz novog dokumenta.
+
 ## Uzor
 
 Reel `nxtech._` (Arch Linux + ML4W + Hyprland, 2026-11-28, `instagram.com/reel/DgTPoh0ozBT`). Marko ga je dao samo kao dizajnerski uzor; Termux i aux se ne pojavljuju u njemu (otvoreno pitanje niže). U kadrovima: ispis sistema (neofetch sa ML4W logom), pregled svih radnih površina odjednom, birač pozadine kao red sličica, tanka traka sa satom, plutajući zaobljeni paneli iznad velike pozadine.

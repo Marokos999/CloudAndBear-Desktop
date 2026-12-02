@@ -114,6 +114,15 @@ public static class Icons
         "M9.5,3.5 A1.5,1.5 0 1 1 6.5,3.5 A1.5,1.5 0 1 1 9.5,3.5 M5,12.5 A1.5,1.5 0 1 1 2,12.5 A1.5,1.5 0 1 1 5,12.5 " +
         "M14,12.5 A1.5,1.5 0 1 1 11,12.5 A1.5,1.5 0 1 1 14,12.5 M8,5 V8 M8,8 L3.8,11.2 M8,8 L12.2,11.2";
 
+    // bočna traka: tema (kružić sa pola popune), birač boje, snimak ekrana i tastatura (prečice)
+    public const string ThemeToggle = "M8,2.5 A5.5,5.5 0 1 0 8,13.5 A5.5,5.5 0 1 0 8,2.5 M8,2.5 V13.5";
+
+    public const string Picker = "M10.5,2.5 L13.5,5.5 L6,13 H3 V10 Z M9,4 L12,7";
+
+    public const string Screenshot = "M2,5 H4.5 L5.5,3.5 H10.5 L11.5,5 H14 V12.5 H2 Z M10,8.5 A2,2 0 1 1 6,8.5 A2,2 0 1 1 10,8.5";
+
+    public const string Keyboard = "M1.5,4.5 H14.5 V11.5 H1.5 Z M4,7 H4.1 M6.5,7 H6.6 M9,7 H9.1 M11.5,7 H11.6 M5,9.5 H11";
+
     // štit sa kvačicom (okruženje Security)
     public const string EnvSecurity =
         "M8,1.5 L13.5,3.5 V8 C13.5,11 11,13.3 8,14.5 C5,13.3 2.5,11 2.5,8 V3.5 Z M5.5,8 L7.3,9.8 L10.6,6.3";

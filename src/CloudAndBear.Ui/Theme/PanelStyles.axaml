@@ -8,6 +8,40 @@
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
   </Style>
+  <!-- Pilule (ML4W stil): plutaju uz ivicu, zaobljene, sa ivicom sa svih strana. Dok programa je dole, status gore -->
+  <Style Selector="Border.panel.pill">
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="Background" Value="{DynamicResource PanelGlassBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusL}" />
+    <Setter Property="Padding" Value="6,0" />
+  </Style>
+  <Style Selector="Border.panel.pill.appdock">
+    <Setter Property="Height" Value="60" />
+  </Style>
+  <Style Selector="Border.panel.pill.statuspill">
+    <Setter Property="Height" Value="44" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusPill}" />
+    <Setter Property="Padding" Value="6,0,2,0" />
+  </Style>
+  <!-- dugmad u dok pilule su viša, da ikona diše -->
+  <Style Selector="Border.panel.pill.appdock Button.start">
+    <Setter Property="Height" Value="46" />
+  </Style>
+  <Style Selector="Border.panel.pill.appdock Button.task">
+    <Setter Property="Height" Value="46" />
+  </Style>
+  <!-- izabrano okruženje u statusnoj pilulici -->
+  <Style Selector="Border.envchip">
+    <Setter Property="Padding" Value="10,0" />
+  </Style>
+  <Style Selector="Border.envchip Path.icon">
+    <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="TextBlock.envchipname">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
   <!-- program preko celog ekrana: traka ostaje u rasporedu (radna površina se ne menja), ali se ne vidi i ne hvata miša -->
   <Style Selector="Panel.taskbarhost.covered">
     <Setter Property="Opacity" Value="0" />

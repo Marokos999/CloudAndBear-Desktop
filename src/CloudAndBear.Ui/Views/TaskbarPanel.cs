@@ -10,9 +10,37 @@ namespace CloudAndBear.Ui.Views;
 public sealed class TaskbarPanel : Panel
 {
     private const double Gap = 8;
+    private bool _hug;
+
+    /// <summary>Pilula: sadržaj ne zauzima celu širinu, nego dva dela stoje jedan uz drugi (prvi ili drugi može biti sakriven).</summary>
+    public bool Hug
+    {
+        get => _hug;
+        set
+        {
+            if (_hug == value) return;
+
+            _hug = value;
+            InvalidateMeasure();
+        }
+    }
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        // pilula: ono što je ostalo od dva dela (pilula dole ima samo programe, gore samo stanje) stoji jedno uz drugo
+        if (_hug)
+        {
+            double used = 0, height = 0;
+            foreach (var child in Children.Where(c => c.IsVisible))
+            {
+                child.Measure(availableSize.WithWidth(Math.Max(0, availableSize.Width - used)));
+                used += (used > 0 && child.DesiredSize.Width > 0 ? Gap : 0) + child.DesiredSize.Width;
+                height = Math.Max(height, child.DesiredSize.Height);
+            }
+
+            return new Size(used, height);
+        }
+
         if (Children is not [var middle, var right]) return base.MeasureOverride(availableSize);
 
         right.Measure(availableSize.WithWidth(double.PositiveInfinity));
@@ -23,6 +51,19 @@ public sealed class TaskbarPanel : Panel
 
     protected override Size ArrangeOverride(Size finalSize)
     {
+        if (_hug)
+        {
+            double at = 0;
+            foreach (var child in Children.Where(c => c.IsVisible))
+            {
+                if (at > 0 && child.DesiredSize.Width > 0) at += Gap;
+                child.Arrange(new Rect(at, 0, child.DesiredSize.Width, finalSize.Height));
+                at += child.DesiredSize.Width;
+            }
+
+            return finalSize;
+        }
+
         if (Children is not [var middle, var right]) return base.ArrangeOverride(finalSize);
 
         var rightStart = finalSize.Width - right.DesiredSize.Width;

@@ -5,7 +5,7 @@
              x:DataType="vm:DesktopViewModel">
 
   <!-- dok uz levu ivicu: gore tri okruženja (ikona, naziv, broj prozora), ispod programi izabranog -->
-  <Border Classes="dock">
+  <Border Classes="dock" VerticalAlignment="Center">
     <Grid RowDefinitions="Auto,Auto,*">
 
       <ItemsControl Grid.Row="0" ItemsSource="{Binding Dock.Environments}" HorizontalAlignment="Center">

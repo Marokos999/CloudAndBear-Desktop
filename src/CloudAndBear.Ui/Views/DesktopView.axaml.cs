@@ -43,9 +43,7 @@ public partial class DesktopView : UserControl
         });
 
         // maksimizovan prozor popunjava radnu površinu (sve iznad trake)
-        Workspace.SizeChanged += (_, e) => _desktop.SetWorkArea(e.NewSize.Width, e.NewSize.Height);
-        Taskbar.SizeChanged += (_, e) => _desktop.SetPanelHeight(e.NewSize.Height);
-        DockBar.SizeChanged += (_, e) => _desktop.SetDockWidth(e.NewSize.Width);
+        LayoutUpdated += (_, _) => UpdateLayoutMetrics();
         ApplyScreens();
 
         // kad se pokretač otvori, kursor ide u polje za pretragu
@@ -53,6 +51,7 @@ public partial class DesktopView : UserControl
         {
             if (e.PropertyName is nameof(DesktopViewModel.WorkAreas) or nameof(DesktopViewModel.WindowAreas)
                 or nameof(DesktopViewModel.IsCovered) or nameof(DesktopViewModel.OnSecondScreen)) ApplyScreens();
+            if (e.PropertyName == nameof(DesktopViewModel.OnSecondScreen)) UpdateOverlayInsets();
             if (e.PropertyName == nameof(DesktopViewModel.IsLauncherOpen) && _desktop.IsLauncherOpen)
                 Dispatcher.UIThread.Post(() => SearchBox.Focus());
             if (e.PropertyName == nameof(DesktopViewModel.TaskMenu)) PlaceMenu();
@@ -70,6 +69,29 @@ public partial class DesktopView : UserControl
             _desktop.CloseFlyouts();
             e.Handled = true;
         };
+    }
+
+    private double _overlayTop;
+    private double _overlayBottom;
+
+    // radna površina prozora je ono što ostaje između statusne pilule, doka okruženja i doka programa
+    private void UpdateLayoutMetrics()
+    {
+        if (Workspace.Bounds is { Width: > 0, Height: > 0 } work && PrimaryScreen.Bounds.Width > 0
+            && Workspace.TranslatePoint(default, PrimaryScreen) is { } origin)
+            _desktop.SetWorkArea(new Rect(origin, work.Size), PrimaryScreen.Bounds.Size);
+        UpdateOverlayInsets();
+    }
+
+    // pokretač, meniji i obaveštenja stoje između pilula: na drugom ekranu je samo traka dole
+    private void UpdateOverlayInsets()
+    {
+        var second = _desktop.OnSecondScreen && SecondTaskbar is not null;
+        // pilule imaju razmak od ivice (Margin) koji je deo mesta koje zauzimaju
+        _overlayTop = second ? 0 : StatusHost.Bounds.Height + StatusHost.Margin.Top + StatusHost.Margin.Bottom;
+        _overlayBottom = second ? SecondTaskbar!.Bounds.Height : DockHost.Bounds.Height + DockHost.Margin.Top + DockHost.Margin.Bottom;
+        if (TopSpacer.Height != _overlayTop) TopSpacer.Height = _overlayTop;
+        if (BottomSpacer.Height != _overlayBottom) BottomSpacer.Height = _overlayBottom;
     }
 
     private void FocusFlyout()
@@ -98,10 +120,10 @@ public partial class DesktopView : UserControl
         }
     }
 
-    // skrivene ikone stoje iznad strelice
+    // skrivene ikone stoje ispod strelice u statusnoj pilulici
     private void PlaceOverflow()
     {
-        if (Taskbar.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("overflow")) is not { } arrow
+        if (StatusBar.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("overflow")) is not { } arrow
             || arrow.TranslatePoint(new Point(arrow.Bounds.Width / 2, 0), this) is not { } center) return;
 
         var screen = CurrentScreen;
@@ -130,7 +152,7 @@ public partial class DesktopView : UserControl
             left = center.X - screen.X - width / 2;
         else if (menu.At is { } at)
         {
-            var workspace = screen.Height - Taskbar.Bounds.Height;
+            var workspace = screen.Height - _overlayBottom;
             left = at.X;
             bottom = Math.Clamp(workspace - at.Y, 12, Math.Max(12, workspace - 160));
         }
@@ -146,11 +168,12 @@ public partial class DesktopView : UserControl
         UpdateLayout();
 
         var height = TaskMenuPopup.Bounds.Height;
-        var workspace = screen.Height - Taskbar.Bounds.Height;
+        var workspace = screen.Height - _overlayBottom;
         var left = at.X + width <= screen.Width ? at.X : at.X - width;
         var top = at.Y + height <= workspace ? at.Y : at.Y - height;
+        // iskačući meni stoji u delu između pilula, pa se gornja ivica računa od njegovog početka
         TaskMenuPopup.Margin = new Thickness(Math.Clamp(left, 0, Math.Max(0, screen.Width - width)),
-            Math.Clamp(top, 0, Math.Max(0, workspace - height)), 0, 0);
+            Math.Clamp(top, _overlayTop, Math.Max(_overlayTop, workspace - height)) - _overlayTop, 0, 0);
     }
 
     /// <summary>Meni na desni klik iz neke aplikacije; tačka je u merama pogleda desktopa.</summary>
@@ -203,7 +226,12 @@ public partial class DesktopView : UserControl
         Place(SecondScreen, screens?.Secondary);
         SecondScreen.IsVisible = screens is not null;
         if (screens is null) SecondTaskbarHost.Children.Clear();
-        else if (SecondTaskbar is null) SecondTaskbarHost.Children.Add(new PanelView { IsSecondary = true });
+        else if (SecondTaskbar is null)
+        {
+            var second = new PanelView { IsSecondary = true };
+            second.SizeChanged += (_, e) => _desktop.SetPanelHeight(e.NewSize.Height);   // visina trake određuje radnu površinu drugog ekrana
+            SecondTaskbarHost.Children.Add(second);
+        }
         Place(Wallpaper, screens?.Primary);
         Place(SecondWallpaper, screens?.Secondary);
         Place(SecondCover, screens?.Secondary);

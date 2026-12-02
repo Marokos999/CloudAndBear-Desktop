@@ -4,79 +4,220 @@
              x:Class="CloudAndBear.Ui.Views.QuickSettingsView"
              x:DataType="vm:DesktopViewModel">
 
-  <!-- brza podešavanja: pločice, svetlina, jačina i izlaz zvuka; na dnu baterija i Podešavanja -->
+  <!-- bočna traka (uzor ML4W): fioka sa desne ivice sa brzim podešavanjima. Gore naslov i dva reda dugmadi, ispod pločice, pa sekcije
+       (Zvuk i Svetlina otvoreni, Izgled i Sistem skupljeni); na dnu baterija i Podešavanja. Ono što još ne radi je prigušeno. -->
   <Border Classes="flyout quicksettings">
-    <StackPanel Spacing="8">
+    <Grid RowDefinitions="*,Auto" RowSpacing="12">
+    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="16" Margin="0,0,4,0">
 
-      <ItemsControl x:Name="TileList" ItemsSource="{Binding Tiles}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate>
-            <WrapPanel />
-          </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <!-- skrivena pločica (nema Bluetooth) ne ostavlja prazno mesto -->
-        <ItemsControl.Styles>
-          <Style Selector="ItemsControl#TileList > ContentPresenter" x:DataType="vm:QuickTileViewModel">
-            <Setter Property="IsVisible" Value="{Binding IsVisible}" />
-          </Style>
-        </ItemsControl.Styles>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:QuickTileViewModel">
-            <StackPanel Width="108" Margin="0,0,8,8" Spacing="4">
-              <Grid ColumnDefinitions="*,Auto">
-                <Button Classes="tile" Classes.on="{Binding IsOn}" Classes.split="{Binding CanOpen}" Command="{Binding Command}"
-                        ToolTip.Tip="{Binding Detail}">
-                  <Path Classes="icon" Data="{Binding IconData}" />
-                </Button>
-                <Button Grid.Column="1" Classes="tile chevron" Classes.on="{Binding IsOn}" IsVisible="{Binding CanOpen}"
-                        Command="{Binding OpenCommand}" ToolTip.Tip="Otvori">
-                  <Path Classes="icon" Data="{x:Static vm:Icons.ChevronRight}" />
-                </Button>
-              </Grid>
-              <TextBlock Classes="caption tilename" Text="{Binding Title}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <!-- naslov -->
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+          <Path Classes="logo" Data="M6.19,19.44 A5.19,5.19 0 0 1 5.91,9.07 A6.23,6.23 0 0 1 18.06,11.68 A3.94,3.94 0 1 1 19.06,19.44 Z" />
+          <TextBlock Grid.Column="1" Classes="sidebartitle" Text="Cloud &amp; Bear" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="2" Classes="muted" Text="{Binding DateText}" VerticalAlignment="Center" />
+        </Grid>
+
+        <!-- prvi red: ono što još ne postoji -->
+        <UniformGrid Columns="4">
+          <StackPanel Spacing="4" Margin="0,0,8,0">
+            <Button Classes="sidebtn" IsEnabled="False" ToolTip.Tip="Tamna i svetla tema (uskoro)">
+              <Path Classes="icon" Data="{x:Static vm:Icons.ThemeToggle}" />
+            </Button>
+            <TextBlock Classes="caption tilename" Text="Tema" HorizontalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Spacing="4" Margin="0,0,8,0">
+            <Button Classes="sidebtn" IsEnabled="False" ToolTip.Tip="Birač boje (uskoro)">
+              <Path Classes="icon" Data="{x:Static vm:Icons.Picker}" />
+            </Button>
+            <TextBlock Classes="caption tilename" Text="Boja" HorizontalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Spacing="4" Margin="0,0,8,0">
+            <Button Classes="sidebtn" IsEnabled="False" ToolTip.Tip="Snimak ekrana (uskoro)">
+              <Path Classes="icon" Data="{x:Static vm:Icons.Screenshot}" />
+            </Button>
+            <TextBlock Classes="caption tilename" Text="Snimak" HorizontalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <Button Classes="sidebtn" IsEnabled="False" ToolTip.Tip="Lista prečica (uskoro)">
+              <Path Classes="icon" Data="{x:Static vm:Icons.Keyboard}" />
+            </Button>
+            <TextBlock Classes="caption tilename" Text="Prečice" HorizontalAlignment="Center" />
+          </StackPanel>
+        </UniformGrid>
+
+        <!-- drugi red: aplikacije -->
+        <UniformGrid Columns="3">
+          <Button Classes="sidebtn wide opensettings" Command="{Binding OpenSettingsCommand}" Margin="0,0,8,0">
+            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+              <Path Classes="icon" Data="{x:Static vm:Icons.Settings}" />
+              <TextBlock Text="Podešavanja" VerticalAlignment="Center" />
             </StackPanel>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+          </Button>
+          <Button Classes="sidebtn wide opensystem" Command="{Binding OpenSystemCommand}" Margin="0,0,8,0">
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+              <Path Classes="icon" Data="{x:Static vm:Icons.System}" />
+              <TextBlock Text="Sistem" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="sidebtn wide locknow" Command="{Binding LockCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+              <Path Classes="icon" Data="{x:Static vm:Icons.Lock}" />
+              <TextBlock Text="Zaključaj" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </UniformGrid>
 
-      <!-- svetlina: samo na ekranu koji je ima (laptop) -->
-      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" IsVisible="{Binding HasBrightness}">
-        <Panel Width="36" Height="32">
-          <Path Classes="icon" Data="{x:Static vm:Icons.Brightness}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-        </Panel>
-        <Slider x:Name="BrightnessSlider" Grid.Column="1" Minimum="5" Maximum="100" SmallChange="5" LargeChange="10"
-                Value="{Binding Brightness, Mode=TwoWay}" />
-        <TextBlock Grid.Column="2" Width="64" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding BrightnessText}" />
-      </Grid>
-      <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="{Binding BrightnessProblem}"
-                 IsVisible="{Binding HasBrightnessProblem}" />
+        <Border Classes="hline" />
 
-      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-        <Button Classes="flat tray mute" Command="{Binding MuteCommand}" IsEnabled="{Binding CanMute}" ToolTip.Tip="Utišaj">
-          <Path Classes="icon" Data="{Binding AudioIconData}" />
-        </Button>
-        <Slider x:Name="VolumeSlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10"
-                Value="{Binding Volume, Mode=TwoWay}" IsEnabled="{Binding HasAudio}" />
-        <TextBlock Grid.Column="2" Width="64" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding VolumeText}" />
-      </Grid>
-      <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="{Binding AudioProblem}" IsVisible="{Binding !HasAudio}" />
-
-      <!-- izlaz zvuka: kad ih ima više (zvučnici, slušalice, HDMI) -->
-      <ScrollViewer MaxHeight="160" IsVisible="{Binding HasOutputChoice}">
-        <ItemsControl x:Name="OutputList" ItemsSource="{Binding AudioOutputs}">
+        <ItemsControl x:Name="TileList" ItemsSource="{Binding Tiles}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <!-- skrivena pločica (nema Bluetooth) ne ostavlja prazno mesto -->
+          <ItemsControl.Styles>
+            <Style Selector="ItemsControl#TileList > ContentPresenter" x:DataType="vm:QuickTileViewModel">
+              <Setter Property="IsVisible" Value="{Binding IsVisible}" />
+            </Style>
+          </ItemsControl.Styles>
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:AudioOutputViewModel">
-              <Button Classes="flat output" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}">
-                <Grid ColumnDefinitions="36,*" ColumnSpacing="8">
-                  <Ellipse HorizontalAlignment="Center" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <DataTemplate x:DataType="vm:QuickTileViewModel">
+              <StackPanel Width="118" Margin="0,0,8,8" Spacing="4">
+                <Grid ColumnDefinitions="*,Auto">
+                  <Button Classes="tile" Classes.on="{Binding IsOn}" Classes.split="{Binding CanOpen}" Command="{Binding Command}"
+                          ToolTip.Tip="{Binding Detail}">
+                    <Path Classes="icon" Data="{Binding IconData}" />
+                  </Button>
+                  <Button Grid.Column="1" Classes="tile chevron" Classes.on="{Binding IsOn}" IsVisible="{Binding CanOpen}"
+                          Command="{Binding OpenCommand}" ToolTip.Tip="Otvori">
+                    <Path Classes="icon" Data="{x:Static vm:Icons.ChevronRight}" />
+                  </Button>
                 </Grid>
-              </Button>
+                <TextBlock Classes="caption tilename" Text="{Binding Title}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-      </ScrollViewer>
 
+        <!-- Zvuk -->
+        <ToggleButton x:Name="SoundToggle" Classes="sectionhead" IsChecked="True">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+            <Border Classes="sectionbar" />
+            <TextBlock Grid.Column="1" Classes="sectiontitle" Text="Zvuk" />
+            <Path Grid.Column="2" Classes="icon chev" Data="{x:Static vm:Icons.ChevronDown}" />
+          </Grid>
+        </ToggleButton>
+        <StackPanel Spacing="8" IsVisible="{Binding #SoundToggle.IsChecked}">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+            <Button Classes="flat tray mute" Command="{Binding MuteCommand}" IsEnabled="{Binding CanMute}" ToolTip.Tip="Utišaj">
+              <Path Classes="icon" Data="{Binding AudioIconData}" />
+            </Button>
+            <Slider x:Name="VolumeSlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10"
+                    Value="{Binding Volume, Mode=TwoWay}" IsEnabled="{Binding HasAudio}" />
+            <TextBlock Grid.Column="2" Width="64" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding VolumeText}" />
+          </Grid>
+          <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="{Binding AudioProblem}" IsVisible="{Binding !HasAudio}" />
+
+          <!-- izlaz zvuka: kad ih ima više (zvučnici, slušalice, HDMI) -->
+          <ScrollViewer MaxHeight="160" IsVisible="{Binding HasOutputChoice}">
+            <ItemsControl x:Name="OutputList" ItemsSource="{Binding AudioOutputs}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AudioOutputViewModel">
+                  <Button Classes="flat output" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}">
+                    <Grid ColumnDefinitions="36,*" ColumnSpacing="8">
+                      <Ellipse HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </StackPanel>
+
+        <!-- Svetlina: samo na ekranu koji je ima (laptop) -->
+        <ToggleButton x:Name="BrightnessToggle" Classes="sectionhead" IsChecked="True" IsVisible="{Binding HasBrightness}">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+            <Border Classes="sectionbar" />
+            <TextBlock Grid.Column="1" Classes="sectiontitle" Text="Svetlina" />
+            <Path Grid.Column="2" Classes="icon chev" Data="{x:Static vm:Icons.ChevronDown}" />
+          </Grid>
+        </ToggleButton>
+        <StackPanel Spacing="8" IsVisible="{Binding #BrightnessToggle.IsChecked}">
+          <StackPanel Spacing="8" IsVisible="{Binding HasBrightness}">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+              <Panel Width="36" Height="32">
+                <Path Classes="icon" Data="{x:Static vm:Icons.Brightness}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Panel>
+              <Slider x:Name="BrightnessSlider" Grid.Column="1" Minimum="5" Maximum="100" SmallChange="5" LargeChange="10"
+                      Value="{Binding Brightness, Mode=TwoWay}" />
+              <TextBlock Grid.Column="2" Width="64" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding BrightnessText}" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="Filter plave svetlosti" VerticalAlignment="Center" />
+              <ToggleSwitch Grid.Column="1" IsEnabled="False" OnContent="" OffContent="" ToolTip.Tip="Uskoro" />
+            </Grid>
+          </StackPanel>
+        </StackPanel>
+        <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="{Binding BrightnessProblem}"
+                   IsVisible="{Binding HasBrightnessProblem}" />
+
+        <!-- Izgled: skupljeno, još ne radi -->
+        <ToggleButton x:Name="AppearanceToggle" Classes="sectionhead" IsChecked="False">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+            <Border Classes="sectionbar" />
+            <TextBlock Grid.Column="1" Classes="sectiontitle" Text="Izgled" />
+            <TextBlock Grid.Column="2" Classes="caption muted" Text="uskoro" VerticalAlignment="Center" />
+            <Path Grid.Column="3" Classes="icon chev" Data="{x:Static vm:Icons.ChevronDown}" />
+          </Grid>
+        </ToggleButton>
+        <StackPanel Spacing="10" IsVisible="{Binding #AppearanceToggle.IsChecked}">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Pozadina" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="Izaberi" IsEnabled="False" />
+          </Grid>
+          <Grid ColumnDefinitions="*,160,Auto" ColumnSpacing="8">
+            <TextBlock Text="Providnost" VerticalAlignment="Center" />
+            <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="90" IsEnabled="False" />
+            <TextBlock Grid.Column="2" Width="44" TextAlignment="Right" VerticalAlignment="Center" Text="90 %" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Zamućenje" VerticalAlignment="Center" />
+            <ToggleSwitch Grid.Column="1" IsChecked="True" IsEnabled="False" OnContent="" OffContent="" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Providna ivica" VerticalAlignment="Center" />
+            <ToggleSwitch Grid.Column="1" IsChecked="True" IsEnabled="False" OnContent="" OffContent="" />
+          </Grid>
+        </StackPanel>
+
+        <!-- Sistem: skupljeno, još ne radi -->
+        <ToggleButton x:Name="SystemToggle" Classes="sectionhead" IsChecked="False">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+            <Border Classes="sectionbar" />
+            <TextBlock Grid.Column="1" Classes="sectiontitle" Text="Sistem" />
+            <TextBlock Grid.Column="2" Classes="caption muted" Text="uskoro" VerticalAlignment="Center" />
+            <Path Grid.Column="3" Classes="icon chev" Data="{x:Static vm:Icons.ChevronDown}" />
+          </Grid>
+        </ToggleButton>
+        <StackPanel Spacing="10" IsVisible="{Binding #SystemToggle.IsChecked}">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Igrački režim (bez animacija)" VerticalAlignment="Center" />
+            <ToggleSwitch Grid.Column="1" IsEnabled="False" OnContent="" OffContent="" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Ispis sistema pri otvaranju terminala" VerticalAlignment="Center" />
+            <ToggleSwitch Grid.Column="1" IsEnabled="False" OnContent="" OffContent="" />
+          </Grid>
+        </StackPanel>
+
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- podnožje je uvek vidljivo: baterija i Podešavanja -->
+    <StackPanel Grid.Row="1" Spacing="8">
       <Border Classes="hline" />
       <Grid ColumnDefinitions="Auto,*,Auto">
         <Button Classes="flat tray batteryrow" Classes.low="{Binding IsBatteryLow}" Classes.critical="{Binding IsBatteryCritical}"
@@ -91,5 +232,6 @@
         </Button>
       </Grid>
     </StackPanel>
+    </Grid>
   </Border>
 </UserControl>

@@ -84,8 +84,42 @@ static void SnapshotDock(PixelSize size, string outDir)
 
         var path = Path.Combine(outDir, $"dok-{scenes[i].Name}-{size.Width}x{size.Height}.png");
         window.CaptureRenderedFrame()?.Save(path, new PngBitmapEncoderOptions());
-        window.Close();
-
         Console.WriteLine(Path.GetFullPath(path));
+
+        // uz prvo okruženje i ono što se otvara iznad pilula: pokretač, brza podešavanja i kalendar
+        if (i == 0)
+        {
+            (string Name, Action Open)[] extras =
+            [
+                ("pokretac", () => desktop.IsLauncherOpen = true),
+                ("brza", () => desktop.IsQuickOpen = true),
+                ("kalendar", () => desktop.IsCalendarOpen = true),
+                ("bocna-sve", () =>
+                {
+                    desktop.IsQuickOpen = true;
+                    Render();
+                    foreach (var toggle in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window)
+                                 .OfType<Avalonia.Controls.Primitives.ToggleButton>().Where(t => t.Classes.Contains("sectionhead")))
+                        toggle.IsChecked = true;
+                }),
+            ];
+            foreach (var (name, open) in extras)
+            {
+                open();
+                for (var tick = 0; tick < 6; tick++)
+                {
+                    Thread.Sleep(30);
+                    Render();
+                }
+
+                var extra = Path.Combine(outDir, $"dok-{name}-{size.Width}x{size.Height}.png");
+                window.CaptureRenderedFrame()?.Save(extra, new PngBitmapEncoderOptions());
+                Console.WriteLine(Path.GetFullPath(extra));
+                desktop.CloseLauncher(restoreFocus: false);
+                desktop.CloseFlyouts(restoreFocus: false);
+            }
+        }
+
+        window.Close();
     }
 }

@@ -15,11 +15,17 @@ public sealed partial class DesktopViewModel : ViewModelBase
     private readonly List<AppEntryViewModel> _builtIn;
     private IReadOnlyList<ExternalProgram>? _programs;
     private int _zCounter;
+    // radna površina glavnog ekrana: ono što ostaje između pilula (gore status, levo okruženja, dole programi); dok je pogled
+    // ne izmeri, ceo ekran
+    private double _workX;
+    private double _workY;
     private double _workWidth = 1280;
     private double _workHeight = 720;
+    private double _screenWidth = 1280;
+    private double _screenHeight = 720;
     private ScreenLayout? _screens;
     private bool _onSecondScreen;
-    private double _panelHeight = 48;   // dok je pogled ne izmeri
+    private double _panelHeight = 48;   // traka drugog ekrana (ceo red, kao u Windows-u); javlja je pogled
     private bool _isLauncherOpen;
     private string _launcherQuery = "";
     private string _clockText = "";
@@ -722,7 +728,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
     /// <summary>Radne površine ekrana (sve iznad trake) u merama pogleda: prvo glavni, pa drugi kad je radna površina proširena.</summary>
     public IReadOnlyList<Rect> WorkAreas => _screens is null ? [PrimaryWork] : [PrimaryWork, SecondaryWork];
 
-    private Rect PrimaryWork => new((_screens?.Primary.X ?? 0) + _dockWidth, _screens?.Primary.Y ?? 0, _workWidth, _workHeight);
+    private Rect PrimaryWork => new((_screens?.Primary.X ?? 0) + _workX, (_screens?.Primary.Y ?? 0) + _workY, _workWidth, _workHeight);
 
     private Rect SecondaryWork => _screens is { Secondary: var screen }
         ? screen.WithHeight(Math.Max(0, screen.Height - _panelHeight))
@@ -731,7 +737,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
     // celi ekrani, istim redom kao radne površine
     private IReadOnlyList<Rect> ScreenAreas => _screens is { } screens
         ? [screens.Primary, screens.Secondary]
-        : [new Rect(0, 0, _workWidth + _dockWidth, _workHeight + _panelHeight)];
+        : [new Rect(0, 0, _screenWidth, _screenHeight)];
 
     /// <summary>Ceo ekran (sa trakom) na kom je tačka.</summary>
     public Rect ScreenAreaAt(Point point) => ScreenAreas[WorkAreas.ToList().IndexOf(WorkAreaAt(point))];
@@ -906,10 +912,21 @@ public sealed partial class DesktopViewModel : ViewModelBase
         Dock?.Refresh();   // još ne postoji pri prvom pozivu iz konstruktora
     }
 
-    public void SetWorkArea(double width, double height)
+    /// <summary>
+    /// Radna površina glavnog ekrana (meri je pogled): prostor između statusne pilule gore, doka okruženja levo i doka
+    /// programa dole, u merama ekrana; <paramref name="screen"/> je ceo ekran (sa pilulama).
+    /// </summary>
+    public void SetWorkArea(Rect work, Size screen)
     {
-        _workWidth = width;
-        _workHeight = height;
+        if (work.Width < 0 || work.Height < 0 || (work == new Rect(_workX, _workY, _workWidth, _workHeight)
+                                                  && screen == new Size(_screenWidth, _screenHeight))) return;
+
+        _workX = work.X;
+        _workY = work.Y;
+        _workWidth = work.Width;
+        _workHeight = work.Height;
+        _screenWidth = screen.Width;
+        _screenHeight = screen.Height;
         Raise(nameof(LauncherListHeight));
         Raise(nameof(NotificationListHeight));
         Raise(nameof(WorkAreas));

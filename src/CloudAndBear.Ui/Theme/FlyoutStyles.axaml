@@ -9,8 +9,65 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{DynamicResource RadiusL}" />
   </Style>
+  <!-- bočna traka (uzor ML4W): fioka od 420 px sa unutrašnjim razmakom 20 i staklenom pozadinom -->
   <Style Selector="Border.flyout.quicksettings">
-    <Setter Property="Width" Value="382" />
+    <Setter Property="Width" Value="420" />
+    <Setter Property="Padding" Value="20,18,16,18" />
+    <!-- neprozirna: preko prozora bez zamućenja providna fioka bi pokazivala sadržaj ispod sebe -->
+    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+  </Style>
+  <Style Selector="TextBlock.sidebartitle">
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeTitle}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <!-- dugme u bočnoj traci: ikona ili ikona i tekst; prigušeno dok ne radi -->
+  <Style Selector="Button.sidebtn">
+    <Setter Property="Height" Value="44" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusPill}" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Button.sidebtn.wide">
+    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
+  </Style>
+  <!-- naslov sekcije: akcentna crta, naziv i strelica koja se okrene kad je sekcija otvorena -->
+  <Style Selector="ToggleButton.sectionhead">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0,2" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="ToggleButton.sectionhead /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ToggleButton.sectionhead:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ToggleButton.sectionhead:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ToggleButton.sectionhead Path.chev">
+    <Setter Property="Stroke" Value="{DynamicResource TextMutedBrush}" />
+    <Setter Property="RenderTransform" Value="rotate(-90deg)" />
+  </Style>
+  <Style Selector="ToggleButton.sectionhead:checked Path.chev">
+    <Setter Property="RenderTransform" Value="none" />
+  </Style>
+  <Style Selector="TextBlock.sectiontitle">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.sectionbar">
+    <Setter Property="Width" Value="3" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
   </Style>
   <!-- prozor sa prenosivim diskovima je širi (imena i putanje) -->
   <Style Selector="Border.flyout.usbdrives">

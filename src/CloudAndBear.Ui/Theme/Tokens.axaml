@@ -67,6 +67,10 @@
   <Color x:Key="WallpaperDimColor">#400A1420</Color>
   <SolidColorBrush x:Key="WallpaperDimBrush" Color="{StaticResource WallpaperDimColor}" />
 
+  <!-- Plutajući paneli (statusna pilula, dok programa, dok okruženja): oko 90 % neprozirnosti, pozadina se nazire -->
+  <Color x:Key="PanelGlassColor">#E60E1B2A</Color>
+  <SolidColorBrush x:Key="PanelGlassBrush" Color="{StaticResource PanelGlassColor}" />
+
   <!-- Zaključani ekran: slika ostaje vidljiva (medved), a tamni sloj od oko 55 % drži tekst čitljivim; kartica je gotovo neprozirna -->
   <Color x:Key="LockDimColor">#8C0A1420</Color>
   <Color x:Key="LockCardColor">#EB0E1B2A</Color>
@@ -107,6 +111,7 @@
   <CornerRadius x:Key="RadiusS">4</CornerRadius>
   <CornerRadius x:Key="RadiusM">8</CornerRadius>
   <CornerRadius x:Key="RadiusL">16</CornerRadius>
+  <CornerRadius x:Key="RadiusPill">14</CornerRadius>
 
   <!-- Monospace font (isti redosled kao u terminalu; na Debianu DejaVu Sans Mono iz paketa fonts-dejavu-core) -->
   <FontFamily x:Key="FontMono">Cascadia Mono, DejaVu Sans Mono, Consolas, Liberation Mono, monospace</FontFamily>

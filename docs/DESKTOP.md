@@ -19,9 +19,23 @@ Odluka 2026-11-20: **pravi desktop** (više prozora, traka, pokretač), ne jedna
 5. **Zaključani ekran**: preko svega; prozori i traka se sakrivaju (sadržaj se ne čita kroz zaključan ekran), a pozadina ostaje. Vidi odeljak Zaključani ekran.
 6. **Kursor miša** (Avalonia ga na uređaju ne crta; crta ga `DesktopView`)
 
-## Traka
+## Raspored u stilu ML4W (2026-12-02)
 
-Po uzoru na Windows 11 (2026-11-29), u bojama našeg izgleda.
+Od 2026-12-02 glavni ekran nema traku preko cele širine, nego tri **plutajuće pilule** (uzor ML4W OS, vidi `docs/DIZAJN-ML4W.md`):
+
+- **Statusna pilula gore** na sredini (`PanelView` u režimu `Status`): izabrano okruženje (ikona i naziv), skrivene ikone, raspored tastature, mreža, zvuk i baterija (brza podešavanja) i sat sa datumom. Visina 44, zaobljenje 14, 16 od gornje ivice.
+- **Dok okruženja levo** (`DockView`): vidi odeljak ispod. Širina 72, zaobljenje 16, 16 od leve ivice.
+- **Dok programa dole** na sredini (`PanelView` u režimu `Dock`): Start, zakačeni i otvoreni programi, kao ranije u traci (isto ponašanje: klik, srednji klik, desni meni, crtice). Visina 60, zaobljenje 16, 16 od donje ivice.
+- **Radna površina prozora** je ono što ostaje između njih: na 1280×720 je to `(96, 68, 1168, 568)` (levo 16 + 72 + 8, gore 16 + 44 + 8, dole 8 + 60 + 16, desno 16). Maksimizovan prozor, novi prozori i spoljni programi poštuju je. `DesktopView.UpdateLayoutMetrics` je meri (`Workspace`) i javlja `DesktopViewModel.SetWorkArea`.
+- **Iznad pilula** (`Overlay`): pokretač stoji odmah iznad doka programa, a brza podešavanja, kalendar, skrivene ikone, diskovi i obaveštenja otvaraju se ispod statusne pilule; meniji dugmadi stoje iznad doka. Preko celog ekrana (video) sve tri pilule se skrivaju.
+- **Bočna traka** (`QuickSettingsView`, otvara se dugmetom mreža-zvuk-baterija u statusnoj pilulici ili Ctrl+Alt+A): fioka od 420 px uz desnu ivicu, između statusne pilule i doka programa, neprozirna (providna bi pokazivala prozore ispod, a blur nemamo). Gore naslov "Cloud & Bear" sa datumom, red sa četiri dugmeta koja još ne rade (Tema, Boja, Snimak, Prečice; prigušena), red sa tri koja rade (Podešavanja, Sistem, Zaključaj), pa pločice (Wi-Fi, Bluetooth, Ne uznemiravaj, Animacija, Zaključaj) i sekcije sa akcentnom crtom i strelicom: **Zvuk** (klizač, izlazi) i **Svetlina** (klizač, filter plave svetlosti: još ne radi) otvoreni, **Izgled** (pozadina, providnost, zamućenje, providna ivica) i **Sistem** (igrački režim, ispis sistema) skupljeni i označeni "uskoro". Podnožje (baterija, zupčanik) je uvek vidljivo, a sadržaj između skroluje.
+- **Drugi monitor** zasad zadržava staru traku preko cele širine (`PanelMode.Full`, visina 48); pilule su samo na glavnom ekranu.
+- **Izgled:** pozadina pilula je `PanelGlassBrush` (oko 90 % neprozirna, pozadina se nazire), ivica 1 px. Pravi blur ne radimo (DRM crta softverski); "staklo" od unapred zamućene pozadine je sledeći korak (vidi `docs/DIZAJN-ML4W.md`).
+- **Provereno** (2026-12-02): headless (854 provere, geometrija prilagođena pilulama, dva ekrana, uzak ekran) i snimci `snapshots/dok-*.png` (`dotnet run --project tools/CloudAndBear.Snapshot -- snapshots 1280x800 1920x1080 --dok`: po okruženje, pokretač, brza podešavanja, kalendar). U VM-u i na laptopu još nije.
+
+## Traka (do 2026-12-02, sada dok programa dole)
+
+Po uzoru na Windows 11 (2026-11-29), u bojama našeg izgleda. Ponašanje dugmadi i dalje važi za dok programa; mesta (sredina, sat desno) važe samo na drugom monitoru.
 
 - **Sredina:** Start (pokretač), pa zakačene i otvorene aplikacije. Dugme je samo ikona, naslov je u oblačiću. Crtica ispod ikone: siva znači otvorena (šira kad ima više prozora), duža narandžasta aktivna.
   - Klik pokreće zakačenu, umanjuje i vraća jedini prozor, a kad ih ima više nudi izbor (sa zatvaranjem).
@@ -40,7 +54,7 @@ Po uzoru na Windows 11 (2026-11-29), u bojama našeg izgleda.
 
 ## Dok i okruženja (samo izgled, 2026-12-02)
 
-Uz levu ivicu glavnog ekrana, od vrha do trake: četiri okruženja (**DevOps**, **Cloud** za Cloud i Platform, **Network**, **Security**) i ispod njih programi izabranog okruženja. Traka ostaje kakva jeste, preko cele širine; radna površina prozora (maksimizovan prozor, novi prozori, spoljni programi) počinje desno od doka (`DockViewModel.Width` = 72). Preko celog ekrana (video) dok se skriva kao i traka.
+Uz levu ivicu glavnog ekrana, kao plutajuća pilula vertikalno na sredini između statusne pilule i doka programa: četiri okruženja (**DevOps**, **Cloud** za Cloud i Platform, **Network**, **Security**) i ispod njih programi izabranog okruženja. Radna površina prozora počinje desno od njega (`DockViewModel.Width` = 72, vidi i raspored iznad). Preko celog ekrana (video) dok se skriva kao i ostale pilule.
 
 - **Okruženje** (`DockEnvironmentViewModel`): ikona (`Icons.EnvDevOps`, `EnvCloud`, `EnvNetwork`), naziv ispod, broj otvorenih prozora u uglu (vidi se tek kad je veći od nule; kod izabranog u akcentu). Izabrano ima svetliju pločicu, liniju akcenta levo i ikonu u akcentu.
 - **Programi** (`DockAppViewModel`, samo ikona, naziv u oblačiću desno): DevOps Terminal, Kontejneri, Servisi, Uređivač teksta, Fajlovi; Cloud Kubernetes, Kontejneri, Terminal, Firefox, Uređivač teksta; Network Mreža, Terminal, Sistem, Servisi; Security Terminal, Servisi, Mreža, Kontejneri, Sistem (kartica "Bezbednost" i alati za proveru dolaze sa planom iz `docs/SIGURNOST.md`). Neinstalirani se preskaču. Klik otvara program.

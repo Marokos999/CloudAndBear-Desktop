@@ -6,8 +6,18 @@ using CloudAndBear.Ui.ViewModels;
 
 namespace CloudAndBear.Ui.Views;
 
+/// <summary>Šta traka pokazuje: sve (traka drugog ekrana), samo programe (dok dole) ili samo stanje sistema (pilula gore).</summary>
+public enum PanelMode
+{
+    Full,
+    Dock,
+    Status,
+}
+
 public partial class PanelView : UserControl
 {
+    private PanelMode _mode;
+
     public PanelView()
     {
         InitializeComponent();
@@ -31,6 +41,27 @@ public partial class PanelView : UserControl
 
             e.Handled = true;
         }, RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>
+    /// Traka preko cele širine (drugi ekran), ili pilula koja stoji na sredini: <see cref="PanelMode.Dock"/> je dok sa programima
+    /// (dole), a <see cref="PanelMode.Status"/> sat, mreža, zvuk i baterija (gore).
+    /// </summary>
+    public PanelMode Mode
+    {
+        get => _mode;
+        set
+        {
+            _mode = value;
+            Frame.Classes.Set("pill", value != PanelMode.Full);
+            Frame.Classes.Set("appdock", value == PanelMode.Dock);   // ne "dock": tako se zove ploča okruženja (DockStyles)
+            Frame.Classes.Set("statuspill", value == PanelMode.Status);
+            Parts.Hug = value != PanelMode.Full;
+            // deo koji pilula ne pokazuje se ukida iz stabla, da ga provere i fokus ne nalaze dvaput (sat, Start, dugmad programa)
+            if (value == PanelMode.Dock) Parts.Children.Remove(RightPart);
+            if (value == PanelMode.Status) Parts.Children.Remove(Strip);
+            EnvChip.IsVisible = value == PanelMode.Status;
+        }
     }
 
     /// <summary>Traka na drugom ekranu: Start, aplikacije i sat, bez ikona i brzih podešavanja (kao u Windows-u).</summary>

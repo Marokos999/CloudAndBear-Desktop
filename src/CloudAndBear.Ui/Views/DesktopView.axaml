@@ -113,24 +113,37 @@
       </Panel>
     </Grid>
 
-    <Grid x:Name="PrimaryScreen" RowDefinitions="*,Auto" ColumnDefinitions="Auto,*">
-      <!-- dok uz levu ivicu glavnog ekrana; radna površina prozora je desno od njega -->
-      <Panel Classes="taskbarhost" Classes.covered="{Binding IsPrimaryTaskbarCovered}">
-        <views:DockView x:Name="DockBar" Opacity="{Binding ShellOpacity}" />
+    <!-- glavni ekran u stilu ML4W: statusna pilula gore, dok okruženja levo, dok programa dole; sve plutaju, a prozori su
+         u onome što ostane između njih (Workspace) -->
+    <Grid x:Name="PrimaryScreen" RowDefinitions="Auto,*,Auto">
+      <Panel x:Name="StatusHost" Grid.Row="0" Margin="16,16,16,8" Classes="taskbarhost"
+             Classes.covered="{Binding IsPrimaryTaskbarCovered}">
+        <views:PanelView x:Name="StatusBar" Mode="Status" HorizontalAlignment="Center" Opacity="{Binding ShellOpacity}" />
       </Panel>
-      <!-- mera radne površine glavnog ekrana (sve iznad trake, desno od doka) -->
-      <Border x:Name="Workspace" Grid.Column="1" IsHitTestVisible="False" />
-      <Panel Grid.Row="1" Grid.ColumnSpan="2" Classes="taskbarhost" Classes.covered="{Binding IsPrimaryTaskbarCovered}">
-        <views:PanelView x:Name="Taskbar" Opacity="{Binding ShellOpacity}" />
+
+      <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
+        <Panel x:Name="EnvHost" Margin="16,0,8,0" Classes="taskbarhost" Classes.covered="{Binding IsPrimaryTaskbarCovered}">
+          <views:DockView x:Name="DockBar" Opacity="{Binding ShellOpacity}" />
+        </Panel>
+
+        <!-- mera radne površine glavnog ekrana -->
+        <Border x:Name="Workspace" Grid.Column="1" Margin="0,0,16,0" IsHitTestVisible="False" />
+      </Grid>
+
+      <Panel x:Name="DockHost" Grid.Row="2" Margin="16,8,16,16" Classes="taskbarhost"
+             Classes.covered="{Binding IsPrimaryTaskbarCovered}">
+        <views:PanelView x:Name="Taskbar" Mode="Dock" HorizontalAlignment="Center" Opacity="{Binding ShellOpacity}" />
       </Panel>
     </Grid>
 
     <!-- ono što se otvara iznad trake, na ekranu na kom se radi -->
-    <Grid x:Name="Overlay" RowDefinitions="*,Auto">
-      <Border Grid.Row="1" Height="{Binding #Taskbar.Bounds.Height}" />
+    <Grid x:Name="Overlay" RowDefinitions="Auto,*,Auto">
+      <!-- razmaci za statusnu pilulu gore i dok programa dole (visine postavlja kod: UpdateOverlayInsets) -->
+      <Border x:Name="TopSpacer" Grid.Row="0" />
+      <Border x:Name="BottomSpacer" Grid.Row="2" />
 
-      <!-- pokretač: iznad radne površine, odmah iznad trake (traka ostaje klikabilna) -->
-      <Grid IsVisible="{Binding IsLauncherOpen}">
+      <!-- pokretač: iznad radne površine, odmah iznad doka programa (dok ostaje klikabilan) -->
+      <Grid Grid.Row="1" IsVisible="{Binding IsLauncherOpen}">
         <!-- klik van pokretača ga zatvara -->
         <Border Background="Transparent" PointerPressed="OnBackdropPressed" />
 
@@ -197,18 +210,19 @@
       </Grid>
 
       <!-- ono što se otvara iznad trake (najviše jedno): klik van ili Escape ga zatvara -->
-      <Grid x:Name="Flyouts" IsVisible="{Binding IsFlyoutOpen}">
+      <Grid x:Name="Flyouts" Grid.Row="1" IsVisible="{Binding IsFlyoutOpen}">
         <Border Background="Transparent" PointerPressed="OnFlyoutBackdropPressed" />
 
+        <!-- brza podešavanja, kalendar, skrivene ikone i diskovi se otvaraju ispod statusne pilule -->
         <views:QuickSettingsView x:Name="Quick" IsVisible="{Binding IsQuickOpen}" HorizontalAlignment="Right"
-                                 VerticalAlignment="Bottom" Margin="12" />
+                                 VerticalAlignment="Stretch" Margin="12,0,16,12" />
 
         <views:CalendarFlyoutView x:Name="CalendarPopup" IsVisible="{Binding IsCalendarOpen}" HorizontalAlignment="Right"
-                                  VerticalAlignment="Bottom" Margin="12" />
+                                  VerticalAlignment="Top" Margin="12,0,16,12" />
 
         <!-- skrivene ikone -->
         <Border x:Name="OverflowPopup" Classes="flyout overflowicons" IsVisible="{Binding IsOverflowOpen}"
-                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12">
+                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12,0,16,12">
           <StackPanel Orientation="Horizontal" Spacing="4">
             <Button Classes="flat tray usb" IsVisible="{Binding Usb.HasDrives}" Command="{Binding ToggleUsbCommand}"
                     ToolTip.Tip="USB diskovi">
@@ -223,7 +237,7 @@
 
         <!-- prenosivi diskovi -->
         <Border x:Name="UsbPopup" Classes="flyout usbdrives" IsVisible="{Binding IsUsbOpen}"
-                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12">
+                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12,0,16,12">
           <StackPanel Spacing="8">
             <ScrollViewer MaxHeight="420">
               <ItemsControl ItemsSource="{Binding Usb.Drives}">
@@ -308,8 +322,8 @@
         </Border>
       </Grid>
 
-      <!-- obaveštenje: iznad trake, nestaje samo ili na klik -->
-      <Border Classes="toast" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12"
+      <!-- obaveštenje: gore desno, ispod statusne pilule; nestaje samo ili na klik -->
+      <Border Grid.Row="1" Classes="toast" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12,0,16,12"
               IsVisible="{Binding IsNoticeVisible}" PointerPressed="OnNoticePressed">
         <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
       </Border>
