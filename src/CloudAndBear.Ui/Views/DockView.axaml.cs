@@ -8,5 +8,6 @@ public partial class DockView : UserControl
     public DockView()
     {
         InitializeComponent();
+        DockGlass.Shape = DockFrame;
     }
 }

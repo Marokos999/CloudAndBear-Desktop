@@ -5,6 +5,9 @@
              x:Class="CloudAndBear.Ui.Views.PanelView"
              x:DataType="vm:DesktopViewModel">
 
+  <!-- pilule imaju "staklo" (zamućena pozadina ispod providne boje) iza ivice; traka celom širinom (drugi ekran) je puna boja -->
+  <Grid>
+  <views:GlassLayer x:Name="GlassBack" IsVisible="False" Tint="{DynamicResource GlassTintBrush}" />
   <Border x:Name="Frame" Classes="panel">
     <views:TaskbarPanel x:Name="Parts">
 
@@ -123,4 +126,5 @@
 
     </views:TaskbarPanel>
   </Border>
+  </Grid>
 </UserControl>

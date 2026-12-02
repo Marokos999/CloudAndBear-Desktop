@@ -1,11 +1,14 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             xmlns:views="using:CloudAndBear.Ui.Views"
              x:Class="CloudAndBear.Ui.Views.DockView"
              x:DataType="vm:DesktopViewModel">
 
   <!-- dok uz levu ivicu: gore tri okruženja (ikona, naziv, broj prozora), ispod programi izabranog -->
-  <Border Classes="dock" VerticalAlignment="Center">
+  <Grid VerticalAlignment="Center">
+  <views:GlassLayer x:Name="DockGlass" Tint="{DynamicResource GlassTintBrush}" />
+  <Border x:Name="DockFrame" Classes="dock">
     <Grid RowDefinitions="Auto,Auto,*">
 
       <ItemsControl Grid.Row="0" ItemsSource="{Binding Dock.Environments}" HorizontalAlignment="Center">
@@ -67,4 +70,5 @@
 
     </Grid>
   </Border>
+  </Grid>
 </UserControl>

@@ -21,6 +21,7 @@ public partial class PanelView : UserControl
     public PanelView()
     {
         InitializeComponent();
+        GlassBack.Shape = Frame;
         KeyboardStays.Ignore(this);
 
         // kad dugmad ne staju, točkić ih pomera vodoravno
@@ -53,6 +54,7 @@ public partial class PanelView : UserControl
         set
         {
             _mode = value;
+            GlassBack.IsVisible = value != PanelMode.Full;   // pilule imaju staklo, traka drugog ekrana punu boju
             Frame.Classes.Set("pill", value != PanelMode.Full);
             Frame.Classes.Set("appdock", value == PanelMode.Dock);   // ne "dock": tako se zove ploča okruženja (DockStyles)
             Frame.Classes.Set("statuspill", value == PanelMode.Status);

@@ -34,6 +34,9 @@ public partial class DesktopView : UserControl
         InitializeComponent();
         DataContext = _desktop;
 
+        // pilule crtaju zamućen isečak pozadine ispod sebe ("staklo"); izvor prati sliku pozadine glavnog ekrana
+        Glass.SetSource(this, new GlassSource(this, Wallpaper));
+
         // veličina teksta i kursora iz Podešavanja (Pristupačnost) važi odmah
         AccessibilityTheme.Apply(Application.Current, services.Settings.Current.AccessibilityOrDefault().TextPercent);
         services.Settings.Changed += () => Dispatcher.UIThread.Post(() =>

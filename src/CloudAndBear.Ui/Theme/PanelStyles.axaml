@@ -11,7 +11,8 @@
   <!-- Pilule (ML4W stil): plutaju uz ivicu, zaobljene, sa ivicom sa svih strana. Dok programa je dole, status gore -->
   <Style Selector="Border.panel.pill">
     <Setter Property="Height" Value="NaN" />
-    <Setter Property="Background" Value="{DynamicResource PanelGlassBrush}" />
+    <!-- pozadinu pravi GlassLayer iza ivice (zamućena pozadina i providna boja) -->
+    <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{DynamicResource RadiusL}" />
     <Setter Property="Padding" Value="6,0" />

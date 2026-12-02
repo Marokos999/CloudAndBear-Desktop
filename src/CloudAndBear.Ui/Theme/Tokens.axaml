@@ -71,6 +71,10 @@
   <Color x:Key="PanelGlassColor">#E60E1B2A</Color>
   <SolidColorBrush x:Key="PanelGlassBrush" Color="{StaticResource PanelGlassColor}" />
 
+  <!-- providna boja preko zamućene pozadine u pilulama ("staklo", GlassLayer): oko 60 % -->
+  <Color x:Key="GlassTintColor">#990E1B2A</Color>
+  <SolidColorBrush x:Key="GlassTintBrush" Color="{StaticResource GlassTintColor}" />
+
   <!-- Zaključani ekran: slika ostaje vidljiva (medved), a tamni sloj od oko 55 % drži tekst čitljivim; kartica je gotovo neprozirna -->
   <Color x:Key="LockDimColor">#8C0A1420</Color>
   <Color x:Key="LockCardColor">#EB0E1B2A</Color>

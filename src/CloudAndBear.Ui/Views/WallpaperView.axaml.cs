@@ -71,6 +71,9 @@ public partial class WallpaperView : UserControl
             Apply();
     }
 
+    /// <summary>Javlja svaku sliku koja se prikaže (sličica animacije ili statična), da "staklo" ispod pilula bude od iste slike.</summary>
+    public event Action<Bitmap>? Shown;
+
     /// <summary>Prelazi na sledeću sličicu (posle poslednje ide prva).</summary>
     public void Step()
     {
@@ -129,6 +132,7 @@ public partial class WallpaperView : UserControl
         var previous = _frameBitmap;
         _frameBitmap = new Bitmap(new MemoryStream(_frames[index]));
         Frame.Source = _frameBitmap;
+        Shown?.Invoke(_frameBitmap);
         previous?.Dispose();
     }
 
@@ -140,6 +144,7 @@ public partial class WallpaperView : UserControl
         var previous = _frameBitmap;
         _frameBitmap = null;
         Frame.Source = _static;
+        Shown?.Invoke(_static);
         previous?.Dispose();
     }
 }

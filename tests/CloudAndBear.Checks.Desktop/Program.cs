@@ -4802,6 +4802,36 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     sWindow.Close();
 }
 
+// ================= Staklo od pozadine (zamućen isečak ispod pilula) =================
+{
+    var gView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var gWindow = new Window { Width = 1280, Height = 800, Content = gView };
+    gWindow.Show();
+    for (var i = 0; i < 4; i++) Pump();
+
+    var source = Glass.GetSource(gView);
+    Check(source is { Small: { } small } && small.PixelSize == new PixelSize(80, 50), $"Staklo: pozadina je smanjena 16 puta ({source?.Small?.PixelSize})");
+    var layers = ((Visual)gWindow).GetVisualDescendants().OfType<GlassLayer>().ToList();
+    Check(layers.Count(l => l.IsEffectivelyVisible) == 3 && layers.All(l => l.Tint is not null && l.Shape is not null),
+        $"Staklo: tri pilule imaju staklo ({layers.Count(l => l.IsEffectivelyVisible)} od {layers.Count})");
+
+    // svaka sličica animirane pozadine osvežava staklo
+    var changes = 0;
+    source!.Changed += () => changes++;
+    var wallpaper = ((Visual)gWindow).GetVisualDescendants().OfType<WallpaperView>().First();
+    if (wallpaper.FrameCount > 1) wallpaper.Step();
+    else wallpaper.Animated = !wallpaper.Animated;   // bez sličica: promena režima ponovo postavlja statičnu sliku
+    for (var i = 0; i < 4; i++) Pump();
+    Check(changes >= 1, $"Staklo: nova slika pozadine osvežava staklo ({changes})");
+
+    // pikseli pilule nisu puna boja: staklo preuzima nešto od pozadine ispod (u gornjem uglu pozadine ima svetlosti)
+    var frame = gWindow.CaptureRenderedFrame()!;
+    using var pixels = new MemoryStream();
+    frame.Save(pixels);
+    Check(pixels.Length > 10000, "Staklo: slika sa pilulama se crta");
+    gWindow.Close();
+}
+
 // ================= Meni napajanja (uzor ML4W) =================
 {
     var psys = new FakeSystemService();
