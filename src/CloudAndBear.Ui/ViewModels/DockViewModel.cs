@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 using Avalonia.Media.Imaging;
+using CloudAndBear.Ui.Services;
 
 namespace CloudAndBear.Ui.ViewModels;
 
@@ -11,8 +12,10 @@ public sealed class DockEnvironmentViewModel : ViewModelBase
     private int _count;
 
     public DockEnvironmentViewModel(string key, string title, string tooltip, string iconData, IReadOnlyList<string> apps,
-        Action<DockEnvironmentViewModel> select)
+        Action<DockEnvironmentViewModel> select, string? accent = null, WallpaperChoice? wallpaper = null)
     {
+        Accent = accent;
+        Wallpaper = wallpaper;
         Key = key;
         Title = title;
         Tooltip = tooltip;
@@ -22,6 +25,13 @@ public sealed class DockEnvironmentViewModel : ViewModelBase
     }
 
     public string Key { get; }
+
+    /// <summary>Boja akcenta okruženja (npr. "#38BDF8"); null znači boju teme.</summary>
+    public string? Accent { get; }
+
+    /// <summary>Pozadina okruženja; null znači onu izabranu u biraču.</summary>
+    public WallpaperChoice? Wallpaper { get; }
+
     public string Title { get; }
     public string Tooltip { get; }
     public string IconData { get; }
@@ -93,11 +103,14 @@ public sealed class DockViewModel : ViewModelBase
             new("devops", "DevOps", "DevOps", Icons.EnvDevOps,
                 ["Terminal", "Kontejneri", "Servisi", "Uređivač teksta", "Fajlovi"], Select),
             new("cloud", "Cloud", "Cloud i Platform", Icons.EnvCloud,
-                ["Kubernetes", "Kontejneri", "Terminal", "firefox-esr", "Uređivač teksta"], Select),
+                ["Kubernetes", "Kontejneri", "Terminal", "firefox-esr", "Uređivač teksta"], Select,
+                "#38BDF8", new("oblak", "Oblak", WallpaperKind.Generated)),
             new("network", "Network", "Network", Icons.EnvNetwork,
-                ["Mreža", "Terminal", "Sistem", "Servisi"], Select),
+                ["Mreža", "Terminal", "Sistem", "Servisi"], Select,
+                "#2DD4BF", new("mreza", "Mreža", WallpaperKind.Generated)),
             new("security", "Security", "Security", Icons.EnvSecurity,
-                ["Terminal", "Servisi", "Mreža", "Kontejneri", "Sistem", "Podešavanja"], Select),
+                ["Terminal", "Servisi", "Mreža", "Kontejneri", "Sistem", "Podešavanja"], Select,
+                "#A78BFA", new("stit", "Štit", WallpaperKind.Generated)),
         ];
         _selected = Environments[0];
         _selected.IsSelected = true;

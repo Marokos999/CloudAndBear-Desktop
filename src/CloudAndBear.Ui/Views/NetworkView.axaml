@@ -15,11 +15,12 @@
         <ItemsControl ItemsSource="{Binding Devices}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:DeviceRow">
-              <Grid ColumnDefinitions="90,80,120,*,120,90" Margin="0,3">
+              <Grid ColumnDefinitions="70,60,100,*,120,Auto" Margin="0,3">
                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Classes="muted" Text="{Binding TypeText}" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="2" Text="{Binding StateText}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="3" Text="{Binding Connection}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3" Text="{Binding Connection}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           Margin="0,0,8,0" ToolTip.Tip="{Binding Connection}" />
                 <TextBlock Grid.Column="4" Text="{Binding Address}" VerticalAlignment="Center" />
                 <CheckBox Grid.Column="5" Classes="home" Content="Kućna" IsChecked="{Binding IsHome, Mode=OneWay}"
                           IsVisible="{Binding CanMarkHome}" Click="OnHomeClick" />

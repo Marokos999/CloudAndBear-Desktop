@@ -58,12 +58,13 @@ static void Render()
 // jedno okruženje po snimku: izabrano u doku, sa dva primerna prozora (izgled, ne stvarno razdvajanje prozora)
 static void SnapshotDock(PixelSize size, string outDir)
 {
-    (string Name, string[] Apps)[] scenes =
+    // predlog rasporeda po okruženju: prozor i njegov deo radne površine (x, y, širina, visina od 0 do 1)
+    (string Name, (string App, double X, double Y, double W, double H)[] Apps)[] scenes =
     [
-        ("devops", ["Terminal", "Kontejneri"]),
-        ("cloud", ["Terminal", "Kubernetes"]),
-        ("network", ["Terminal", "Mreža"]),
-        ("security", ["Terminal", "Servisi"]),
+        ("devops", [("Terminal", 0, 0, 0.52, 1), ("Kontejneri", 0.52, 0, 0.48, 0.55), ("Servisi", 0.52, 0.55, 0.48, 0.45)]),
+        ("cloud", [("Kubernetes", 0, 0, 0.64, 1), ("Terminal", 0.64, 0, 0.36, 1)]),
+        ("network", [("Mreža", 0, 0, 0.55, 1), ("Terminal", 0.55, 0, 0.45, 0.55), ("Sistem", 0.55, 0.55, 0.45, 0.45)]),
+        ("security", [("Servisi", 0, 0, 0.55, 1), ("Terminal", 0.55, 0, 0.45, 0.55), ("Sistem", 0.55, 0.55, 0.45, 0.45)]),
     ];
 
     for (var i = 0; i < scenes.Length; i++)
@@ -74,8 +75,16 @@ static void SnapshotDock(PixelSize size, string outDir)
 
         var desktop = (DesktopViewModel)((DesktopView)window.Content!).DataContext!;
         desktop.Dock.Select(i);
-        foreach (var environment in desktop.Dock.Environments) environment.Count = 2;   // primer broja prozora
-        foreach (var app in scenes[i].Apps) desktop.OpenApp(app);
+        desktop.Dock.Environments[i].Count = scenes[i].Apps.Length;   // primer broja prozora
+        var area = desktop.WorkAreas[0];
+        foreach (var scene in scenes[i].Apps)
+        {
+            desktop.OpenApp(scene.App);
+            Render();
+            var opened = desktop.ActiveWindow!;
+            opened.MoveTo(area.X + scene.X * area.Width, area.Y + scene.Y * area.Height);
+            opened.ResizeBy(scene.W * area.Width - 8 - opened.Width, scene.H * area.Height - 8 - opened.Height);
+        }
         for (var tick = 0; tick < 50; tick++)   // prozori sa podacima (Kubernetes, Mreža) ih učitavaju posle otvaranja, a lažni servisi kasne
         {
             Thread.Sleep(50);

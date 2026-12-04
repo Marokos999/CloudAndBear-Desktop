@@ -4781,6 +4781,19 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
         "Dok: klik na Security ga izabere");
     Check(Titles() == "Terminal, Servisi, Mreža, Kontejneri, Sistem, Podešavanja", $"Dok: programi Security-ja ({Titles()})");
     Check(DAll<Button>().Count(b => b.Classes.Contains("dockapp")) == 6, "Dok: Security ima šest programa (među njima Podešavanja sa karticom Bezbednost)");
+
+    // svako okruženje ima svoju boju i pozadinu; DevOps ostaje narandžast sa izabranom pozadinom
+    var dockView = (DesktopView)dWindow.Content!;
+    Color AccentOf() => dockView.FindResource("AccentBrush") is Avalonia.Media.ISolidColorBrush accent ? accent.Color : default;
+    Check(AccentOf() == Color.Parse("#A78BFA") && dd.CurrentWallpaper.Id == "stit", $"Okruženje: Security je ljubičast sa svojom pozadinom ({AccentOf()}, {dd.CurrentWallpaper.Id})");
+    dd.Dock.Select(1);
+    Pump();
+    Check(AccentOf() == Color.Parse("#38BDF8") && dd.CurrentWallpaper.Id == "oblak", $"Okruženje: Cloud je plav ({AccentOf()}, {dd.CurrentWallpaper.Id})");
+    dd.Dock.Select(0);
+    Pump();
+    Check(AccentOf() == Color.Parse("#FF7A1A") && dd.CurrentWallpaper.Id == WallpaperCatalog.BearId, $"Okruženje: DevOps je kao dosad ({AccentOf()}, {dd.CurrentWallpaper.Id})");
+    dd.Dock.Select(3);
+    Pump();
     var dockLine = DAll<Border>().Single(b => b.Classes.Contains("dockline"));
     Check(DMiddle(EnvButton("security")).Y + EnvButton("security").Bounds.Height / 2 <= DMiddle(dockLine).Y,
         "Dok: sva četiri okruženja staju iznad razdelnika");

@@ -28,6 +28,30 @@ public partial class DesktopView : UserControl
     {
     }
 
+    // ključevi koje boji akcenat: naši i oni koje Fluent kontrole traže pri crtanju
+    private static readonly string[] AccentKeys =
+    [
+        "AccentBrush", "SystemControlFocusVisualPrimaryBrush", "SystemControlHighlightAccentBrush", "ProgressBarForeground",
+        "ToggleSwitchFillOn", "ToggleSwitchFillOnPointerOver", "ToggleSwitchFillOnPressed",
+        "SliderTrackValueFill", "SliderTrackValueFillPointerOver", "SliderTrackValueFillPressed",
+        "SliderThumbBackground", "SliderThumbBackgroundPointerOver", "SliderThumbBackgroundPressed",
+        "CheckBoxCheckBackgroundFillChecked", "CheckBoxCheckBackgroundFillCheckedPointerOver",
+        "AccentButtonBackground", "AccentButtonBackgroundPointerOver", "AccentButtonBackgroundPressed",
+    ];
+
+    // boja se menja samo u ovom pogledu (resursi pogleda imaju prednost nad temom); null vraća boju teme
+    private void ApplyAccent(string? color)
+    {
+        if (color is null)
+        {
+            foreach (var key in AccentKeys) Resources.Remove(key);
+            return;
+        }
+
+        var brush = new SolidColorBrush(Color.Parse(color));
+        foreach (var key in AccentKeys) Resources[key] = brush;
+    }
+
     public DesktopView(DesktopServices services)
     {
         _desktop = new DesktopViewModel(services);
@@ -36,6 +60,12 @@ public partial class DesktopView : UserControl
 
         // pilule crtaju zamućen isečak pozadine ispod sebe ("staklo"); izvor prati sliku pozadine glavnog ekrana
         Glass.SetSource(this, new GlassSource(this, Wallpaper));
+
+        // boja akcenta prati okruženje izabrano u doku
+        _desktop.Dock.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DockViewModel.Selected)) ApplyAccent(_desktop.Dock.Selected.Accent);
+        };
 
         // veličina teksta i kursora iz Podešavanja (Pristupačnost) važi odmah
         AccessibilityTheme.Apply(Application.Current, services.Settings.Current.AccessibilityOrDefault().TextPercent);

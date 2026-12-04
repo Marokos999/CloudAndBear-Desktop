@@ -1,11 +1,10 @@
 # Zaštita Cloud & Bear sistema: plan (2026-12-02, stanje 2026-12-04)
 
-**Stanje:** Marko je potvrdio plan (AppArmor, ne SELinux). Slojevi 1–5 su napravljeni. Provereno na laptopu i u svežoj instalaciji u VM-u sa Secure Boot-om (2026-12-04): SSH samo sa kućne mreže, dugme Docker u Nalozima, aplikacija Kontejneri i Chrome iza zida, potpisan apt repozitorijum, potpisan GRUB, kartica "Bezbednost". **Provereno i posle toga (isti dan):** objavljeni portovi kontejnera samo sa kućne mreže, `auditd` na laptopu, potpisan ISO, instalacija sa šifrovanim diskom i Secure Boot-om, instalacija bez `cdrom` izvora. **Napravljeno, a nije provereno na uređaju:** trajan dnevnik, `lynis` i `debsums`, probni AppArmor profili, dugme "Popravi", javni ključ u paketu, sistemski nalog van grupe `docker`.
+**Stanje:** Marko je potvrdio plan (AppArmor, ne SELinux). Slojevi 1–5 su napravljeni. Provereno na laptopu i u svežoj instalaciji u VM-u sa Secure Boot-om (2026-12-04): SSH samo sa kućne mreže, dugme Docker u Nalozima, aplikacija Kontejneri i Chrome iza zida, potpisan apt repozitorijum, potpisan GRUB, kartica "Bezbednost". **Provereno i posle toga (isti dan):** objavljeni portovi kontejnera samo sa kućne mreže, `auditd` na laptopu, potpisan ISO, instalacija sa šifrovanim diskom i Secure Boot-om, instalacija bez `cdrom` izvora. Na laptopu su potvrđeni i trajan dnevnik, `lynis` i `debsums`, učitani probni AppArmor profili, dugme "Popravi", javni ključ u paketu, sistemski nalog van grupe `docker`, prijava samo SSH ključem i `kind` iza zida (`tests/linux/probe-security.sh`).
 
 ## Šta ostaje
 
 - **AppArmor profili su u probnom režimu** (`/etc/apparmor.d/cloudandbear-helpers`): posle nekog vremena rada `sudo aa-logprof` pravi pravila, pa se prelazi na `enforce`. Profil za pregledač se ne piše.
-- **`kind` iza zida** nije probano.
 - **SSH samo sa ključem** je na korisniku (kartica Bezbednost kaže kako); desktop ga ne nameće, da se ne zaključa uređaj bez ključa.
 - **Šifrovanje diska:** u instalateru se bira "Guided - use entire disk and set up encrypted LVM". Postojeći sistem se šifruje samo ponovnom instalacijom.
 - **Zamena ključa za potpis:** u `cloudandbear.asc` se stave stari i novi javni ključ i objavi starim ključem; kad uređaji nadograde, menja se tajna `APT_SIGNING_KEY_PRIVATE`.

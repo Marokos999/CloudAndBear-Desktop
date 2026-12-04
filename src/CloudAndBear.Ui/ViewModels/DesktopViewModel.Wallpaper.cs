@@ -16,8 +16,8 @@ public sealed partial class DesktopViewModel
         ToggleWallpaperCommand = new RelayCommand(() => Toggle(PanelFlyout.Wallpaper));
     }
 
-    /// <summary>Izabrana pozadina (medved ako nije ništa izabrano ili slike više nema).</summary>
-    public WallpaperChoice CurrentWallpaper => Services.Wallpapers.Find(Services.Settings.Current.Wallpaper);
+    /// <summary>Pozadina okruženja, a bez nje izabrana (medved ako nije ništa izabrano ili slike više nema).</summary>
+    public WallpaperChoice CurrentWallpaper => Dock?.Selected.Wallpaper ?? Services.Wallpapers.Find(Services.Settings.Current.Wallpaper);
 
     /// <summary>Birač pozadine je otvoren.</summary>
     public bool IsWallpaperOpen
