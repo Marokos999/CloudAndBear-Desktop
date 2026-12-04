@@ -220,6 +220,13 @@ systemctl list-timers 'apt-daily*'
 
 Workflow **Paket** (`.github/workflows/paket.yml`, pokreće se ručno) napravi paket i apt repozitorijum (`package/build-repo.sh`) i objavi ga na GitHub Pages. Jednom na GitHubu: **Settings → Pages → Source: GitHub Actions**.
 
+Pre pravljenja paketa moraju da prođu sve provere (posao `provere`, `run-checks.ps1` na Windows-u) i `nft -c` nad pravilima zaštitnog zida; ako nešto ne prođe, ne objavljuje se ništa. U repozitorijumu ostaju poslednje 3 verzije svakog paketa (`build-repo.sh` ranije preuzima sa objavljenog sajta). Povratak na prethodnu verziju na uređaju:
+
+```bash
+apt-cache policy cloudandbear-desktop
+sudo apt install cloudandbear-desktop=VERZIJA
+```
+
 Na uređaju jednom (i na uređaju sa ranijim GUI-jem, 0.1.x):
 
 ```bash

@@ -3,6 +3,8 @@ name: Paket
 # Pravi pakete cloudandbear-desktop i cloudandbear-security (.deb) i apt repozitorijum sa njima (package/build-deb.sh,
 # build-security-deb.sh i build-repo.sh) i objavljuje
 # repozitorijum na GitHub Pages: uređaj nove verzije povlači sa "sudo apt update" i "sudo apt upgrade".
+# Pre toga moraju da prođu sve provere (run-checks.ps1) i provera pravila zaštitnog zida (nft -c). U repozitorijumu ostaju
+# poslednje 3 verzije svakog paketa (build-repo.sh ih preuzima sa već objavljenog sajta).
 # Jednom, u podešavanjima repoa: Settings -> Pages -> Source: "GitHub Actions".
 # Potpis: ako postoji tajna APT_SIGNING_KEY_PRIVATE (tajni GPG ključ bez lozinke, u ASCII obliku), repozitorijum se potpisuje;
 # bez nje je nepotpisan i uređaj ga koristi sa [trusted=yes]. Ključ se NIKAD ne stavlja u repo.
@@ -21,12 +23,43 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # provere rade na Windows-u, gde se i pišu
+  provere:
+    name: provere
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: sve provere (run-checks.ps1)
+        shell: pwsh
+        run: ./run-checks.ps1
+
+      - name: snimci ekrana kad provera ne prođe
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snimci-provera
+          path: snapshots/checks
+
   paket:
     name: napravi paket i apt repozitorijum
+    needs: provere
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+
+      # neispravna pravila se na uređaju ne učitaju, pa bi zid tiho ostao isključen
+      - name: provera pravila zaštitnog zida (nft -c)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nftables apt-utils
+          sudo nft -c -f deploy/security/cloudandbear-firewall.nft
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -52,11 +85,10 @@ jobs:
             echo "nema tajne APT_SIGNING_KEY_PRIVATE: repozitorijum će biti nepotpisan"
           fi
 
-      - name: napravi apt repozitorijum
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq apt-utils
-          bash package/build-repo.sh
+      - name: napravi apt repozitorijum (sa ranijim verzijama sa objavljenog sajta)
+        env:
+          PREVIOUS_REPO_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+        run: bash package/build-repo.sh
 
       - uses: actions/upload-pages-artifact@v5
         with:
