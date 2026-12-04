@@ -5105,6 +5105,9 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
         "Bezbednost: tačke su zelene, žute, crvena i siva");
     var secHints = SecOne<ItemsControl>("SecurityList").GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("securityhint") && t.IsEffectivelyVisible).ToList();
     Check(secHints.Count == 3 && secHints.All(t => t.Text!.Length > 0), $"Bezbednost: saveti se vide samo uz žuto i crveno ({secHints.Count})");
+    var secRed = secHints.Count(t => t.Classes.Contains("bad") && t.Foreground is Avalonia.Media.ISolidColorBrush);
+    var secColors = secHints.Select(t => ((Avalonia.Media.ISolidColorBrush)t.Foreground!).Color).Distinct().Count();
+    Check(secRed == 1 && secColors == 2, $"Bezbednost: savet je crven samo uz rupu, a žut uz upozorenje ({secRed}, boja {secColors})");
 
     // ponovna provera čita novo stanje
     foreach (var (index, check) in secFake.Checks.Select((c, i) => (i, c)).ToList())
@@ -5213,7 +5216,7 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(secOpen.Level == SecurityLevel.Good && secOpen.Detail.Contains("dostupan odasvud"), $"Bezbednost: SSH samo uz ključ je zelen i bez zida, ali kaže da je dostupan odasvud ({secOpen.Detail})");
     SecFile("/etc/ssh/sshd_config.d/10-cloudandbear.conf", "PasswordAuthentication yes\n");
     var secSsh = (await SecRead())["ssh"];
-    Check(secSsh.Level == SecurityLevel.Warn && secSsh.Detail.Contains("dostupan odasvud") && secSsh.Hint.Contains("ssh-copy-id"), $"Bezbednost: lozinka i bez zida je žuto ({secSsh.Detail})");
+    Check(secSsh.Level == SecurityLevel.Warn && secSsh.Detail.Contains("dostupan odasvud") && secSsh.Hint.Contains("ssh-copy-id") && secSsh.Hint.Contains("05-samo-kljuc.conf"), $"Bezbednost: lozinka i bez zida je žuto ({secSsh.Detail})");
     SecFile("/etc/ssh/sshd_config.d/10-cloudandbear.conf", "# bez te vrednosti\n");
     SecFile("/etc/ssh/sshd_config", "PasswordAuthentication no\n");
     Check((await SecRead())["ssh"].Detail.StartsWith("Radi samo uz ključ"), "Bezbednost: vrednost iz sshd_config važi kad je drop-in ne menja");

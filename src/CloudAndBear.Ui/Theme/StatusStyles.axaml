@@ -31,9 +31,12 @@
     <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
   </Style>
 
-  <!-- Savet uz proveru bezbednosti: naredba koju treba ukucati, u akcentu -->
+  <!-- Savet uz proveru bezbednosti: boja prati tačku (žuto upozorenje, crveno samo za rupu) -->
   <Style Selector="TextBlock.securityhint">
-    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+  </Style>
+  <Style Selector="TextBlock.securityhint.bad">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
   </Style>
 
   <!-- Ispis i druge tehničke vrednosti: monospace -->

@@ -126,7 +126,7 @@ public sealed class LinuxSecurityService(string root = "/", Func<string, string[
         var scope = firewallOn ? " Zaštitni zid ga propušta samo sa kućne mreže (aplikacija Mreža) ili preko Tailscale-a." : " Zaštitni zid ne radi, pa je dostupan odasvud.";
         return PasswordLogin()
             ? new("ssh", title, SecurityLevel.Warn, "Radi, a prijava lozinkom je uključena." + scope,
-                "Postavi ključ (ssh-copy-id), pa dodaj PasswordAuthentication no u /etc/ssh/sshd_config.d/10-cloudandbear.conf.")
+                SecurityCheck.SshKeyHint)
             : new("ssh", title, SecurityLevel.Good, "Radi samo uz ključ." + scope);
     }
 

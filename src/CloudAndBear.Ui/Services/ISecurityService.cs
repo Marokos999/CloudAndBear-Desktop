@@ -15,6 +15,10 @@ public enum SecurityLevel
 /// <param name="Fix">Reč za pomoćnu skriptu security-fix kad se može popraviti dugmetom; prazno kad ne može.</param>
 public sealed record SecurityCheck(string Id, string Title, SecurityLevel Level, string Detail, string Hint = "", string Fix = "")
 {
+    /// <summary>Savet kad SSH prima lozinke. Poseban fajl u sshd_config.d, pa nadogradnja paketa ne pita za izmenjen conffile.</summary>
+    public const string SshKeyHint = "Prvo dodaj javni ključ računara sa kog se spajaš u ~/.ssh/authorized_keys (ssh-copy-id; sa Windowsa dopiši .pub fajl) "
+        + "i proveri da ulazi. Tek onda: echo 'PasswordAuthentication no' | sudo tee /etc/ssh/sshd_config.d/05-samo-kljuc.conf && sudo systemctl reload ssh";
+
     /// <summary>Popravka preko pkexec (traži lozinku administratora), za pokretanje u Terminalu.</summary>
     public PackageCommand FixCommand() => new($"Popravka: {Title}", "/bin/sh",
         ["-c", "pkexec /usr/lib/cloudandbear/security-fix \"$1\" && echo Gotovo.", "sh", Fix]);
@@ -40,7 +44,7 @@ public sealed class FakeSecurityService : ISecurityService
         new("disk", "Šifrovanje diska", SecurityLevel.Warn, "Disk nije šifrovan: ko dođe do laptopa, čita sve na njemu.",
             "Šifrovanje se bira pri instalaciji; naknadno samo ponovnom instalacijom."),
         new("ssh", "SSH server", SecurityLevel.Warn, "Radi, a lozinke su uključene.",
-            "Postavi ključ (ssh-copy-id), pa dodaj PasswordAuthentication no u /etc/ssh/sshd_config.d/10-cloudandbear.conf."),
+            SecurityCheck.SshKeyHint),
         new("secureboot", "Secure Boot", SecurityLevel.Bad, "Isključen: može da se podigne i nepotpisan sistem.",
             "Ne uključuj ga dok sistem nema ceo potpisan lanac: dpkg --no-pager -l shim-signed grub-efi-amd64-signed mora da pokaže ii za oba."),
         new("kernel", "Ojačavanje jezgra", SecurityLevel.Good, "Primenjeno (adrese jezgra, eBPF, ptrace)."),

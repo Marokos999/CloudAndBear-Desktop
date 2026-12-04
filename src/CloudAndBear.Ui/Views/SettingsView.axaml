@@ -511,7 +511,7 @@
                   <StackPanel Grid.Column="1" Spacing="2">
                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
                     <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="{Binding Detail}" />
-                    <TextBlock Classes="caption securityhint" TextWrapping="Wrap" Text="{Binding Hint}" IsVisible="{Binding HasHint}" />
+                    <TextBlock Classes="caption securityhint" Classes.bad="{Binding IsBad}" TextWrapping="Wrap" Text="{Binding Hint}" IsVisible="{Binding HasHint}" />
                     <Button Classes="securityfix" Content="Popravi" Command="{Binding Fix}" IsVisible="{Binding CanFix}" />
                   </StackPanel>
                 </Grid>

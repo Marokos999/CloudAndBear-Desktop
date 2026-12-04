@@ -1,6 +1,6 @@
 # Zaštita Cloud & Bear sistema: plan (2026-12-02, stanje 2026-12-04)
 
-**Stanje:** Marko je potvrdio plan (AppArmor, ne SELinux). Slojevi 1–5 su napravljeni. Provereno na laptopu i u svežoj instalaciji u VM-u sa Secure Boot-om (2026-12-04): SSH samo sa kućne mreže, dugme Docker u Nalozima, aplikacija Kontejneri i Chrome iza zida, potpisan apt repozitorijum, potpisan GRUB, kartica "Bezbednost". **Napravljeno posle toga, još nije provereno na uređaju:** objavljeni portovi kontejnera samo sa kućne mreže, `auditd`, trajan dnevnik, `lynis` i `debsums`, probni AppArmor profili, dugme "Popravi", javni ključ u paketu, sistemski nalog van grupe `docker`, šifrovan disk pri instalaciji, potpisan ISO, instalacija bez `cdrom` izvora.
+**Stanje:** Marko je potvrdio plan (AppArmor, ne SELinux). Slojevi 1–5 su napravljeni. Provereno na laptopu i u svežoj instalaciji u VM-u sa Secure Boot-om (2026-12-04): SSH samo sa kućne mreže, dugme Docker u Nalozima, aplikacija Kontejneri i Chrome iza zida, potpisan apt repozitorijum, potpisan GRUB, kartica "Bezbednost". **Provereno i posle toga (isti dan):** objavljeni portovi kontejnera samo sa kućne mreže, `auditd` na laptopu, potpisan ISO, instalacija sa šifrovanim diskom i Secure Boot-om, instalacija bez `cdrom` izvora. **Napravljeno, a nije provereno na uređaju:** trajan dnevnik, `lynis` i `debsums`, probni AppArmor profili, dugme "Popravi", javni ključ u paketu, sistemski nalog van grupe `docker`.
 
 ## Šta ostaje
 
