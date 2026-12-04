@@ -240,13 +240,12 @@ Kad je javni ključ u repou, **Paket** objavljuje samo repozitorijum potpisan ba
 Uređaj instaliran pre potpisanog repozitorijuma (i onaj sa `[trusted=yes]`), posle prvog potpisanog **Paket**-a:
 
 ```bash
-base=https://raw.githubusercontent.com/Marokos999/CloudAndBear-Desktop/main/image/config-overlay/includes.chroot/usr/share
-sudo curl -fsSLo /usr/share/keyrings/cloudandbear.asc $base/keyrings/cloudandbear.asc
-sudo curl -fsSLo /etc/apt/sources.list.d/cloudandbear.sources $base/cloudandbear/cloudandbear.sources
-sudo rm -f /etc/apt/sources.list.d/cloudandbear.list
+sudo curl -fLo /usr/share/keyrings/cloudandbear.gpg https://marokos999.github.io/CloudAndBear-Desktop/cloudandbear.gpg
+echo 'deb [signed-by=/usr/share/keyrings/cloudandbear.gpg] https://marokos999.github.io/CloudAndBear-Desktop/ trixie main' | sudo tee /etc/apt/sources.list.d/cloudandbear.list
+sudo apt update
 ```
 
-Stari `cloudandbear.list` mora da se obriše: dva izvora iste adrese sa različitim opcijama zaustavljaju `apt update`.
+Drugi izvor iste adrese (npr. `cloudandbear.sources`) uz ovaj ne sme da postoji: različite opcije zaustavljaju `apt update`.
 
 Zatim za svaku novu verziju (`apt upgrade` instalira i nove zavisnosti, a `postinst` ponovo pokreće desktop):
 
@@ -254,6 +253,8 @@ Zatim za svaku novu verziju (`apt upgrade` instalira i nove zavisnosti, a `posti
 sudo apt update
 sudo apt upgrade
 ```
+
+**Ne iz Terminala na desktopu:** `postinst` gasi servis desktopa, a sa njim i Terminal i `apt` usred posla. Pokreni preko SSH-a, sa tekstualne konzole ili dugmetom u aplikaciji Programi (tamo `apt` radi u zasebnoj jedinici). Ako je ipak prekinut: `sudo dpkg --configure -a`, pa `sudo systemctl start cloudandbear-desktop`.
 
 **Provereno (2026-11-28):** workflow **Paket** na GitHubu objavio je repozitorijum, a laptop je sa ranijeg GUI-ja nadograđen sa `apt upgrade`.
 
