@@ -32,6 +32,14 @@ public interface INetworkService
     /// <summary>Uključuje ili isključuje Wi-Fi radio.</summary>
     Task<CommandResult> SetWifiAsync(bool on);
 
+    /// <summary>
+    /// Da li je veza na adapteru označena kao kućna (zona "home": zaštitni zid na njoj pušta SSH); null kad se ne zna.
+    /// </summary>
+    Task<bool?> HomeAsync(string device);
+
+    /// <summary>Označava vezu na adapteru kao kućnu ili skida oznaku; važi odmah.</summary>
+    Task<CommandResult> SetHomeAsync(string device, bool home);
+
     /// <summary>Prva IPv4 adresa adaptera, ili "—" kad je nema.</summary>
     string Ipv4(string device);
 

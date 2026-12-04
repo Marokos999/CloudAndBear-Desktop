@@ -2952,6 +2952,19 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Pump();
     var nvm = nd.Windows.Select(w => w.Content).OfType<NetworkViewModel>().Single();
     await nvm.Ready;
+
+    // kućna mreža: oznaka samo za povezan adapter, uključuje se i skida
+    var homeRow = nvm.Devices.Single(d => d.Name == "wlan0");
+    Check(homeRow is { CanMarkHome: true, IsHome: false } && !nvm.Devices.Single(d => d.Name == "eth0").CanMarkHome,
+        "Mreža: nova veza nije kućna, a adapter bez veze nema oznaku");
+    await nvm.SetHomeAsync(homeRow, true);
+    Pump();
+    Check(nvm.Devices.Single(d => d.Name == "wlan0").IsHome && nvm.Status.Contains("pušta SSH"), $"Mreža: veza označena kao kućna ('{nvm.Status}')");
+    var homeBox = ((Visual)nWindow).GetVisualDescendants().OfType<CheckBox>().Single(c => c.Classes.Contains("home") && c.IsVisible);
+    Check(homeBox.IsChecked == true, "Mreža: kvačica Kućna je uključena");
+    NShot("24-mreza-kucna");
+    await nvm.SetHomeAsync(nvm.Devices.Single(d => d.Name == "wlan0"), false);
+    Check(!nvm.Devices.Single(d => d.Name == "wlan0").IsHome, "Mreža: oznaka kućne mreže se skida");
     nvm.Selected = nvm.Networks.Single(n => n.Ssid == "Kafic Free WiFi");
     await nvm.Connect.ExecuteAsync();
     Pump();
@@ -5172,7 +5185,7 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
 
     var secAll = await SecRead();
     Check(secAll.Count == 8 && secAll.Values.All(c => c.Level == SecurityLevel.Good), $"Bezbednost: podešen sistem je ceo zelen ({string.Join(", ", secAll.Values.Where(c => c.Level != SecurityLevel.Good).Select(c => c.Id + ":" + c.Level))})");
-    Check(secAll["ssh"].Detail.Contains("samo uz ključ") && secAll["ssh"].Detail.Contains("lokalne mreže"), $"Bezbednost: SSH samo uz ključ ({secAll["ssh"].Detail})");
+    Check(secAll["ssh"].Detail.Contains("samo uz ključ") && secAll["ssh"].Detail.Contains("kućne mreže"), $"Bezbednost: SSH samo uz ključ ({secAll["ssh"].Detail})");
 
     // zaštitni zid
     sec_installed.Remove("cloudandbear-firewall.service");

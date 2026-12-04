@@ -9,6 +9,12 @@ table inet cloudandbear
 delete table inet cloudandbear
 
 table inet cloudandbear {
+    # adapteri na kojima je trenutno kućna mreža (zona "home" u NetworkManager-u); skup puni /usr/lib/cloudandbear/firewall-zone.
+    # Prazan skup znači da SSH iz mreže ne prolazi.
+    set home_ifaces {
+        type ifname
+    }
+
     chain input {
         type filter hook input priority filter; policy drop;
 
@@ -25,10 +31,12 @@ table inet cloudandbear {
         udp sport 67 udp dport 68 accept
         udp sport 547 udp dport 546 accept
 
-        # SSH samo iz lokalne mreže, kućne ili preko VPN-a (Tailscale), i najviše 30 novih veza u minuti. Server radi samo kad je
-        # uključen u Podešavanjima (Nalozi i SSH); bez njega nema šta da primi.
-        tcp dport 22 ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10 } ct state new limit rate 30/minute accept
-        tcp dport 22 ip6 saddr { fe80::/10, fc00::/7 } ct state new limit rate 30/minute accept
+        # SSH samo sa mreže označene kao kućna (aplikacija Mreža) i samo sa lokalnih adresa, ili preko Tailscale-a (on sam
+        # potvrđuje ko je s druge strane); najviše 30 novih veza u minuti. Na javnom i neoznačenom Wi-Fi-ju SSH ne prolazi.
+        # Server radi samo kad je uključen u Podešavanjima (Nalozi i SSH); bez njega nema šta da primi.
+        tcp dport 22 iifname @home_ifaces ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } ct state new limit rate 30/minute accept
+        tcp dport 22 iifname @home_ifaces ip6 saddr { fe80::/10, fc00::/7 } ct state new limit rate 30/minute accept
+        tcp dport 22 iifname "tailscale0" ct state new limit rate 30/minute accept
 
         # kontejneri i virtuelne mreže (Docker, Podman, kind, libvirt) razgovaraju sa domaćinom (DNS, registar i slično)
         iifname "docker0" accept

@@ -78,6 +78,33 @@ public sealed class NetworkManagerService : INetworkService
 
     public Task<CommandResult> SetWifiAsync(bool on) => ProcessRunner.RunAsync("nmcli", ["radio", "wifi", on ? "on" : "off"], 20);
 
+    public async Task<bool?> HomeAsync(string device)
+    {
+        if (await ConnectionUuidAsync(device) is not { } uuid) return null;
+
+        var r = await ProcessRunner.RunAsync("nmcli", ["-g", "connection.zone", "connection", "show", "uuid", uuid]);
+        return r.Ok ? r.Output.Trim() == "home" : null;
+    }
+
+    public async Task<CommandResult> SetHomeAsync(string device, bool home)
+    {
+        if (await ConnectionUuidAsync(device) is not { } uuid) return new CommandResult(1, "", "Error: Adapter nije povezan.");
+
+        var r = await ProcessRunner.RunAsync("nmcli", ["connection", "modify", "uuid", uuid, "connection.zone", home ? "home" : ""], 20);
+        if (!r.Ok) return r;
+
+        // reapply primenjuje zonu bez prekida veze i javlja zaštitnom zidu; gde to ne uspe, veza se ponovo podiže
+        var apply = await ProcessRunner.RunAsync("nmcli", ["device", "reapply", device], 20);
+        return apply.Ok ? apply : await ProcessRunner.RunAsync("nmcli", ["--wait", "30", "connection", "up", "uuid", uuid], 45);
+    }
+
+    private static async Task<string?> ConnectionUuidAsync(string device)
+    {
+        var r = await ProcessRunner.RunAsync("nmcli", ["-g", "GENERAL.CON-UUID", "device", "show", device]);
+        var uuid = r.Output.Trim();
+        return r.Ok && uuid.Length > 0 ? uuid : null;
+    }
+
     public string Ipv4(string device)
     {
         var nic = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n => n.Name == device);

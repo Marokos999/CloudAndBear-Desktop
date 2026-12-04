@@ -172,7 +172,30 @@ else
   check "pravila zaštitnog zida su sintaksno ispravna (nft -c)" $nft_code
   [ "$nft_code" = 0 ] || echo "$nft_out" | sed 's/^/      /'
 fi
-grep -q 'policy drop' /etc/cloudandbear/firewall.nft && grep -q 'tcp dport 22' /etc/cloudandbear/firewall.nft && ! grep -q 'flush ruleset' /etc/cloudandbear/firewall.nft; check "pravila: odbija dolazno, propušta SSH iz LAN-a i ne briše tuđa pravila" $?
+grep -q 'policy drop' /etc/cloudandbear/firewall.nft && ! grep -q 'flush ruleset' /etc/cloudandbear/firewall.nft; check "pravila: odbija dolazno i ne briše tuđa pravila" $?
+grep -q 'tcp dport 22' /etc/cloudandbear/firewall.nft && ! grep 'tcp dport 22' /etc/cloudandbear/firewall.nft | grep -qvE 'iifname (@home_ifaces|"tailscale0")'; check "pravila: SSH samo sa kućne mreže ili preko Tailscale-a" $?
+[ -x /usr/lib/cloudandbear/firewall-zone ] && sh -n /usr/lib/cloudandbear/firewall-zone; check "skripta za kućnu mrežu postoji i sintaksno je ispravna" $?
+dispatcher=/usr/lib/NetworkManager/dispatcher.d/50-cloudandbear-firewall
+[ -x "$dispatcher" ] && [ "$(stat -c '%U %a' "$dispatcher")" = "root 755" ]; check "NetworkManager dispatcher skripta (root, 755)" $?
+# lažni nft i nmcli: u skup ulaze samo adapteri veza sa zonom home, a VPN veza nikad
+fake=$(mktemp -d)
+cat > "$fake/nft" << 'SH'
+#!/bin/sh
+[ "$1" = -f ] && cat > "$FAKE_OUT"
+exit 0
+SH
+cat > "$fake/nmcli" << 'SH'
+#!/bin/sh
+case "$*" in
+  *--active*) printf '%s\n' a:802-11-wireless:wlan0 b:802-3-ethernet:eth0 c:vpn:wlan1 d:wireguard:wg0 ;;
+  *"uuid b") echo public ;;
+  *) echo home ;;
+esac
+SH
+chmod 755 "$fake/nft" "$fake/nmcli"
+sed "s|^PATH=.*|PATH=$fake:/usr/bin:/bin|" /usr/lib/cloudandbear/firewall-zone | FAKE_OUT="$fake/out" sh
+grep -qx 'add element inet cloudandbear home_ifaces { "wlan0", "wg0" }' "$fake/out"; check "kućni adapteri: samo zona home, bez VPN veze" $?
+rm -rf "$fake"
 quiet apt-get install -y -qq openssh-server; check "openssh-server (za proveru ojačanog SSH-a)" $?
 ssh-keygen -A > /dev/null 2>&1
 [ -f /etc/ssh/sshd_config.d/10-cloudandbear.conf ]; check "ojačan SSH: sshd_config.d/10-cloudandbear.conf" $?

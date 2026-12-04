@@ -7,6 +7,7 @@ namespace CloudAndBear.Ui.Services;
 public sealed class FakeNetworkService : INetworkService
 {
     private string? _active = "Kuca-5G";
+    private readonly HashSet<string> _home = [];   // veze označene kao kućne
 
     private readonly (string Ssid, int Signal, string Security)[] _air =
     [
@@ -84,6 +85,19 @@ public sealed class FakeNetworkService : INetworkService
         await Task.Delay(Delay / 2);
         _active = null;
         return new CommandResult(0, $"Device '{device}' successfully disconnected.", "");
+    }
+
+    public Task<bool?> HomeAsync(string device) =>
+        Task.FromResult<bool?>(device == "wlan0" && WifiOn && _active is { } name ? _home.Contains(name) : null);
+
+    public async Task<CommandResult> SetHomeAsync(string device, bool home)
+    {
+        await Task.Delay(Delay / 2);
+        if (device != "wlan0" || _active is null) return new CommandResult(1, "", "Error: Adapter nije povezan.");
+
+        if (home) _home.Add(_active);
+        else _home.Remove(_active);
+        return new CommandResult(0, "", "");
     }
 
     public string Ipv4(string device) => device switch

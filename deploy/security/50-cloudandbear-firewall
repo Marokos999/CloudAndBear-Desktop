@@ -1,0 +1,7 @@
+#!/bin/sh
+# NetworkManager dispatcher (/usr/lib/NetworkManager/dispatcher.d): pri svakoj promeni veze zaštitni zid iznova računa
+# na kojim adapterima je kućna mreža (SSH). $1 = adapter, $2 = događaj.
+case "${2:-}" in
+    up | down | reapply | vpn-up | vpn-down) exec /usr/lib/cloudandbear/firewall-zone ;;
+esac
+exit 0

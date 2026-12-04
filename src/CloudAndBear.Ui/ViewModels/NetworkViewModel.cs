@@ -4,8 +4,13 @@ using CloudAndBear.Ui.Services;
 namespace CloudAndBear.Ui.ViewModels;
 
 /// <summary>Red u tabeli veza.</summary>
-public sealed record DeviceRow(string Name, string Type, string State, string Connection, string Address)
+public sealed record DeviceRow(string Name, string Type, string State, string Connection, string Address, bool? Home = null)
 {
+    /// <summary>Oznaka kućne mreže ima smisla samo za povezan adapter.</summary>
+    public bool CanMarkHome => Home is not null;
+
+    public bool IsHome => Home == true;
+
     public string TypeText => Type == "wifi" ? "Wi-Fi" : "žični";
 
     public string StateText => State.Split(' ')[0] switch
@@ -148,13 +153,41 @@ public sealed class NetworkViewModel : ViewModelBase, IDisposable
         }
 
         Problem = devices.Count == 0 ? "Nema mrežnih adaptera." : "";
-        var rows = devices.Select(d => new DeviceRow(d.Name, d.Type, d.State, d.Connection, _network.Ipv4(d.Name))).ToList();
+        var rows = new List<DeviceRow>();
+        foreach (var d in devices)
+        {
+            var home = d.State.StartsWith("connected") ? await _network.HomeAsync(d.Name) : null;
+            rows.Add(new DeviceRow(d.Name, d.Type, d.State, d.Connection, _network.Ipv4(d.Name), home));
+        }
         if (!rows.SequenceEqual(Devices)) Devices = rows;
 
         var wifi = devices.FirstOrDefault(d => d.Type == "wifi");
         _wifiDevice = wifi?.Name ?? "";
         HasWifi = wifi is not null;
         if (wifi is null && Networks.Count == 0 && !Busy) Status = "Nema Wi-Fi adaptera.";
+    }
+
+    /// <summary>Kvačica "Kućna": na toj mreži zaštitni zid pušta SSH.</summary>
+    public async Task SetHomeAsync(DeviceRow row, bool home)
+    {
+        if (!Busy)
+        {
+            Busy = true;
+            try
+            {
+                var r = await _network.SetHomeAsync(row.Name, home);
+                Status = !r.Ok ? _network.Explain(r)
+                    : home ? $"{row.Connection} je kućna mreža: zaštitni zid na njoj pušta SSH."
+                    : $"{row.Connection} više nije kućna mreža: SSH sa nje se odbija.";
+            }
+            finally
+            {
+                Busy = false;
+            }
+        }
+
+        Devices = [];   // redovi se prave iznova, pa kvačica pokazuje ono što stvarno važi
+        await RefreshDevicesAsync();
     }
 
     private async Task ScanCoreAsync(bool rescan, bool report)

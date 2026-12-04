@@ -15,7 +15,10 @@ Before=shutdown.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/sbin/nft -f /etc/cloudandbear/firewall.nft
+# učitavanje prazni skup kućnih adaptera: puni se ponovo ("-": pri dizanju NetworkManager još ne radi, i to nije greška)
+ExecStartPost=-/usr/lib/cloudandbear/firewall-zone
 ExecReload=/usr/sbin/nft -f /etc/cloudandbear/firewall.nft
+ExecReload=-/usr/lib/cloudandbear/firewall-zone
 ExecStop=-/usr/sbin/nft delete table inet cloudandbear
 
 [Install]

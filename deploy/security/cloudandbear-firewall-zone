@@ -1,0 +1,28 @@
+#!/bin/sh
+# cloudandbear-firewall-zone (instalira se kao /usr/lib/cloudandbear/firewall-zone): u skup home_ifaces zaštitnog zida
+# upisuje adaptere aktivnih veza kojima je zona "home" (kućna mreža). Svaki put računa ceo skup iznova, pa se sme zvati
+# koliko god puta. Zovu ga NetworkManager (pri promeni veze) i cloudandbear-firewall.service (posle učitavanja pravila).
+set -u
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export LC_ALL=C
+
+# zid nije uključen: nema šta da se puni
+nft list set inet cloudandbear home_ifaces > /dev/null 2>&1 || exit 0
+
+# bez NetworkManager-a (ili dok još ne radi) spisak je prazan, pa se skup prazni
+ifaces=$(
+    timeout 5 nmcli -t -f UUID,TYPE,DEVICE connection show --active 2> /dev/null | while IFS=: read -r uuid type device; do
+        # VPN veza prijavljuje adapter ispod sebe, pa bi njena zona otvorila SSH na tuđoj mreži: preskače se
+        [ -n "$device" ] && [ "$type" != vpn ] || continue
+        [ "$(nmcli -g connection.zone connection show uuid "$uuid" 2> /dev/null < /dev/null)" = home ] || continue
+        # ime adaptera ulazi u nft naredbu: samo uobičajeni znakovi
+        case $device in *[!A-Za-z0-9._-]*) continue ;; esac
+        printf '"%s", ' "$device"
+    done
+)
+
+# jedna transakcija: skup se nikad ne vidi napola popunjen
+{
+    echo "flush set inet cloudandbear home_ifaces"
+    [ -z "$ifaces" ] || echo "add element inet cloudandbear home_ifaces { ${ifaces%, } }"
+} | nft -f -

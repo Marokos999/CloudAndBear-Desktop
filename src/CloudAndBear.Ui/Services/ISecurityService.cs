@@ -28,7 +28,7 @@ public sealed class FakeSecurityService : ISecurityService
 {
     public List<SecurityCheck> Checks { get; } =
     [
-        new("firewall", "Zaštitni zid", SecurityLevel.Good, "Radi: dolazni saobraćaj se odbija osim ping-a, SSH-a iz lokalne mreže i kontejnera."),
+        new("firewall", "Zaštitni zid", SecurityLevel.Good, "Radi: dolazni saobraćaj se odbija osim ping-a, SSH-a sa kućne mreže i kontejnera."),
         new("apparmor", "AppArmor", SecurityLevel.Good, "Uključen u jezgru, profili su učitani."),
         new("updates", "Bezbednosne zakrpe", SecurityLevel.Good, "Instaliraju se same; poslednja provera je danas."),
         new("disk", "Šifrovanje diska", SecurityLevel.Warn, "Disk nije šifrovan: ko dođe do laptopa, čita sve na njemu.",

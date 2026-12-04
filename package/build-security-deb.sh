@@ -12,7 +12,7 @@ version=${1:-0.1.0+$(date -u +%Y%m%d%H%M)}
 out=${OUT:-$here/out}
 deploy=$root/deploy/security
 
-for f in cloudandbear-firewall.nft cloudandbear-firewall.service 10-cloudandbear-ssh.conf 90-cloudandbear-hardening.conf 52cloudandbear-security; do
+for f in cloudandbear-firewall.nft cloudandbear-firewall.service cloudandbear-firewall-zone 50-cloudandbear-firewall 10-cloudandbear-ssh.conf 90-cloudandbear-hardening.conf 52cloudandbear-security; do
   [ -f "$deploy/$f" ] || { echo "nema $deploy/$f"; exit 1; }
 done
 command -v dpkg-deb > /dev/null || { echo "treba dpkg-deb (paket dpkg-dev)"; exit 1; }
@@ -29,6 +29,8 @@ put() {
 
 put "$deploy/cloudandbear-firewall.nft" etc/cloudandbear/firewall.nft 640
 put "$deploy/cloudandbear-firewall.service" usr/lib/systemd/system/cloudandbear-firewall.service
+put "$deploy/cloudandbear-firewall-zone" usr/lib/cloudandbear/firewall-zone 755
+put "$deploy/50-cloudandbear-firewall" usr/lib/NetworkManager/dispatcher.d/50-cloudandbear-firewall 755
 put "$deploy/10-cloudandbear-ssh.conf" etc/ssh/sshd_config.d/10-cloudandbear.conf
 put "$deploy/90-cloudandbear-hardening.conf" etc/sysctl.d/90-cloudandbear-hardening.conf
 put "$deploy/52cloudandbear-security" etc/apt/apt.conf.d/52cloudandbear-security
@@ -39,7 +41,7 @@ changelog=$(mktemp)
 cat > "$changelog" << EOF
 cloudandbear-security ($version) stable; urgency=medium
 
-  * Zaštitni zid (nftables, samo dolazni saobraćaj), ojačan SSH, sysctl ojačavanje
+  * Zaštitni zid (nftables, samo dolazni saobraćaj; SSH samo sa kućne mreže),ojačan SSH, sysctl ojačavanje
     jezgra, automatske bezbednosne zakrpe (unattended-upgrades) i AppArmor.
   * Paket napravljen od deploy/security (package/build-security-deb.sh).
 
@@ -69,8 +71,9 @@ Priority: optional
 Homepage: https://github.com/Marokos999/CloudAndBear-Desktop
 Description: CloudAndBear zaštita sistema (zaštitni zid, SSH, jezgro, zakrpe, AppArmor)
  Osnovna zaštita CloudAndBear Linuxa: zaštitni zid nftables koji odbija dolazni
- saobraćaj osim ping-a, DHCP-a, SSH-a iz lokalne mreže i saobraćaja kontejnera
- (cloudandbear-firewall.service, pravila u /etc/cloudandbear/firewall.nft),
+ saobraćaj osim ping-a, DHCP-a, SSH-a sa mreže označene kao kućna (zona "home"
+ u NetworkManager-u) ili preko Tailscale-a, i saobraćaja kontejnera
+ (cloudandbear-firewall.service,pravila u /etc/cloudandbear/firewall.nft),
  ojačan SSH server (bez root prijave, najviše 3 pokušaja), sysctl ojačavanje
  jezgra, automatske bezbednosne zakrpe Debiana (unattended-upgrades, bez
  automatskog restarta) i AppArmor sa Debianovim profilima.

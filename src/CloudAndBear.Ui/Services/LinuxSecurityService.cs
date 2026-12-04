@@ -58,7 +58,7 @@ public sealed class LinuxSecurityService(string root = "/", Func<string, string[
             return new("firewall", title, SecurityLevel.Warn, "Paket cloudandbear-security nije instaliran: dolazni saobraćaj se ne filtrira.",
                 "sudo apt install cloudandbear-security");
         if (await UnitActiveAsync("cloudandbear-firewall.service"))
-            return new("firewall", title, SecurityLevel.Good, "Radi: dolazni saobraćaj se odbija osim ping-a, SSH-a iz lokalne mreže i kontejnera.");
+            return new("firewall", title, SecurityLevel.Good, "Radi: dolazni saobraćaj se odbija osim ping-a, SSH-a sa kućne mreže i kontejnera.");
 
         return await UnitEnabledAsync("cloudandbear-firewall.service")
             ? new("firewall", title, SecurityLevel.Bad, "Uključen je, ali ne radi: pravila nisu učitana.",
@@ -123,7 +123,7 @@ public sealed class LinuxSecurityService(string root = "/", Func<string, string[
         if (!await UnitActiveAsync("ssh.service"))
             return new("ssh", title, SecurityLevel.Good, "Isključen (uključuje se u Podešavanjima, Nalozi i SSH).");
 
-        var scope = firewallOn ? " Zaštitni zid ga propušta samo iz lokalne mreže." : " Zaštitni zid ne radi, pa je dostupan odasvud.";
+        var scope = firewallOn ? " Zaštitni zid ga propušta samo sa kućne mreže (aplikacija Mreža) ili preko Tailscale-a." : " Zaštitni zid ne radi, pa je dostupan odasvud.";
         return PasswordLogin()
             ? new("ssh", title, SecurityLevel.Warn, "Radi, a prijava lozinkom je uključena." + scope,
                 "Postavi ključ (ssh-copy-id), pa dodaj PasswordAuthentication no u /etc/ssh/sshd_config.d/10-cloudandbear.conf.")
