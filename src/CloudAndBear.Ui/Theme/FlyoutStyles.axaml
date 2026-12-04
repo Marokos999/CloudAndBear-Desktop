@@ -15,6 +15,8 @@
     <Setter Property="Padding" Value="20,18,16,18" />
     <!-- neprozirna: preko prozora bez zamućenja providna fioka bi pokazivala sadržaj ispod sebe -->
     <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusWindow}" />
   </Style>
   <Style Selector="TextBlock.sidebartitle">
     <Setter Property="FontSize" Value="{DynamicResource FontSizeTitle}" />
@@ -27,14 +29,30 @@
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="CornerRadius" Value="{DynamicResource RadiusPill}" />
-    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     <Setter Property="BorderThickness" Value="1" />
   </Style>
   <Style Selector="Button.sidebtn.wide">
     <Setter Property="Padding" Value="6,0" />
     <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
   </Style>
+  <!-- uzor ML4W: dugmad kao okviri u boji okruženja, a nazivi redova i sekcija podebljani u istoj boji -->
+  <Style Selector="Button.sidebtn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CardGlassBrush}" />
+  </Style>
+  <Style Selector="Button.sidebtn Path.icon">
+    <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="TextBlock.rowname">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
   <!-- naslov sekcije: akcentna crta, naziv i strelica koja se okrene kad je sekcija otvorena -->
   <Style Selector="ToggleButton.sectionhead">
     <Setter Property="Background" Value="Transparent" />
@@ -61,6 +79,7 @@
   </Style>
   <Style Selector="TextBlock.sectiontitle">
     <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.sectionbar">
@@ -225,6 +244,33 @@
   <Style Selector="Button.menuentry.current">
     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     <Setter Property="BorderThickness" Value="2,0,0,0" />
+  </Style>
+
+  <!-- karusel pozadina: uske visoke kartice, istaknuta široka; izabrana ima okvir u boji okruženja -->
+  <Style Selector="Button.carouselcard">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Width" Value="84" />
+    <Setter Property="Height" Value="300" />
+  </Style>
+  <Style Selector="Button.carouselcard.highlighted">
+    <Setter Property="Width" Value="300" />
+    <Setter Property="Height" Value="360" />
+    <Setter Property="BorderBrush" Value="{DynamicResource TextMutedBrush}" />
+  </Style>
+  <Style Selector="Button.carouselcard.selected">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="Border.carouselframe">
+    <Setter Property="CornerRadius" Value="10" />
+  </Style>
+  <Style Selector="TextBlock.carouselname">
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeTitle}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
   </Style>
 
 </Styles>

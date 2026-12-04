@@ -94,3 +94,11 @@ Svaki korak je prvo izgled sa snimkom, pa ponašanje, kao kod doka.
 - ML4W raspored ili Windows traka (gore).
 - Fira Sans i JetBrains Mono ili ostati na Inter i DejaVu.
 - Boje iz pozadine u prvoj verziji ili tek posle.
+
+## Viđeno uživo (VM, 2026-12-04)
+
+ML4W 2.17 u VirtualBox-u (softversko crtanje). Izgled nose: velika fotografska pozadina; prozori bez razdvojene naslovne trake kao **zamućeno staklo** sa tamnom nijansom iz pozadine (oko 70–75 %), zaobljenje oko 12, tanak okvir u akcentu (aktivan svetliji), razmaci 14–16; statusna pilula gore (terminal, radne površine kao krugovi, mreža programa, **sat podebljan sa datumom ispod**, zvono, merač, jačina u %, logo, napajanje); bočna traka sa dugmadima kao okvirima, klizačima i prekidačima u akcentu; u terminalu fastfetch sa logom i uokvirenim ključevima.
+
+**Primenjeno 2026-12-04:** staklo prozora (`GlassLayer` u `WindowFrame`), nijansa okruženja na površinama (`DesktopView.ApplyAccent`), planinske pozadine iz koda (`MountainWallpaper`) za Cloud, Network i Security, razmaci 14 na snimcima. Uz to: statusna pilula po uzoru (okruženja kao krugovi 1–4, dugme programa, podebljan sat sa datumom, jačina u %) i font Fira Sans (OFL, `Assets/Fonts`, uzet sa ML4W ISO-a). **Još nije:** automatsko slaganje prozora, karusel pozadina, fastfetch u terminalu, DevOps pozadina u istom stilu.
+
+**Zatim (2026-12-04):** slaganje prozora (Ctrl+Alt+G ili prekidač u bočnoj traci; isključeno dok ga ne uključiš), bočna traka sa dugmadima u okviru i nazivima u boji okruženja, karusel pozadina (Ctrl+Alt+Shift+W, izbor se pamti po okruženju), ispis sistema pri otvaranju terminala (`fastfetch`, `deploy/cloudandbear-fastfetch.jsonc`; prekidač u bočnoj traci). Staklo prozora koristi jeftinije glačanje (kucanje sa crtanjem 41 prema 32 ms). **Na uređaju još nije probano.**

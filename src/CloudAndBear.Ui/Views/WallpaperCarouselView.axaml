@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             x:Class="CloudAndBear.Ui.Views.WallpaperCarouselView"
+             x:DataType="vm:DesktopViewModel"
+             Focusable="True" FocusAdorner="{x:Null}">
+
+  <!-- karusel (uzor ML4W): red visokih kartica preko tamnog sloja; istaknuta je široka i nosi ime. Strelice biraju, Enter
+       primenjuje na okruženje u kom si, Escape zatvara. Klik ističe karticu, a klik na istaknutu je primenjuje. -->
+  <Panel>
+    <Border Background="#B0060C12" IsHitTestVisible="False" />
+    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="18">
+      <ItemsControl ItemsSource="{Binding WallpaperPicker.Items}" HorizontalAlignment="Center">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Horizontal" Spacing="10" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:WallpaperItemViewModel">
+            <Button Classes="carouselcard" Classes.highlighted="{Binding IsHighlighted}" Classes.selected="{Binding IsSelected}"
+                    VerticalAlignment="Center" Click="OnCardClick">
+              <Border Classes="carouselframe" ClipToBounds="True">
+                <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+              </Border>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Classes="carouselname" HorizontalAlignment="Center" Text="{Binding WallpaperPicker.HighlightedTitle}" />
+      <TextBlock Classes="caption muted" HorizontalAlignment="Center" Text="← → bira · Enter primenjuje · Esc zatvara" />
+    </StackPanel>
+  </Panel>
+</UserControl>

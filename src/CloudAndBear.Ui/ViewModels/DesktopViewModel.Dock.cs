@@ -10,7 +10,9 @@ public sealed partial class DesktopViewModel
         Dock = new DockViewModel(EntryFor, Open);
         Dock.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(DockViewModel.Selected)) Raise(nameof(CurrentWallpaper));
+            if (e.PropertyName != nameof(DockViewModel.Selected)) return;
+            Raise(nameof(CurrentWallpaper));
+            WallpaperPicker?.SyncSelection();
         };
     }
 }

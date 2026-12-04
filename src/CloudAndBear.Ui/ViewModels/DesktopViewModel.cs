@@ -138,6 +138,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
         RefreshPrograms();
         CreateDock();
         CreateWallpaperPicker();
+        CreateTiling();
         services.External.Opened += window => Dispatcher.UIThread.Post(() => OpenClientWindow(window));
         services.External.OpenRequested += path => Dispatcher.UIThread.Post(() => OpenRequest(path));
         ReportScreens();

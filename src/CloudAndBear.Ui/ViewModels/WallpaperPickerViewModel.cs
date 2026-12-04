@@ -25,7 +25,7 @@ public sealed class WallpaperItemViewModel : ViewModelBase
     public string Kind => Choice.Kind switch
     {
         WallpaperKind.Bear => "animirana",
-        WallpaperKind.Generated => "preliv",
+        WallpaperKind.Generated => MountainWallpaper.Has(Choice.Id) ? "planine" : "preliv",
         _ => "slika",
     };
 
@@ -48,22 +48,63 @@ public sealed class WallpaperItemViewModel : ViewModelBase
         get => _isSelected;
         internal set => Set(ref _isSelected, value);
     }
+
+    private bool _isHighlighted;
+
+    /// <summary>Kartica na kojoj je karusel trenutno.</summary>
+    public bool IsHighlighted
+    {
+        get => _isHighlighted;
+        internal set => Set(ref _isHighlighted, value);
+    }
 }
 
 /// <summary>Birač pozadine (fioka sa mrežom sličica): izbor se odmah primenjuje i pamti.</summary>
 public sealed class WallpaperPickerViewModel : ViewModelBase
 {
-    public const int ThumbnailWidth = 240;
+    public const int ThumbnailWidth = 480;   // i karusel ih prikazuje krupno
 
     private readonly WallpaperCatalog _catalog;
     private readonly ISettingsService _settings;
     private int _generation;
+    private readonly Func<string?> _environment;
+    private readonly Func<string> _current;
+    private WallpaperItemViewModel? _highlighted;
 
-    public WallpaperPickerViewModel(WallpaperCatalog catalog, ISettingsService settings)
+    /// <param name="environment">Okruženje za koje se pamti izbor; null znači opštu pozadinu (DevOps).</param>
+    /// <param name="current">Id pozadine koja se sada vidi.</param>
+    public WallpaperPickerViewModel(WallpaperCatalog catalog, ISettingsService settings, Func<string?>? environment = null,
+        Func<string>? current = null)
     {
         _catalog = catalog;
         _settings = settings;
+        _environment = environment ?? (() => null);
+        _current = current ?? (() => catalog.Find(settings.Current.Wallpaper).Id);
         RefreshCommand = new RelayCommand(Refresh);
+    }
+
+    /// <summary>Ime istaknute kartice u karuselu.</summary>
+    public string HighlightedTitle => _highlighted?.Title ?? "";
+
+    public void Highlight(WallpaperItemViewModel item)
+    {
+        if (_highlighted is not null) _highlighted.IsHighlighted = false;
+        _highlighted = item;
+        item.IsHighlighted = true;
+        Raise(nameof(HighlightedTitle));
+    }
+
+    /// <summary>Sledeća (1) ili prethodna (-1) kartica; na kraju reda ide u krug.</summary>
+    public void Step(int by)
+    {
+        if (Items.Count == 0) return;
+        var at = _highlighted is null ? 0 : Items.IndexOf(_highlighted);
+        Highlight(Items[((at + by) % Items.Count + Items.Count) % Items.Count]);
+    }
+
+    public void ApplyHighlighted()
+    {
+        if (_highlighted is not null) Select(_highlighted.Choice);
     }
 
     public ObservableCollection<WallpaperItemViewModel> Items { get; } = [];
@@ -110,18 +151,26 @@ public sealed class WallpaperPickerViewModel : ViewModelBase
         }
 
         SyncSelection();
+        _highlighted = null;
+        if ((Items.FirstOrDefault(i => i.IsSelected) ?? Items.FirstOrDefault()) is { } start) Highlight(start);
     }
 
     /// <summary>Označava izabranu (poziva se i kad se podešavanja promene van birača).</summary>
     public void SyncSelection()
     {
-        var current = _catalog.Find(_settings.Current.Wallpaper).Id;
+        var current = _current();
         foreach (var item in Items) item.IsSelected = item.Id == current;
     }
 
     private void Select(WallpaperChoice choice)
     {
-        _settings.Update(s => s with { Wallpaper = choice.Id == WallpaperCatalog.BearId ? null : choice.Id });
+        if (_environment() is { } key)
+            _settings.Update(s => s with
+            {
+                EnvironmentWallpapers = new Dictionary<string, string>(s.EnvironmentWallpapers ?? new Dictionary<string, string>()) { [key] = choice.Id },
+            });
+        else
+            _settings.Update(s => s with { Wallpaper = choice.Id == WallpaperCatalog.BearId ? null : choice.Id });
         SyncSelection();
     }
 }

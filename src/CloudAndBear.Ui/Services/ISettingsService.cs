@@ -20,7 +20,7 @@ public sealed record DesktopSettings(bool AnimatedWallpaper = true, int AutoLock
     IReadOnlyList<string>? PinnedApps = null, bool DoNotDisturb = false, MouseSettings? Mouse = null,
     TouchpadSettings? Touchpad = null, InputKeyboardSettings? Keys = null, PowerSettings? Power = null,
     DisplaySettings? Display = null, FormatSettings? Formats = null, AccessibilitySettings? Accessibility = null,
-    string? Wallpaper = null)
+    string? Wallpaper = null, bool Tiling = false, bool Fetch = true, IReadOnlyDictionary<string, string>? EnvironmentWallpapers = null)
 {
     public AccessibilitySettings AccessibilityOrDefault() => Accessibility ?? new AccessibilitySettings();
 

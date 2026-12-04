@@ -110,6 +110,7 @@ public sealed class GlassLayer : Control
 
     private GlassSource? _source;
     private Border? _shape;
+    private Point? _drawnAt;
 
     static GlassLayer()
     {
@@ -119,7 +120,13 @@ public sealed class GlassLayer : Control
     public GlassLayer()
     {
         IsHitTestVisible = false;
-        RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
+        RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.MediumQuality);
+
+        // prozor se pomera, a isečak pozadine mora da prati mesto na kom je
+        LayoutUpdated += (_, _) =>
+        {
+            if (_source is not null && this.TranslatePoint(default, _source.Owner) != _drawnAt) InvalidateVisual();
+        };
     }
 
     /// <summary>Providna boja preko zamućene pozadine.</summary>
@@ -160,6 +167,7 @@ public sealed class GlassLayer : Control
     {
         var bounds = new Rect(Bounds.Size);
         var radius = _shape?.CornerRadius.TopLeft ?? 0;
+        _drawnAt = _source is null ? null : this.TranslatePoint(default, _source.Owner);
         using (context.PushGeometryClip(new RectangleGeometry(bounds, radius, radius)))
         {
             if (_source is { Small: { } small } source && this.TranslatePoint(default, source.Owner) is { } at)

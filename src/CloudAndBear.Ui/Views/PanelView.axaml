@@ -57,20 +57,33 @@
 
       <!-- desno: skrivene ikone, raspored tastature, brza podešavanja i sat -->
       <StackPanel x:Name="RightPart" Orientation="Horizontal" Spacing="2" Margin="0,0,8,0" VerticalAlignment="Center">
-        <!-- statusna pilula: izabrano okruženje (ikona i naziv) pre sistemske oblasti -->
-        <StackPanel x:Name="EnvChip" Orientation="Horizontal" IsVisible="False" VerticalAlignment="Center" Margin="8,0,0,0">
+        <!-- statusna pilula (uzor ML4W): okruženja kao krugovi, ime izabranog i dugme za programe; sat se u njoj premešta iza ovoga -->
+        <StackPanel x:Name="EnvChip" Orientation="Horizontal" IsVisible="False" VerticalAlignment="Center" Margin="6,0,0,0">
+          <ItemsControl ItemsSource="{Binding Dock.Environments}" VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="6" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:DockEnvironmentViewModel">
+                <Button Classes="workspace" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}"
+                        ToolTip.Tip="{Binding Tooltip}" ToolTip.Placement="Bottom">
+                  <TextBlock Text="{Binding Number}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
           <Border Classes="envchip">
-            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-              <Viewbox Width="18" Height="18">
-                <Panel Width="16" Height="16">
-                  <Path Classes="icon" Data="{Binding Dock.Selected.IconData}" />
-                </Panel>
-              </Viewbox>
-              <TextBlock Classes="envchipname" Text="{Binding Dock.Selected.Title}" VerticalAlignment="Center" />
-            </StackPanel>
+            <TextBlock Classes="envchipname" Text="{Binding Dock.Selected.Title}" VerticalAlignment="Center" />
           </Border>
-          <Border Classes="separator" />
+          <Button Classes="flat tray apps" Command="{Binding ToggleLauncherCommand}" ToolTip.Tip="Programi (Alt+F1)"
+                  ToolTip.Placement="Bottom">
+            <Path Classes="appsgrid" Data="M2,2h3v3h-3z M6.5,2h3v3h-3z M11,2h3v3h-3z M2,6.5h3v3h-3z M6.5,6.5h3v3h-3z M11,6.5h3v3h-3z M2,11h3v3h-3z M6.5,11h3v3h-3z M11,11h3v3h-3z" />
+          </Button>
         </StackPanel>
+
+        <Border x:Name="ClockSeparator" Classes="separator" IsVisible="False" />
 
         <StackPanel x:Name="Tray" Orientation="Horizontal" Spacing="2">
           <Button Classes="flat tray overflow" Classes.open="{Binding IsOverflowOpen}" IsVisible="{Binding HasOverflow}"
@@ -94,6 +107,7 @@
                 <Path Classes="icon networkicon" IsVisible="{Binding HasNetworkIcon}" Data="{Binding NetworkIconData}" />
               </Panel>
               <Path Classes="icon soundicon" Data="{Binding AudioIconData}" />
+              <TextBlock Classes="volume" Text="{Binding VolumeText}" VerticalAlignment="Center" Margin="-6,0,0,0" />
               <StackPanel Orientation="Horizontal" IsVisible="{Binding HasBattery}">
                 <Path Classes="icon batteryicon" Data="{x:Static vm:Icons.Battery}" />
                 <Path Classes="icon batteryicon" Data="{x:Static vm:Icons.Bolt}" IsVisible="{Binding IsCharging}" Margin="-4,0,0,0" />
@@ -110,12 +124,12 @@
         </StackPanel>
 
         <!-- sat i datum: obaveštenja i kalendar; broj kaže koliko obaveštenja nije viđeno -->
-        <Button Classes="flat tray clock" Classes.open="{Binding IsCalendarOpen}" Command="{Binding ToggleCalendarCommand}"
+        <Button x:Name="Clock" Classes="flat tray clock" Classes.open="{Binding IsCalendarOpen}" Command="{Binding ToggleCalendarCommand}"
                 ToolTip.Tip="{Binding DateText}">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <StackPanel VerticalAlignment="Center">
-              <TextBlock Classes="clocktime" Text="{Binding ClockText}" HorizontalAlignment="Right" />
-              <TextBlock Classes="clockdate" Text="{Binding ClockDateText}" HorizontalAlignment="Right" />
+              <TextBlock Classes="clocktime" Text="{Binding ClockText}" />
+              <TextBlock Classes="clockdate" Text="{Binding ClockDateText}" />
             </StackPanel>
             <Border Classes="badge" IsVisible="{Binding Notifications.HasUnread}" VerticalAlignment="Center">
               <TextBlock Text="{Binding Notifications.Unread}" HorizontalAlignment="Center" VerticalAlignment="Center" />

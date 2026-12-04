@@ -15,6 +15,7 @@ public static class WallpaperImages
     /// <summary>Puna slika za pozadinu (generisana u 960×540, razvlači se kao UniformToFill).</summary>
     public static Bitmap Load(WallpaperChoice choice) => choice.Kind switch
     {
+        WallpaperKind.Generated when MountainWallpaper.Has(choice.Id) => MountainWallpaper.Generate(choice.Id, 1600, 900),
         WallpaperKind.Generated => Generate(choice.Id, 960, 540),
         WallpaperKind.File => new Bitmap(choice.Path!),
         _ => new Bitmap(AssetLoader.Open(new Uri(BearUri))),
@@ -25,6 +26,8 @@ public static class WallpaperImages
     {
         switch (choice.Kind)
         {
+            case WallpaperKind.Generated when MountainWallpaper.Has(choice.Id):
+                return MountainWallpaper.Generate(choice.Id, width, width * 9 / 16);
             case WallpaperKind.Generated:
                 return Generate(choice.Id, width, width * 9 / 16);
             case WallpaperKind.File:
@@ -43,10 +46,6 @@ public static class WallpaperImages
         ["zora"] = new(0x0A1420, 0x3A2418, 0xFF7A1A, 0.80, 1.05, 0.70, 0.55),
         ["magla"] = new(0x0E1B2A, 0x1F4B5C, 0x5FB3B0, 0.50, 0.00, 0.90, 0.25),
         ["ugalj"] = new(0x080B0F, 0x1A1F26, 0x3F6A99, 0.90, 0.10, 0.50, 0.25),
-        // pozadine okruženja (u boji njihovog akcenta); nisu u biraču
-        ["oblak"] = new(0x0A1420, 0x0F3556, 0x38BDF8, 0.65, 0.10, 0.90, 0.45),
-        ["mreza"] = new(0x07141A, 0x0E3B3C, 0x2DD4BF, 0.20, 1.00, 0.85, 0.45),
-        ["stit"] = new(0x0D0B1A, 0x261C45, 0xA78BFA, 0.50, 0.00, 0.80, 0.40),
     };
 
     /// <summary>Pravi pozadinu iz preliva (nepoznat id daje "noc").</summary>

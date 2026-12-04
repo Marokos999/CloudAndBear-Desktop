@@ -43,6 +43,12 @@ public static class DesktopShortcuts
         // birač pozadine
         new(Key.W, KeyModifiers.Control | Alt, d => d.ToggleWallpaperCommand.Execute(null)),
 
+        // slaganje prozora (kao u ML4W): uključi ili isključi
+        new(Key.G, KeyModifiers.Control | Alt, d => d.ToggleTilingCommand.Execute(null)),
+
+        // karusel pozadina preko celog ekrana
+        new(Key.W, KeyModifiers.Control | Alt | KeyModifiers.Shift, d => d.ToggleCarouselCommand.Execute(null)),
+
         // izlaz u konzolu kad ništa drugo ne radi (na uređaju zatvara desktop, servis vraća prijavu na tty1); radi i zaključano
         new(Key.Q, KeyModifiers.Control | Alt, d => d.Services.System.ExitToConsole(), WhenLocked: true),
 

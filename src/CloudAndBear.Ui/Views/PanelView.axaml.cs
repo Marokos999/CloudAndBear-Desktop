@@ -63,6 +63,14 @@ public partial class PanelView : UserControl
             if (value == PanelMode.Dock) Parts.Children.Remove(RightPart);
             if (value == PanelMode.Status) Parts.Children.Remove(Strip);
             EnvChip.IsVisible = value == PanelMode.Status;
+            ClockSeparator.IsVisible = value == PanelMode.Status;
+
+            // u statusnoj pilulici sat ide u sredinu (posle okruženja), a ne na desni kraj kao na traci
+            if (value == PanelMode.Status)
+            {
+                RightPart.Children.Remove(Clock);
+                RightPart.Children.Insert(RightPart.Children.IndexOf(EnvChip) + 1, Clock);
+            }
         }
     }
 

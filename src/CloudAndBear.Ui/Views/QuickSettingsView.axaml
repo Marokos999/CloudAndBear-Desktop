@@ -164,6 +164,19 @@
         <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="{Binding BrightnessProblem}"
                    IsVisible="{Binding HasBrightnessProblem}" />
 
+        <!-- prozori i terminal (uzor ML4W: naziv, stanje i prekidač u redu) -->
+        <Border Classes="hline" />
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+          <TextBlock Classes="rowname" Text="Slaganje prozora" ToolTip.Tip="Ctrl+Alt+G" />
+          <TextBlock Grid.Column="1" Classes="caption muted" Text="{Binding TilingText}" VerticalAlignment="Center" />
+          <ToggleSwitch x:Name="TilingSwitch" Grid.Column="2" IsChecked="{Binding IsTiling}" OnContent="" OffContent="" />
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="rowname" Text="Ispis sistema u terminalu" />
+          <ToggleSwitch x:Name="FetchSwitch" Grid.Column="1" IsChecked="{Binding ShowFetch}" OnContent="" OffContent="" />
+        </Grid>
+        <Border Classes="hline" />
+
         <!-- Izgled: skupljeno; pozadina radi, ostalo (providnost, zamućenje, ivica) još ne -->
         <ToggleButton x:Name="AppearanceToggle" Classes="sectionhead" IsChecked="False">
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
@@ -175,7 +188,10 @@
         <StackPanel Spacing="10" IsVisible="{Binding #AppearanceToggle.IsChecked}">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Text="Pozadina" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Classes="openwallpapers" Content="Izaberi" Command="{Binding ToggleWallpaperCommand}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+              <Button Classes="openwallpapers" Content="Izaberi" Command="{Binding ToggleWallpaperCommand}" />
+              <Button Classes="opencarousel" Content="Karusel" Command="{Binding ToggleCarouselCommand}" ToolTip.Tip="Ctrl+Alt+Shift+W" />
+            </StackPanel>
           </Grid>
           <Grid ColumnDefinitions="*,160,Auto" ColumnSpacing="8">
             <TextBlock Text="Providnost" VerticalAlignment="Center" />
@@ -204,10 +220,6 @@
         <StackPanel Spacing="10" IsVisible="{Binding #SystemToggle.IsChecked}">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Text="Igrački režim (bez animacija)" VerticalAlignment="Center" />
-            <ToggleSwitch Grid.Column="1" IsEnabled="False" OnContent="" OffContent="" />
-          </Grid>
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="Ispis sistema pri otvaranju terminala" VerticalAlignment="Center" />
             <ToggleSwitch Grid.Column="1" IsEnabled="False" OnContent="" OffContent="" />
           </Grid>
         </StackPanel>

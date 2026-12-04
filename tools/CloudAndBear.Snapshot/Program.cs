@@ -77,13 +77,24 @@ static void SnapshotDock(PixelSize size, string outDir)
         desktop.Dock.Select(i);
         desktop.Dock.Environments[i].Count = scenes[i].Apps.Length;   // primer broja prozora
         var area = desktop.WorkAreas[0];
+
+        // prvo sama pozadina okruženja, bez prozora
+        for (var tick = 0; tick < 6; tick++)
+        {
+            Thread.Sleep(50);
+            Render();
+        }
+        var empty = Path.Combine(outDir, $"pozadina-{scenes[i].Name}-{size.Width}x{size.Height}.png");
+        window.CaptureRenderedFrame()?.Save(empty, new PngBitmapEncoderOptions());
+        Console.WriteLine(Path.GetFullPath(empty));
+
         foreach (var scene in scenes[i].Apps)
         {
             desktop.OpenApp(scene.App);
             Render();
             var opened = desktop.ActiveWindow!;
             opened.MoveTo(area.X + scene.X * area.Width, area.Y + scene.Y * area.Height);
-            opened.ResizeBy(scene.W * area.Width - 8 - opened.Width, scene.H * area.Height - 8 - opened.Height);
+            opened.ResizeBy(scene.W * area.Width - 14 - opened.Width, scene.H * area.Height - 14 - opened.Height);   // razmak kao u ML4W
         }
         for (var tick = 0; tick < 50; tick++)   // prozori sa podacima (Kubernetes, Mreža) ih učitavaju posle otvaranja, a lažni servisi kasne
         {

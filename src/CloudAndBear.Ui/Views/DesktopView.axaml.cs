@@ -39,17 +39,30 @@ public partial class DesktopView : UserControl
         "AccentButtonBackground", "AccentButtonBackgroundPointerOver", "AccentButtonBackgroundPressed",
     ];
 
+    // tamne površine koje okruženje oboji svojom nijansom (uzor ML4W: cela paleta prati pozadinu): ključ, udeo boje, providnost
+    private static readonly (string Key, double Mix, byte Alpha)[] SurfaceKeys =
+    [
+        ("WindowGlassBrush", 0.08, 0xBC), ("CardGlassBrush", 0.16, 0x72), ("GlassTintBrush", 0.08, 0xB0),
+        ("SurfaceBrush", 0.08, 0xFF), ("SurfaceRaisedBrush", 0.14, 0xFF), ("BorderBrush", 0.28, 0xFF),
+    ];
+
     // boja se menja samo u ovom pogledu (resursi pogleda imaju prednost nad temom); null vraća boju teme
     private void ApplyAccent(string? color)
     {
         if (color is null)
         {
             foreach (var key in AccentKeys) Resources.Remove(key);
+            foreach (var surface in SurfaceKeys) Resources.Remove(surface.Key);
             return;
         }
 
-        var brush = new SolidColorBrush(Color.Parse(color));
+        var accent = Color.Parse(color);
+        var brush = new SolidColorBrush(accent);
         foreach (var key in AccentKeys) Resources[key] = brush;
+
+        byte Mix(byte dark, byte light, double weight) => (byte)Math.Round(dark + (light - dark) * weight);
+        foreach (var (key, weight, alpha) in SurfaceKeys)
+            Resources[key] = new SolidColorBrush(Color.FromArgb(alpha, Mix(0x0B, accent.R, weight), Mix(0x11, accent.G, weight), Mix(0x14, accent.B, weight)));
     }
 
     public DesktopView(DesktopServices services)
@@ -149,6 +162,9 @@ public partial class DesktopView : UserControl
                 break;
             case PanelFlyout.Power:
                 First(PowerPopup);
+                break;
+            case PanelFlyout.Carousel:
+                CarouselPopup.Focus();
                 break;
             case PanelFlyout.Wallpaper:
                 First(WallpaperPopup);

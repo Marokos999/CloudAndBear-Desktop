@@ -16,6 +16,7 @@ public enum PanelFlyout
     Menu,
     Power,
     Wallpaper,
+    Carousel,
 }
 
 /// <summary>Traka po uzoru na Windows: dugmad aplikacija, brza podešavanja, kalendar i obaveštenja.</summary>
@@ -174,11 +175,12 @@ public sealed partial class DesktopViewModel
         }
 
         foreach (var name in new[] { nameof(OpenFlyout), nameof(IsFlyoutOpen), nameof(IsQuickOpen), nameof(IsCalendarOpen),
-                     nameof(IsOverflowOpen), nameof(IsUsbOpen), nameof(IsMenuOpen), nameof(IsPowerMenuOpen), nameof(IsWallpaperOpen) })
+                     nameof(IsOverflowOpen), nameof(IsUsbOpen), nameof(IsMenuOpen), nameof(IsPowerMenuOpen), nameof(IsWallpaperOpen), nameof(IsCarouselOpen) })
             Raise(name);
 
         switch (next)
         {
+            case PanelFlyout.Carousel:
             case PanelFlyout.Wallpaper:
                 WallpaperPicker.Refresh();
                 break;

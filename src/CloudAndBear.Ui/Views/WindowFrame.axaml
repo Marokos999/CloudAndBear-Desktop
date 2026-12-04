@@ -1,14 +1,18 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             xmlns:views="using:CloudAndBear.Ui.Views"
              x:Class="CloudAndBear.Ui.Views.WindowFrame"
              x:DataType="vm:WindowViewModel"
              IsVisible="{Binding IsOnDesktop}">
 
   <Grid>
 
+    <!-- staklo: isečak zamućene pozadine ispod prozora i providna boja (prozor ispod se kroz njega ne vidi) -->
+    <views:GlassLayer x:Name="WindowGlass" Tint="{DynamicResource WindowGlassBrush}" />
+
     <!-- okvir prozora -->
-    <Border Classes="window" Classes.active="{Binding IsActive}" Classes.maximized="{Binding IsMaximized}"
+    <Border x:Name="Frame" Classes="window" Classes.active="{Binding IsActive}" Classes.maximized="{Binding IsMaximized}"
             Classes.fullscreen="{Binding IsFullscreen}">
       <Grid RowDefinitions="Auto,*">
 

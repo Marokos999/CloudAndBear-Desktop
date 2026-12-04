@@ -25,6 +25,55 @@
     <Setter Property="CornerRadius" Value="{DynamicResource RadiusPill}" />
     <Setter Property="Padding" Value="6,0,2,0" />
   </Style>
+
+  <!-- okruženja kao krugovi u statusnoj pilulici; izabrano je popunjeno bojom okruženja -->
+  <Style Selector="Button.workspace">
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderActiveBrush}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.workspace.selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource BackgroundBrush}" />
+  </Style>
+  <Style Selector="Path.appsgrid">
+    <Setter Property="Fill" Value="{DynamicResource TextBrush}" />
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="16" />
+  </Style>
+
+  <!-- sat: na traci poravnat udesno, u statusnoj pilulici u sredini i krupniji; jačina zvuka u procentima samo u pilulici -->
+  <Style Selector="TextBlock.clocktime">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+  <Style Selector="TextBlock.clockdate">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+  <Style Selector="Border.statuspill TextBlock.clocktime">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="FontSize" Value="15" />
+  </Style>
+  <Style Selector="Border.statuspill TextBlock.clockdate">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.volume">
+    <Setter Property="IsVisible" Value="False" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.statuspill TextBlock.volume">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
   <!-- dugmad u dok pilule su viša, da ikona diše -->
   <Style Selector="Border.panel.pill.appdock Button.start">
     <Setter Property="Height" Value="46" />
@@ -39,13 +88,11 @@
   </Style>
   <!-- izabrano okruženje u statusnoj pilulici -->
   <Style Selector="Border.envchip">
-    <Setter Property="Padding" Value="10,0" />
-  </Style>
-  <Style Selector="Border.envchip Path.icon">
-    <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Padding" Value="10,0,4,0" />
   </Style>
   <Style Selector="TextBlock.envchipname">
     <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
   </Style>
 
   <!-- program preko celog ekrana: traka ostaje u rasporedu (radna površina se ne menja), ali se ne vidi i ne hvata miša -->

@@ -19,7 +19,7 @@ deploy=$root/deploy
 for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam \
   cloudandbear-desktop.rules cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules \
   cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-user-admin org.cloudandbear.users.policy cloudandbear-desktop-generator \
-  cloudandbear-security-fix org.cloudandbear.security.policy \
+  cloudandbear-security-fix org.cloudandbear.security.policy cloudandbear-fastfetch.jsonc cloudandbear-fetch-logo.txt \
   cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list; do
   [ -f "$deploy/$f" ] || { echo "nema $deploy/$f"; exit 1; }
 done
@@ -59,6 +59,8 @@ put "$deploy/org.cloudandbear.apt.policy" usr/share/polkit-1/actions/org.cloudan
 put "$deploy/cloudandbear-user-admin" usr/lib/cloudandbear/user-admin 755
 put "$deploy/org.cloudandbear.users.policy" usr/share/polkit-1/actions/org.cloudandbear.users.policy
 put "$deploy/cloudandbear-security-fix" usr/lib/cloudandbear/security-fix 755
+put "$deploy/cloudandbear-fastfetch.jsonc" usr/share/cloudandbear/fastfetch.jsonc
+put "$deploy/cloudandbear-fetch-logo.txt" usr/share/cloudandbear/fetch-logo.txt
 put "$deploy/org.cloudandbear.security.policy" usr/share/polkit-1/actions/org.cloudandbear.security.policy
 # otvaranje fajlova iz programa i xdg-open-a u našim aplikacijama
 for f in cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list; do
@@ -96,7 +98,7 @@ Version: $version
 Architecture: amd64
 Maintainer: Marokos999 <Marokos999@users.noreply.github.com>
 Installed-Size: $size
-Depends: cloudandbear-security, libc6 (>= 2.34), libgcc-s1, libstdc++6, zlib1g, libgl1, libfontconfig1, libdrm2, libegl1, libgbm1, libinput10, libevdev2, libgl1-mesa-dri, libegl-mesa0, libpam0g, fonts-dejavu-core, systemd, libpam-systemd, polkitd, pkexec, kbd, alsa-utils, udisks2, ntfs-3g, bluez, rfkill, libxkbcommon0, xkb-data, libwayland-client0, dbus-user-session, pipewire-audio, rtkit, alsa-ucm-conf, libavcodec61, xdg-utils, file, shared-mime-info, desktop-file-utils, xz-utils, bzip2, zstd, squashfs-tools
+Depends: cloudandbear-security, libc6 (>= 2.34), libgcc-s1, libstdc++6, zlib1g, libgl1, libfontconfig1, libdrm2, libegl1, libgbm1, libinput10, libevdev2, libgl1-mesa-dri, libegl-mesa0, libpam0g, fonts-dejavu-core, systemd, libpam-systemd, polkitd, pkexec, kbd, alsa-utils, udisks2, ntfs-3g, bluez, rfkill, libxkbcommon0, xkb-data, libwayland-client0, dbus-user-session, pipewire-audio, rtkit, alsa-ucm-conf, libavcodec61, xdg-utils, file, shared-mime-info, desktop-file-utils, xz-utils, bzip2, zstd, squashfs-tools, fastfetch
 Recommends: network-manager, docker.io | docker-ce, kubernetes-client | kubectl, firmware-sof-signed
 Section: admin
 Priority: optional

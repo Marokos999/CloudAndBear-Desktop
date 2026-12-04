@@ -199,6 +199,16 @@ public sealed class WindowViewModel : ViewModelBase
         RefreshBounds();
     }
 
+    /// <summary>Mesto i veličina iz slaganja prozora (ne manje od najmanje veličine prozora).</summary>
+    internal void Place(Rect area)
+    {
+        _x = area.X;
+        _y = area.Y;
+        _width = Math.Max(MinWidth, area.Width);
+        _height = Math.Max(MinHeight, area.Height);
+        RefreshBounds();
+    }
+
     /// <summary>Raspored ekrana se promenio, a prozor ostaje na svom: pomera se zajedno sa njim.</summary>
     internal void Shift(Vector by)
     {

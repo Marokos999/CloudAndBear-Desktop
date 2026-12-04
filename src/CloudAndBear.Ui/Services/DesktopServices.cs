@@ -56,7 +56,7 @@ public sealed record DesktopServices(
         external ??= new NoExternalApps();
 
         if (OperatingSystem.IsLinux())
-            return new DesktopServices(new LinuxSystemService(), new NetworkManagerService(), new PtyTerminalService(),
+            return new DesktopServices(new LinuxSystemService(), new NetworkManagerService(), new PtyTerminalService(() => settings.Current.Fetch),
                 new DockerEngineService(), new KubectlService(), keyboard, new PamAuthService(), settings,
                 new LinuxAccountService(), new PipeWireAudioService(new AlsaAudioService()), new LinuxBrightnessService(), new LinuxUsbService(),
                 new LinuxBluetoothService(), new LinuxSoftwareService(),

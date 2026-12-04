@@ -4844,7 +4844,7 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     appearance.IsChecked = true;
     SPump();
     Check(SAll<Slider>().Count(s => s.IsEffectivelyVisible) == 3 && SAll<ToggleSwitch>().Count(t => t.IsEffectivelyVisible) >= 3
-          && SAll<ToggleSwitch>().Where(t => t.IsEffectivelyVisible).All(t => !t.IsEnabled), "Bočna traka: Izgled se otvara, ono što još ne radi je prigušeno");
+          && SAll<ToggleSwitch>().Where(t => t.IsEffectivelyVisible && t.Name is not ("TilingSwitch" or "FetchSwitch")).All(t => !t.IsEnabled), "Bočna traka: Izgled se otvara, ono što još ne radi je prigušeno");
 
     // gornji red: tema, boja, snimak i prečice još ne rade; Podešavanja, Sistem i Zaključaj rade
     var top = SAll<Button>().Where(b => b.Classes.Contains("sidebtn") && !b.Classes.Contains("wide")).ToList();
@@ -4876,10 +4876,10 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     File.WriteAllText(Path.Combine(picFolderPk, "napomena.txt"), "nije slika");
 
     var plainPk = new WallpaperCatalog([]);
-    Check(plainPk.List().Select(c => c.Id).SequenceEqual(["bear", "noc", "zora", "magla", "ugalj"]), "Pozadine: bez foldera medved i četiri generisane");
+    Check(plainPk.List().Select(c => c.Id).SequenceEqual(["bear", "noc", "zora", "magla", "ugalj", "oblak", "mreza", "stit"]), "Pozadine: bez foldera medved i sedam generisanih");
     var withFilesPk = new WallpaperCatalog([picFolderPk, Path.Combine(picFolderPk, "nema")]);
     var wlistPk = withFilesPk.List();
-    Check(wlistPk.Count == 7 && wlistPk[5].Title == "a-more" && wlistPk[6].Title == "b-planina" && wlistPk[5].Kind == WallpaperKind.File && wlistPk[5].Id.StartsWith("file:"),
+    Check(wlistPk.Count == 10 && wlistPk[8].Title == "a-more" && wlistPk[9].Title == "b-planina" && wlistPk[8].Kind == WallpaperKind.File && wlistPk[8].Id.StartsWith("file:"),
         $"Pozadine: slike iz foldera, sortirane, bez drugih fajlova ({string.Join(", ", wlistPk.Select(c => c.Title))})");
     Check(plainPk.Find(null).Id == "bear" && plainPk.Find("nepoznato").Id == "bear" && plainPk.Find("zora").Title == "Zora" && withFilesPk.Find(wlistPk[6].Id) == wlistPk[6],
         "Pozadine: nepoznat ili prazan id daje medveda");
@@ -4912,6 +4912,8 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Point WMiddlePk(Visual control) => control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), wallWindowPk)!.Value;
     void WClickPk(Visual control)
     {
+        (control as Control)?.BringIntoView();   // fioka se pomera: kartica mora biti vidljiva
+        WPumpPk();
         var at = WMiddlePk(control);
         wallWindowPk.MouseMove(at);
         wallWindowPk.MouseDown(at, MouseButton.Left);
@@ -4924,7 +4926,7 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     WPumpPk();
     var popupPk = WAllPk<WallpaperPickerView>().Single();
     var cardsPk = WAllPk<Button>().Where(b => b.Classes.Contains("wallcard")).ToList();
-    Check(wdPk.IsWallpaperOpen && popupPk.IsEffectivelyVisible && cardsPk.Count == 7 && cardsPk[0].Classes.Contains("selected") && cardsPk.Count(c => c.Classes.Contains("selected")) == 1,
+    Check(wdPk.IsWallpaperOpen && popupPk.IsEffectivelyVisible && cardsPk.Count == 10 && cardsPk[0].Classes.Contains("selected") && cardsPk.Count(c => c.Classes.Contains("selected")) == 1,
         $"Pozadina: Ctrl+Alt+W otvara birač sa {cardsPk.Count} sličica, izabran je medved");
     var popupAtPk = popupPk.TranslatePoint(default, wallWindowPk)!.Value;
     Check(Math.Abs(popupAtPk.X - 96) < 1 && popupAtPk.Y >= 68 && popupAtPk.Y + popupPk.Bounds.Height <= 800 - 84 + 1 && popupPk.Bounds.Width == 420,
@@ -4961,9 +4963,9 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(wallSettingsPk.Current.Wallpaper is null && wallpaperViewPk.Choice?.Id == "bear", "Pozadina: izbor medveda briše pamćenu pozadinu");
 
     // obrisana slika: pamćeni id više ne postoji, vraća se medved
-    wallSettingsPk.Update(s => s with { Wallpaper = withFilesPk.List()[5].Id });
+    wallSettingsPk.Update(s => s with { Wallpaper = withFilesPk.List()[8].Id });
     WPumpPk();
-    File.Delete(withFilesPk.List()[5].Path!);
+    File.Delete(withFilesPk.List()[8].Path!);
     Check(wdPk.CurrentWallpaper.Id == "bear", "Pozadina: obrisana slika znači medveda");
 
     // Escape zatvara birač; iz bočne trake se otvara dugmetom "Izaberi"
@@ -4978,6 +4980,88 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(wdPk.IsWallpaperOpen && !wdPk.IsQuickOpen, "Pozadina: dugme Izaberi u bočnoj traci otvara birač i zatvara traku");
     wallWindowPk.Close();
     try { Directory.Delete(picFolderPk, true); } catch (IOException) { }
+}
+
+// ================= Slaganje prozora (uzor ML4W) =================
+{
+    var tileSettings = new SettingsService();
+    var tileView = new DesktopView(DesktopServices.Create(null, tileSettings));
+    var tileWindow = new Window { Width = 1280, Height = 800, Content = tileView };
+    tileWindow.Show();
+    Pump();
+    var tileDesktop = (DesktopViewModel)tileView.DataContext!;
+    var tileArea = tileDesktop.WorkAreas[0];
+    static Rect TileBox(WindowViewModel w) => new(w.Left, w.Top, w.Width, w.Height);
+
+    tileDesktop.OpenApp("Terminal");
+    tileDesktop.OpenApp("Sistem");
+    tileDesktop.OpenApp("Mreža");
+    Pump();
+    Check(!tileDesktop.IsTiling && tileDesktop.Windows.Count == 3, "Slaganje: podrazumevano je isključeno");
+
+    tileDesktop.ToggleTilingCommand.Execute(null);
+    Pump();
+    var tiled = tileDesktop.Windows.Select(TileBox).ToList();
+    Check(tiled[0].X == tileArea.X && tiled[0].Height == tileArea.Height && tiled[1].X >= tiled[0].Right + DesktopViewModel.TileGap,
+        $"Slaganje: prvi levo preko cele visine, ostali desno uz razmak ({tiled[0]} | {tiled[1]})");
+    Check(!tiled[0].Intersects(tiled[1]) && !tiled[0].Intersects(tiled[2]) && !tiled[1].Intersects(tiled[2]),
+        $"Slaganje: prozori se ne preklapaju ({string.Join(" | ", tiled)})");
+    Check(tileSettings.Current.Tiling, "Slaganje: izbor se pamti");
+    tileWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "50-slaganje.png"), new PngBitmapEncoderOptions());
+
+    tileDesktop.Minimize(tileDesktop.Windows[2]);
+    Pump();
+    Check(TileBox(tileDesktop.Windows[1]).Height == tileArea.Height, $"Slaganje: posle minimizovanja ostali popunjavaju mesto ({TileBox(tileDesktop.Windows[1])})");
+    tileDesktop.Close(tileDesktop.Windows[1]);
+    Pump();
+    Check(TileBox(tileDesktop.Windows[0]) == tileArea, $"Slaganje: jedini prozor dobija celu površinu ({TileBox(tileDesktop.Windows[0])})");
+
+    tileDesktop.ToggleTilingCommand.Execute(null);
+    tileDesktop.OpenApp("Sistem");
+    Pump();
+    Check(TileBox(tileDesktop.Windows[0]) == tileArea && TileBox(tileDesktop.Windows[^1]).Width < tileArea.Width,
+        "Slaganje: kad se isključi, novi prozor se otvara kao ranije");
+    tileWindow.Close();
+}
+
+// ================= Karusel pozadina (uzor ML4W) =================
+{
+    var carSettings = new SettingsService();
+    var carView = new DesktopView(DesktopServices.Create(null, carSettings));
+    var carWindow = new Window { Width = 1280, Height = 800, Content = carView };
+    carWindow.Show();
+    Pump();
+    var carDesktop = (DesktopViewModel)carView.DataContext!;
+    var picker = carDesktop.WallpaperPicker;
+
+    carDesktop.ToggleCarouselCommand.Execute(null);
+    for (var i = 0; i < 4; i++) Pump();
+    var cards = ((Visual)carWindow).GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("carouselcard") && b.IsEffectivelyVisible).ToList();
+    Check(carDesktop.IsCarouselOpen && cards.Count == picker.Items.Count && cards.Count == 8 && cards.Count(b => b.Classes.Contains("highlighted")) == 1,
+        $"Karusel: osam kartica, jedna istaknuta ({cards.Count})");
+    Check(picker.Items.Single(i => i.IsHighlighted).Id == WallpaperCatalog.BearId, "Karusel: kreće od pozadine koja se vidi");
+    picker.Step(-1);
+    Check(picker.Items.Single(i => i.IsHighlighted).Id == "stit" && picker.HighlightedTitle == "Planine noću", $"Karusel: nalevo od prve ide na poslednju ({picker.HighlightedTitle})");
+    for (var i = 0; i < 3; i++) Pump();
+    carWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "51-karusel.png"), new PngBitmapEncoderOptions());
+    picker.ApplyHighlighted();
+    Pump();
+    Check(carSettings.Current.Wallpaper == "stit" && carDesktop.CurrentWallpaper.Id == "stit", "Karusel: u DevOps-u menja opštu pozadinu");
+
+    carDesktop.CloseFlyouts();
+    carDesktop.Dock.Select(1);
+    Pump();
+    Check(carDesktop.CurrentWallpaper.Id == "oblak", "Karusel: Cloud bez izbora ima svoju pozadinu");
+    carDesktop.ToggleCarouselCommand.Execute(null);
+    for (var i = 0; i < 3; i++) Pump();
+    picker.Highlight(picker.Items.Single(i => i.Id == "magla"));
+    picker.ApplyHighlighted();
+    Pump();
+    Check(carDesktop.CurrentWallpaper.Id == "magla" && carSettings.Current.Wallpaper == "stit",
+        $"Karusel: izbor u Cloud-u važi samo za Cloud ({carDesktop.CurrentWallpaper.Id}, {carSettings.Current.Wallpaper})");
+    carDesktop.Dock.Select(0);
+    Check(carDesktop.CurrentWallpaper.Id == "stit", "Karusel: DevOps zadržava svoj izbor");
+    carWindow.Close();
 }
 
 // ================= Staklo od pozadine (zamućen isečak ispod pilula) =================

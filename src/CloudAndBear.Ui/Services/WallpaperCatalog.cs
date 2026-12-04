@@ -49,6 +49,9 @@ public sealed class WallpaperCatalog
         ("zora", "Zora"),
         ("magla", "Magla"),
         ("ugalj", "Ugalj"),
+        ("oblak", "Planine plave"),
+        ("mreza", "Planine tirkizne"),
+        ("stit", "Planine noću"),
     ];
 
     public IReadOnlyList<string> Folders => _folders;

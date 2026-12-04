@@ -8,8 +8,8 @@ License: custom
  Licenca još nije određena (privatni projekat). Dok se ne odredi, sva prava su zadržana.
 
 Files: opt/cloudandbear-desktop/*
-Copyright: Avalonia, SkiaSharp, HarfBuzzSharp, Inter i .NET autori
+Copyright: Avalonia, SkiaSharp, HarfBuzzSharp, Inter i .NET autori; Fira Sans: 2012-2015 Mozilla Foundation i Telefonica S.A.
 License: MIT
  Program je objavljen kao samostalan (self-contained) .NET program sa bibliotekama pod MIT licencama
- (Avalonia, SkiaSharp, HarfBuzzSharp, Microsoft .NET); font Inter je pod SIL Open Font License.
+ (Avalonia, SkiaSharp, HarfBuzzSharp, Microsoft .NET); fontovi Inter i Fira Sans su pod SIL Open Font License 1.1.
  Tekstovi licenci su uz biblioteke u izvornim paketima.

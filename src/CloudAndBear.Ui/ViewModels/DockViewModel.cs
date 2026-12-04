@@ -26,6 +26,9 @@ public sealed class DockEnvironmentViewModel : ViewModelBase
 
     public string Key { get; }
 
+    /// <summary>Redni broj okruženja (1 do 4), kao krug u statusnoj pilulici.</summary>
+    public int Number { get; internal set; }
+
     /// <summary>Boja akcenta okruženja (npr. "#38BDF8"); null znači boju teme.</summary>
     public string? Accent { get; }
 
@@ -112,6 +115,7 @@ public sealed class DockViewModel : ViewModelBase
                 ["Terminal", "Servisi", "Mreža", "Kontejneri", "Sistem", "Podešavanja"], Select,
                 "#A78BFA", new("stit", "Štit", WallpaperKind.Generated)),
         ];
+        for (var i = 0; i < Environments.Count; i++) Environments[i].Number = i + 1;
         _selected = Environments[0];
         _selected.IsSelected = true;
         Refresh();

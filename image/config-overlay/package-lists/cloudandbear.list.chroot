@@ -107,6 +107,8 @@ smartmontools
 nvme-cli
 parted
 gdisk
+# ispis sistema pri otvaranju terminala
+fastfetch
 cryptsetup
 # bez ovoga instalirani sistem sa šifrovanim diskom ne ume da ga otključa pri dizanju (cryptsetup ga samo preporučuje)
 cryptsetup-initramfs

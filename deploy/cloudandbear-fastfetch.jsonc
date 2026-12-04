@@ -1,0 +1,23 @@
+{
+  "logo": {
+    "type": "file",
+    "source": "/usr/share/cloudandbear/fetch-logo.txt",
+    "color": { "1": "yellow", "2": "white" },
+    "padding": { "top": 1, "right": 3 }
+  },
+  "display": { "separator": "  ", "color": { "keys": "yellow" } },
+  "modules": [
+    { "type": "custom", "format": "┌──────────────┐" },
+    { "type": "title", "key": "│  korisnik    │", "format": "{user-name}@{host-name}" },
+    { "type": "os", "key": "│  sistem      │", "format": "CloudAndBear (Debian {version})" },
+    { "type": "kernel", "key": "│  jezgro      │" },
+    { "type": "uptime", "key": "│  radi        │" },
+    { "type": "custom", "format": "├──────────────┤" },
+    { "type": "shell", "key": "│  ljuska      │" },
+    { "type": "cpu", "key": "│  procesor    │" },
+    { "type": "memory", "key": "│  memorija    │" },
+    { "type": "disk", "key": "│  disk /      │", "folders": "/" },
+    { "type": "custom", "format": "└──────────────┘" },
+    { "type": "colors", "symbol": "circle", "paddingLeft": 3 }
+  ]
+}

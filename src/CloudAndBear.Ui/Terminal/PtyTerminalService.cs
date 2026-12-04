@@ -12,7 +12,17 @@ namespace CloudAndBear.Ui.Terminal;
 /// </summary>
 public sealed class PtyTerminalService : ITerminalService
 {
-    public ITerminalSession Create(int cols, int rows) => new PtySession(cols, rows);
+    // ispis sistema (uzor ML4W): fastfetch pa prijavna ljuska; SHELL je već razrešen za nalog bez prijave
+    private const string FetchThenShell = "[ -f /usr/share/cloudandbear/fastfetch.jsonc ] && command -v fastfetch > /dev/null 2>&1 "
+        + "&& fastfetch -c /usr/share/cloudandbear/fastfetch.jsonc; exec \"$SHELL\" -l";
+
+    private readonly Func<bool> _showFetch;
+
+    /// <param name="showFetch">Da li nova ljuska prvo ispisuje podatke o računaru (podešavanje u bočnoj traci).</param>
+    public PtyTerminalService(Func<bool>? showFetch = null) => _showFetch = showFetch ?? (() => false);
+
+    public ITerminalSession Create(int cols, int rows) =>
+        _showFetch() ? new PtySession(cols, rows, "/bin/sh", ["-c", FetchThenShell]) : new PtySession(cols, rows);
 
     public ITerminalSession Run(int cols, int rows, string program, IReadOnlyList<string> arguments) =>
         new PtySession(cols, rows, program, arguments);
