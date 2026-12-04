@@ -5,11 +5,12 @@ using CloudAndBear.Ui.Services;
 namespace CloudAndBear.Ui.ViewModels;
 
 // Bezbednost: semafor za zaštitni zid, AppArmor, zakrpe, šifrovanje diska, SSH, Secure Boot, jezgro i grupe sa root pravima.
-// Samo čitanje; ispravke su naredbe koje se kucaju u Terminalu (sudo), kartica ih predlaže.
+// Kartica samo čita; "Popravi" (kad provera to nudi) otvara Terminal sa pkexec, a ostalo su naredbe koje kartica predlaže.
 public sealed partial class SettingsViewModel
 {
-    public sealed record SecurityRow(string Title, string Detail, string Hint, SecurityLevel Level)
+    public sealed record SecurityRow(string Title, string Detail, string Hint, SecurityLevel Level, ICommand? Fix = null)
     {
+        public bool CanFix => Fix is not null;
         public bool IsGood => Level == SecurityLevel.Good;
         public bool IsWarn => Level == SecurityLevel.Warn;
         public bool IsBad => Level == SecurityLevel.Bad;
@@ -47,7 +48,11 @@ public sealed partial class SettingsViewModel
         {
             var checks = await _security.CheckAsync();
             SecurityRows.Clear();
-            foreach (var check in checks) SecurityRows.Add(new SecurityRow(check.Title, check.Detail, check.Hint, check.Level));
+            foreach (var check in checks)
+                SecurityRows.Add(new SecurityRow(check.Title, check.Detail, check.Hint, check.Level,
+                    check.Fix.Length > 0 && _runCommand is { } run
+                        ? new RelayCommand(() => run(check.FixCommand(), () => Dispatcher_Post(() => _ = RefreshSecurityAsync())))
+                        : null));
 
             var good = checks.Count(c => c.Level == SecurityLevel.Good);
             var bad = checks.Count(c => c.Level == SecurityLevel.Bad);

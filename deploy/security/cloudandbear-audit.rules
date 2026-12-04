@@ -1,0 +1,20 @@
+## CloudAndBear: šta auditd beleži. Pregled: sudo ausearch -k nalozi (ili sudo, ssh, zid, apt); zbir: sudo aureport.
+
+## nalozi i lozinke
+-w /etc/passwd -p wa -k nalozi
+-w /etc/shadow -p wa -k nalozi
+-w /etc/group -p wa -k nalozi
+-w /etc/gshadow -p wa -k nalozi
+
+## dobijanje root prava i izmene pravila za njih
+-w /etc/sudoers -p wa -k sudo
+-w /etc/sudoers.d/ -p wa -k sudo
+-w /usr/bin/sudo -p x -k sudo
+-w /usr/bin/pkexec -p x -k sudo
+
+## SSH, zaštitni zid i izvori paketa
+-w /etc/ssh/sshd_config -p wa -k ssh
+-w /etc/ssh/sshd_config.d/ -p wa -k ssh
+-w /etc/cloudandbear/ -p wa -k zid
+-w /etc/apt/sources.list.d/ -p wa -k apt
+-w /usr/share/keyrings/ -p wa -k apt

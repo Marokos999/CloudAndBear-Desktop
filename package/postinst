@@ -4,10 +4,15 @@ set -e
 
 case "$1" in
 configure)
-    # nalog bez prijave (grupe video, input, render, docker); sysusers se na pokrenutom sistemu ne izvršava sam.
+    # nalog bez prijave (grupe video, input, render); sysusers se na pokrenutom sistemu ne izvršava sam.
     # Nalog nema lozinku: postavlja je ekran prvog pokretanja (pkexec + /usr/lib/cloudandbear/set-password).
     if command -v systemd-sysusers > /dev/null 2>&1; then
         systemd-sysusers /usr/lib/sysusers.d/cloudandbear.conf
+    fi
+
+    # ranija izdanja su sistemski nalog stavljala u grupu docker (praktično root): uklanja se i pri nadogradnji
+    if id -nG cloudandbear 2> /dev/null | tr ' ' '\n' | grep -qx docker; then
+        gpasswd -d cloudandbear docker > /dev/null 2>&1 || true
     fi
 
     reenable=

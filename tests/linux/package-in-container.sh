@@ -34,9 +34,10 @@ dpkg -s cloudandbear-desktop 2> /dev/null | grep -q '^Status: install ok install
 
 id cloudandbear > /dev/null 2>&1; check "nalog cloudandbear postoji (sysusers u postinst)" $?
 groups=$(id -nG cloudandbear 2> /dev/null)
-for g in video input render audio docker bluetooth netdev; do
+for g in video input render audio bluetooth netdev; do
   echo " $groups " | grep -q " $g "; check "nalog je u grupi $g" $?
 done
+! echo " $groups " | grep -q " docker "; check "sistemski nalog nije u grupi docker" $?
 st=$(passwd -S cloudandbear 2> /dev/null | awk '{print $2}')
 [ "$st" = L ] || [ "$st" = NP ]; check "nalog nema lozinku (stanje $st)" $?
 getent passwd cloudandbear | grep -q ':/var/lib/cloudandbear:/usr/sbin/nologin$'; check "dom /var/lib/cloudandbear, ljuska nologin" $?
@@ -157,7 +158,7 @@ id cloudandbear > /dev/null 2>&1; check "nalog postoji posle nadogradnje" $?
 
 echo "== zaštita sistema (paket cloudandbear-security)"
 dpkg -s cloudandbear-security 2> /dev/null | grep -q '^Status: install ok installed'; check "paket cloudandbear-security je instaliran" $?
-for dep in nftables apparmor apparmor-utils apparmor-profiles unattended-upgrades; do
+for dep in nftables apparmor apparmor-utils apparmor-profiles unattended-upgrades auditd lynis debsums; do
   dpkg -s "$dep" 2> /dev/null | grep -q '^Status: install ok installed'; check "zavisnost $dep je instalirana" $?
 done
 [ -f /etc/cloudandbear/firewall.nft ] && [ "$(stat -c %a /etc/cloudandbear/firewall.nft)" = 640 ]; check "pravila zaštitnog zida postoje (prava 640)" $?

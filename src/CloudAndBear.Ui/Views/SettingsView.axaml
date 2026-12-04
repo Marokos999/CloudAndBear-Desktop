@@ -512,13 +512,14 @@
                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
                     <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="{Binding Detail}" />
                     <TextBlock Classes="caption securityhint" TextWrapping="Wrap" Text="{Binding Hint}" IsVisible="{Binding HasHint}" />
+                    <Button Classes="securityfix" Content="Popravi" Command="{Binding Fix}" IsVisible="{Binding CanFix}" />
                   </StackPanel>
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <TextBlock Classes="caption muted" TextWrapping="Wrap"
-                     Text="Samo čitanje. Žuto traži pažnju, crveno je rupa, a naredbe iz saveta se kucaju u Terminalu (sudo)." />
+                     Text="Žuto traži pažnju, crveno je rupa. Popravi otvara Terminal i traži lozinku administratora; ostale naredbe iz saveta se kucaju u Terminalu (sudo)." />
         </StackPanel>
       </Border>
 

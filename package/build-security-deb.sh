@@ -12,7 +12,8 @@ version=${1:-0.1.0+$(date -u +%Y%m%d%H%M)}
 out=${OUT:-$here/out}
 deploy=$root/deploy/security
 
-for f in cloudandbear-firewall.nft cloudandbear-firewall.service cloudandbear-firewall-zone 50-cloudandbear-firewall 10-cloudandbear-ssh.conf 90-cloudandbear-hardening.conf 52cloudandbear-security; do
+for f in cloudandbear-firewall.nft cloudandbear-firewall.service cloudandbear-firewall-zone 50-cloudandbear-firewall 10-cloudandbear-ssh.conf 90-cloudandbear-hardening.conf 52cloudandbear-security \
+  50-cloudandbear-journald.conf cloudandbear-audit.rules cloudandbear-helpers.apparmor; do
   [ -f "$deploy/$f" ] || { echo "nema $deploy/$f"; exit 1; }
 done
 command -v dpkg-deb > /dev/null || { echo "treba dpkg-deb (paket dpkg-dev)"; exit 1; }
@@ -34,6 +35,12 @@ put "$deploy/50-cloudandbear-firewall" usr/lib/NetworkManager/dispatcher.d/50-cl
 put "$deploy/10-cloudandbear-ssh.conf" etc/ssh/sshd_config.d/10-cloudandbear.conf
 put "$deploy/90-cloudandbear-hardening.conf" etc/sysctl.d/90-cloudandbear-hardening.conf
 put "$deploy/52cloudandbear-security" etc/apt/apt.conf.d/52cloudandbear-security
+put "$deploy/50-cloudandbear-journald.conf" usr/lib/systemd/journald.conf.d/50-cloudandbear.conf
+put "$deploy/cloudandbear-audit.rules" etc/audit/rules.d/50-cloudandbear.rules 640
+put "$deploy/cloudandbear-helpers.apparmor" etc/apparmor.d/cloudandbear-helpers
+# javni ključ apt repozitorijuma ide i paketom, da se novi ključ na uređaje prenese običnom nadogradnjom
+key=$root/image/config-overlay/includes.chroot/usr/share/keyrings/cloudandbear.asc
+[ ! -f "$key" ] || put "$key" usr/share/keyrings/cloudandbear.asc
 
 # dokumentacija
 put "$here/copyright" usr/share/doc/cloudandbear-security/copyright
@@ -57,7 +64,7 @@ for s in postinst prerm; do
   put "$here/security/$s" "DEBIAN/$s" 755
 done
 printf '%s\n' /etc/cloudandbear/firewall.nft /etc/ssh/sshd_config.d/10-cloudandbear.conf /etc/sysctl.d/90-cloudandbear-hardening.conf \
-  /etc/apt/apt.conf.d/52cloudandbear-security > "$stage/DEBIAN/conffiles"
+  /etc/apt/apt.conf.d/52cloudandbear-security /etc/audit/rules.d/50-cloudandbear.rules /etc/apparmor.d/cloudandbear-helpers > "$stage/DEBIAN/conffiles"
 size=$(du -sk --exclude=DEBIAN "$stage" | cut -f1)
 cat > "$stage/DEBIAN/control" << EOF
 Package: cloudandbear-security
@@ -65,7 +72,7 @@ Version: $version
 Architecture: amd64
 Maintainer: Marokos999 <Marokos999@users.noreply.github.com>
 Installed-Size: $size
-Depends: nftables, apparmor, apparmor-utils, apparmor-profiles, unattended-upgrades, systemd
+Depends: nftables, apparmor, apparmor-utils, apparmor-profiles, unattended-upgrades, auditd, lynis, debsums, systemd
 Section: admin
 Priority: optional
 Homepage: https://github.com/Marokos999/CloudAndBear-Desktop
@@ -76,7 +83,8 @@ Description: CloudAndBear zaštita sistema (zaštitni zid, SSH, jezgro, zakrpe, 
  (cloudandbear-firewall.service,pravila u /etc/cloudandbear/firewall.nft),
  ojačan SSH server (bez root prijave, najviše 3 pokušaja), sysctl ojačavanje
  jezgra, automatske bezbednosne zakrpe Debiana (unattended-upgrades, bez
- automatskog restarta) i AppArmor sa Debianovim profilima.
+ automatskog restarta), AppArmor sa Debianovim profilima, trajan dnevnik,
+ auditd sa osnovnim pravilima, lynis i debsums.
  .
  Ne dira Docker i Podman: pravila su u sopstvenoj tabeli, bez "flush ruleset".
 EOF

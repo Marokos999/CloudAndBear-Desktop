@@ -1,0 +1,18 @@
+#!/bin/sh
+# security-fix: dugme "Popravi" u kartici Bezbednost. Ide u /usr/lib/cloudandbear/security-fix; zove se preko pkexec, a polkit
+# uvek traži lozinku administratora. Prima samo jednu od ovih reči i ne uzima ništa drugo od pozivaoca.
+#   security-fix firewall | apparmor | updates | kernel
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C.UTF-8
+
+usage() { echo "upotreba: security-fix firewall | apparmor | updates | kernel" >&2; exit 2; }
+[ $# -eq 1 ] || usage
+
+case $1 in
+    firewall) systemctl enable --now cloudandbear-firewall.service ;;
+    apparmor) systemctl enable --now apparmor.service ;;
+    updates) systemctl enable --now apt-daily.timer apt-daily-upgrade.timer ;;
+    kernel) sysctl --system > /dev/null ;;
+    *) usage ;;
+esac

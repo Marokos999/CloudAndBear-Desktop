@@ -5117,6 +5117,17 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     await secVm.RefreshSecurityAsync();
     Check(secVm.SecuritySummary == "7 od 8 u redu, 1 traži pažnju.", $"Bezbednost: samo žuto kaže da traži pažnju ({secVm.SecuritySummary})");
     secWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "49-bezbednost.png"), new PngBitmapEncoderOptions());
+
+    // "Popravi" samo uz proveru koja to nudi; naredba ide preko pkexec, a reč kao zaseban argument
+    Check(secVm.SecurityRows.All(r => !r.CanFix), "Bezbednost: bez ponuđene popravke nema dugmeta");
+    secFake.Checks[0] = secFake.Checks[0] with { Level = SecurityLevel.Bad, Hint = "uključi", Fix = "firewall" };
+    await secVm.RefreshSecurityAsync();
+    for (var i = 0; i < 4; i++) Pump();
+    var fixButtons = ((Visual)secWindow).GetVisualDescendants().OfType<Button>().Count(b => b.Classes.Contains("securityfix") && b.IsEffectivelyVisible);
+    Check(fixButtons == 1 && secVm.SecurityRows[0].CanFix, $"Bezbednost: dugme Popravi samo uz tu stavku ({fixButtons})");
+    var fixCommand = secFake.Checks[0].FixCommand();
+    Check(fixCommand.Program == "/bin/sh" && fixCommand.Arguments is ["-c", var script, "sh", "firewall"] && script.Contains("pkexec /usr/lib/cloudandbear/security-fix \"$1\""),
+        $"Bezbednost: popravka ide preko pkexec ({string.Join(' ', fixCommand.Arguments)})");
     secWindow.Close();
 
     // usluga koja pukne ne ruši karticu
@@ -5197,7 +5208,7 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(secFw.Level == SecurityLevel.Bad && secFw.Detail.Contains("ne radi") && secFw.Hint.Contains("start cloudandbear-firewall"), "Bezbednost: uključen a ne radi je rupa");
     sec_enabled.Remove("cloudandbear-firewall.service");
     secFw = (await SecRead())["firewall"];
-    Check(secFw.Level == SecurityLevel.Bad && secFw.Detail.StartsWith("Isključen") && secFw.Hint.Contains("enable --now"), "Bezbednost: isključen zid je rupa");
+    Check(secFw.Level == SecurityLevel.Bad && secFw.Detail.StartsWith("Isključen") && secFw.Hint.Contains("enable --now") && secFw.Fix == "firewall", "Bezbednost: isključen zid je rupa i može da se popravi dugmetom");
     var secOpen = (await SecRead())["ssh"];
     Check(secOpen.Level == SecurityLevel.Good && secOpen.Detail.Contains("dostupan odasvud"), $"Bezbednost: SSH samo uz ključ je zelen i bez zida, ali kaže da je dostupan odasvud ({secOpen.Detail})");
     SecFile("/etc/ssh/sshd_config.d/10-cloudandbear.conf", "PasswordAuthentication yes\n");

@@ -48,12 +48,26 @@ jobs:
           if [ -n "$bad" ]; then echo "u slici ima GUI paketa:"; echo "$bad"; exit 1; fi
           echo "paketa u slici: $(wc -l < out/cloudandbear-debian.packages.txt), tuđih GUI paketa: 0"
 
+      # Potpis kontrolnog zbira istim ključem kao apt repozitorijum. Ključ se uvozi tek posle izgradnje, pa ga privilegovani
+      # kontejner iz prethodnog koraka ne vidi.
+      - name: potpis kontrolnog zbira ISO-a
+        env:
+          APT_SIGNING_KEY_PRIVATE: ${{ secrets.APT_SIGNING_KEY_PRIVATE }}
+        run: |
+          key=image/config-overlay/includes.chroot/usr/share/keyrings/cloudandbear.asc
+          [ -n "$APT_SIGNING_KEY_PRIVATE" ] || { echo "nema tajne APT_SIGNING_KEY_PRIVATE, ISO se ne objavljuje nepotpisan"; exit 1; }
+          printf '%s\n' "$APT_SIGNING_KEY_PRIVATE" | gpg --batch --import
+          gpg --batch --yes --armor --digest-algo SHA512 --detach-sign -o out/cloudandbear-debian.iso.sha256.asc out/cloudandbear-debian.iso.sha256
+          gpg --dearmor < "$key" > "$RUNNER_TEMP/cloudandbear.gpg"
+          gpgv --keyring "$RUNNER_TEMP/cloudandbear.gpg" out/cloudandbear-debian.iso.sha256.asc out/cloudandbear-debian.iso.sha256
+
       - uses: actions/upload-artifact@v4
         with:
           name: cloudandbear-debian-iso
           path: |
             out/cloudandbear-debian.iso
             out/cloudandbear-debian.iso.sha256
+            out/cloudandbear-debian.iso.sha256.asc
             out/cloudandbear-debian.packages.txt
             out/cloudandbear-debian.build.log
           retention-days: 7
@@ -64,5 +78,5 @@ jobs:
         run: |
           tag="iso-$(date -u +%Y%m%d-%H%M)"
           gh release create "$tag" --title "ISO $tag" --notes "CloudAndBear (Debian 13) live ISO sa CloudAndBear Desktopom, workflow ISO. Korisnik live, lozinka live." \
-            out/cloudandbear-debian.iso out/cloudandbear-debian.iso.sha256 out/cloudandbear-debian.packages.txt
+            out/cloudandbear-debian.iso out/cloudandbear-debian.iso.sha256 out/cloudandbear-debian.iso.sha256.asc out/cloudandbear-debian.packages.txt
           echo "izdanje: $tag"

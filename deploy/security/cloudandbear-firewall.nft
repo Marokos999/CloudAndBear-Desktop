@@ -1,6 +1,6 @@
 #!/usr/sbin/nft -f
-# CloudAndBear zaštitni zid (nftables): dolazni saobraćaj ka ovom računaru se odbija, osim onoga što treba. Odlazni saobraćaj
-# i prosleđivanje (kontejneri, kind) se ne diraju. Pravila su u svojoj tabeli (inet cloudandbear), pa ne dodiruju ono što
+# CloudAndBear zaštitni zid (nftables): dolazni saobraćaj ka ovom računaru se odbija, osim onoga što treba. Odlazni saobraćaj se
+# ne dira, a od prosleđivanja samo objavljeni portovi kontejnera (lanac published). Pravila su u svojoj tabeli (inet cloudandbear), pa ne dodiruju ono što
 # Docker i Podman sami postavljaju; zato nema "flush ruleset".
 # Menja se u /etc/cloudandbear/firewall.nft (conffile), a primenjuje sa: sudo systemctl reload cloudandbear-firewall
 # Gledanje: sudo nft list table inet cloudandbear   |   odbijeni paketi: journalctl -k | grep cloudandbear-zid
@@ -48,5 +48,28 @@ table inet cloudandbear {
 
         # sve ostalo se odbija; uz ograničenje zapisuje u dnevnik jezgra da se vidi šta je bilo
         limit rate 5/minute log prefix "cloudandbear-zid: " flags all
+    }
+
+    # Portovi koje kontejneri objave (docker run -p) preusmeravaju se (DNAT) i idu kroz prosleđivanje, ne kroz ulazni lanac.
+    # Zato se nova preusmerena veza pušta samo sa ovog računara, kontejnera, kućne mreže i Tailscale-a.
+    chain published {
+        iifname @home_ifaces return
+        iifname "tailscale0" return
+        iifname "docker0" return
+        iifname "br-*" return
+        iifname "podman*" return
+        iifname "cni-*" return
+        iifname "virbr*" return
+        iifname "veth*" return
+        iifname "vboxnet*" return
+        iifname "lxdbr*" return
+        iifname "incusbr*" return
+        limit rate 5/minute log prefix "cloudandbear-zid-port: " flags all
+        drop
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy accept;
+        ct state new ct status dnat jump published
     }
 }

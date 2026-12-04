@@ -1,0 +1,19 @@
+# CloudAndBear: pomoćne skripte koje rade kao root. PROBNI REŽIM (complain): ništa se ne brani, samo se beleži šta skripta
+# otvara i pokreće. Iz tih zapisa (sudo aa-logprof) kasnije nastaju pravila koja brane.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile cloudandbear-set-password /usr/lib/cloudandbear/set-password flags=(complain) {
+  include <abstractions/base>
+  /usr/lib/cloudandbear/set-password r,
+}
+
+profile cloudandbear-user-admin /usr/lib/cloudandbear/user-admin flags=(complain) {
+  include <abstractions/base>
+  /usr/lib/cloudandbear/user-admin r,
+}
+
+profile cloudandbear-apt-run /usr/lib/cloudandbear/apt-run flags=(complain) {
+  include <abstractions/base>
+  /usr/lib/cloudandbear/apt-run r,
+}

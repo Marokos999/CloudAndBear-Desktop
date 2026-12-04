@@ -16,7 +16,7 @@ app=${app:-$here/../cab-device}
 [ "$(id -u)" = 0 ] || { echo "pokreni sa sudo"; exit 1; }
 [ -f "$app/CloudAndBear.Device" ] || { echo "nema $app/CloudAndBear.Device (prvo scp -r publish ...:cab-device)"; exit 1; }
 for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam cloudandbear-desktop.rules \
-  cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-user-admin org.cloudandbear.users.policy cloudandbear-desktop-generator \
+  cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-user-admin org.cloudandbear.users.policy cloudandbear-security-fix org.cloudandbear.security.policy cloudandbear-desktop-generator \
   cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list; do
   [ -f "$here/$f" ] || { echo "nema $here/$f"; exit 1; }
 done
@@ -49,6 +49,8 @@ install -D -m 644 "$here/org.cloudandbear.apt.policy" /usr/share/polkit-1/action
 # Podešavanja: novi nalozi i SSH (pkexec + lozinka administratora)
 install -D -m 755 -o root -g root "$here/cloudandbear-user-admin" /usr/lib/cloudandbear/user-admin
 install -D -m 644 "$here/org.cloudandbear.users.policy" /usr/share/polkit-1/actions/org.cloudandbear.users.policy
+install -D -m 755 -o root -g root "$here/cloudandbear-security-fix" /usr/lib/cloudandbear/security-fix
+install -D -m 644 "$here/org.cloudandbear.security.policy" /usr/share/polkit-1/actions/org.cloudandbear.security.policy
 command -v pkexec > /dev/null || echo "UPOZORENJE: nema pkexec (apt install pkexec): ekran prvog pokretanja nece moci da postavi lozinku"
 # otvaranje fajlova iz programa i xdg-open-a u nasim aplikacijama (paket instalira i pipewire-audio i xdg-utils)
 for f in cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list; do

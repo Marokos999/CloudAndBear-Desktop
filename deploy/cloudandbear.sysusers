@@ -1,5 +1,5 @@
 # CloudAndBear Desktop: nalog bez prijave i lozinke koji pokrece desktop (servis cloudandbear-desktop); ide u /usr/lib/sysusers.d/cloudandbear.conf
-# video i render: ekran (DRM), input: tastatura i mis, audio: zvuk (ALSA), docker: aplikacija Kontejneri,
+# video i render: ekran (DRM), input: tastatura i mis, audio: zvuk (ALSA), docker se NE daje (praktično root; imaju ga samo nalozi koje administrator stavi u grupu),
 # bluetooth: aplikacija Bluetooth, netdev: odblokiranje Bluetooth-a (rfkill)
 g video -
 g input -
@@ -13,6 +13,5 @@ m cloudandbear video
 m cloudandbear input
 m cloudandbear render
 m cloudandbear audio
-m cloudandbear docker
 m cloudandbear bluetooth
 m cloudandbear netdev

@@ -100,9 +100,10 @@ need "paket cloudandbear-desktop je instaliran" grep -q '^Package: cloudandbear-
 need "program desktopa" test -x chroot/opt/cloudandbear-desktop/CloudAndBear.Device
 need "servis cloudandbear-desktop je uključen" test -L chroot/etc/systemd/system/multi-user.target.wants/cloudandbear-desktop.service
 need "nalog cloudandbear" grep -q '^cloudandbear:' chroot/etc/passwd
-for g in video input render audio docker; do
+for g in video input render audio; do
   need "nalog je u grupi $g" grep -qE "^$g:.*[:,]cloudandbear(,|\$)" chroot/etc/group
 done
+need "sistemski nalog nije u grupi docker" sh -c '! grep -qE "^docker:.*[:,]cloudandbear(,|$)" chroot/etc/group'
 need "PAM za sesiju" test -f chroot/etc/pam.d/cloudandbear-desktop
 need "PAM za zaključani ekran" test -f chroot/etc/pam.d/cloudandbear-lock
 need "polkit pravilo" test -f chroot/usr/share/polkit-1/rules.d/49-cloudandbear-desktop.rules
@@ -128,7 +129,11 @@ need "zaštitni zid je uključen" test -L chroot/etc/systemd/system/sysinit.targ
 need "ojačan SSH (sshd_config.d)" test -f chroot/etc/ssh/sshd_config.d/10-cloudandbear.conf
 need "sysctl ojačavanje" test -f chroot/etc/sysctl.d/90-cloudandbear-hardening.conf
 need "automatske zakrpe (apt.conf.d)" test -f chroot/etc/apt/apt.conf.d/52cloudandbear-security
-for pkg in nftables apparmor apparmor-utils apparmor-profiles unattended-upgrades; do
+need "dnevnik ostaje posle restarta" test -f chroot/usr/lib/systemd/journald.conf.d/50-cloudandbear.conf
+need "pravila za auditd" test -f chroot/etc/audit/rules.d/50-cloudandbear.rules
+need "AppArmor profili za root skripte" test -f chroot/etc/apparmor.d/cloudandbear-helpers
+need "šifrovan disk se otključava pri dizanju (cryptsetup-initramfs)" grep -q "^Package: cryptsetup-initramfs$" chroot/var/lib/dpkg/status
+for pkg in nftables apparmor apparmor-utils apparmor-profiles unattended-upgrades auditd lynis debsums; do
   need "paket $pkg je u slici" grep -q "^Package: $pkg\$" chroot/var/lib/dpkg/status
 done
 # potpisani lanac pokretača za Secure Boot: live-build u koraku grub-efi može da ukloni ove pakete iz chroot-a posle pravljenja

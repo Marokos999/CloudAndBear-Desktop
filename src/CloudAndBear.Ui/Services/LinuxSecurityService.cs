@@ -62,8 +62,8 @@ public sealed class LinuxSecurityService(string root = "/", Func<string, string[
 
         return await UnitEnabledAsync("cloudandbear-firewall.service")
             ? new("firewall", title, SecurityLevel.Bad, "Uključen je, ali ne radi: pravila nisu učitana.",
-                "sudo systemctl start cloudandbear-firewall, pa journalctl -u cloudandbear-firewall ako ne uspe")
-            : new("firewall", title, SecurityLevel.Bad, "Isključen: svi dolazni portovi su otvoreni.", "sudo systemctl enable --now cloudandbear-firewall");
+                "sudo systemctl start cloudandbear-firewall, pa journalctl -u cloudandbear-firewall ako ne uspe", "firewall")
+            : new("firewall", title, SecurityLevel.Bad, "Isključen: svi dolazni portovi su otvoreni.", "sudo systemctl enable --now cloudandbear-firewall", "firewall");
     }
 
     private async Task<SecurityCheck> AppArmorAsync()
@@ -73,7 +73,7 @@ public sealed class LinuxSecurityService(string root = "/", Func<string, string[
             return new("apparmor", title, SecurityLevel.Bad, "Nije uključen u jezgru.", "sudo apt install apparmor, pa restart računara");
         return await UnitActiveAsync("apparmor.service")
             ? new("apparmor", title, SecurityLevel.Good, "Uključen u jezgru, profili su učitani.")
-            : new("apparmor", title, SecurityLevel.Warn, "Jezgro ga ima, ali profili nisu učitani.", "sudo systemctl start apparmor");
+            : new("apparmor", title, SecurityLevel.Warn, "Jezgro ga ima, ali profili nisu učitani.", "sudo systemctl start apparmor", "apparmor");
     }
 
     private async Task<SecurityCheck> UpdatesAsync()
@@ -83,7 +83,7 @@ public sealed class LinuxSecurityService(string root = "/", Func<string, string[
         if (!configured)
             return new("updates", title, SecurityLevel.Warn, "Automatske zakrpe nisu uključene.", "sudo apt install cloudandbear-security");
         if (!await UnitEnabledAsync("apt-daily-upgrade.timer"))
-            return new("updates", title, SecurityLevel.Warn, "Podešene su, ali dnevni časovnik je isključen.", "sudo systemctl enable --now apt-daily-upgrade.timer");
+            return new("updates", title, SecurityLevel.Warn, "Podešene su, ali dnevni časovnik je isključen.", "sudo systemctl enable --now apt-daily-upgrade.timer", "updates");
 
         var stamp = Path("/var/lib/apt/periodic/unattended-upgrades-stamp");
         if (!File.Exists(stamp))
@@ -199,7 +199,8 @@ public sealed class LinuxSecurityService(string root = "/", Func<string, string[
             .Select(w => w.Name).ToList();
         return missing.Count == 0
             ? new("kernel", title, SecurityLevel.Good, "Primenjeno (adrese i poruke jezgra, eBPF, ptrace).")
-            : new("kernel", title, SecurityLevel.Warn, $"Nije primenjeno: {string.Join(", ", missing)}.", "sudo apt install cloudandbear-security, pa sudo sysctl --system");
+            : new("kernel", title, SecurityLevel.Warn, $"Nije primenjeno: {string.Join(", ", missing)}.", "sudo apt install cloudandbear-security, pa sudo sysctl --system",
+                File.Exists(Path("/etc/sysctl.d/90-cloudandbear-hardening.conf")) ? "kernel" : "");
     }
 
     // grupa docker je praktično root (kontejner može da montira ceo disk); samo se javlja, jer DevOps rad često traži Docker

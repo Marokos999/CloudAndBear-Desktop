@@ -12,11 +12,17 @@ public enum SecurityLevel
 /// <param name="Id">Kratko ime provere (firewall, apparmor, updates, disk, ssh, secureboot, kernel, groups).</param>
 /// <param name="Detail">Šta je nađeno, jednom rečenicom.</param>
 /// <param name="Hint">Šta uraditi (prazno kad je u redu).</param>
-public sealed record SecurityCheck(string Id, string Title, SecurityLevel Level, string Detail, string Hint = "");
+/// <param name="Fix">Reč za pomoćnu skriptu security-fix kad se može popraviti dugmetom; prazno kad ne može.</param>
+public sealed record SecurityCheck(string Id, string Title, SecurityLevel Level, string Detail, string Hint = "", string Fix = "")
+{
+    /// <summary>Popravka preko pkexec (traži lozinku administratora), za pokretanje u Terminalu.</summary>
+    public PackageCommand FixCommand() => new($"Popravka: {Title}", "/bin/sh",
+        ["-c", "pkexec /usr/lib/cloudandbear/security-fix \"$1\" && echo Gotovo.", "sh", Fix]);
+}
 
 /// <summary>
 /// Stanje zaštite sistema za karticu "Bezbednost": samo čitanje, bez posebnih prava (stanje servisa, fajlovi u /sys, /proc i /etc).
-/// Ispravke ostaju u terminalu uz <c>sudo</c>; kartica kaže koju naredbu.
+/// Kartica kaže šta uraditi, a ono što može bezbedno (uključiti zid, AppArmor, zakrpe, primeniti jezgro) nudi dugmetom "Popravi".
 /// </summary>
 public interface ISecurityService
 {
