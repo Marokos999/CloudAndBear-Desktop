@@ -3,10 +3,7 @@ using CloudAndBear.Ui.Services;
 
 namespace CloudAndBear.Ui.ViewModels;
 
-/// <summary>
-/// Izbor pozadine: birač (fioka sa leve strane) i karusel preko celog ekrana. Izbor važi za okruženje u kom si: DevOps pamti
-/// opštu pozadinu, a ostala okruženja svaka svoju (bez izbora ostaje njihova planinska).
-/// </summary>
+/// <summary>Izbor pozadine: birač (fioka sa leve strane) i karusel preko celog ekrana. Ista je u svim okruženjima.</summary>
 public sealed partial class DesktopViewModel
 {
     public WallpaperPickerViewModel WallpaperPicker { get; private set; } = null!;
@@ -17,25 +14,13 @@ public sealed partial class DesktopViewModel
 
     private void CreateWallpaperPicker()
     {
-        WallpaperPicker = new WallpaperPickerViewModel(Services.Wallpapers, Services.Settings,
-            () => Dock.Selected.Wallpaper is null ? null : Dock.Selected.Key, () => CurrentWallpaper.Id);
+        WallpaperPicker = new WallpaperPickerViewModel(Services.Wallpapers, Services.Settings);
         ToggleWallpaperCommand = new RelayCommand(() => Toggle(PanelFlyout.Wallpaper));
         ToggleCarouselCommand = new RelayCommand(() => Toggle(PanelFlyout.Carousel));
     }
 
-    /// <summary>Pozadina okruženja (izabrana za njega ili njegova planinska), a u DevOps-u opšta izabrana.</summary>
-    public WallpaperChoice CurrentWallpaper
-    {
-        get
-        {
-            if (Dock?.Selected is { Wallpaper: { } own } environment)
-                return Services.Settings.Current.EnvironmentWallpapers?.GetValueOrDefault(environment.Key) is { } id
-                    ? Services.Wallpapers.Find(id)
-                    : own;
-
-            return Services.Wallpapers.Find(Services.Settings.Current.Wallpaper);
-        }
-    }
+    /// <summary>Izabrana pozadina (medved ako nije ništa izabrano ili slike više nema).</summary>
+    public WallpaperChoice CurrentWallpaper => Services.Wallpapers.Find(Services.Settings.Current.Wallpaper);
 
     /// <summary>Birač pozadine je otvoren.</summary>
     public bool IsWallpaperOpen

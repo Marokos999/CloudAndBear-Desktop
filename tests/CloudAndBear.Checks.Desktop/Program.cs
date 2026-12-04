@@ -1,4 +1,5 @@
-﻿using Avalonia;
+﻿using Avalonia.Platform;
+using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -992,9 +993,9 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     var settingsFile = Path.Combine(Path.GetTempPath(), "cab-settings-" + Guid.NewGuid().ToString("N") + ".json");
     var s1 = new SettingsService(settingsFile);
     Check(s1.Current == new DesktopSettings(), "Podešavanja: bez fajla važe podrazumevana");
-    s1.Update(s => s with { AnimatedWallpaper = false, AutoLockMinutes = 10, LockOnStart = true });
+    s1.Update(s => s with { AutoLockMinutes = 10, LockOnStart = true });
     var s2 = new SettingsService(settingsFile);
-    Check(s2.Current == new DesktopSettings(false, 10, true), "Podešavanja: pamte se u fajl i čitaju ponovo");
+    Check(s2.Current == new DesktopSettings(10, true), "Podešavanja: pamte se u fajl i čitaju ponovo");
     s2.Update(s => s with { AutoLockMinutes = -5 });
     Check(s2.Current.AutoLockMinutes == 0, "Podešavanja: negativno vreme postaje 0 (nikad)");
     File.WriteAllText(settingsFile, "{ ovo nije json");
@@ -1021,17 +1022,6 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Check(svm is not null && ((Visual)setWindow).GetVisualDescendants().OfType<SettingsView>().Any(), "Podešavanja: prozor se otvara");
     if (svm is not null)
     {
-        // pozadina: animirana <-> statična
-        var wp = ((Visual)setWindow).GetVisualDescendants().OfType<WallpaperView>().First();
-        var wpImage = wp.GetVisualDescendants().OfType<Avalonia.Controls.Image>().First();
-        Check(wp.IsRunning && ((Bitmap)wpImage.Source!).PixelSize.Width == 768, "Podešavanja: pozadina je prvo animirana");
-        svm.AnimatedWallpaper = false;
-        Pump();
-        Check(sd.AnimatedWallpaper == false && !wp.IsRunning && ((Bitmap)wpImage.Source!).PixelSize.Width == 1920, "Podešavanja: isključena animacija = statična slika");
-        svm.AnimatedWallpaper = true;
-        Pump();
-        Check(wp.IsRunning && ((Bitmap)wpImage.Source!).PixelSize.Width == 768, "Podešavanja: uključena animacija ponovo teče");
-
         // raspored tastature
         svm.SelectedLayout = svm.LayoutChoices[1];
         Pump();
@@ -2321,10 +2311,10 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Wait(viewer.Ready);
     Settle();
     var canvas = Shown<ImageCanvas>().Single();
-    Check(viewer.Name == "medved.jpg" && viewer.Bitmap?.PixelSize == new PixelSize(1920, 1088) && ed.ActiveWindow!.Title == "medved.jpg",
+    Check(viewer.Name == "medved.jpg" && viewer.Bitmap?.PixelSize == new PixelSize(1920, 1280) && ed.ActiveWindow!.Title == "medved.jpg",
         $"Slike: prva slika iz fascikle Slike ({viewer.Name}, {viewer.Bitmap?.PixelSize})");
     var fit = viewer.ShownZoom;
-    Check(viewer.Zoom is null && fit is > 0.2 and < 1 && viewer.Details.Contains("1920 × 1088") && viewer.Details.Contains("1 od 2") && canvas.IsFocused,
+    Check(viewer.Zoom is null && fit is > 0.2 and < 1 && viewer.Details.Contains("1920 × 1280") && viewer.Details.Contains("1 od 2") && canvas.IsFocused,
         $"Slike: uklopljena u prozor ({viewer.Details})");
     EShot("34-slike");
     EKey(Key.Right, PhysicalKey.ArrowRight);
@@ -2362,7 +2352,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     EKey(Key.D0, PhysicalKey.Digit0);
     Check(viewer.Zoom is null && canvas.Pan == default, "Slike: 0 vraća ceo prozor");
     EKey(Key.R, PhysicalKey.R);
-    Check(viewer.Degrees == 90 && viewer.Details.Contains("1088 × 1920") && viewer.ShownZoom < fit, $"Slike: okretanje ({viewer.Details})");
+    Check(viewer.Degrees == 90 && viewer.Details.Contains("1280 × 1920") && viewer.ShownZoom < fit, $"Slike: okretanje ({viewer.Details})");
 
     // fotografija sa EXIF orijentacijom 6: leva (crvena) polovina mora da bude gore
     var drawing = new RenderTargetBitmap(new PixelSize(400, 200));
@@ -2997,120 +2987,31 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     nWindow.Close();
 }
 
-// ================= Pozadina na bateriji =================
+// ================= Baterija u traci: munja samo na punjaču =================
 {
-    // stari fajl sa podešavanjima (bez novog polja) dobija pauzu na bateriji uključenu, ostalo ostaje
-    var oldFile = Path.Combine(Path.GetTempPath(), "cab-settings-old-" + Guid.NewGuid().ToString("N") + ".json");
-    File.WriteAllText(oldFile, "{ \"AnimatedWallpaper\": true, \"AutoLockMinutes\": 5, \"LockOnStart\": false }");
-    var old = new SettingsService(oldFile).Current;
-    Check(old.PauseWallpaperOnBattery && old.AutoLockMinutes == 5 && old.AnimatedWallpaper, "Baterija: stari fajl sa podešavanjima dobija pauzu na bateriji");
-    File.Delete(oldFile);
-
     var bView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
     var bWindow = new Window { Width = 1280, Height = 720, Content = bView };
     bWindow.Show();
     Pump();
     var bd = (DesktopViewModel)bView.DataContext!;
     var power = (FakeSystemService)bd.Services.System;
-    var bWall = ((Visual)bWindow).GetVisualDescendants().OfType<WallpaperView>().First();
-    var bImage = bWall.GetVisualDescendants().OfType<Avalonia.Controls.Image>().First();
-    int Width() => ((Bitmap)bImage.Source!).PixelSize.Width;
-
-    Check(bd.AnimatedWallpaper && bWall.IsRunning && Width() == 768 && bd.IsCharging, "Baterija: na punjaču se pozadina animira");
-    for (var i = 0; i < 7; i++) bWall.Step();
-    var frame = bWall.CurrentFrame;
-
+    Check(bd.IsCharging, "Baterija: na punjaču je munja");
     power.Unplugged = true;
     bd.RefreshBattery();
     Pump();
-    Check(!bd.AnimatedWallpaper && !bWall.IsRunning && Width() == 1920, "Baterija: na bateriji animacija stoji, vidi se statična slika");
-    Check(bd.Services.Settings.Current.AnimatedWallpaper, "Baterija: podešavanje 'animirana pozadina' ostaje uključeno");
-    Check(!bd.IsCharging, "Baterija: u traci nema munje");
-
-    power.Unplugged = false;
-    bd.RefreshBattery();
-    Pump();
-    Check(bWall.IsRunning && Width() == 768 && bWall.CurrentFrame == frame, $"Baterija: na punjaču nastavlja od iste sličice ({frame})");
-
-    // tajmer sam primeti isključenje iz struje (čita se na 5 sekundi)
-    power.Unplugged = true;
-    using (var batteryLoop = new System.Threading.CancellationTokenSource())
-    {
-        DispatcherTimer.RunOnce(() => batteryLoop.Cancel(), TimeSpan.FromMilliseconds(6500));
-        Dispatcher.UIThread.MainLoop(batteryLoop.Token);
-    }
-    Pump();
-    Check(!bWall.IsRunning && !bd.AnimatedWallpaper, "Baterija: tajmer sam primećuje rad na bateriji");
-
-    // Podešavanja: prekidač "Pauziraj na bateriji"
-    bd.OpenApp("Podešavanja");
-    Pump();
-    var bSettings = bd.Windows.Select(w => w.Content).OfType<SettingsViewModel>().First();
-    Check(bSettings.PauseOnBattery, "Baterija: pauza je u Podešavanjima uključena");
-    var pauseRow = ((Visual)bWindow).GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Pauziraj na bateriji");
-    var pauseSwitch = ((Grid)pauseRow.Parent!.Parent!).Children.OfType<ToggleSwitch>().Single();
-    Check(pauseSwitch.IsChecked == true && pauseSwitch.IsEffectivelyEnabled, "Baterija: prekidač se vidi i može da se koristi");
-    bWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "23-pauza-na-bateriji.png"), new PngBitmapEncoderOptions());
-
-    bSettings.PauseOnBattery = false;
-    Pump();
-    Check(bd.AnimatedWallpaper && bWall.IsRunning, "Baterija: bez pauze se animira i na bateriji");
-    bSettings.PauseOnBattery = true;
-    Pump();
-    Check(!bWall.IsRunning, "Baterija: ponovo uključena pauza zaustavlja odmah");
-
-    bSettings.AnimatedWallpaper = false;
-    Pump();
-    Check(!pauseSwitch.IsEffectivelyEnabled, "Baterija: kad je animacija isključena, prekidač za pauzu je neaktivan");
-    power.Unplugged = false;
-    bd.RefreshBattery();
-    Pump();
-    Check(!bWall.IsRunning && Width() == 1920, "Baterija: isključena animacija ostaje statična i na punjaču");
+    Check(!bd.IsCharging, "Baterija: na bateriji nema munje");
     bWindow.Close();
 }
 
-// ================= Pozadina: animirane sličice =================
+// ================= Pozadina: statična slika =================
 var wall = ((Visual)window).GetVisualDescendants().OfType<WallpaperView>().FirstOrDefault();
 Check(wall is not null, "Pozadina: WallpaperView je u desktopu");
 if (wall is not null)
 {
-    Check(wall.FrameCount == 165, $"Pozadina: učitano {wall.FrameCount} sličica (očekujem 165)");
-    Check(wall.IsRunning, "Pozadina: tajmer radi");
     var wallImage = wall.GetVisualDescendants().OfType<Avalonia.Controls.Image>().First();
-    var firstSource = wallImage.Source;
-    var wallBefore = wall.CurrentFrame;
-    // SetupWithoutStarting nema petlju koja bi okidala tajmere, pa je pokrećemo na pola sekunde
-    using (var wallLoop = new System.Threading.CancellationTokenSource())
-    {
-        DispatcherTimer.RunOnce(() => wallLoop.Cancel(), TimeSpan.FromMilliseconds(700));
-        Dispatcher.UIThread.MainLoop(wallLoop.Token);
-    }
-    Pump();
-    Check(wall.CurrentFrame != wallBefore, $"Pozadina: tajmer sam smenjuje sličice ({wallBefore} -> {wall.CurrentFrame})");
-    Check(!ReferenceEquals(wallImage.Source, firstSource), "Pozadina: prikazana slika se menja");
-    var wallHere = wall.CurrentFrame;
-    for (var i = 0; i < wall.FrameCount; i++) wall.Step();
-    Check(wall.CurrentFrame == wallHere, "Pozadina: posle svih sličica petlja se vraća na isto mesto");
-    Shot("16-pozadina-animacija");
+    Check(wallImage.Source is Bitmap { PixelSize.Width: 1920 }, "Pozadina: statična slika medveda");
+    Shot("16-pozadina");
 }
-
-Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER_FRAME", "100");
-var wallWindow = new Window { Width = 320, Height = 180, Content = new WallpaperView() };
-wallWindow.Show();
-Pump();
-var wallFixed = (WallpaperView)wallWindow.Content!;
-Check(wallFixed.CurrentFrame == 100 && !wallFixed.IsRunning, "Pozadina: CLOUDANDBEAR_WALLPAPER_FRAME zaustavlja na izabranoj sličici");
-wallWindow.Close();
-Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER_FRAME", null);
-
-Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", "static");
-var wallStaticWindow = new Window { Width = 320, Height = 180, Content = new WallpaperView() };
-wallStaticWindow.Show();
-Pump();
-var wallStatic = (WallpaperView)wallStaticWindow.Content!;
-Check(wallStatic.FrameCount == 0 && !wallStatic.IsRunning, "Pozadina: CLOUDANDBEAR_WALLPAPER=static ne učitava sličice i ne animira");
-wallStaticWindow.Close();
-Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
 
 // ================= Prošireni desktop: dva ekrana =================
 {
@@ -3142,7 +3043,7 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(xd.WorkAreas.SequenceEqual([new Rect(96, 68, 1168, 568), new Rect(1280, 0, 1600, 852)]),
         $"Dva ekrana: radne površine ({string.Join(" | ", xd.WorkAreas)})");
     var walls = ((Visual)xWindow).GetVisualDescendants().OfType<WallpaperView>().ToList();
-    Check(walls.Count == 2 && Bounds(walls[0]) == right.Primary && Bounds(walls[1]) == right.Secondary && !walls[1].IsRunning,
+    Check(walls.Count == 2 && Bounds(walls[0]) == right.Primary && Bounds(walls[1]) == right.Secondary,
         $"Dva ekrana: pozadina na svakom, na drugom statična ({string.Join(" | ", walls.Select(Bounds))})");
     Check(stays.Left == homeLeft && stays.Top == homeTop, "Dva ekrana: otvoreni prozor ostaje na svom mestu");
     Check(programs.Screens.SequenceEqual([new ScreenArea(96, 68, 1168, 568), new ScreenArea(1280, 0, 1600, 852)]),
@@ -3640,7 +3541,7 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(!md.IsFlyoutOpen, "Desni klik: levi klik po desktopu ne otvara meni");
     Right(new Point(300, 200));
     Check(md.IsMenuOpen && menu.IsEffectivelyVisible && Where(menu).Position == new Point(300, 200)
-          && Texts() == "Otvori Terminal, Fajlovi, Zaustavi animaciju pozadine, Podešavanja, Zaključaj",
+          && Texts() == "Otvori Terminal, Fajlovi, Izaberi pozadinu, Podešavanja, Zaključaj",
         $"Desni klik: meni na desktopu, na mestu miša ({Where(menu)}; {Texts()})");
     mWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "52-meni-desktopa.png"), new PngBitmapEncoderOptions());
     Right(new Point(600, 350));
@@ -3656,9 +3557,10 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(!md.IsFlyoutOpen, "Desni klik: klik pored zatvara meni");
 
     Right(new Point(300, 200));
-    Choose("Zaustavi animaciju pozadine");
+    Choose("Izaberi pozadinu");
+    Check(md.IsCarouselOpen, "Desni klik: otvara karusel pozadina");
+    md.CloseFlyouts();
     Right(new Point(300, 200));
-    Check(!md.Services.Settings.Current.AnimatedWallpaper && Texts().Contains("Pokreni animaciju pozadine"), $"Desni klik: animacija pozadine ({Texts()})");
     Choose("Fajlovi");
     for (var i = 0; i < 40; i++) { Thread.Sleep(10); Pump(); }
     var folder = md.ActiveWindow!;
@@ -4568,7 +4470,7 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     QuickTileViewModel Tile(string key) => td.Tiles.Single(t => t.Key == key);
     Button TileButton(string key) => All<Button>().Single(b => b.Classes.Contains("tile") && !b.Classes.Contains("chevron") && b.DataContext == Tile(key));
     Check(td.IsQuickOpen && All<Slider>().Single(s => s.Name == "VolumeSlider").IsFocused, "Brza podešavanja: Ctrl+Alt+A ih otvara, tastatura je na jačini");
-    Check(Tile("network") is { Title: "Wi-Fi", IsOn: true } && Tile("bluetooth") is { IsVisible: true, IsOn: true } && Tile("animation").IsOn && !Tile("quiet").IsOn,
+    Check(Tile("network") is { Title: "Wi-Fi", IsOn: true } && Tile("bluetooth") is { IsVisible: true, IsOn: true } && !Tile("quiet").IsOn,
         $"Brza podešavanja: pločice pokazuju stanje ({string.Join(", ", td.Tiles.Select(t => $"{t.Title}={t.IsOn}"))})");
     TShot("41-brza-podesavanja");
     Click(TileButton("network"));
@@ -4578,8 +4480,6 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(lan.WifiOn && Tile("network").IsOn, "Brza podešavanja: i uključuje");
     Click(TileButton("bluetooth"));
     Check(!(await radio.GetAsync()).Powered && !Tile("bluetooth").IsOn && td.IsQuickOpen, "Brza podešavanja: Bluetooth se isključuje");
-    Click(TileButton("animation"));
-    Check(!td.Services.Settings.Current.AnimatedWallpaper && !Tile("animation").IsOn, "Brza podešavanja: animacija pozadine");
     Click(TileButton("quiet"));
     Check(td.Services.Settings.Current.DoNotDisturb && Tile("quiet").IsOn, "Brza podešavanja: ne uznemiravaj");
     Click(All<Button>().Single(b => b.Classes.Contains("chevron") && b.DataContext == Tile("bluetooth")));
@@ -4785,10 +4685,10 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     // svako okruženje ima svoju boju i pozadinu; DevOps ostaje narandžast sa izabranom pozadinom
     var dockView = (DesktopView)dWindow.Content!;
     Color AccentOf() => dockView.FindResource("AccentBrush") is Avalonia.Media.ISolidColorBrush accent ? accent.Color : default;
-    Check(AccentOf() == Color.Parse("#A78BFA") && dd.CurrentWallpaper.Id == "stit", $"Okruženje: Security je ljubičast sa svojom pozadinom ({AccentOf()}, {dd.CurrentWallpaper.Id})");
+    Check(AccentOf() == Color.Parse("#A78BFA") && dd.CurrentWallpaper.Id == WallpaperCatalog.BearId, $"Okruženje: Security je ljubičast, pozadina ista ({AccentOf()}, {dd.CurrentWallpaper.Id})");
     dd.Dock.Select(1);
     Pump();
-    Check(AccentOf() == Color.Parse("#38BDF8") && dd.CurrentWallpaper.Id == "oblak", $"Okruženje: Cloud je plav ({AccentOf()}, {dd.CurrentWallpaper.Id})");
+    Check(AccentOf() == Color.Parse("#38BDF8") && dd.CurrentWallpaper.Id == WallpaperCatalog.BearId, $"Okruženje: Cloud je plav ({AccentOf()}, {dd.CurrentWallpaper.Id})");
     dd.Dock.Select(0);
     Pump();
     Check(AccentOf() == Color.Parse("#FF7A1A") && dd.CurrentWallpaper.Id == WallpaperCatalog.BearId, $"Okruženje: DevOps je kao dosad ({AccentOf()}, {dd.CurrentWallpaper.Id})");
@@ -4865,35 +4765,25 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
 
 // ================= Birač pozadine =================
 {
-    // katalog: medved i četiri generisane; slike iz foldera samo odatle (sortirane, bez drugih tipova)
+    // katalog: medved; slike iz foldera samo odatle (sortirane, bez drugih tipova)
     var picFolderPk = Path.Combine(Path.GetTempPath(), "cab-wall-" + Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(picFolderPk);
     foreach (var name in new[] { "b-planina", "a-more" })
     {
-        using var generatedPk = WallpaperImages.Generate("magla", 160, 90);
-        generatedPk.Save(Path.Combine(picFolderPk, name + ".png"), new PngBitmapEncoderOptions());
+        using var pictureAsset = AssetLoader.Open(new Uri("avares://CloudAndBear.Ui/Assets/wallpaper-bear.jpg"));
+        using var pictureFile = File.Create(Path.Combine(picFolderPk, name + ".jpg"));
+        pictureAsset.CopyTo(pictureFile);
     }
     File.WriteAllText(Path.Combine(picFolderPk, "napomena.txt"), "nije slika");
 
     var plainPk = new WallpaperCatalog([]);
-    Check(plainPk.List().Select(c => c.Id).SequenceEqual(["bear", "noc", "zora", "magla", "ugalj", "oblak", "mreza", "stit"]), "Pozadine: bez foldera medved i sedam generisanih");
+    Check(plainPk.List().Select(c => c.Id).SequenceEqual(["bear"]), "Pozadine: bez foldera samo medved");
     var withFilesPk = new WallpaperCatalog([picFolderPk, Path.Combine(picFolderPk, "nema")]);
     var wlistPk = withFilesPk.List();
-    Check(wlistPk.Count == 10 && wlistPk[8].Title == "a-more" && wlistPk[9].Title == "b-planina" && wlistPk[8].Kind == WallpaperKind.File && wlistPk[8].Id.StartsWith("file:"),
+    Check(wlistPk.Count == 3 && wlistPk[1].Title == "a-more" && wlistPk[2].Title == "b-planina" && wlistPk[1].Kind == WallpaperKind.File && wlistPk[1].Id.StartsWith("file:"),
         $"Pozadine: slike iz foldera, sortirane, bez drugih fajlova ({string.Join(", ", wlistPk.Select(c => c.Title))})");
-    Check(plainPk.Find(null).Id == "bear" && plainPk.Find("nepoznato").Id == "bear" && plainPk.Find("zora").Title == "Zora" && withFilesPk.Find(wlistPk[6].Id) == wlistPk[6],
+    Check(plainPk.Find(null).Id == "bear" && plainPk.Find("nepoznato").Id == "bear" && withFilesPk.Find(wlistPk[2].Id) == wlistPk[2],
         "Pozadine: nepoznat ili prazan id daje medveda");
-
-    // generisane su neprozirne slike tražene veličine, a Zora ima svetliju narandžastu mrlju dole desno
-    using (var zoraPk = WallpaperImages.Generate("zora", 96, 54))
-    using (var nocPk = WallpaperImages.Generate("noc", 96, 54))
-    {
-        Check(zoraPk.PixelSize == new PixelSize(96, 54) && nocPk.PixelSize == new PixelSize(96, 54), "Pozadine: generisana slika ima traženu veličinu");
-        using var framebufferPk = zoraPk.Lock();
-        var cornerPk = System.Runtime.InteropServices.Marshal.ReadInt32(framebufferPk.Address + 50 * framebufferPk.RowBytes + 85 * 4);
-        var topLeftPk = System.Runtime.InteropServices.Marshal.ReadInt32(framebufferPk.Address + 2 * framebufferPk.RowBytes + 4);
-        Check(((cornerPk >> 16) & 0xFF) > ((topLeftPk >> 16) & 0xFF) + 20, "Pozadine: Zora ima narandžasti sjaj dole desno");
-    }
 
     // birač: izbor se pamti i primenjuje
     var wallFilePk = Path.Combine(picFolderPk, "podesavanja.json");
@@ -4926,7 +4816,7 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     WPumpPk();
     var popupPk = WAllPk<WallpaperPickerView>().Single();
     var cardsPk = WAllPk<Button>().Where(b => b.Classes.Contains("wallcard")).ToList();
-    Check(wdPk.IsWallpaperOpen && popupPk.IsEffectivelyVisible && cardsPk.Count == 10 && cardsPk[0].Classes.Contains("selected") && cardsPk.Count(c => c.Classes.Contains("selected")) == 1,
+    Check(wdPk.IsWallpaperOpen && popupPk.IsEffectivelyVisible && cardsPk.Count == 3 && cardsPk[0].Classes.Contains("selected") && cardsPk.Count(c => c.Classes.Contains("selected")) == 1,
         $"Pozadina: Ctrl+Alt+W otvara birač sa {cardsPk.Count} sličica, izabran je medved");
     var popupAtPk = popupPk.TranslatePoint(default, wallWindowPk)!.Value;
     Check(Math.Abs(popupAtPk.X - 96) < 1 && popupAtPk.Y >= 68 && popupAtPk.Y + popupPk.Bounds.Height <= 800 - 84 + 1 && popupPk.Bounds.Width == 420,
@@ -4946,12 +4836,12 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     var glassChangesPk = 0;
     glassPk.Changed += () => glassChangesPk++;
     var wallpaperViewPk = WAllPk<WallpaperView>().First();
-    WClickPk(WAllPk<Button>().Single(b => b.Classes.Contains("wallcard") && b.DataContext is WallpaperItemViewModel { Id: "zora" }));
-    Check(wallSettingsPk.Current.Wallpaper == "zora" && new SettingsService(wallFilePk).Current.Wallpaper == "zora" && wdPk.CurrentWallpaper.Id == "zora",
+    WClickPk(WAllPk<Button>().Single(b => b.Classes.Contains("wallcard") && b.DataContext is WallpaperItemViewModel { Title: "a-more" }));
+    var moreId = withFilesPk.List()[1].Id;
+    Check(wallSettingsPk.Current.Wallpaper == moreId && new SettingsService(wallFilePk).Current.Wallpaper == moreId && wdPk.CurrentWallpaper.Id == moreId,
         "Pozadina: izbor se pamti u podešavanjima");
-    Check(wallpaperViewPk.Choice?.Id == "zora" && glassChangesPk >= 1 && wdPk.WallpaperPicker.Items.Single(i => i.IsSelected).Id == "zora" && wdPk.IsWallpaperOpen,
+    Check(wallpaperViewPk.Choice?.Id == moreId && glassChangesPk >= 1 && wdPk.WallpaperPicker.Items.Single(i => i.IsSelected).Id == moreId && wdPk.IsWallpaperOpen,
         $"Pozadina: pozadina i staklo se menjaju odmah, birač ostaje ({glassChangesPk})");
-    Check(!wallpaperViewPk.IsRunning, "Pozadina: izabrana pozadina nije animirana");
     wallWindowPk.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "49-birac-pozadine.png"), new PngBitmapEncoderOptions());
 
     // slika iz foldera
@@ -4963,9 +4853,9 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(wallSettingsPk.Current.Wallpaper is null && wallpaperViewPk.Choice?.Id == "bear", "Pozadina: izbor medveda briše pamćenu pozadinu");
 
     // obrisana slika: pamćeni id više ne postoji, vraća se medved
-    wallSettingsPk.Update(s => s with { Wallpaper = withFilesPk.List()[8].Id });
+    wallSettingsPk.Update(s => s with { Wallpaper = withFilesPk.List()[1].Id });
     WPumpPk();
-    File.Delete(withFilesPk.List()[8].Path!);
+    File.Delete(withFilesPk.List()[1].Path!);
     Check(wdPk.CurrentWallpaper.Id == "bear", "Pozadina: obrisana slika znači medveda");
 
     // Escape zatvara birač; iz bočne trake se otvara dugmetom "Izaberi"
@@ -5026,8 +4916,17 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
 
 // ================= Karusel pozadina (uzor ML4W) =================
 {
+    var carFolder = Path.Combine(Path.GetTempPath(), "cab-carousel-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(carFolder);
+    foreach (var name in new[] { "a-more", "b-planina" })
+    {
+        using var asset = AssetLoader.Open(new Uri("avares://CloudAndBear.Ui/Assets/wallpaper-bear.jpg"));
+        using var copy = File.Create(Path.Combine(carFolder, name + ".jpg"));
+        asset.CopyTo(copy);
+    }
+
     var carSettings = new SettingsService();
-    var carView = new DesktopView(DesktopServices.Create(null, carSettings));
+    var carView = new DesktopView(DesktopServices.Create(null, carSettings) with { Wallpapers = new WallpaperCatalog([carFolder]) });
     var carWindow = new Window { Width = 1280, Height = 800, Content = carView };
     carWindow.Show();
     Pump();
@@ -5037,31 +4936,20 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     carDesktop.ToggleCarouselCommand.Execute(null);
     for (var i = 0; i < 4; i++) Pump();
     var cards = ((Visual)carWindow).GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("carouselcard") && b.IsEffectivelyVisible).ToList();
-    Check(carDesktop.IsCarouselOpen && cards.Count == picker.Items.Count && cards.Count == 8 && cards.Count(b => b.Classes.Contains("highlighted")) == 1,
-        $"Karusel: osam kartica, jedna istaknuta ({cards.Count})");
+    Check(carDesktop.IsCarouselOpen && cards.Count == 3 && cards.Count(b => b.Classes.Contains("highlighted")) == 1, $"Karusel: tri kartice, jedna istaknuta ({cards.Count})");
     Check(picker.Items.Single(i => i.IsHighlighted).Id == WallpaperCatalog.BearId, "Karusel: kreće od pozadine koja se vidi");
     picker.Step(-1);
-    Check(picker.Items.Single(i => i.IsHighlighted).Id == "stit" && picker.HighlightedTitle == "Planine noću", $"Karusel: nalevo od prve ide na poslednju ({picker.HighlightedTitle})");
-    for (var i = 0; i < 3; i++) Pump();
+    Check(picker.HighlightedTitle == "b-planina", $"Karusel: nalevo od prve ide na poslednju ({picker.HighlightedTitle})");
     carWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "51-karusel.png"), new PngBitmapEncoderOptions());
     picker.ApplyHighlighted();
     Pump();
-    Check(carSettings.Current.Wallpaper == "stit" && carDesktop.CurrentWallpaper.Id == "stit", "Karusel: u DevOps-u menja opštu pozadinu");
-
+    Check(carDesktop.CurrentWallpaper.Title == "b-planina" && carSettings.Current.Wallpaper == carDesktop.CurrentWallpaper.Id, "Karusel: primenjuje izabranu sliku");
     carDesktop.CloseFlyouts();
     carDesktop.Dock.Select(1);
     Pump();
-    Check(carDesktop.CurrentWallpaper.Id == "oblak", "Karusel: Cloud bez izbora ima svoju pozadinu");
-    carDesktop.ToggleCarouselCommand.Execute(null);
-    for (var i = 0; i < 3; i++) Pump();
-    picker.Highlight(picker.Items.Single(i => i.Id == "magla"));
-    picker.ApplyHighlighted();
-    Pump();
-    Check(carDesktop.CurrentWallpaper.Id == "magla" && carSettings.Current.Wallpaper == "stit",
-        $"Karusel: izbor u Cloud-u važi samo za Cloud ({carDesktop.CurrentWallpaper.Id}, {carSettings.Current.Wallpaper})");
-    carDesktop.Dock.Select(0);
-    Check(carDesktop.CurrentWallpaper.Id == "stit", "Karusel: DevOps zadržava svoj izbor");
+    Check(carDesktop.CurrentWallpaper.Title == "b-planina", "Karusel: pozadina je ista u svim okruženjima");
     carWindow.Close();
+    try { Directory.Delete(carFolder, true); } catch (IOException) { }
 }
 
 // ================= Staklo od pozadine (zamućen isečak ispod pilula) =================
@@ -5077,12 +4965,13 @@ Environment.SetEnvironmentVariable("CLOUDANDBEAR_WALLPAPER", null);
     Check(layers.Count(l => l.IsEffectivelyVisible) == 3 && layers.All(l => l.Tint is not null && l.Shape is not null),
         $"Staklo: tri pilule imaju staklo ({layers.Count(l => l.IsEffectivelyVisible)} od {layers.Count})");
 
-    // svaka sličica animirane pozadine osvežava staklo
+    // nova slika pozadine osvežava staklo
     var changes = 0;
     source!.Changed += () => changes++;
     var wallpaper = ((Visual)gWindow).GetVisualDescendants().OfType<WallpaperView>().First();
-    if (wallpaper.FrameCount > 1) wallpaper.Step();
-    else wallpaper.Animated = !wallpaper.Animated;   // bez sličica: promena režima ponovo postavlja statičnu sliku
+    wallpaper.Choice = new WallpaperChoice("bear-ponovo", "Medved", WallpaperKind.Bear);
+    Pump();
+    wallpaper.Choice = null;   // nazad na medveda: provere piksela ispod računaju na njega
     for (var i = 0; i < 4; i++) Pump();
     Check(changes >= 1, $"Staklo: nova slika pozadine osvežava staklo ({changes})");
 

@@ -32,7 +32,6 @@ public sealed partial class DesktopViewModel
     private QuickTileViewModel _wifiTile = null!;
     private QuickTileViewModel _bluetoothTile = null!;
     private QuickTileViewModel _quietTile = null!;
-    private QuickTileViewModel _animationTile = null!;
 
     public NotificationsViewModel Notifications { get; private set; } = null!;
 
@@ -72,13 +71,11 @@ public sealed partial class DesktopViewModel
             () => OpenFromFlyout("Bluetooth"));
         _quietTile = new QuickTileViewModel("quiet", "Ne uznemiravaj", Icons.BellOff,
             () => Notifications.ToggleDoNotDisturb.Execute(null));
-        _animationTile = new QuickTileViewModel("animation", "Animacija", Icons.Image,
-            () => Services.Settings.Update(s => s with { AnimatedWallpaper = !s.AnimatedWallpaper }));
         var lockTile = new QuickTileViewModel("lock", "Zaključaj", Icons.Lock, () => LockCommand.Execute(null))
         {
             Detail = "Zaključaj ekran (Ctrl+Alt+L)",
         };
-        Tiles = [_wifiTile, _bluetoothTile, _quietTile, _animationTile, lockTile];
+        Tiles = [_wifiTile, _bluetoothTile, _quietTile, lockTile];
 
         Windows.CollectionChanged += (_, e) =>
         {
@@ -233,8 +230,6 @@ public sealed partial class DesktopViewModel
         _bluetoothTile.Detail = BluetoothTooltip;
         _quietTile.IsOn = Notifications.IsDoNotDisturb;
         _quietTile.Detail = _quietTile.IsOn ? "Ne uznemiravaj: uključeno" : "Ne uznemiravaj: isključeno";
-        _animationTile.IsOn = Services.Settings.Current.AnimatedWallpaper;
-        _animationTile.Detail = _animationTile.IsOn ? "Animirana pozadina" : "Statična pozadina (štedi procesor)";
     }
 
     /// <summary>Čita da li je Wi-Fi uključen (pri otvaranju brzih podešavanja).</summary>
@@ -400,14 +395,12 @@ public sealed partial class DesktopViewModel
     {
         if (IsCovered) return;
 
-        var animated = Services.Settings.Current.AnimatedWallpaper;
         TaskMenuEntry Item(string text, Action run, bool group = false) => new(text, new RelayCommand(run), StartsGroup: group);
         OpenContextMenu(
         [
             Item("Otvori Terminal", () => OpenApp("Terminal")),
             Item("Fajlovi", () => OpenApp("Fajlovi")),
-            Item(animated ? "Zaustavi animaciju pozadine" : "Pokreni animaciju pozadine",
-                () => Services.Settings.Update(s => s with { AnimatedWallpaper = !s.AnimatedWallpaper }), group: true),
+            Item("Izaberi pozadinu", () => ToggleCarouselCommand.Execute(null), group: true),
             Item("Podešavanja", () => OpenApp("Podešavanja")),
             Item("Zaključaj", () => LockCommand.Execute(null), group: true),
         ], at);

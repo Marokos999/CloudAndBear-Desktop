@@ -156,7 +156,6 @@ public sealed partial class DesktopViewModel : ViewModelBase
         {
             ReportScreens();   // razmera ekrana je možda drugačija: programi je dobijaju od desktopa
             UpdateClock();     // oblik sata i datuma je možda drugačiji
-            Raise(nameof(AnimatedWallpaper));
             Raise(nameof(CurrentWallpaper));
             WallpaperPicker.SyncSelection();
             Notifications.Refresh();
@@ -220,10 +219,6 @@ public sealed partial class DesktopViewModel : ViewModelBase
     public DesktopServices Services { get; }
 
     public ObservableCollection<WindowViewModel> Windows { get; } = new();
-
-    /// <summary>Da li se pozadina sada animira: uključeno u Podešavanjima, a ne radi na bateriji (ako je tada pauzirana).</summary>
-    public bool AnimatedWallpaper =>
-        Services.Settings.Current.AnimatedWallpaper && !(Services.Settings.Current.PauseWallpaperOnBattery && _onBattery) && !_screenOff;
 
     public LockViewModel Lock { get; }
 
@@ -1260,14 +1255,13 @@ public sealed partial class DesktopViewModel : ViewModelBase
 
     // Unos, mirovanje, crn ekran i poklopac: DesktopViewModel.Power.cs
 
-    /// <summary>Čita bateriju: oznaku u traci i da li se radi na bateriji (tada pozadina može da stane).</summary>
+    /// <summary>Čita bateriju: oznaku u traci i da li se radi na bateriji (ušteda napajanja).</summary>
     public void RefreshBattery()
     {
         var onBattery = Services.System.OnBattery();
         if (onBattery != _onBattery)
         {
             _onBattery = onBattery;
-            Raise(nameof(AnimatedWallpaper));
         }
 
         if (Services.System.Battery() is { } battery)

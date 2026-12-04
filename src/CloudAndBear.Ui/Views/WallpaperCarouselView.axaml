@@ -6,7 +6,7 @@
              Focusable="True" FocusAdorner="{x:Null}">
 
   <!-- karusel (uzor ML4W): red visokih kartica preko tamnog sloja; istaknuta je široka i nosi ime. Strelice biraju, Enter
-       primenjuje na okruženje u kom si, Escape zatvara. Klik ističe karticu, a klik na istaknutu je primenjuje. -->
+       primenjuje, Escape zatvara. Klik ističe karticu, a klik na istaknutu je primenjuje. -->
   <Panel>
     <Border Background="#B0060C12" IsHitTestVisible="False" />
     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="18">

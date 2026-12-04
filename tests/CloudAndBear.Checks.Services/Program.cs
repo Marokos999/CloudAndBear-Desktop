@@ -705,7 +705,7 @@ else
     File.WriteAllText(Path.Combine(old, "layout"), "SR");
     UserState.Adopt(mine, old);
     var moved = new SettingsService(Path.Combine(mine, "settings.json"));
-    Check(!moved.IsFirstRun && moved.Current is { AnimatedWallpaper: false, AutoLockMinutes: 5, LockOnStart: true }, "stanje: podešavanja se prenose, uz zaključavanje pri pokretanju");
+    Check(!moved.IsFirstRun && moved.Current is { AutoLockMinutes: 5, LockOnStart: true }, "stanje: podešavanja se prenose, uz zaključavanje pri pokretanju");
     Check(File.ReadAllText(Path.Combine(mine, "layout")) == "SR", "stanje: prenosi se i raspored tastature");
     moved.Update(s => s with { LockOnStart = false });
     UserState.Adopt(mine, old);

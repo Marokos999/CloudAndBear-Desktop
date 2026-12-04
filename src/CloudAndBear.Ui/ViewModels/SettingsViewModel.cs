@@ -67,27 +67,6 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
 
     public TimeViewModel Time { get; }
 
-    public bool AnimatedWallpaper
-    {
-        get => _settings.Current.AnimatedWallpaper;
-        set
-        {
-            _settings.Update(s => s with { AnimatedWallpaper = value });
-            Raise();
-        }
-    }
-
-    /// <summary>Animacija stoji dok računar radi na bateriji.</summary>
-    public bool PauseOnBattery
-    {
-        get => _settings.Current.PauseWallpaperOnBattery;
-        set
-        {
-            _settings.Update(s => s with { PauseWallpaperOnBattery = value });
-            Raise();
-        }
-    }
-
     /// <summary>Spoljni monitor proširuje radnu površinu (inače prikazuje istu sliku).</summary>
     public bool ExtendDesktop
     {

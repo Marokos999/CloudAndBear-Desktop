@@ -6,7 +6,6 @@ public enum WallpaperKind
     Bear,
 
     /// <summary>Pozadina koju pravimo u kodu (preliv boja našeg izgleda); ne traži fajlove.</summary>
-    Generated,
 
     /// <summary>Slika iz foldera (<c>/usr/share/backgrounds/cloudandbear</c>, <c>~/Pictures/Wallpapers</c>).</summary>
     File,
@@ -16,8 +15,8 @@ public enum WallpaperKind
 public sealed record WallpaperChoice(string Id, string Title, WallpaperKind Kind, string? Path = null);
 
 /// <summary>
-/// Pozadine koje se mogu izabrati: medved (animiran), nekoliko pozadina koje pravimo sami (preliv boja našeg izgleda) i
-/// slike iz foldera. Foldera nema u pregledu na PC-u i u proverama, pa su tamo samo prve dve vrste.
+/// Pozadine koje se mogu izabrati: medved i slike iz foldera. Foldera nema u pregledu na PC-u i u proverama,
+/// pa je tamo samo medved.
 /// </summary>
 public sealed class WallpaperCatalog
 {
@@ -42,24 +41,11 @@ public sealed class WallpaperCatalog
         System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Pictures", "Wallpapers"),
     ]);
 
-    /// <summary>Pozadine koje se prave u kodu: id, naziv.</summary>
-    public static IReadOnlyList<(string Id, string Title)> GeneratedList { get; } =
-    [
-        ("noc", "Noć"),
-        ("zora", "Zora"),
-        ("magla", "Magla"),
-        ("ugalj", "Ugalj"),
-        ("oblak", "Planine plave"),
-        ("mreza", "Planine tirkizne"),
-        ("stit", "Planine noću"),
-    ];
-
     public IReadOnlyList<string> Folders => _folders;
 
     public IReadOnlyList<WallpaperChoice> List()
     {
         var list = new List<WallpaperChoice> { new(BearId, "Medved", WallpaperKind.Bear) };
-        list.AddRange(GeneratedList.Select(g => new WallpaperChoice(g.Id, g.Title, WallpaperKind.Generated)));
         list.AddRange(Files().Select(path => new WallpaperChoice("file:" + path, System.IO.Path.GetFileNameWithoutExtension(path), WallpaperKind.File, path)));
         return list;
     }

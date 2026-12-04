@@ -71,8 +71,8 @@
 
     <!-- pozadina po ekranima (ispod trake se ne vidi, ali zaključani ekran sakriva traku). Na drugom je uvek statična,
          da animacija ne troši procesor dva puta. Položaj ekrana zadaje kod (ApplyScreens). -->
-    <views:WallpaperView x:Name="Wallpaper" Animated="{Binding AnimatedWallpaper}" Choice="{Binding CurrentWallpaper}" />
-    <views:WallpaperView x:Name="SecondWallpaper" Animated="False" Choice="{Binding CurrentWallpaper}" IsVisible="False" />
+    <views:WallpaperView x:Name="Wallpaper" Choice="{Binding CurrentWallpaper}" />
+    <views:WallpaperView x:Name="SecondWallpaper" Choice="{Binding CurrentWallpaper}" IsVisible="False" />
 
     <!-- prazan desktop (pozadina ne hvata miša): desni klik otvara meni -->
     <Border x:Name="Backdrop" Background="Transparent" PointerReleased="OnDesktopReleased" />

@@ -30,10 +30,7 @@ public sealed partial class DesktopViewModel
     public bool IsScreenOff
     {
         get => _screenOff;
-        private set
-        {
-            if (Set(ref _screenOff, value)) Raise(nameof(AnimatedWallpaper));
-        }
+        private set => Set(ref _screenOff, value);
     }
 
     private void InitPower()

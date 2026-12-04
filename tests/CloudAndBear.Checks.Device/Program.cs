@@ -288,7 +288,7 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
         "podešavanja: stari fajl dobija podrazumevana");
     old.Update(s => s with { Mouse = new MouseSettings(Speed: 500, ExtraRightClick: ExtraRightClick.Back), Keys = new InputKeyboardSettings(10, 500, false) });
     var again = new SettingsService(file).Current;
-    Check(again.Mouse is { Speed: 100, ExtraRightClick: ExtraRightClick.Back } && again.Keys is { RepeatDelay: 150, RepeatRate: 60, NumLock: false } && !again.AnimatedWallpaper,
+    Check(again.Mouse is { Speed: 100, ExtraRightClick: ExtraRightClick.Back } && again.Keys is { RepeatDelay: 150, RepeatRate: 60, NumLock: false },
         "podešavanja: pamte se i drže u granicama");
     File.Delete(file);
 

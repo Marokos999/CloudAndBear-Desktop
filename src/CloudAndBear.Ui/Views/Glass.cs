@@ -9,8 +9,7 @@ namespace CloudAndBear.Ui.Views;
 
 /// <summary>
 /// "Staklo" od pozadine (uzor ML4W): pilule nemaju prozore ispod sebe, pa ispod njih uvek stoji samo pozadina. Prava
-/// zamućenost se ne računa po kadru (DRM crta softverski), nego se slika pozadine jednom smanji 16 puta (kod animirane
-/// pozadine pri svakoj sličici) i pilula crta svoj isečak te male slike uvećan glatkim filterom; to izgleda kao blur.
+/// zamućenost se ne računa po kadru (DRM crta softverski), nego se slika pozadine jednom smanji 16 puta i pilula crta svoj isečak te male slike uvećan glatkim filterom; to izgleda kao blur.
 /// Preko toga ide providna boja pilule.
 /// </summary>
 public sealed class GlassSource

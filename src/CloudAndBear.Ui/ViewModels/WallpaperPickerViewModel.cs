@@ -24,8 +24,7 @@ public sealed class WallpaperItemViewModel : ViewModelBase
 
     public string Kind => Choice.Kind switch
     {
-        WallpaperKind.Bear => "animirana",
-        WallpaperKind.Generated => MountainWallpaper.Has(Choice.Id) ? "planine" : "preliv",
+        WallpaperKind.Bear => "slika",
         _ => "slika",
     };
 
@@ -67,19 +66,14 @@ public sealed class WallpaperPickerViewModel : ViewModelBase
     private readonly WallpaperCatalog _catalog;
     private readonly ISettingsService _settings;
     private int _generation;
-    private readonly Func<string?> _environment;
     private readonly Func<string> _current;
     private WallpaperItemViewModel? _highlighted;
 
-    /// <param name="environment">Okruženje za koje se pamti izbor; null znači opštu pozadinu (DevOps).</param>
-    /// <param name="current">Id pozadine koja se sada vidi.</param>
-    public WallpaperPickerViewModel(WallpaperCatalog catalog, ISettingsService settings, Func<string?>? environment = null,
-        Func<string>? current = null)
+    public WallpaperPickerViewModel(WallpaperCatalog catalog, ISettingsService settings)
     {
         _catalog = catalog;
         _settings = settings;
-        _environment = environment ?? (() => null);
-        _current = current ?? (() => catalog.Find(settings.Current.Wallpaper).Id);
+        _current = (() => catalog.Find(settings.Current.Wallpaper).Id);
         RefreshCommand = new RelayCommand(Refresh);
     }
 
@@ -113,7 +107,7 @@ public sealed class WallpaperPickerViewModel : ViewModelBase
 
     /// <summary>Gde se traže slike (za natpis u biraču).</summary>
     public string FolderHint => _catalog.Folders.Count == 0
-        ? "Ovde se nude medved i pozadine iz preliva boja."
+        ? "Ovde se nudi samo medved."
         : $"Svoje slike stavi u {_catalog.Folders[^1]}.";
 
     /// <summary>Spisak iznova (pri otvaranju): medved i generisane odmah, a slike iz foldera čitaju se u pozadini.</summary>
@@ -164,13 +158,7 @@ public sealed class WallpaperPickerViewModel : ViewModelBase
 
     private void Select(WallpaperChoice choice)
     {
-        if (_environment() is { } key)
-            _settings.Update(s => s with
-            {
-                EnvironmentWallpapers = new Dictionary<string, string>(s.EnvironmentWallpapers ?? new Dictionary<string, string>()) { [key] = choice.Id },
-            });
-        else
-            _settings.Update(s => s with { Wallpaper = choice.Id == WallpaperCatalog.BearId ? null : choice.Id });
+        _settings.Update(s => s with { Wallpaper = choice.Id == WallpaperCatalog.BearId ? null : choice.Id });
         SyncSelection();
     }
 }

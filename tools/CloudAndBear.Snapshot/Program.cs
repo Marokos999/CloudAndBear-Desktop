@@ -145,12 +145,6 @@ static void SnapshotDock(PixelSize size, string outDir)
                         scroll.Offset = new Avalonia.Vector(0, Math.Max(0, at.Y - 90));
                 }),
                 ("birac", () => desktop.IsWallpaperOpen = true),
-                ("birac-zora", () =>
-                {
-                    desktop.IsWallpaperOpen = true;
-                    Render();
-                    desktop.WallpaperPicker.Items.First(item => item.Id == "zora").SelectCommand.Execute(null);   // posle ovoga se pozadina menja
-                }),
             ];
             foreach (var (name, open) in extras)
             {

@@ -1,10 +1,8 @@
 namespace CloudAndBear.Ui.Services;
 
 /// <summary>Podešavanja desktopa koja ostaju posle ponovnog pokretanja (raspored tastature se pamti posebno).</summary>
-/// <param name="AnimatedWallpaper">Animirana pozadina; isključena = statična slika (štedi procesor).</param>
 /// <param name="AutoLockMinutes">Posle koliko minuta mirovanja se ekran zaključava; 0 = nikad.</param>
 /// <param name="LockOnStart">Desktop se pokreće zaključan (kao prijava).</param>
-/// <param name="PauseWallpaperOnBattery">Dok računar radi na bateriji animacija stoji (vidi se statična slika).</param>
 /// <param name="ExtendDesktop">Spoljni monitor proširuje radnu površinu; isključeno = prikazuje istu sliku.</param>
 /// <param name="MonitorOnLeft">Pri proširenju monitor je levo od ekrana računara, a inače desno.</param>
 /// <param name="PinnedApps">
@@ -15,12 +13,12 @@ namespace CloudAndBear.Ui.Services;
 /// <param name="Wallpaper">
 /// Izabrana pozadina (<see cref="WallpaperCatalog"/>: <c>bear</c>, generisana ili <c>file:putanja</c>); null = medved.
 /// </param>
-public sealed record DesktopSettings(bool AnimatedWallpaper = true, int AutoLockMinutes = 0, bool LockOnStart = false,
-    bool PauseWallpaperOnBattery = true, bool ExtendDesktop = true, bool MonitorOnLeft = false,
+public sealed record DesktopSettings(int AutoLockMinutes = 0, bool LockOnStart = false,
+    bool ExtendDesktop = true, bool MonitorOnLeft = false,
     IReadOnlyList<string>? PinnedApps = null, bool DoNotDisturb = false, MouseSettings? Mouse = null,
     TouchpadSettings? Touchpad = null, InputKeyboardSettings? Keys = null, PowerSettings? Power = null,
     DisplaySettings? Display = null, FormatSettings? Formats = null, AccessibilitySettings? Accessibility = null,
-    string? Wallpaper = null, bool Tiling = false, bool Fetch = true, IReadOnlyDictionary<string, string>? EnvironmentWallpapers = null)
+    string? Wallpaper = null, bool Tiling = false, bool Fetch = true)
 {
     public AccessibilitySettings AccessibilityOrDefault() => Accessibility ?? new AccessibilitySettings();
 

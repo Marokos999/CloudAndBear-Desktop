@@ -33,7 +33,7 @@ public static class SampleFiles
 
         try
         {
-            foreach (var (asset, name) in new[] { ("wallpaper-bear.jpg", "medved.jpg"), ("wallpaper/f040.jpg", "munje.jpg") })
+            foreach (var (asset, name) in new[] { ("wallpaper-bear.jpg", "medved.jpg"), ("wallpaper-bear.jpg", "munje.jpg") })
             {
                 using var from = AssetLoader.Open(new Uri($"avares://CloudAndBear.Ui/Assets/{asset}"));
                 using var to = File.Create(Path.Combine(folder, name));
