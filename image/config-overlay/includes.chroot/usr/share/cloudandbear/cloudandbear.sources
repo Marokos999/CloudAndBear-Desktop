@@ -1,0 +1,5 @@
+Types: deb
+URIs: https://marokos999.github.io/CloudAndBear-Desktop/
+Suites: trixie
+Components: main
+Signed-By: /usr/share/keyrings/cloudandbear.asc

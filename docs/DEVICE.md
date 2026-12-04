@@ -227,11 +227,26 @@ apt-cache policy cloudandbear-desktop
 sudo apt install cloudandbear-desktop=VERZIJA
 ```
 
-Na uređaju jednom (i na uređaju sa ranijim GUI-jem, 0.1.x):
+### Potpisan repozitorijum: ključ (jednom)
+
+1. U WSL-u ili na Linuxu: `bash package/make-apt-key.sh /mnt/d/CloudAndBear-kljuc`. Javni ključ se upiše u `image/config-overlay/includes.chroot/usr/share/keyrings/cloudandbear.asc`, a tajni (bez lozinke) u zadati folder van repoa.
+2. GitHub: **Settings → Secrets and variables → Actions → New repository secret**, ime `APT_SIGNING_KEY_PRIVATE`, vrednost je ceo sadržaj fajla `cloudandbear-apt-TAJNI.asc`.
+3. Tajni ključ sačuvaj u menadžeru lozinki i obriši fajl. Javni ključ commituj i push-uj, pa pokreni **Paket**.
+
+Kad je javni ključ u repou, **Paket** objavljuje samo repozitorijum potpisan baš njim (inače pada), a nova ISO slika instaliranom sistemu daje izvor `cloudandbear.sources` sa `Signed-By` (preseed). Ključ nema rok trajanja. Ako se tajni izgubi ili procuri, novi ključ se mora ručno preneti na svaki uređaj.
+
+### Na uređaju (jednom)
+
+Uređaj instaliran pre potpisanog repozitorijuma (i onaj sa `[trusted=yes]`), posle prvog potpisanog **Paket**-a:
 
 ```bash
-echo 'deb [trusted=yes] https://marokos999.github.io/CloudAndBear-Desktop/ trixie main' | sudo tee /etc/apt/sources.list.d/cloudandbear.list
+base=https://raw.githubusercontent.com/Marokos999/CloudAndBear-Desktop/main/image/config-overlay/includes.chroot/usr/share
+sudo curl -fsSLo /usr/share/keyrings/cloudandbear.asc $base/keyrings/cloudandbear.asc
+sudo curl -fsSLo /etc/apt/sources.list.d/cloudandbear.sources $base/cloudandbear/cloudandbear.sources
+sudo rm -f /etc/apt/sources.list.d/cloudandbear.list
 ```
+
+Stari `cloudandbear.list` mora da se obriše: dva izvora iste adrese sa različitim opcijama zaustavljaju `apt update`.
 
 Zatim za svaku novu verziju (`apt upgrade` instalira i nove zavisnosti, a `postinst` ponovo pokreće desktop):
 
@@ -239,8 +254,6 @@ Zatim za svaku novu verziju (`apt upgrade` instalira i nove zavisnosti, a `posti
 sudo apt update
 sudo apt upgrade
 ```
-
-`[trusted=yes]` znači da apt ne proverava potpis, pa paket štiti samo HTTPS. Za potpisan repozitorijum dodaj na GitHubu tajnu `APT_SIGNING_KEY_PRIVATE` (tajni GPG ključ bez lozinke); tada se na sajtu pojavi javni ključ `cloudandbear.gpg`, koji se na uređaju snimi u `/usr/share/keyrings/` i navede kao `[signed-by=...]` umesto `[trusted=yes]`.
 
 **Provereno (2026-11-28):** workflow **Paket** na GitHubu objavio je repozitorijum, a laptop je sa ranijeg GUI-ja nadograđen sa `apt upgrade`.
 

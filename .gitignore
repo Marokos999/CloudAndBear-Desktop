@@ -12,3 +12,5 @@ package/out/
 package/repo/
 image/out/
 /out/
+# tajni GPG ključ za potpis repozitorijuma nikad ne ide u git
+*TAJNI*

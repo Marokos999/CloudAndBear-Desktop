@@ -6,8 +6,9 @@ name: Paket
 # Pre toga moraju da prođu sve provere (run-checks.ps1) i provera pravila zaštitnog zida (nft -c). U repozitorijumu ostaju
 # poslednje 3 verzije svakog paketa (build-repo.sh ih preuzima sa već objavljenog sajta).
 # Jednom, u podešavanjima repoa: Settings -> Pages -> Source: "GitHub Actions".
-# Potpis: ako postoji tajna APT_SIGNING_KEY_PRIVATE (tajni GPG ključ bez lozinke, u ASCII obliku), repozitorijum se potpisuje;
-# bez nje je nepotpisan i uređaj ga koristi sa [trusted=yes]. Ključ se NIKAD ne stavlja u repo.
+# Potpis: tajna APT_SIGNING_KEY_PRIVATE (tajni GPG ključ bez lozinke, u ASCII obliku; pravi ga package/make-apt-key.sh).
+# Kad je javni ključ u repou (image/.../usr/share/keyrings/cloudandbear.asc), objavljuje se samo repozitorijum potpisan baš
+# njim. Tajni ključ se NIKAD ne stavlja u repo.
 # Pokreće se samo ručno.
 
 on:
@@ -89,6 +90,17 @@ jobs:
         env:
           PREVIOUS_REPO_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
         run: bash package/build-repo.sh
+
+      # uređaji sa Signed-By prihvataju samo ovaj ključ: nepotpisano ili potpisano drugim ključem bi im zaustavilo nadogradnje
+      - name: provera potpisa javnim ključem iz repoa
+        run: |
+          key=image/config-overlay/includes.chroot/usr/share/keyrings/cloudandbear.asc
+          if [ ! -f "$key" ]; then
+            echo "javni ključ još nije u repou, potpis se ne proverava"
+            exit 0
+          fi
+          gpg --dearmor < "$key" > "$RUNNER_TEMP/cloudandbear.gpg"
+          gpgv --keyring "$RUNNER_TEMP/cloudandbear.gpg" package/repo/dists/trixie/InRelease
 
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -113,6 +113,12 @@ need "amixer (zvuk)" test -x chroot/usr/bin/amixer
 need "nmcli (mreža)" test -x chroot/usr/bin/nmcli
 need "font DejaVu Sans Mono (terminal)" test -f chroot/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf
 need "debian.sources za instalirani sistem" test -f chroot/usr/share/cloudandbear/debian.sources
+need "cloudandbear.sources za instalirani sistem" test -f chroot/usr/share/cloudandbear/cloudandbear.sources
+if [ -f "$src/config-overlay/includes.chroot/usr/share/keyrings/cloudandbear.asc" ]; then
+  need "javni ključ našeg apt repozitorijuma" test -f chroot/usr/share/keyrings/cloudandbear.asc
+else
+  echo "UPOZORENJE: nema javnog ključa apt repozitorijuma (package/make-apt-key.sh): instalirani sistem neće imati naš apt izvor"
+fi
 need "console-setup je naš (Lat2)" grep -q '^CODESET="Lat2"' chroot/etc/default/console-setup
 need "grub.d/cloudandbear.cfg" test -f chroot/etc/default/grub.d/cloudandbear.cfg
 # zaštita sistema
