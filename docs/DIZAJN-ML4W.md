@@ -124,3 +124,12 @@ Pročitani su `hypr/input.lua`, `hypridle.conf`, `conf/keybindings/default.lua`,
 **Nije preneto:** dim posle 8 min; providnost neaktivnog prozora 0,9 (softversko crtanje bi svaki takav prozor crtalo u zasebnu sliku, što usporava; moglo bi samo za slaganje); okvir 2 px (pokušano: menja veličinu klijentskih prozora spoljnih programa, vraćeno na 1 px); razmak od ivice 16; Super+Shift+broj i Super+Alt+strelice (prozori ne pripadaju okruženjima, a zamena mesta u slaganju nije izvedena); snimak ekrana, kalkulator, emoji, klipbord, game mode i hyprsunset.
 
 **Provereno:** headless provere (Super prečice, fokus po smeru i za mišem, nova podrazumevana podešavanja i prelaz starog fajla). **Na uređaju nije probano** (Super tasteri idu kroz `KeyTranslator`, koji `LeftMeta`/`RightMeta` već prevodi u `Meta`).
+
+## Sakrivena traka i dok (uzor ML4W "autohide", 2026-12-06)
+
+Statusna traka gore i dok okruženja levo mogu da se sakriju: prozori tada dobijaju ceo ekran (ostaje samo dok programa dole), a traka i dok se pojave kad miš dođe do gornje odnosno leve ivice. Uključuje se prekidačem "Sakrij traku i dok" u bočnoj traci, tasterima Ctrl+Alt+B ili Super+Alt+B.
+
+- **Kako radi:** raspored se ne menja, samo se sakrivena traka ne vidi i ne prima miša (klasa `concealed`). Radna površina glavnog ekrana se računa kao ceo ekran bez doka programa (`UpdateLayoutMetrics`), pa se prozori ne pomeraju kad se traka pojavi, nego se ona crta iznad njih.
+- **Pojavljivanje:** miš na samoj ivici (3 px) otkriva traku odnosno dok odmah; ostaju dok je miš na njima ili u pojasu između ivice i njih, a nestaju tek 400 ms posle odlaska miša (`ConcealDelay`). Dok je iznad trake otvoreno brzo podešavanje, kalendar, napajanje ili slično, traka ostaje vidljiva.
+- **Podrazumevano:** u kodu isključeno (provere i pregled na PC-u ostaju isti), a na uređaju uključeno za novog korisnika. Stari `settings.json` ga jednom dobija uključenog (`Preset` 2), posle toga važi izbor korisnika.
+- **Nije izvedeno:** blago pojavljivanje (traka se pojavljuje i nestaje odmah, bez prelaza providnosti), sakrivanje doka programa dole i drugog ekrana (tamo traka ostaje).

@@ -54,7 +54,7 @@ internal static class Program
 
         // kao korisnik, desktop se podrazumevano pokreće zaključan: na njemu su njegovi fajlovi
         var screens = new ScreenService();
-        var preferences = new SettingsService(SettingsService.DefaultFile(), userSession ? new DesktopSettings(LockOnStart: true) : null);
+        var preferences = new SettingsService(SettingsService.DefaultFile(), new DesktopSettings(LockOnStart: userSession, AutoHide: true));
         // poklopac i tasteri za napajanje: desktop odlučuje šta rade, a logind ih za to vreme ne obrađuje
         var power = new PowerInput(message => Console.WriteLine(message));
         power.Start();

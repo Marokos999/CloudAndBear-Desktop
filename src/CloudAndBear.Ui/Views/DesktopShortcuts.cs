@@ -49,6 +49,10 @@ public static class DesktopShortcuts
         // slaganje prozora (kao u ML4W): uključi ili isključi
         new(Key.G, KeyModifiers.Control | Alt, d => d.ToggleTilingCommand.Execute(null)),
 
+        // sakrivena traka gore i dok levo (kao u ML4W: Super+Alt+B), pojavljuju se na ivici ekrana
+        new(Key.B, KeyModifiers.Control | Alt, d => d.ToggleAutoHideCommand.Execute(null)),
+        new(Key.B, KeyModifiers.Meta | Alt, d => d.ToggleAutoHideCommand.Execute(null)),
+
         // karusel pozadina preko celog ekrana
         new(Key.W, KeyModifiers.Control | Alt | KeyModifiers.Shift, d => d.ToggleCarouselCommand.Execute(null)),
 

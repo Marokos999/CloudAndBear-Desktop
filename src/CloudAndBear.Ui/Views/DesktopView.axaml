@@ -118,12 +118,13 @@
          u onome što ostane između njih (Workspace) -->
     <Grid x:Name="PrimaryScreen" RowDefinitions="Auto,*,Auto">
       <Panel x:Name="StatusHost" Grid.Row="0" Margin="16,16,16,8" Classes="taskbarhost"
-             Classes.covered="{Binding IsPrimaryTaskbarCovered}">
+             Classes.covered="{Binding IsPrimaryTaskbarCovered}" Classes.concealed="{Binding IsTopConcealed}">
         <views:PanelView x:Name="StatusBar" Mode="Status" HorizontalAlignment="Center" Opacity="{Binding ShellOpacity}" />
       </Panel>
 
       <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
-        <Panel x:Name="EnvHost" Margin="16,0,8,0" Classes="taskbarhost" Classes.covered="{Binding IsPrimaryTaskbarCovered}">
+        <Panel x:Name="EnvHost" Margin="16,0,8,0" Classes="taskbarhost" Classes.covered="{Binding IsPrimaryTaskbarCovered}"
+               Classes.concealed="{Binding IsLeftConcealed}">
           <views:DockView x:Name="DockBar" Opacity="{Binding ShellOpacity}" />
         </Panel>
 

@@ -100,6 +100,11 @@
     <Setter Property="Opacity" Value="0" />
     <Setter Property="IsHitTestVisible" Value="False" />
   </Style>
+  <!-- sakrivena traka gore ili dok levo (AutoHide): ne vide se i ne primaju miša dok miš ne dođe do ivice -->
+  <Style Selector="Panel.taskbarhost.concealed">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
   <Style Selector="Border.separator">
     <Setter Property="Width" Value="1" />
     <Setter Property="Height" Value="24" />

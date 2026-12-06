@@ -734,11 +734,18 @@ else
     var presetFile = Path.Combine(root, "preset.json");
     File.WriteAllText(presetFile, """{"AutoLockMinutes": 0, "LockOnStart": true}""");
     var presetOld = new SettingsService(presetFile);
-    Check(presetOld.Current is { AutoLockMinutes: 10, LockOnStart: true, Preset: 1 } && File.ReadAllText(presetFile).Contains("\"Preset\""),
+    Check(presetOld.Current is { AutoLockMinutes: 10, LockOnStart: true, AutoHide: true, Preset: 2 } && File.ReadAllText(presetFile).Contains("\"Preset\""),
         "podešavanja: stari fajl dobija zaključavanje posle 10 minuta i beleži verziju");
     presetOld.Update(s => s with { AutoLockMinutes = 0 });
     Check(new SettingsService(presetFile).Current.AutoLockMinutes == 0, "podešavanja: posle toga izbor 'nikad' ostaje");
-    Check(new SettingsService().Current is { AutoLockMinutes: 10, Preset: 1 } && new TouchpadSettings().NaturalScroll && !new MouseSettings().NaturalScroll,
+    var presetOne = Path.Combine(root, "preset1.json");
+    File.WriteAllText(presetOne, """{"AutoLockMinutes": 0, "AutoHide": false, "Preset": 1}""");
+    Check(new SettingsService(presetOne).Current is { AutoLockMinutes: 0, AutoHide: true, Preset: 2 },
+        "podešavanja: fajl sa prvom verzijom dobija samo sakrivanje trake, zaključavanje ostaje kako je");
+    var presetTwo = Path.Combine(root, "preset2.json");
+    File.WriteAllText(presetTwo, """{"AutoHide": false, "Preset": 2}""");
+    Check(new SettingsService(presetTwo).Current is { AutoHide: false, Preset: 2 }, "podešavanja: fajl sa tekućom verzijom se ne dira");
+    Check(new SettingsService().Current is { AutoLockMinutes: 10, AutoHide: false, Preset: 2 } && new TouchpadSettings().NaturalScroll && !new MouseSettings().NaturalScroll,
         "podešavanja: podrazumevano zaključavanje 10 minuta i prirodno pomeranje samo na dodirnoj tabli");
     Directory.Delete(root, true);
 }

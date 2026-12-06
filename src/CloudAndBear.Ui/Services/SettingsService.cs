@@ -73,12 +73,18 @@ public sealed class SettingsService : ISettingsService
             var text = File.ReadAllText(_file);
             var loaded = Normalize(JsonSerializer.Deserialize<DesktopSettings>(text) ?? _defaults);
 
-            // fajl iz vremena pre ML4W postavki (nema polja Preset): automatsko zaključavanje, koje je tada bilo isključeno,
-            // dobija novu podrazumevanu vrednost; ostalo što je korisnik izabrao ostaje
-            if (!text.Contains("\"Preset\"", StringComparison.Ordinal))
+            // fajl iz vremena pre novih podrazumevanih vrednosti (polje Preset je manje ili ga nema) dobija ih jednom; ostalo što je
+            // korisnik izabrao ostaje, a posle prelaza se njegov izbor ne dira
+            var version = FileVersion(text);
+            if (version < DesktopSettings.CurrentPreset)
             {
                 _migrated = true;
-                loaded = loaded with { AutoLockMinutes = loaded.AutoLockMinutes == 0 ? 10 : loaded.AutoLockMinutes, Preset = DesktopSettings.CurrentPreset };
+                loaded = loaded with
+                {
+                    AutoLockMinutes = version < 1 && loaded.AutoLockMinutes == 0 ? 10 : loaded.AutoLockMinutes,
+                    AutoHide = version < 2 || loaded.AutoHide,
+                    Preset = DesktopSettings.CurrentPreset,
+                };
             }
 
             return loaded;
@@ -87,6 +93,14 @@ public sealed class SettingsService : ISettingsService
         {
             return _defaults;
         }
+    }
+
+    // verzija podrazumevanih vrednosti koju fajl već ima; 0 kad polja nema
+    private static int FileVersion(string text)
+    {
+        using var document = JsonDocument.Parse(text);
+        return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("Preset", out var preset)
+                                                                      && preset.TryGetInt32(out var version) ? version : 0;
     }
 
     private void Save()

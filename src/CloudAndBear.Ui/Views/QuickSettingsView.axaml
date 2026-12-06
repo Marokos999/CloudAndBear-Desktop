@@ -172,6 +172,10 @@
           <ToggleSwitch x:Name="TilingSwitch" Grid.Column="2" IsChecked="{Binding IsTiling}" OnContent="" OffContent="" />
         </Grid>
         <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="rowname" Text="Sakrij traku i dok" ToolTip.Tip="Ctrl+Alt+B: pojavljuju se kad miš dođe do gornje ili leve ivice" />
+          <ToggleSwitch x:Name="AutoHideSwitch" Grid.Column="1" IsChecked="{Binding AutoHide}" OnContent="" OffContent="" />
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="rowname" Text="Ispis sistema u terminalu" />
           <ToggleSwitch x:Name="FetchSwitch" Grid.Column="1" IsChecked="{Binding ShowFetch}" OnContent="" OffContent="" />
         </Grid>

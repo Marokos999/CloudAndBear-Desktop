@@ -4744,7 +4744,7 @@ if (wall is not null)
     appearance.IsChecked = true;
     SPump();
     Check(SAll<Slider>().Count(s => s.IsEffectivelyVisible) == 3 && SAll<ToggleSwitch>().Count(t => t.IsEffectivelyVisible) >= 3
-          && SAll<ToggleSwitch>().Where(t => t.IsEffectivelyVisible && t.Name is not ("TilingSwitch" or "FetchSwitch")).All(t => !t.IsEnabled), "Bočna traka: Izgled se otvara, ono što još ne radi je prigušeno");
+          && SAll<ToggleSwitch>().Where(t => t.IsEffectivelyVisible && t.Name is not ("TilingSwitch" or "FetchSwitch" or "AutoHideSwitch")).All(t => !t.IsEnabled), "Bočna traka: Izgled se otvara, ono što još ne radi je prigušeno");
 
     // gornji red: tema, boja, snimak i prečice još ne rade; Podešavanja, Sistem i Zaključaj rade
     var top = SAll<Button>().Where(b => b.Classes.Contains("sidebtn") && !b.Classes.Contains("wide")).ToList();
@@ -4994,6 +4994,71 @@ if (wall is not null)
     SuperKey(Key.Q, PhysicalKey.Q);
     Check(sup.Windows.Count == 1 && sup.Windows[0] == supFirst, "Super: Super+Q zatvara aktivan prozor");
     supWindow.Close();
+}
+
+// ================= Sakrivena traka gore i dok levo (uzor ML4W) =================
+{
+    var hideSettings = new SettingsService();
+    var hideView = new DesktopView(DesktopServices.Create(null, hideSettings));
+    var hideWindow = new Window { Width = 1280, Height = 800, Content = hideView };
+    hideWindow.Show();
+    Pump();
+    var hide = (DesktopViewModel)hideView.DataContext!;
+    hide.ConcealDelay = TimeSpan.FromMilliseconds(60);
+    var statusHost = hideView.FindControl<Panel>("StatusHost")!;
+    var envHost = hideView.FindControl<Panel>("EnvHost")!;
+    var shownArea = hide.WorkAreas[0];
+    Check(!hide.AutoHide && !hide.IsTopConcealed && !hide.IsLeftConcealed && !statusHost.Classes.Contains("concealed"),
+        "Sakrivanje: podrazumevano su traka i dok vidljivi");
+
+    hideWindow.KeyPress(Key.B, RawInputModifiers.Control | RawInputModifiers.Alt, PhysicalKey.B, null);
+    Pump();
+    var fullArea = hide.WorkAreas[0];
+    Check(hide.AutoHide && hideSettings.Current.AutoHide && hide.IsTopConcealed && hide.IsLeftConcealed
+          && statusHost.Classes.Contains("concealed") && envHost.Classes.Contains("concealed"), "Sakrivanje: Ctrl+Alt+B sakriva traku i dok");
+    Check(fullArea.X == 0 && fullArea.Y == 0 && fullArea.Width == 1280 && fullArea.Bottom == shownArea.Bottom && fullArea.Height > shownArea.Height,
+        $"Sakrivanje: prozori dobijaju ceo ekran osim doka programa ({shownArea} -> {fullArea})");
+
+    hide.OpenApp("Terminal");
+    Pump();
+    hide.MaximizeActive();
+    Pump();
+    Check(hide.ActiveWindow is { Left: 0, Top: 0 } maximized && maximized.Width == 1280,
+        $"Sakrivanje: maksimizovan prozor ide do ivica ({hide.ActiveWindow?.Left}, {hide.ActiveWindow?.Top}, {hide.ActiveWindow?.Width})");
+
+    void Wait(int milliseconds)
+    {
+        using var loop = new System.Threading.CancellationTokenSource();
+        DispatcherTimer.RunOnce(() => loop.Cancel(), TimeSpan.FromMilliseconds(milliseconds));
+        Dispatcher.UIThread.MainLoop(loop.Token);
+    }
+
+    hideWindow.MouseMove(new Point(640, 0));
+    Pump();
+    Check(!hide.IsTopConcealed && hide.IsLeftConcealed && !statusHost.Classes.Contains("concealed"), "Sakrivanje: miš na gornjoj ivici otkriva traku");
+    Check(hide.WorkAreas[0] == fullArea, "Sakrivanje: radna površina se ne menja kad se traka pojavi");
+    hideWindow.MouseMove(new Point(0, 400));
+    Pump();
+    Check(!hide.IsLeftConcealed && !envHost.Classes.Contains("concealed"), "Sakrivanje: miš na levoj ivici otkriva dok");
+    Wait(250);
+    Check(hide.IsTopConcealed && !hide.IsLeftConcealed, "Sakrivanje: traka nestaje kad miš ode, a dok ostaje dok je miš uz levu ivicu");
+    hideWindow.MouseMove(new Point(600, 400));
+    Pump();
+    Wait(250);
+    Check(hide.IsTopConcealed && hide.IsLeftConcealed, "Sakrivanje: i dok nestaje kad miš ode");
+
+    hide.IsQuickOpen = true;
+    Pump();
+    Check(!hide.IsTopConcealed && hide.IsLeftConcealed, "Sakrivanje: dok su brza podešavanja otvorena, traka iz koje izlaze se vidi");
+    hide.CloseFlyouts(restoreFocus: false);
+    Pump();
+    Check(hide.IsTopConcealed, "Sakrivanje: kad se zatvore, traka se opet sakriva");
+
+    hideWindow.KeyPress(Key.B, RawInputModifiers.Meta | RawInputModifiers.Alt, PhysicalKey.B, null);
+    Pump();
+    Check(!hide.AutoHide && !hide.IsTopConcealed && hide.WorkAreas[0] == shownArea,
+        $"Sakrivanje: Super+Alt+B vraća traku, dok i raspored ({hide.WorkAreas[0]})");
+    hideWindow.Close();
 }
 
 // ================= Karusel pozadina (uzor ML4W) =================

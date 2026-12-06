@@ -98,6 +98,7 @@ public partial class DesktopView : UserControl
             if (e.PropertyName is nameof(DesktopViewModel.WorkAreas) or nameof(DesktopViewModel.WindowAreas)
                 or nameof(DesktopViewModel.IsCovered) or nameof(DesktopViewModel.OnSecondScreen)) ApplyScreens();
             if (e.PropertyName == nameof(DesktopViewModel.OnSecondScreen)) UpdateOverlayInsets();
+            if (e.PropertyName == nameof(DesktopViewModel.AutoHide)) UpdateLayoutMetrics();   // raspored se ne menja, pa ga niko drugi ne javlja
             if (e.PropertyName == nameof(DesktopViewModel.IsLauncherOpen) && _desktop.IsLauncherOpen)
                 Dispatcher.UIThread.Post(() => SearchBox.Focus());
             if (e.PropertyName == nameof(DesktopViewModel.TaskMenu)) PlaceMenu();
@@ -125,8 +126,45 @@ public partial class DesktopView : UserControl
     {
         if (Workspace.Bounds is { Width: > 0, Height: > 0 } work && PrimaryScreen.Bounds.Width > 0
             && Workspace.TranslatePoint(default, PrimaryScreen) is { } origin)
-            _desktop.SetWorkArea(new Rect(origin, work.Size), PrimaryScreen.Bounds.Size);
+        {
+            var area = new Rect(origin, work.Size);
+
+            // sakrivena traka gore i dok levo ne zauzimaju mesto: prozori dobijaju ceo ekran, osim doka programa dole
+            if (_desktop.AutoHide)
+            {
+                var bottom = DockHost.Bounds.Height + DockHost.Margin.Top + DockHost.Margin.Bottom;
+                area = new Rect(0, 0, PrimaryScreen.Bounds.Width, Math.Max(0, PrimaryScreen.Bounds.Height - bottom));
+            }
+
+            _desktop.SetWorkArea(area, PrimaryScreen.Bounds.Size);
+        }
+
         UpdateOverlayInsets();
+    }
+
+    private const double EdgeReveal = 3;
+
+    // sakrivena traka i dok: pojavljuju se uz samu ivicu, a ostaju dok je miš na njima (ili u pojasu između ivice i njih)
+    private void UpdateEdgeHover(Point point)
+    {
+        if (!_desktop.AutoHide) return;
+
+        var screen = PrimaryScreen.Bounds;
+        if (!screen.Contains(point))
+        {
+            _desktop.HoverEdges(false, false);
+            return;
+        }
+
+        var local = new Point(point.X - screen.X, point.Y - screen.Y);
+        var top = local.Y <= EdgeReveal;
+        var left = local.X <= EdgeReveal;
+        if (!top && _desktop.IsTopHover && StatusBar.TranslatePoint(default, PrimaryScreen) is { } bar)
+            top = new Rect(bar.X - 8, 0, StatusBar.Bounds.Width + 16, bar.Y + StatusBar.Bounds.Height + 8).Contains(local);
+        if (!left && _desktop.IsLeftHover && DockBar.TranslatePoint(default, PrimaryScreen) is { } dock)
+            left = new Rect(0, dock.Y - 8, dock.X + DockBar.Bounds.Width + 8, DockBar.Bounds.Height + 16).Contains(local);
+
+        _desktop.HoverEdges(top, left);
     }
 
     // pokretač, meniji i obaveštenja stoje između pilula: na drugom ekranu je samo traka dole
@@ -391,6 +429,7 @@ public partial class DesktopView : UserControl
         {
             _pointerAt = moved.GetPosition(this);
             UpdateCursor();
+            UpdateEdgeHover(moved.GetPosition(this));
         }, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
     }
 

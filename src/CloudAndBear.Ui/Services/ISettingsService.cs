@@ -10,6 +10,7 @@ namespace CloudAndBear.Ui.Services;
 /// </param>
 /// <param name="DoNotDisturb">Ne uznemiravaj: obaveštenja koja niko nije tražio se ne prikazuju (ostaju u spisku).</param>
 /// <param name="Mouse">Miš; null = podrazumevano (isto važi za <c>Touchpad</c>, <c>Keys</c>, <c>Power</c> i <c>Display</c>).</param>
+/// <param name="AutoHide">Statusna traka gore i dok okruženja levo su sakriveni; pojavljuju se kad miš dođe do ivice.</param>
 /// <param name="Preset">
 /// Verzija podrazumevanih vrednosti koje je fajl već primio (<see cref="CurrentPreset"/>). Fajl bez ovog polja je stariji pa
 /// jednom dobija nove podrazumevane vrednosti (<see cref="SettingsService"/>), posle toga se one više ne diraju.
@@ -22,10 +23,14 @@ public sealed record DesktopSettings(int AutoLockMinutes = 10, bool LockOnStart 
     IReadOnlyList<string>? PinnedApps = null, bool DoNotDisturb = false, MouseSettings? Mouse = null,
     TouchpadSettings? Touchpad = null, InputKeyboardSettings? Keys = null, PowerSettings? Power = null,
     DisplaySettings? Display = null, FormatSettings? Formats = null, AccessibilitySettings? Accessibility = null,
-    string? Wallpaper = null, bool Tiling = false, bool Fetch = true, int Preset = DesktopSettings.CurrentPreset)
+    string? Wallpaper = null, bool Tiling = false, bool Fetch = true, bool AutoHide = false,
+    int Preset = DesktopSettings.CurrentPreset)
 {
-    /// <summary>1: postavke iz ML4W-a (automatsko zaključavanje posle 10 minuta, prirodno pomeranje na dodirnoj tabli).</summary>
-    public const int CurrentPreset = 1;
+    /// <summary>
+    /// 1: postavke iz ML4W-a (automatsko zaključavanje posle 10 minuta, prirodno pomeranje na dodirnoj tabli).
+    /// 2: sakrivena traka i dok (<see cref="AutoHide"/>) za uređaj.
+    /// </summary>
+    public const int CurrentPreset = 2;
 
     public AccessibilitySettings AccessibilityOrDefault() => Accessibility ?? new AccessibilitySettings();
 
