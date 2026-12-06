@@ -105,6 +105,22 @@
     <Setter Property="Opacity" Value="0" />
     <Setter Property="IsHitTestVisible" Value="False" />
   </Style>
+  <!-- pojavljuju se i nestaju blago: providnost i pomak od ivice (gornja traka od gore, dok okruženja sa leve strane) -->
+  <Style Selector="Panel#StatusHost, Panel#EnvHost">
+    <Setter Property="RenderTransform" Value="none" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.2" Easing="CubicEaseOut" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Panel#StatusHost.concealed">
+    <Setter Property="RenderTransform" Value="translateY(-18px)" />
+  </Style>
+  <Style Selector="Panel#EnvHost.concealed">
+    <Setter Property="RenderTransform" Value="translateX(-18px)" />
+  </Style>
   <Style Selector="Border.separator">
     <Setter Property="Width" Value="1" />
     <Setter Property="Height" Value="24" />
