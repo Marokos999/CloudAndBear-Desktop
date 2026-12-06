@@ -266,7 +266,7 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
     var pad = PointerConfig.For(new DesktopSettings(), true);
     Check(mouse is { LeftHanded: false, Speed: 0, Flat: false, NaturalScroll: false, Tap: false, Click: null, ScrollFactor: 1, SendEvents: 0 },
         "podešavanja: miš bez podešavanja");
-    Check(pad is { Tap: true, TapDrag: true, Click: TouchpadClick.Fingers, DisableWhileTyping: true, NaturalScroll: false, SendEvents: 0, ScrollFactor: 1 },
+    Check(pad is { Tap: true, TapDrag: true, Click: TouchpadClick.Fingers, DisableWhileTyping: true, NaturalScroll: true, SendEvents: 0, ScrollFactor: 1 },
         "podešavanja: dodirna tabla podrazumevano (dodir, dva prsta za desni klik, miruje dok se kuca)");
     var changed = new DesktopSettings(Mouse: new MouseSettings(LeftHanded: true, Speed: -50, Acceleration: false, NaturalScroll: true, ScrollSpeed: 200),
         Touchpad: new TouchpadSettings(TapToClick: false, Click: TouchpadClick.Corner, OffWithMouse: true, Speed: 40));

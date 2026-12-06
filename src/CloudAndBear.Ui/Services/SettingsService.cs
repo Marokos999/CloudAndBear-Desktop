@@ -22,7 +22,10 @@ public sealed class SettingsService : ISettingsService
         IsFirstRun = Environment.GetEnvironmentVariable("CLOUDANDBEAR_FIRSTRUN") == "1"
                      || (file is not null && !File.Exists(file));
         _current = Load();
+        if (_migrated) Save();   // novo stanje se upisuje odmah, da se prelaz ne ponavlja
     }
+
+    private bool _migrated;
 
     public bool IsFirstRun { get; private set; }
 
@@ -67,7 +70,18 @@ public sealed class SettingsService : ISettingsService
 
         try
         {
-            return Normalize(JsonSerializer.Deserialize<DesktopSettings>(File.ReadAllText(_file)) ?? _defaults);
+            var text = File.ReadAllText(_file);
+            var loaded = Normalize(JsonSerializer.Deserialize<DesktopSettings>(text) ?? _defaults);
+
+            // fajl iz vremena pre ML4W postavki (nema polja Preset): automatsko zaključavanje, koje je tada bilo isključeno,
+            // dobija novu podrazumevanu vrednost; ostalo što je korisnik izabrao ostaje
+            if (!text.Contains("\"Preset\"", StringComparison.Ordinal))
+            {
+                _migrated = true;
+                loaded = loaded with { AutoLockMinutes = loaded.AutoLockMinutes == 0 ? 10 : loaded.AutoLockMinutes, Preset = DesktopSettings.CurrentPreset };
+            }
+
+            return loaded;
         }
         catch
         {

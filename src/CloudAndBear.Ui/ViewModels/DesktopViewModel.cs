@@ -252,7 +252,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
         private set => Set(ref _isNoticeVisible, value);
     }
 
-    public TimeSpan NoticeDuration { get; set; } = TimeSpan.FromSeconds(6);
+    public TimeSpan NoticeDuration { get; set; } = TimeSpan.FromSeconds(4);
 
     /// <summary>Prikazuje obaveštenje iznad trake (ponovni poziv produžava prikaz).</summary>
     /// <param name="record">Ostaje u spisku iznad sata (ne za poruke o jačini i svetlini).</param>

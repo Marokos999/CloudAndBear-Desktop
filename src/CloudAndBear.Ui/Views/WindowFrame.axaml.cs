@@ -24,6 +24,9 @@ public partial class WindowFrame : UserControl
         AddHandler(PointerPressedEvent, (_, _) => Vm?.ActivateCommand.Execute(null),
             RoutingStrategies.Tunnel, handledEventsToo: true);
 
+        // slaganje prozora: fokus prati miš (ML4W follow_mouse), a prozor se menja samo kad se miš stvarno pomeri
+        AddHandler(PointerMovedEvent, (_, _) => Vm?.FollowPointer(), RoutingStrategies.Tunnel, handledEventsToo: true);
+
         // novi prozor je aktivan pre nego što se nacrta, pa tastaturu dobija kad je spreman
         Loaded += (_, _) =>
         {

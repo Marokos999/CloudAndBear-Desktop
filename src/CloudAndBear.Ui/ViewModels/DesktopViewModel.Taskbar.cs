@@ -71,11 +71,7 @@ public sealed partial class DesktopViewModel
             () => OpenFromFlyout("Bluetooth"));
         _quietTile = new QuickTileViewModel("quiet", "Ne uznemiravaj", Icons.BellOff,
             () => Notifications.ToggleDoNotDisturb.Execute(null));
-        var lockTile = new QuickTileViewModel("lock", "Zaključaj", Icons.Lock, () => LockCommand.Execute(null))
-        {
-            Detail = "Zaključaj ekran (Ctrl+Alt+L)",
-        };
-        Tiles = [_wifiTile, _bluetoothTile, _quietTile, lockTile];
+        Tiles = [_wifiTile, _bluetoothTile, _quietTile];   // zaključavanje je dugme u gornjem redu
 
         Windows.CollectionChanged += (_, e) =>
         {

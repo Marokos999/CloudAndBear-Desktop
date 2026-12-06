@@ -13,6 +13,9 @@ public static class DesktopShortcuts
     private const KeyModifiers Alt = KeyModifiers.Alt;
     private const KeyModifiers Move = KeyModifiers.Alt | KeyModifiers.Shift;
     private const KeyModifiers Size = KeyModifiers.Alt | KeyModifiers.Control;
+    private const KeyModifiers Super = KeyModifiers.Meta;
+    private const KeyModifiers SuperShift = KeyModifiers.Meta | KeyModifiers.Shift;
+    private const KeyModifiers SuperCtrl = KeyModifiers.Meta | KeyModifiers.Control;
 
     /// <param name="WhenLocked">Radi i dok je ekran zaključan (ostale prečice tada ne rade).</param>
     public sealed record Shortcut(Key Key, KeyModifiers Modifiers, Action<DesktopViewModel> Run, bool WhenLocked = false);
@@ -75,6 +78,37 @@ public static class DesktopShortcuts
         new(Key.Right, Size, d => d.ResizeActive(1, 0)),
         new(Key.Up, Size, d => d.ResizeActive(0, -1)),
         new(Key.Down, Size, d => d.ResizeActive(0, 1)),
+
+        // Super prečice iz ML4W-a (isti tasteri, isto značenje gde desktop ima tu radnju)
+        new(Key.Enter, Super, d => d.OpenApp("Terminal")),
+        new(Key.B, Super, d => d.OpenBrowser()),
+        new(Key.E, Super, d => d.OpenApp("Fajlovi")),
+        new(Key.Q, Super, d => d.CloseActive()),
+        new(Key.F, Super, d => d.ToggleFullscreenActive()),
+        new(Key.M, Super, d => d.ToggleMaximizeActive()),
+        new(Key.T, Super, d => d.ToggleTilingCommand.Execute(null)),
+        new(Key.Tab, Super, d => d.ActivateNext(1)),
+        new(Key.Left, Super, d => d.FocusDirection(-1, 0)),
+        new(Key.Right, Super, d => d.FocusDirection(1, 0)),
+        new(Key.Up, Super, d => d.FocusDirection(0, -1)),
+        new(Key.Down, Super, d => d.FocusDirection(0, 1)),
+        new(Key.Left, SuperShift, d => d.ResizeActive(-1, 0)),
+        new(Key.Right, SuperShift, d => d.ResizeActive(1, 0)),
+        new(Key.Up, SuperShift, d => d.ResizeActive(0, -1)),
+        new(Key.Down, SuperShift, d => d.ResizeActive(0, 1)),
+        new(Key.W, Super, d => d.ToggleCarouselCommand.Execute(null)),
+        new(Key.W, SuperCtrl, d => d.ToggleWallpaperCommand.Execute(null)),
+        new(Key.Enter, SuperCtrl, d => d.ToggleLauncherCommand.Execute(null)),
+        new(Key.S, SuperCtrl, d => d.ToggleQuickCommand.Execute(null)),
+        new(Key.C, SuperCtrl, d => d.ToggleCalendarCommand.Execute(null)),
+        new(Key.P, SuperCtrl, d => d.TogglePowerMenuCommand.Execute(null)),
+        new(Key.L, SuperCtrl, d => d.LockCommand.Execute(null)),
+        new(Key.D1, Super, d => d.GoToEnvironment(1)),
+        new(Key.D2, Super, d => d.GoToEnvironment(2)),
+        new(Key.D3, Super, d => d.GoToEnvironment(3)),
+        new(Key.D4, Super, d => d.GoToEnvironment(4)),
+        new(Key.D5, Super, d => d.GoToEnvironment(5)),
+        new(Key.D6, Super, d => d.GoToEnvironment(6)),
     ];
 
     /// <summary>Taster "meni" ili Shift+F10: otvara ono što i desni klik.</summary>

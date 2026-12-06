@@ -104,3 +104,23 @@ ML4W 2.17 u VirtualBox-u (softversko crtanje). Izgled nose: velika fotografska p
 **Zatim (2026-12-04):** slaganje prozora (Ctrl+Alt+G ili prekidač u bočnoj traci; isključeno dok ga ne uključiš), bočna traka sa dugmadima u okviru i nazivima u boji okruženja, karusel pozadina (Ctrl+Alt+Shift+W, izbor se pamti po okruženju), ispis sistema pri otvaranju terminala (`fastfetch`, `deploy/cloudandbear-fastfetch.jsonc`; prekidač u bočnoj traci). Staklo prozora koristi jeftinije glačanje (kucanje sa crtanjem 41 prema 32 ms). **Na uređaju još nije probano.**
 
 **Kasnije istog dana:** planinske i generisane pozadine su uklonjene; ostaje samo slika medveda sa munjama (vidi `docs/DESKTOP.md`).
+
+## OS postavke iz ML4W-a (2026-12-06)
+
+Pročitani su `hypr/input.lua`, `hypridle.conf`, `conf/keybindings/default.lua`, `conf/windows`, `conf/decorations`, `swaync` i `gtk-3.0` iz slike 2.17. Šta je preneto:
+
+| ML4W | Kod nas |
+|---|---|
+| zaključavanje posle 10 min | `AutoLockMinutes` podrazumevano 10 (bilo 0). Stari `settings.json` bez polja `Preset` jednom dobija 10 ako je bilo 0; posle toga ostaje šta korisnik izabere. Zaključava samo ako nalog ima lozinku |
+| ekran se gasi posle 11 min | ostaje 10: zaključavanje ide prvo u istom koraku (`CheckIdle`), pa je redosled isti |
+| mirovanje posle 30 min | ostaje samo na bateriji; na struji 0, jer bi mirovanje prekinulo SSH sesije (zaštita pušta SSH sa kućne mreže) |
+| prirodno pomeranje dodirne table | `TouchpadSettings.NaturalScroll` podrazumevano uključeno; miš ostaje običan. Sačuvan izbor dodirne table se ne dira |
+| `follow_mouse = 1` | dok je slaganje prozora uključeno, miš iznad prozora ga aktivira bez klika (ne dok je nešto otvoreno iznad prozora: meni, pokretač, zaključan ekran). Bez slaganja nije, jer se prozori preklapaju |
+| zaobljenje prozora 10 | `RadiusWindow` 10 (bilo 12) |
+| obaveštenja 4 s | `NoticeDuration` 4 s (bilo 6); razlika po važnosti (nisko 2 s, kritično 6 s) nije izvedena |
+| Super prečice | Super+Enter Terminal, B pregledač, E Fajlovi, Q zatvori, F ceo ekran, M maksimizuj, T slaganje, Tab sledeći prozor, strelice fokus po smeru, Shift+strelice veličina, W karusel, Ctrl+W birač pozadine, Ctrl+Enter pokretač, Ctrl+S brza podešavanja, Ctrl+C kalendar, Ctrl+P napajanje, Ctrl+L zaključaj, 1 do 6 okruženje u doku |
+| Alt+Shift menja raspored | već postoji |
+
+**Nije preneto:** dim posle 8 min; providnost neaktivnog prozora 0,9 (softversko crtanje bi svaki takav prozor crtalo u zasebnu sliku, što usporava; moglo bi samo za slaganje); okvir 2 px (pokušano: menja veličinu klijentskih prozora spoljnih programa, vraćeno na 1 px); razmak od ivice 16; Super+Shift+broj i Super+Alt+strelice (prozori ne pripadaju okruženjima, a zamena mesta u slaganju nije izvedena); snimak ekrana, kalkulator, emoji, klipbord, game mode i hyprsunset.
+
+**Provereno:** headless provere (Super prečice, fokus po smeru i za mišem, nova podrazumevana podešavanja i prelaz starog fajla). **Na uređaju nije probano** (Super tasteri idu kroz `KeyTranslator`, koji `LeftMeta`/`RightMeta` već prevodi u `Meta`).

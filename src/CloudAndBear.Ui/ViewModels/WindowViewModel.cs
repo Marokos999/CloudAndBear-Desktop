@@ -81,6 +81,10 @@ public sealed class WindowViewModel : ViewModelBase
     public object Content { get; }
 
     public ICommand ActivateCommand { get; }
+
+    /// <summary>Miš je iznad prozora: dok su prozori složeni, postaje aktivan (vidi <see cref="DesktopViewModel.FocusByPointer"/>).</summary>
+    public void FollowPointer() => _desktop.FocusByPointer(this);
+
     public ICommand MinimizeCommand { get; }
     public ICommand ToggleMaximizeCommand { get; }
     public ICommand CloseCommand { get; }

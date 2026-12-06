@@ -213,6 +213,25 @@ else
     Check(PipeWireAudioService.ParseOutputs("nije json").Count == 0 && PipeWireAudioService.ParseOutputs("{}").Count == 0
           && PipeWireAudioService.ParseOutputs("[1, {\"id\": 3}]").Count == 0, "pipewire: neispravan spisak izlaza ne ruši");
 
+    // izlazi iste kartice (zvučnik i tri HDMI) imaju ista početna imena: u uskom spisku se razlikuju tek posle skidanja zajedničkog dela
+    {
+        const string card = "Alder Lake PCH-P High Definition Audio Controller ";
+        static string Sink(int id, string node, string description) =>
+            "{\"id\": " + id + ", \"info\": {\"props\": {\"media.class\": \"Audio/Sink\", \"node.name\": \"" + node
+            + "\", \"node.description\": \"" + description + "\"}}}";
+        const string metadata = "{\"id\": 50, \"metadata\": [{\"key\": \"default.audio.sink\", \"value\": {\"name\": \"alsa_hdmi1\"}}], \"props\": {\"metadata.name\": \"default\"}}";
+        var json = "[" + string.Join(",", Sink(40, "alsa_speaker", card + "Speaker"), Sink(41, "alsa_hdmi1", card + "HDMI / DisplayPort 1 Output"),
+            Sink(42, "alsa_hdmi2", card + "HDMI / DisplayPort 2 Output"), metadata) + "]";
+        var outputs = PipeWireAudioService.ParseOutputs(json);
+        Check(outputs.Select(o => o.Name).SequenceEqual(["HDMI / DisplayPort 1 Output", "HDMI / DisplayPort 2 Output", "Speaker"])
+              && outputs.Single(o => o.Selected).Id == 41, $"pipewire: izlazi iste kartice se razlikuju ({string.Join(" | ", outputs.Select(o => o.Name))})");
+        Check(PipeWireAudioService.Distinguish(["Zvučnici"]).SequenceEqual(["Zvučnici"])
+              && PipeWireAudioService.Distinguish(["USB Audio", "Built-in Audio"]).SequenceEqual(["USB Audio", "Built-in Audio"])
+              && PipeWireAudioService.Distinguish(["HDMI 1", "HDMI 1"]).SequenceEqual(["HDMI 1", "HDMI 1 (2)"])
+              && PipeWireAudioService.Distinguish(["Kartica HDMI", "Kartica"]).SequenceEqual(["Kartica HDMI", "Kartica"]),
+            "pipewire: bez zajedničkog početka imena ostaju, ista dobijaju broj, a nijedno ne ostaje prazno");
+    }
+
     var stateFile = Path.Combine(Path.GetTempPath(), "cab-wpctl-" + Guid.NewGuid().ToString("N"));
     File.WriteAllText(stateFile, "0.40;0;55");
     Environment.SetEnvironmentVariable("CAB_WPCTL_STATE", stateFile);
@@ -710,6 +729,17 @@ else
     moved.Update(s => s with { LockOnStart = false });
     UserState.Adopt(mine, old);
     Check(!new SettingsService(Path.Combine(mine, "settings.json")).Current.LockOnStart, "stanje: prenos samo jednom, izbor korisnika ostaje");
+
+    // fajl iz vremena pre ML4W podrazumevanih vrednosti (nema polja Preset): isključeno zaključavanje se jednom uključuje na 10 minuta
+    var presetFile = Path.Combine(root, "preset.json");
+    File.WriteAllText(presetFile, """{"AutoLockMinutes": 0, "LockOnStart": true}""");
+    var presetOld = new SettingsService(presetFile);
+    Check(presetOld.Current is { AutoLockMinutes: 10, LockOnStart: true, Preset: 1 } && File.ReadAllText(presetFile).Contains("\"Preset\""),
+        "podešavanja: stari fajl dobija zaključavanje posle 10 minuta i beleži verziju");
+    presetOld.Update(s => s with { AutoLockMinutes = 0 });
+    Check(new SettingsService(presetFile).Current.AutoLockMinutes == 0, "podešavanja: posle toga izbor 'nikad' ostaje");
+    Check(new SettingsService().Current is { AutoLockMinutes: 10, Preset: 1 } && new TouchpadSettings().NaturalScroll && !new MouseSettings().NaturalScroll,
+        "podešavanja: podrazumevano zaključavanje 10 minuta i prirodno pomeranje samo na dodirnoj tabli");
     Directory.Delete(root, true);
 }
 

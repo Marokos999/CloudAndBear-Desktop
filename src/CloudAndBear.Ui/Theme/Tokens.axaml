@@ -78,7 +78,7 @@
   <!-- Prozori kao "staklo" (uzor ML4W): providna boja preko zamućene pozadine, a kartice u njima još providnije -->
   <SolidColorBrush x:Key="WindowGlassBrush" Color="#C40E1B2A" />
   <SolidColorBrush x:Key="CardGlassBrush" Color="#8015263A" />
-  <CornerRadius x:Key="RadiusWindow">12</CornerRadius>
+  <CornerRadius x:Key="RadiusWindow">10</CornerRadius>
 
   <!-- Zaključani ekran: slika ostaje vidljiva (medved), a tamni sloj od oko 55 % drži tekst čitljivim; kartica je gotovo neprozirna -->
   <Color x:Key="LockDimColor">#8C0A1420</Color>

@@ -4914,6 +4914,88 @@ if (wall is not null)
     tileWindow.Close();
 }
 
+// ================= Super prečice i fokus za mišem (uzor ML4W) =================
+{
+    var supView = new DesktopView(DesktopServices.Create(null, new SettingsService()));
+    var supWindow = new Window { Width = 1280, Height = 800, Content = supView };
+    supWindow.Show();
+    Pump();
+    var sup = (DesktopViewModel)supView.DataContext!;
+    void SuperKey(Key key, PhysicalKey physical, RawInputModifiers modifiers = RawInputModifiers.Meta)
+    {
+        supWindow.KeyPress(key, modifiers, physical, null);
+        Pump();
+    }
+
+    SuperKey(Key.Enter, PhysicalKey.Enter);
+    Check(sup.Windows.Count == 1 && sup.ActiveWindow?.Content is TerminalViewModel, "Super: Super+Enter otvara Terminal");
+    SuperKey(Key.E, PhysicalKey.E);
+    Check(sup.Windows.Count == 2 && sup.ActiveWindow?.Content is FilesViewModel, "Super: Super+E otvara Fajlove");
+    var supFirst = sup.Windows[0];
+    var supSecond = sup.Windows[1];
+
+    SuperKey(Key.T, PhysicalKey.T);
+    Pump();
+    Check(sup.IsTiling && supFirst.Left < supSecond.Left, "Super: Super+T uključuje slaganje");
+    SuperKey(Key.Left, PhysicalKey.ArrowLeft);
+    Check(sup.ActiveWindow == supFirst, "Super: Super+levo prelazi na prozor levo");
+    SuperKey(Key.Right, PhysicalKey.ArrowRight);
+    Check(sup.ActiveWindow == supSecond, "Super: Super+desno prelazi na prozor desno");
+    SuperKey(Key.Up, PhysicalKey.ArrowUp);
+    SuperKey(Key.Right, PhysicalKey.ArrowRight);
+    Check(sup.ActiveWindow == supSecond, "Super: kad u tom smeru nema prozora, aktivan ostaje isti");
+
+    var supFrames = ((Visual)supWindow).GetVisualDescendants().OfType<WindowFrame>().ToList();
+    Point Middle(WindowViewModel w)
+    {
+        var frame = supFrames.Single(f => f.DataContext == w);
+        return frame.TranslatePoint(new Point(frame.Bounds.Width / 2, frame.Bounds.Height / 2), supWindow)!.Value;
+    }
+
+    supWindow.MouseMove(Middle(supFirst));
+    Pump();
+    Check(sup.ActiveWindow == supFirst, "Fokus za mišem: dok su prozori složeni, miš iznad prozora ga aktivira bez klika");
+    sup.IsQuickOpen = true;
+    Pump();
+    supWindow.MouseMove(Middle(supSecond));
+    Pump();
+    Check(sup.IsQuickOpen && sup.ActiveWindow == supFirst, "Fokus za mišem: otvorena brza podešavanja se ne zatvaraju prelaskom miša");
+    sup.CloseFlyouts(restoreFocus: false);
+    SuperKey(Key.T, PhysicalKey.T);
+    supWindow.MouseMove(Middle(supSecond) + new Vector(2, 2));
+    Pump();
+    Check(!sup.IsTiling && sup.ActiveWindow == supFirst, "Fokus za mišem: bez slaganja se ne menja (prozori mogu da se preklapaju)");
+
+    sup.Activate(supSecond);
+    SuperKey(Key.F, PhysicalKey.F);
+    Check(supSecond.IsFullscreen, "Super: Super+F stavlja prozor preko celog ekrana");
+    SuperKey(Key.F, PhysicalKey.F);
+    Check(!supSecond.IsFullscreen, "Super: i vraća ga");
+    SuperKey(Key.M, PhysicalKey.M);
+    Check(supSecond.IsMaximized, "Super: Super+M maksimizuje");
+    SuperKey(Key.M, PhysicalKey.M);
+    Check(!supSecond.IsMaximized, "Super: i vraća");
+
+    SuperKey(Key.D2, PhysicalKey.Digit2);
+    Check(sup.Dock.Selected == sup.Dock.Environments[1], "Super: Super+2 bira drugo okruženje u doku");
+    SuperKey(Key.D1, PhysicalKey.Digit1);
+    Check(sup.Dock.Selected == sup.Dock.Environments[0], "Super: Super+1 bira prvo");
+    SuperKey(Key.D9, PhysicalKey.Digit9);
+    Check(sup.Dock.Selected == sup.Dock.Environments[0], "Super: broj preko broja okruženja ne radi ništa");
+
+    SuperKey(Key.P, PhysicalKey.P, RawInputModifiers.Meta | RawInputModifiers.Control);
+    Check(sup.IsPowerMenuOpen, "Super: Super+Ctrl+P otvara meni napajanja");
+    sup.CloseFlyouts(restoreFocus: false);
+    SuperKey(Key.Enter, PhysicalKey.Enter, RawInputModifiers.Meta | RawInputModifiers.Control);
+    Check(sup.IsLauncherOpen, "Super: Super+Ctrl+Enter otvara pokretač");
+    sup.CloseLauncher(restoreFocus: false);
+
+    sup.Activate(supSecond);
+    SuperKey(Key.Q, PhysicalKey.Q);
+    Check(sup.Windows.Count == 1 && sup.Windows[0] == supFirst, "Super: Super+Q zatvara aktivan prozor");
+    supWindow.Close();
+}
+
 // ================= Karusel pozadina (uzor ML4W) =================
 {
     var carFolder = Path.Combine(Path.GetTempPath(), "cab-carousel-" + Guid.NewGuid().ToString("N"));

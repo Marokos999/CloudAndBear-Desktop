@@ -1,7 +1,7 @@
 namespace CloudAndBear.Ui.Services;
 
 /// <summary>Podešavanja desktopa koja ostaju posle ponovnog pokretanja (raspored tastature se pamti posebno).</summary>
-/// <param name="AutoLockMinutes">Posle koliko minuta mirovanja se ekran zaključava; 0 = nikad.</param>
+/// <param name="AutoLockMinutes">Posle koliko minuta mirovanja se ekran zaključava; 0 = nikad. Podrazumevano 10, kao u ML4W.</param>
 /// <param name="LockOnStart">Desktop se pokreće zaključan (kao prijava).</param>
 /// <param name="ExtendDesktop">Spoljni monitor proširuje radnu površinu; isključeno = prikazuje istu sliku.</param>
 /// <param name="MonitorOnLeft">Pri proširenju monitor je levo od ekrana računara, a inače desno.</param>
@@ -10,16 +10,23 @@ namespace CloudAndBear.Ui.Services;
 /// </param>
 /// <param name="DoNotDisturb">Ne uznemiravaj: obaveštenja koja niko nije tražio se ne prikazuju (ostaju u spisku).</param>
 /// <param name="Mouse">Miš; null = podrazumevano (isto važi za <c>Touchpad</c>, <c>Keys</c>, <c>Power</c> i <c>Display</c>).</param>
+/// <param name="Preset">
+/// Verzija podrazumevanih vrednosti koje je fajl već primio (<see cref="CurrentPreset"/>). Fajl bez ovog polja je stariji pa
+/// jednom dobija nove podrazumevane vrednosti (<see cref="SettingsService"/>), posle toga se one više ne diraju.
+/// </param>
 /// <param name="Wallpaper">
 /// Izabrana pozadina (<see cref="WallpaperCatalog"/>: <c>bear</c>, generisana ili <c>file:putanja</c>); null = medved.
 /// </param>
-public sealed record DesktopSettings(int AutoLockMinutes = 0, bool LockOnStart = false,
+public sealed record DesktopSettings(int AutoLockMinutes = 10, bool LockOnStart = false,
     bool ExtendDesktop = true, bool MonitorOnLeft = false,
     IReadOnlyList<string>? PinnedApps = null, bool DoNotDisturb = false, MouseSettings? Mouse = null,
     TouchpadSettings? Touchpad = null, InputKeyboardSettings? Keys = null, PowerSettings? Power = null,
     DisplaySettings? Display = null, FormatSettings? Formats = null, AccessibilitySettings? Accessibility = null,
-    string? Wallpaper = null, bool Tiling = false, bool Fetch = true)
+    string? Wallpaper = null, bool Tiling = false, bool Fetch = true, int Preset = DesktopSettings.CurrentPreset)
 {
+    /// <summary>1: postavke iz ML4W-a (automatsko zaključavanje posle 10 minuta, prirodno pomeranje na dodirnoj tabli).</summary>
+    public const int CurrentPreset = 1;
+
     public AccessibilitySettings AccessibilityOrDefault() => Accessibility ?? new AccessibilitySettings();
 
     public DisplaySettings DisplayOrDefault() => Display ?? new DisplaySettings();

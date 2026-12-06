@@ -29,11 +29,12 @@ public sealed record MouseSettings(bool LeftHanded = false, int Speed = 0, bool 
 
 /// <summary>Dodirna tabla (touchpad); brzine kao kod miša.</summary>
 /// <param name="TapToClick">Dodir je klik: jednim prstom levi, sa dva desni, sa tri srednji.</param>
+/// <param name="NaturalScroll">Sadržaj prati prste; podrazumevano uključeno, kao u ML4W (kod miša isključeno).</param>
 /// <param name="TapDrag">Dodir pa odmah prevlačenje vuče (prozor, izbor).</param>
 /// <param name="DisableWhileTyping">Dok se kuca, slučajni dodiri se ne primaju.</param>
 /// <param name="OffWithMouse">Isključena dok je priključen miš.</param>
 public sealed record TouchpadSettings(bool Enabled = true, int Speed = 0, bool TapToClick = true, bool TapDrag = true,
-    bool NaturalScroll = false, int ScrollSpeed = 100, TouchpadClick Click = TouchpadClick.Fingers,
+    bool NaturalScroll = true, int ScrollSpeed = 100, TouchpadClick Click = TouchpadClick.Fingers,
     bool DisableWhileTyping = true, bool OffWithMouse = false);
 
 /// <summary>Tastatura (raspored se pamti posebno).</summary>

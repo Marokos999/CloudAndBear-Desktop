@@ -48,6 +48,8 @@ Na pravom Linuxu (WSL ili VM, kao root) proveravaju se PAM i postavljanje lozink
 
 Na pravom računaru (laptop) provera po spisku, merenje brzine i izveštaj: `tests/linux/laptop-report.sh`, uputstvo u `docs/LAPTOP.md`.
 
+Instalacija na stoni PC pored Windowsa (disk D:): `docs/INSTALACIJA-PC.md`.
+
 ## Pravila dizajna
 
 1. **Jedan korenski pogled** (`DesktopView`), bez dodatnih prozora: na uređaju nema prozora (DRM, jedan ekran). Dijalozi i meniji su preklopi unutar pogleda.

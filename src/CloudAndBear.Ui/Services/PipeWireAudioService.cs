@@ -99,13 +99,41 @@ public sealed partial class PipeWireAudioService(IAudioService fallback, string 
                 }
             }
 
-            return sinks.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Id)
-                .Select(s => new AudioOutput(s.Id, s.Name, s.Node == chosen)).ToList();
+            var ordered = sinks.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Id).ToList();
+            var names = Distinguish(ordered.Select(s => s.Name).ToList());
+            return ordered.Select((s, i) => new AudioOutput(s.Id, names[i], s.Node == chosen)).ToList();
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
         {
             return [];
         }
+    }
+
+    /// <summary>
+    /// Izlazi iste kartice imaju ista početna imena ("… Audio Controller Speaker", "… Audio Controller HDMI 1 Output"), pa u
+    /// uskom spisku izgledaju isto. Zajednički početak (cele reči) se skida ako izlazi posle toga ostaju različiti i nijedan
+    /// ne ostane bez imena; ista imena koja i tada ostanu dobijaju redni broj ("Naziv", "Naziv (2)").
+    /// </summary>
+    public static IReadOnlyList<string> Distinguish(IReadOnlyList<string> names)
+    {
+        if (names.Count < 2) return names;
+
+        var words = names.Select(n => n.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToList();
+        var common = 0;
+        while (common < words.Min(w => w.Length) - 1 && words.All(w => w[common] == words[0][common])) common++;
+
+        var cut = words.Select(w => string.Join(' ', w.Skip(common))).ToList();
+        var result = cut.Distinct(StringComparer.OrdinalIgnoreCase).Count() == cut.Count ? cut : names.ToList();
+
+        var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < result.Count; i++)
+        {
+            var count = seen.GetValueOrDefault(result[i]) + 1;
+            seen[result[i]] = count;
+            if (count > 1) result[i] += $" ({count})";
+        }
+
+        return result;
     }
 
     private static string Text(JsonElement element, params string[] path)
