@@ -17,8 +17,9 @@
     <Setter Property="CornerRadius" Value="{DynamicResource RadiusL}" />
     <Setter Property="Padding" Value="6,0" />
   </Style>
+  <!-- dok programa: traka preko cele širine, dugmad sleva nadesno kao u Windows-u -->
   <Style Selector="Border.panel.pill.appdock">
-    <Setter Property="Height" Value="60" />
+    <Setter Property="Height" Value="50" />
   </Style>
   <Style Selector="Border.panel.pill.statuspill">
     <Setter Property="Height" Value="44" />
@@ -76,10 +77,10 @@
   </Style>
   <!-- dugmad u dok pilule su viša, da ikona diše -->
   <Style Selector="Border.panel.pill.appdock Button.start">
-    <Setter Property="Height" Value="46" />
+    <Setter Property="Height" Value="40" />
   </Style>
   <Style Selector="Border.panel.pill.appdock Button.task">
-    <Setter Property="Height" Value="46" />
+    <Setter Property="Height" Value="40" />
   </Style>
   <!-- oblačići dugmadi statusne pilule su ispod nje (gore nema mesta), a ne uz kursor: uz kursor bi progutali prvi klik -->
   <Style Selector="Border.panel.pill.statuspill Button.tray">

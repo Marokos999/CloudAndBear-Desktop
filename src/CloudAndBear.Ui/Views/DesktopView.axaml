@@ -134,7 +134,7 @@
 
       <Panel x:Name="DockHost" Grid.Row="2" Margin="16,8,16,16" Classes="taskbarhost"
              Classes.covered="{Binding IsPrimaryTaskbarCovered}">
-        <views:PanelView x:Name="Taskbar" Mode="Dock" HorizontalAlignment="Center" Opacity="{Binding ShellOpacity}" />
+        <views:PanelView x:Name="Taskbar" Mode="Dock" Opacity="{Binding ShellOpacity}" />
       </Panel>
     </Grid>
 
