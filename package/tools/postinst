@@ -1,0 +1,15 @@
+#!/bin/sh
+# postinst paketa cloudandbear-tools
+set -e
+
+case "$1" in
+configure)
+    # zram swap važi odmah na pokrenutom sistemu; u chroot-u pri izgradnji slike se ne pokreće ništa
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || true
+        systemctl start systemd-zram-setup@zram0.service > /dev/null 2>&1 || true
+    fi
+    ;;
+esac
+
+exit 0

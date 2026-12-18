@@ -58,6 +58,10 @@ if [ "${CHECK_ONLY:-0}" != "1" ]; then
   # zaštita: paket cloudandbear-security (zaštitni zid, SSH, sysctl, zakrpe, AppArmor); desktop ga traži kao zavisnost
   echo "== zaštita: paket cloudandbear-security"
   OUT="$PWD/config/packages.chroot" bash "$repo/package/build-security-deb.sh" ${SECURITY_VERSION:+"$SECURITY_VERSION"}
+
+  # alati: paket cloudandbear-tools (fwupd, distrobox, sosreport, openscap, zram); desktop ga traži kao zavisnost
+  echo "== alati: paket cloudandbear-tools"
+  OUT="$PWD/config/packages.chroot" bash "$repo/package/build-tools-deb.sh" ${TOOLS_VERSION:+"$TOOLS_VERSION"}
 fi
 
 # sintaksa pravila zaštitnog zida (nft -c ništa ne menja); bez prava za netlink u okruženju samo upozorenje, a prava greška prekida
@@ -134,6 +138,12 @@ need "pravila za auditd" test -f chroot/etc/audit/rules.d/50-cloudandbear.rules
 need "AppArmor profili za root skripte" test -f chroot/etc/apparmor.d/cloudandbear-helpers
 need "šifrovan disk se otključava pri dizanju (cryptsetup-initramfs)" grep -q "^Package: cryptsetup-initramfs$" chroot/var/lib/dpkg/status
 for pkg in nftables apparmor apparmor-utils apparmor-profiles unattended-upgrades auditd lynis debsums; do
+  need "paket $pkg je u slici" grep -q "^Package: $pkg\$" chroot/var/lib/dpkg/status
+done
+# alati (paket cloudandbear-tools)
+need "paket cloudandbear-tools je instaliran" grep -q '^Package: cloudandbear-tools$' chroot/var/lib/dpkg/status
+need "zram podešavanje" test -f chroot/etc/systemd/zram-generator.conf
+for pkg in fwupd distrobox sosreport openscap-scanner ssg-debian systemd-zram-generator; do
   need "paket $pkg je u slici" grep -q "^Package: $pkg\$" chroot/var/lib/dpkg/status
 done
 # potpisani lanac pokretača za Secure Boot: live-build u koraku grub-efi može da ukloni ove pakete iz chroot-a posle pravljenja

@@ -69,10 +69,11 @@ jobs:
       - name: objavi desktop (CloudAndBear.Device, linux-x64, sa .NET runtime-om)
         run: dotnet publish src/CloudAndBear.Device -c Release -r linux-x64 --self-contained -o publish
 
-      - name: napravi pakete (.deb) desktopa i zaštite
+      - name: napravi pakete (.deb) desktopa, zaštite i alata
         run: |
           bash package/build-deb.sh
           bash package/build-security-deb.sh
+          bash package/build-tools-deb.sh
 
       - name: uvezi ključ za potpis (ako je tajna zadata)
         env:

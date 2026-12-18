@@ -21,13 +21,18 @@ secdeb=$(ls /pkg/cloudandbear-security_*.deb 2> /dev/null | head -1)
 [ -f "$secdeb" ] || { echo "nema paketa cloudandbear-security u /pkg"; exit 1; }
 cp "$secdeb" /tmp/security.deb
 chmod 644 /tmp/security.deb
+# i cloudandbear-tools (alati za rad i održavanje)
+toolsdeb=$(ls /pkg/cloudandbear-tools_*.deb 2> /dev/null | head -1)
+[ -f "$toolsdeb" ] || { echo "nema paketa cloudandbear-tools u /pkg"; exit 1; }
+cp "$toolsdeb" /tmp/tools.deb
+chmod 644 /tmp/tools.deb
 
 echo "== apt update"
 apt-get update -qq > /dev/null 2>&1; check "apt-get update" $?
 quiet apt-get install -y -qq libxml2-utils; check "libxml2-utils (za proveru XML-a)" $?
 
 echo "== prva instalacija (apt install ./paket ./zaštita)"
-apt-get install -y /tmp/new.deb /tmp/security.deb > /tmp/install.log 2>&1
+apt-get install -y /tmp/new.deb /tmp/security.deb /tmp/tools.deb > /tmp/install.log 2>&1
 check "apt install prolazi, zavisnosti se razrešavaju iz trixie" $?
 tail -5 /tmp/install.log | sed 's/^/      /'
 dpkg -s cloudandbear-desktop 2> /dev/null | grep -q '^Status: install ok installed'; check "paket je instaliran" $?
@@ -146,7 +151,7 @@ mkdir -p /etc/systemd/system/multi-user.target.wants
 ln -s /usr/lib/systemd/system/cloudandbear-gui.service /etc/systemd/system/multi-user.target.wants/cloudandbear-gui.service
 mkdir -p /etc/polkit-1/rules.d && echo '// staro' > /etc/polkit-1/rules.d/49-cloudandbear-gui.rules
 
-apt-get install -y /tmp/new.deb /tmp/security.deb > /tmp/upgrade.log 2>&1; check "apt install nove verzije preko ranije (nadogradnja)" $?
+apt-get install -y /tmp/new.deb /tmp/security.deb /tmp/tools.deb > /tmp/upgrade.log 2>&1; check "apt install nove verzije preko ranije (nadogradnja)" $?
 [ "$(dpkg -s cloudandbear-desktop | awk '/^Version:/{print $2}' | cut -c1-5)" = 0.2.0 ]; check "instalirana je verzija 0.2.0" $?
 [ ! -e /opt/cloudandbear-gui ]; check "program ranijeg GUI-ja je uklonjen" $?
 [ ! -e /usr/lib/systemd/system/cloudandbear-gui.service ]; check "servis ranijeg GUI-ja je uklonjen" $?
@@ -166,6 +171,14 @@ done
 [ -L /etc/systemd/system/sysinit.target.wants/cloudandbear-firewall.service ]; check "zaštitni zid je uključen pri prvoj instalaciji" $?
 [ ! -L /etc/systemd/system/sysinit.target.wants/nftables.service ] && [ ! -L /etc/systemd/system/multi-user.target.wants/nftables.service ]; check "Debianov nftables.service ostaje isključen (njegov flush ruleset bi obrisao Docker pravila)" $?
 quiet systemd-analyze verify /usr/lib/systemd/system/cloudandbear-firewall.service; check "systemd-analyze verify nema primedbi na servis zaštitnog zida" $?
+
+echo "== alati (paket cloudandbear-tools)"
+dpkg -s cloudandbear-tools 2> /dev/null | grep -q '^Status: install ok installed'; check "paket cloudandbear-tools je instaliran" $?
+for dep in fwupd distrobox podman sosreport openscap-scanner ssg-debian systemd-zram-generator; do
+  dpkg -s "$dep" 2> /dev/null | grep -q '^Status: install ok installed'; check "zavisnost $dep je instalirana" $?
+done
+[ -f /etc/systemd/zram-generator.conf ] && grep -q '^zram-size' /etc/systemd/zram-generator.conf; check "zram podešavanje postoji" $?
+dpkg -s cloudandbear-desktop 2> /dev/null | grep -q '^Depends:.*cloudandbear-tools'; check "desktop traži cloudandbear-tools (stiže običnom nadogradnjom)" $?
 nft_out=$(nft -c -f /etc/cloudandbear/firewall.nft 2>&1); nft_code=$?
 if [ "$nft_code" != 0 ] && echo "$nft_out" | grep -qiE 'operation not permitted|permission|netlink|protocol not supported'; then
   echo "SKIP  nft -c: kontejner nema prava za netlink ($nft_out)"
