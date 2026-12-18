@@ -10,9 +10,20 @@
 - **Zamena ključa za potpis:** u `cloudandbear.asc` se stave stari i novi javni ključ i objavi starim ključem; kad uređaji nadograde, menja se tajna `APT_SIGNING_KEY_PRIVATE`.
 - **Rizici:** prvi korisnik je u grupi `docker` (praktično root, `preseed.cfg`; admin to menja po nalogu u Podešavanjima); servis desktopa nema systemd sandbox i neće ga imati (vidi sloj 2).
 
-## AppArmor ili SELinux
+## Odluka 2026-12-18: SELinux umesto AppArmor-a (postupno)
 
-Preporuka: **AppArmor**. Debian ga ima uključenog od verzije 10 ([Debian wiki](https://wiki.debian.org/AppArmor/Progress)), a Docker i Podman dolaze sa AppArmor profilima. SELinux na Debianu radi, ali traži politiku, označavanje celog sistema, kernel parametre i ručno rešavanje odbijanja; za laptop sa jednim korisnikom to je veći trošak. SELinux može kao zasebna laboratorijska opcija ako se želi zbog učenja.
+Marko je, posle pregleda RHEL 10.3 (`docs/RHEL-POREDJENJE.md`), odlučio da AppArmor ide u stranu, a SELinux dolazi. Paket
+`cloudandbear-tools` ga instalira (`selinux-basics`, `selinux-policy-default`, `selinux-utils`, `policycoreutils`, `setools`), ali
+**nije aktivan**: Debianova politika je slabija od RHEL-ove, a desktop, Docker i Podman nisu na njoj probani. Redosled: `sudo
+selinux-activate` (restart, ponovno označavanje), mod permissive i čitanje odbijanja (`sudo ausearch -m avc -ts boot`), pa tek
+`sudo selinux-config-enforcing`. Probati prvo u VM-u (`cab-debian-test` ili nova VM sa instalacijom sa slike), pa na laptopu.
+Kartica Bezbednost prelazi na SELinux čim je aktivan. AppArmor profili za naše skripte (`cloudandbear-helpers`) tada ne važe
+i treba ih zameniti SELinux modulom. Isto važi za `firewalld`: instaliran je isključen, a prelazak sa našeg `nftables` zida je
+poseban korak.
+
+## AppArmor ili SELinux (raniji zaključak)
+
+Preporuka (do 2026-12-18): **AppArmor**. Debian ga ima uključenog od verzije 10 ([Debian wiki](https://wiki.debian.org/AppArmor/Progress)), a Docker i Podman dolaze sa AppArmor profilima. SELinux na Debianu radi, ali traži politiku, označavanje celog sistema, kernel parametre i ručno rešavanje odbijanja; za laptop sa jednim korisnikom to je veći trošak. SELinux može kao zasebna laboratorijska opcija ako se želi zbog učenja.
 
 ## Slojevi i redosled
 

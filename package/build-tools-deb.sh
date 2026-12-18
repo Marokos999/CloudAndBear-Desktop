@@ -26,7 +26,12 @@ put() {
   chmod "${3:-644}" "$stage/$2"
 }
 
+for f in zram-generator.conf 50-cloudandbear-oomd.conf 50-cloudandbear-oomd-user-slice.conf; do
+  [ -f "$deploy/$f" ] || { echo "nema $deploy/$f"; exit 1; }
+done
 put "$deploy/zram-generator.conf" etc/systemd/zram-generator.conf
+put "$deploy/50-cloudandbear-oomd.conf" etc/systemd/oomd.conf.d/50-cloudandbear.conf
+put "$deploy/50-cloudandbear-oomd-user-slice.conf" etc/systemd/system/user.slice.d/50-cloudandbear-oomd.conf
 put "$here/copyright" usr/share/doc/cloudandbear-tools/copyright
 
 changelog=$(mktemp)
@@ -34,7 +39,9 @@ cat > "$changelog" << EOF
 cloudandbear-tools ($version) stable; urgency=medium
 
   * Alati preuzeti iz poređenja sa RHEL-om i Fedorom: fwupd (firmver), distrobox (kutije sa alatima po okruženju),
-    sosreport (dijagnostika jednom naredbom), openscap-scanner i ssg-debian (provera usklađenosti), zram swap.
+    sosreport (dijagnostika jednom naredbom), openscap-scanner i ssg-debian (provera usklađenosti), zram swap,
+    cockpit (web konzola), kdump-tools (snimak pada jezgra), systemd-oomd, tuned (profil balanced).
+  * Instalirani, ali isključeni do probe: firewalld, usbguard i SELinux (selinux-basics, selinux-policy-default).
   * Paket napravljen od deploy/tools (package/build-tools-deb.sh).
 
  -- Marokos999 <Marokos999@users.noreply.github.com>  $(date -u -R)
@@ -45,7 +52,8 @@ rm -f "$changelog"
 
 mkdir -p "$stage/DEBIAN"
 put "$here/tools/postinst" DEBIAN/postinst 755
-printf '%s\n' /etc/systemd/zram-generator.conf > "$stage/DEBIAN/conffiles"
+printf '%s\n' /etc/systemd/zram-generator.conf /etc/systemd/oomd.conf.d/50-cloudandbear.conf \
+  /etc/systemd/system/user.slice.d/50-cloudandbear-oomd.conf > "$stage/DEBIAN/conffiles"
 size=$(du -sk --exclude=DEBIAN "$stage" | cut -f1)
 cat > "$stage/DEBIAN/control" << EOF
 Package: cloudandbear-tools
@@ -53,8 +61,7 @@ Version: $version
 Architecture: amd64
 Maintainer: Marokos999 <Marokos999@users.noreply.github.com>
 Installed-Size: $size
-Depends: fwupd, distrobox, podman, sosreport, openscap-scanner, ssg-debian, systemd-zram-generator, systemd
-Suggests: tuned
+Depends: fwupd, distrobox, podman, sosreport, openscap-scanner, ssg-debian, systemd-zram-generator, systemd-oomd, tuned, kdump-tools, cockpit, cockpit-podman, cockpit-storaged, usbguard, firewalld, selinux-basics, selinux-policy-default, selinux-utils, policycoreutils, setools, systemd
 Section: admin
 Priority: optional
 Homepage: https://github.com/Marokos999/CloudAndBear-Desktop
@@ -63,10 +70,14 @@ Description: CloudAndBear alati za rad i održavanje sistema
  laptopa i diskova), distrobox (kutije sa alatima, na primer AlmaLinux ili
  Fedora, za svako okruženje), sosreport (dijagnostika sistema jednom naredbom),
  openscap-scanner sa ssg-debian (provera usklađenosti sa bezbednosnim
- profilima) i sabijeni swap u memoriji (zram, /etc/systemd/zram-generator.conf).
+ profilima), sabijeni swap u memoriji (zram), cockpit (web konzola na portu
+ 9090; zaštitni zid ga ne pušta sa mreže), kdump-tools (snimak pada jezgra),
+ systemd-oomd (gasi program koji guta memoriju pre zamrzavanja) i tuned
+ (profil balanced).
  .
- tuned (profili potrošnje) je samo predlog: ne uključuje se sam, jer menja rad
- procesora i diskova.
+ firewalld, usbguard i SELinux su instalirani, ali isključeni dok se ne probaju:
+ firewalld pored našeg zida lomi Docker, usbguard bez pravila blokira nove USB
+ uređaje, a SELinux se uključuje naredbom selinux-activate (prvo permissive).
 EOF
 (cd "$stage" && find . -type f ! -path './DEBIAN/*' -printf '%P\0' | xargs -0 md5sum > DEBIAN/md5sums)
 find "$stage" -type d -exec chmod 755 {} +

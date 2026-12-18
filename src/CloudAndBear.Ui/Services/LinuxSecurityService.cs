@@ -35,7 +35,7 @@ public sealed class LinuxSecurityService(string root = "/", Func<string, string[
         return
         [
             firewall,
-            await AppArmorAsync(),
+            await AccessControlAsync(),
             await UpdatesAsync(),
             await DiskAsync(),
             await SshAsync(firewall.Level == SecurityLevel.Good),
@@ -64,6 +64,21 @@ public sealed class LinuxSecurityService(string root = "/", Func<string, string[
             ? new("firewall", title, SecurityLevel.Bad, "Uključen je, ali ne radi: pravila nisu učitana.",
                 "sudo systemctl start cloudandbear-firewall, pa journalctl -u cloudandbear-firewall ako ne uspe", "firewall")
             : new("firewall", title, SecurityLevel.Bad, "Isključen: svi dolazni portovi su otvoreni.", "sudo systemctl enable --now cloudandbear-firewall", "firewall");
+    }
+
+    // Obavezna kontrola pristupa: SELinux kad je aktivan u jezgru (selinuxfs je montiran; samo jedan od dva može da bude glavni),
+    // inače AppArmor. SELinux se uključuje naredbom selinux-activate, prvo kao permissive (samo beleži), pa tek onda enforcing.
+    private async Task<SecurityCheck> AccessControlAsync()
+    {
+        const string title = "SELinux";
+        var enforce = Read("/sys/fs/selinux/enforce");
+        if (enforce == "1")
+            return new("selinux", title, SecurityLevel.Good, "Uključen i sprovodi pravila (enforcing).");
+        if (enforce == "0")
+            return new("selinux", title, SecurityLevel.Warn, "Uključen, ali samo beleži (permissive): ništa ne blokira.",
+                "Pogledaj šta bi blokirao (sudo ausearch -m avc -ts boot), pa sudo selinux-config-enforcing i restart.");
+
+        return await AppArmorAsync();
     }
 
     private async Task<SecurityCheck> AppArmorAsync()

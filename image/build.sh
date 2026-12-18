@@ -143,7 +143,8 @@ done
 # alati (paket cloudandbear-tools)
 need "paket cloudandbear-tools je instaliran" grep -q '^Package: cloudandbear-tools$' chroot/var/lib/dpkg/status
 need "zram podešavanje" test -f chroot/etc/systemd/zram-generator.conf
-for pkg in fwupd distrobox sosreport openscap-scanner ssg-debian systemd-zram-generator; do
+for pkg in fwupd distrobox sosreport openscap-scanner ssg-debian systemd-zram-generator systemd-oomd tuned kdump-tools cockpit \
+  cockpit-podman cockpit-storaged usbguard firewalld selinux-basics selinux-policy-default selinux-utils policycoreutils setools; do
   need "paket $pkg je u slici" grep -q "^Package: $pkg\$" chroot/var/lib/dpkg/status
 done
 # potpisani lanac pokretača za Secure Boot: live-build u koraku grub-efi može da ukloni ove pakete iz chroot-a posle pravljenja

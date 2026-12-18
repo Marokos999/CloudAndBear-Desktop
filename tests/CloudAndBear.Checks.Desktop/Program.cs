@@ -5369,6 +5369,16 @@ if (wall is not null)
     Check((await SecRead())["apparmor"].Level == SecurityLevel.Warn, "Bezbednost: AppArmor bez učitanih profila je žut");
     sec_active.Add("apparmor.service");
 
+    // SELinux (kad je aktivan u jezgru) zamenjuje AppArmor u kartici
+    SecFile("/sys/fs/selinux/enforce", "1");
+    var secSe = await SecRead();
+    Check(secSe.Count == 8 && secSe["selinux"].Level == SecurityLevel.Good && !secSe.ContainsKey("apparmor"), "Bezbednost: SELinux enforcing je zelen i menja AppArmor");
+    SecFile("/sys/fs/selinux/enforce", "0");
+    secSe = await SecRead();
+    Check(secSe["selinux"].Level == SecurityLevel.Warn && secSe["selinux"].Hint.Contains("selinux-config-enforcing"), "Bezbednost: SELinux permissive je žut, savet je prelazak na enforcing");
+    File.Delete(Path.Combine(secRoot, "sys/fs/selinux/enforce"));
+    Check((await SecRead()).ContainsKey("apparmor"), "Bezbednost: bez aktivnog SELinux-a opet se proverava AppArmor");
+
     // zakrpe: stare provere i isključen časovnik
     File.SetLastWriteTimeUtc(Path.Combine(secRoot, "var/lib/apt/periodic/unattended-upgrades-stamp"), secNow.AddDays(-12));
     var secUp = (await SecRead())["updates"];

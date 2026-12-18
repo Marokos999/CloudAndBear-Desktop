@@ -52,30 +52,46 @@ kao ni na Debianu.
 
 ## Šta smo preuzeli: paket `cloudandbear-tools`
 
-Novi paket (`package/build-tools-deb.sh`, `deploy/tools/`), koji traži `cloudandbear-desktop`, pa stiže običnom nadogradnjom
-(`apt full-upgrade`, jer je to nova zavisnost):
+Paket (`package/build-tools-deb.sh`, `deploy/tools/`), koji traži `cloudandbear-desktop`, pa stiže običnom nadogradnjom
+(`apt full-upgrade`, jer je to nova zavisnost). Marko je 2026-12-18 odlučio da ulazi sve iz pregleda, a AppArmor se napušta u
+korist SELinux-a. Zato je u paketu i ono što je prvo bilo odbačeno; opasniji delovi su instalirani, ali isključeni dok se ne
+probaju u VM-u.
 
-| Alat | Odakle ideja | Čemu služi |
-|---|---|---|
-| `fwupd` | RHEL i Fedora | nadogradnja firmvera laptopa i diskova (`fwupdmgr update`) |
-| `distrobox` (uz `podman`) | RHEL `toolbox`, Fedora | kutije sa alatima, na primer AlmaLinux ili Fedora, po okruženju |
-| `sosreport` | RHEL `sos` | dijagnostika sistema jednom naredbom (`sudo sos report`) |
-| `openscap-scanner`, `ssg-debian` | RHEL `scap-security-guide` | provera usklađenosti (`oscap`); sadržaj za Debian 13 treba proveriti posle instalacije |
-| `systemd-zram-generator` | Fedora | sabijeni swap u memoriji (`/etc/systemd/zram-generator.conf`, polovina memorije, najviše 4 GB) |
+| Alat | Odakle ideja | Stanje | Čemu služi |
+|---|---|---|---|
+| `fwupd` | RHEL i Fedora | radi | nadogradnja firmvera laptopa i diskova (`fwupdmgr update`) |
+| `distrobox` (uz `podman`) | RHEL `toolbox`, Fedora | radi | kutije sa alatima (AlmaLinux, Fedora) po okruženju |
+| `sosreport` | RHEL `sos` | radi | dijagnostika jednom naredbom (`sudo sos report`) |
+| `openscap-scanner`, `ssg-debian` | RHEL `scap-security-guide` | radi | provera usklađenosti (`oscap`); sadržaj za Debian 13 proveriti posle instalacije |
+| `systemd-zram-generator` | Fedora | radi | sabijeni swap u memoriji (polovina memorije, najviše 4 GB) |
+| `systemd-oomd` | Fedora | radi | gasi program koji guta memoriju pre zamrzavanja (`user.slice`, pritisak 60 % duže od 20 s) |
+| `tuned` | RHEL | radi, profil `balanced` | profili potrošnje i performansi (`tuned-adm profile ...`) |
+| `kdump-tools` | RHEL `kdump` | uključuje se jednom po računaru | snimak pada jezgra; `crashkernel` važi posle restarta; zato je `kernel.kexec_load_disabled = 0` |
+| `cockpit`, `cockpit-podman`, `cockpit-storaged` | RHEL | radi | web konzola na `https://localhost:9090`; naš zid ne pušta 9090 sa mreže |
+| `firewalld` | RHEL | **instaliran, isključen** | zone i servisi; pored našeg zida lomi prosleđivanje Dockeru i kind-u, pa prelazak traži probu |
+| `usbguard` | RHEL | **instaliran, isključen** | dozvole za USB uređaje; bez pravila blokira nove uređaje i diskove koje desktop montira |
+| SELinux (`selinux-basics`, `selinux-policy-default`, `selinux-utils`, `policycoreutils`, `setools`) | RHEL | **instaliran, nije aktivan** | zamena za AppArmor; vidi niže |
 
-`tuned` je samo predlog (`Suggests`): menja rad procesora i diskova, pa se ne uključuje sam. Prvo treba probati na laptopu.
+### SELinux umesto AppArmor-a (postupno)
 
-## Šta nismo preuzeli i zašto
+Jezgro može da ima samo jedan glavni sistem kontrole pristupa, pa se SELinux uključuje umesto AppArmor-a. Debian ga nema
+podrazumevano, politika (`selinux-policy-default`) je slabija od RHEL-ove, a naš desktop, Docker i Podman nisu na njoj probani.
+Zato ide ovim redom (u VM-u pre laptopa):
 
-- **SELinux i `firewalld`:** imamo AppArmor i `nftables` sa zonama kućne mreže.
-- **`cockpit`:** otvara port 9090 na svim interfejsima.
-- **`usbguard`:** loše pravilo može da blokira tastaturu i miša.
-- **`kdump`:** traži rezervisanu memoriju u parametrima kernela i dodatno testiranje.
-- **`systemd-oomd`:** pod opterećenjem može da ubije sesiju desktopa; ne uključujemo ga bez probe.
-- **Blaži sysctl:** naš je stroži.
+1. `sudo selinux-activate` dodaje parametre jezgra i traži ponovno označavanje svih fajlova pri sledećem dizanju (traje).
+2. Posle restarta: `sestatus` (mod je permissive, samo beleži), pa `sudo ausearch -m avc -ts boot` pokazuje šta bi bilo blokirano.
+3. Tek kad nema odbijanja za desktop, Docker, Podman i Chrome: `sudo selinux-config-enforcing` i restart.
+
+Kartica Bezbednost sama prelazi na SELinux kad je aktivan: zelen je u režimu enforcing, žut u režimu permissive. `apparmor`
+ostaje instaliran (zavisnost paketa zaštite), ali bez glavne uloge u jezgru ne radi ništa.
+
+### Šta još nije preuzeto
+
+- **Blaži sysctl:** naš je stroži (jedino `kexec` je popušten zbog `kdump`-a).
 - **`crypto-policies`:** Debian nema isti mehanizam; ostaje ručno podešavanje.
 - **`bootc`, `greenboot`:** ideja (provera posle nadogradnje, vraćanje prethodne verzije paketa) ostaje otvorena stavka; repozitorijum
   već čuva poslednje 3 verzije.
+- **Prelazak sa našeg `nftables` zida na `firewalld`:** posebna celina (zone u NetworkManager-u, Docker i kind u zoni `trusted`), traži VM.
 
 ## Ostalo
 

@@ -174,9 +174,16 @@ quiet systemd-analyze verify /usr/lib/systemd/system/cloudandbear-firewall.servi
 
 echo "== alati (paket cloudandbear-tools)"
 dpkg -s cloudandbear-tools 2> /dev/null | grep -q '^Status: install ok installed'; check "paket cloudandbear-tools je instaliran" $?
-for dep in fwupd distrobox podman sosreport openscap-scanner ssg-debian systemd-zram-generator; do
+for dep in fwupd distrobox podman sosreport openscap-scanner ssg-debian systemd-zram-generator systemd-oomd tuned kdump-tools cockpit \
+  cockpit-podman cockpit-storaged usbguard firewalld selinux-basics selinux-policy-default selinux-utils policycoreutils setools; do
   dpkg -s "$dep" 2> /dev/null | grep -q '^Status: install ok installed'; check "zavisnost $dep je instalirana" $?
 done
+[ ! -L /etc/systemd/system/multi-user.target.wants/firewalld.service ]; check "firewalld je instaliran, ali isključen (naš zid ostaje jedini)" $?
+[ ! -L /etc/systemd/system/multi-user.target.wants/usbguard.service ]; check "usbguard je instaliran, ali isključen (bez pravila blokira USB)" $?
+[ "$(cat /etc/tuned/active_profile 2> /dev/null)" = balanced ]; check "tuned: profil balanced" $?
+[ -f /etc/systemd/oomd.conf.d/50-cloudandbear.conf ] && [ -f /etc/systemd/system/user.slice.d/50-cloudandbear-oomd.conf ]; check "podešavanje systemd-oomd postoji" $?
+grep -q '^kernel.kexec_load_disabled = 0' /etc/sysctl.d/90-cloudandbear-hardening.conf; check "kexec je dozvoljen zbog kdump-a" $?
+[ ! -e /sys/fs/selinux/enforce ]; check "SELinux nije aktivan (uključuje se naredbom selinux-activate)" $?
 [ -f /etc/systemd/zram-generator.conf ] && grep -q '^zram-size' /etc/systemd/zram-generator.conf; check "zram podešavanje postoji" $?
 dpkg -s cloudandbear-desktop 2> /dev/null | grep -q '^Depends:.*cloudandbear-tools'; check "desktop traži cloudandbear-tools (stiže običnom nadogradnjom)" $?
 nft_out=$(nft -c -f /etc/cloudandbear/firewall.nft 2>&1); nft_code=$?

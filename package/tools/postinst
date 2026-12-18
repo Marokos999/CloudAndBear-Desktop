@@ -2,12 +2,47 @@
 # postinst paketa cloudandbear-tools
 set -e
 
+stamp=/var/lib/cloudandbear/tools-podeseno
+
 case "$1" in
 configure)
-    # zram swap važi odmah na pokrenutom sistemu; u chroot-u pri izgradnji slike se ne pokreće ništa
+    first=0
+    [ -n "$2" ] || first=1
+
+    if [ "$first" = 1 ]; then
+        # firewalld i usbguard se instaliraju, ali ostaju isključeni dok se ne probaju u VM-u:
+        # - firewalld pored našeg zida (nftables) lomi prosleđivanje paketa Dockeru i kind-u;
+        # - usbguard bez pravila blokira svaki novi USB uređaj (i diskove koje desktop montira).
+        systemctl disable --now firewalld.service > /dev/null 2>&1 || true
+        systemctl disable --now usbguard.service > /dev/null 2>&1 || true
+
+        # tuned: profil "balanced" i ručni izbor, da sam ne bira profil po vrsti računara
+        mkdir -p /etc/tuned
+        [ -e /etc/tuned/active_profile ] || echo balanced > /etc/tuned/active_profile
+        [ -e /etc/tuned/profile_mode ] || echo manual > /etc/tuned/profile_mode
+
+        # systemd-oomd i tuned rade od prvog pokretanja ("enable" radi i u chroot-u pri izgradnji slike)
+        systemctl enable systemd-oomd.service tuned.service > /dev/null 2>&1 || true
+    fi
+
+    # na pokrenutom sistemu važi odmah; u chroot-u pri izgradnji slike se ne pokreće ništa
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload || true
         systemctl start systemd-zram-setup@zram0.service > /dev/null 2>&1 || true
+        systemctl try-restart systemd-oomd.service > /dev/null 2>&1 || true
+
+        # kdump (pad jezgra se snima za analizu): jednom po računaru, jer traži rezervisanu memoriju (crashkernel, važi posle
+        # restarta) i izmenu GRUB-a; kexec_load_disabled je zato 0 u sysctl-u ovog paketa zaštite
+        if [ ! -e "$stamp" ]; then
+            if [ -f /etc/default/kdump-tools ]; then
+                sed -i 's/^#\?USE_KDUMP=.*/USE_KDUMP=1/' /etc/default/kdump-tools || true
+            fi
+            if command -v update-grub > /dev/null 2>&1 && [ -f /boot/grub/grub.cfg ]; then
+                update-grub > /dev/null 2>&1 || true
+            fi
+            mkdir -p /var/lib/cloudandbear
+            : > "$stamp"
+        fi
     fi
     ;;
 esac
