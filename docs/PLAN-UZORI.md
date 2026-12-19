@@ -37,6 +37,21 @@ Nije pročitano (traži `sudo`): podešavanja SSH servera, pravila `firewalld`-a
 Snimci ekrana: `snapshots/rhel10/` (van gita). Pravi ih Marko Print Screen-om u VM-u, preuzimaju se iz
 `~/Pictures/Screenshots`. Za sada postoji samo jedan mali isečak.
 
+## RHEL 10, Markovi uzori sa slika (2026-12-19)
+
+Marko je poslao 18 snimaka GNOME-a "kako bi nešto moglo da izgleda" (`snapshots/rhel10/01`–`18`). Šta se na njima vidi:
+
+| Uzor (slika) | Šta ima | Stanje u C&B-u | Predlog |
+|---|---|---|---|
+| Prodavnica programa (03–07) | tri kartice gore: Istraži, Instalirano, Ažuriranja; pretraga; veliki baner koji se smenjuje; mreža kartica programa (ikona, naziv, opis u dva reda, kvačica ako je instaliran); "Ostale kategorije" na dnu | nema; programi se instaliraju `apt`-om | program "Programi" sa ta tri dela, nad `apt`-om (i Flatpak-om ako ga uvedemo) |
+| Instalirano (08–11) | spisak po grupama (Programi, Web programi, Sistemski, Dodaci): ikona, naziv, veličina, dugme "Ukloni"; sistemski bez dugmeta | nema | isti spisak, sistemske pakete C&B-a ne nuditi za uklanjanje |
+| Ažuriranja (12, 01) | strana "Ažurno, poslednja provera pre 12 min" sa dugmetom za osvežavanje; ažuriranja se instaliraju pri gašenju, na crnom ekranu sa trakom napretka i "Ne gasite računar" | `apt full-upgrade` u terminalu | strana Ažuriranja; instalacija pri gašenju kao kasniji korak (traži `systemd` offline-update) |
+| Pregled programa (13) | pretraga gore, sličice radnih površina, mreža programa sa **folderima** (Alati, Sistem), dok sa omiljenim i dugmetom mreže na dnu | pokretač postoji, bez foldera | folderi u pokretaču, sličice radnih površina iznad |
+| Folder programa (15, 16) | klik otvara veliku zaobljenu ploču sa nazivom i ikonama; olovka menja naziv | nema | uz foldere u pokretaču |
+| Prazno stanje (14) | velika siva ikona, naslov "Kamera nije pronađena", red objašnjenja | delimično | isti obrazac u svim našim programima kad nema sadržaja |
+| Terminal (17) | zaobljen prozor, nova kartica levo, pregled kartica i meni desno, naslov na sredini, boje u izlazu | naš terminal postoji | uporediti zaglavlje i kartice |
+| Snimak ekrana (18) | ploča na dnu: Izbor / Ekran / Prozor, prekidač foto–video, veliko okruglo dugme za snimanje, prekidač "prikaži pokazivač"; izbor sa ručkama | vidi odeljak "Snimak ekrana kao u Fedori" | jednostavnija varijanta iste stvari; uzeti izbor Izbor/Ekran/Prozor i "prikaži pokazivač" |
+
 ## Fedora 45, pregled desktopa (2026-12-19)
 
 VM `fedora` u VirtualBox-u na istom Markovom računaru, `192.168.1.44`, korisnik `marokos`, isti SSH ključ (bez `sudo`-a).
