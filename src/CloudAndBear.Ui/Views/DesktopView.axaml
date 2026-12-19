@@ -126,7 +126,7 @@
       </Panel>
 
       <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
-        <Panel x:Name="EnvHost" Margin="16,0,8,0" Classes="taskbarhost" Classes.covered="{Binding IsPrimaryTaskbarCovered}"
+        <Panel x:Name="EnvHost" Margin="16,0,8,8" Classes="taskbarhost" Classes.covered="{Binding IsPrimaryTaskbarCovered}"
                Classes.concealed="{Binding IsLeftConcealed}">
           <views:DockView x:Name="DockBar" Opacity="{Binding ShellOpacity}" />
         </Panel>
@@ -135,7 +135,7 @@
         <Border x:Name="Workspace" Grid.Column="1" Margin="0,0,16,0" IsHitTestVisible="False" />
       </Grid>
 
-      <Panel x:Name="DockHost" Grid.Row="2" Margin="0,8,0,0" Classes="taskbarhost"
+      <Panel x:Name="DockHost" Grid.Row="2" Classes="taskbarhost"
              Classes.covered="{Binding IsPrimaryTaskbarCovered}">
         <views:PanelView x:Name="Taskbar" Mode="Dock" Opacity="{Binding ShellOpacity}" />
       </Panel>

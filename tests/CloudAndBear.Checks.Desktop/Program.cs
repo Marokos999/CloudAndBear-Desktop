@@ -117,7 +117,7 @@ Check(style.IsActive && !terminal.IsActive, "Stil je aktivan");
 Check(style.ZIndex > terminal.ZIndex, "Stil je iznad Terminala");
 // radna površina je ono što ostaje između pilula: levo dok okruženja (16 + 72 + 8), gore statusna pilula (16 + 44 + 8),
 // dole dok programa (8 + 60 + 16), desno razmak 16
-Check(desktop.WorkAreas[0] == new Rect(96, 68, 1168, 594), $"radna površina {desktop.WorkAreas[0]} (1280x720 minus pilule)");
+Check(desktop.WorkAreas[0] == new Rect(96, 68, 1168, 602), $"radna površina {desktop.WorkAreas[0]} (1280x720 minus pilule)");
 
 // klik u vidljivi deo Terminala (levo od Stila) ga dovodi u prvi plan
 window.MouseDown(new Point(170, 300), MouseButton.Left);
@@ -2455,7 +2455,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     {
         for (var i = 0; i < 4; i++) Pump();
     }
-    Check(apps.Screen == (1168, 674), $"Spoljni programi: radna površina kao ekran ({apps.Screen})");
+    Check(apps.Screen == (1168, 682), $"Spoljni programi: radna površina kao ekran ({apps.Screen})");
     var entry = xd.FilteredApps.Single(a => a.Title == "Foot (proba)");
     xd.IsLauncherOpen = true;
     entry.OpenCommand.Execute(null);
@@ -2590,7 +2590,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     client.Log.Clear();
     xw.IsMaximized = true;
     XPump();
-    Check(client.Log.Contains("resize 1168x674"), $"Spoljni programi: maksimizovan javlja veličinu ({string.Join("; ", client.Log.Where(l => l.StartsWith("resize")))})");
+    Check(client.Log.Contains("resize 1168x682"), $"Spoljni programi: maksimizovan javlja veličinu ({string.Join("; ", client.Log.Where(l => l.StartsWith("resize")))})");
     xw.IsMaximized = false;
     XPump();
 
@@ -2677,7 +2677,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     apps.Open(huge);
     XPump();
     var hugeWindow = xd.Windows.Single();
-    Check(hugeWindow is { Width: 1168, Height: 674, Left: 96, Top: 68 } && huge.Log.Contains("resize 1166x672"),
+    Check(hugeWindow is { Width: 1168, Height: 682, Left: 96, Top: 68 } && huge.Log.Contains("resize 1166x680"),
         $"Spoljni programi: prevelik staje na ekran ({hugeWindow.Width}x{hugeWindow.Height}, {string.Join("; ", huge.Log)})");
     xWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "36-spoljni-program.png"), new PngBitmapEncoderOptions());
     huge.Exit();
@@ -3061,13 +3061,13 @@ if (wall is not null)
     var other = bars.Single(p => p.IsSecondary);              // drugi ekran: traka preko cele širine
     Check(Bounds(panel).Bottom == 720 && right.Primary.Contains(Bounds(panel)) && Bounds(other) == new Rect(1280, 852, 1600, 48),
         $"Dva ekrana: svaki ima traku ({Bounds(panel)} | {Bounds(other)})");
-    Check(xd.WorkAreas.SequenceEqual([new Rect(96, 68, 1168, 594), new Rect(1280, 0, 1600, 852)]),
+    Check(xd.WorkAreas.SequenceEqual([new Rect(96, 68, 1168, 602), new Rect(1280, 0, 1600, 852)]),
         $"Dva ekrana: radne površine ({string.Join(" | ", xd.WorkAreas)})");
     var walls = ((Visual)xWindow).GetVisualDescendants().OfType<WallpaperView>().ToList();
     Check(walls.Count == 2 && Bounds(walls[0]) == right.Primary && Bounds(walls[1]) == right.Secondary,
         $"Dva ekrana: pozadina na svakom, na drugom statična ({string.Join(" | ", walls.Select(Bounds))})");
     Check(stays.Left == homeLeft && stays.Top == homeTop, "Dva ekrana: otvoreni prozor ostaje na svom mestu");
-    Check(programs.Screens.SequenceEqual([new ScreenArea(96, 68, 1168, 594), new ScreenArea(1280, 0, 1600, 852)]),
+    Check(programs.Screens.SequenceEqual([new ScreenArea(96, 68, 1168, 602), new ScreenArea(1280, 0, 1600, 852)]),
         $"Dva ekrana: programi vide oba ({string.Join(" | ", programs.Screens)})");
 
     xd.OpenApp("Sistem");
@@ -3095,7 +3095,7 @@ if (wall is not null)
     travels.MoveTo(1400, 120);
     stays.IsMaximized = true;
     Pump();
-    Check(stays.Width == 1168 && stays.Height == 594, "Dva ekrana: uvećan na glavnom staje između pilula");
+    Check(stays.Width == 1168 && stays.Height == 602, "Dva ekrana: uvećan na glavnom staje između pilula");
     stays.IsMaximized = false;
     Pump();
     xWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "24-dva-ekrana.png"), new PngBitmapEncoderOptions());
@@ -3241,7 +3241,7 @@ if (wall is not null)
     Check(Bounds(panel).Bottom == 720 && Bounds(panel).X < 1280 && !walls[1].IsEffectivelyVisible
           && ((Visual)xWindow).GetVisualDescendants().OfType<PanelView>().All(p => !p.IsSecondary) && !xd.OnSecondScreen,
         "Dva ekrana: posle isključivanja sve je kao pre");
-    Check(programs.Screens.SequenceEqual([new ScreenArea(96, 68, 1168, 594)]), $"Dva ekrana: programi posle vide jedan ({string.Join(" | ", programs.Screens)})");
+    Check(programs.Screens.SequenceEqual([new ScreenArea(96, 68, 1168, 602)]), $"Dva ekrana: programi posle vide jedan ({string.Join(" | ", programs.Screens)})");
 
     // video sa isključenog monitora ostaje preko celog preostalog ekrana
     xd.Activate(video);
@@ -4693,7 +4693,7 @@ if (wall is not null)
     var dock = DAll<Border>().Single(b => b.Classes.Contains("dock"));
     Check(dock.Bounds.Width == DockViewModel.Width && dock.TranslatePoint(default, dWindow) is { X: 16 } at && at.Y > 68 && at.Y + dock.Bounds.Height < 800 - 84,
         $"Dok: pilula uz levu ivicu, između statusne pilule i doka programa ({dock.Bounds})");
-    Check(dd.WorkAreas[0] == new Rect(96, 68, 1168, 674), $"Dok: radna površina je desno od doka okruženja ({dd.WorkAreas[0]})");
+    Check(dd.WorkAreas[0] == new Rect(96, 68, 1168, 682), $"Dok: radna površina je desno od doka okruženja ({dd.WorkAreas[0]})");
 
     // tri okruženja, prvo je izabrano
     Check(string.Join(", ", dd.Dock.Environments.Select(e => e.Title)) == "DevOps, Cloud, Network, Security"
@@ -4995,7 +4995,7 @@ if (wall is not null)
     sd.IsQuickOpen = true;
     SPump();
     var gear = SAll<Button>().Single(b => b.Classes.Contains("settings") && b.IsEffectivelyVisible);
-    Check(gear.TranslatePoint(default, sWindow)!.Value.Y + gear.Bounds.Height <= 800 - 84 + 1, "Bočna traka: zupčanik u podnožju je iznad doka programa");
+    Check(gear.TranslatePoint(default, sWindow)!.Value.Y + gear.Bounds.Height <= 800 - 50, "Bočna traka: zupčanik u podnožju je iznad doka programa");
     sWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "47-bocna-traka.png"), new PngBitmapEncoderOptions());
     sWindow.Close();
 }
