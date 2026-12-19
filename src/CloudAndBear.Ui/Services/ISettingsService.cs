@@ -11,6 +11,7 @@ namespace CloudAndBear.Ui.Services;
 /// <param name="DoNotDisturb">Ne uznemiravaj: obaveštenja koja niko nije tražio se ne prikazuju (ostaju u spisku).</param>
 /// <param name="Mouse">Miš; null = podrazumevano (isto važi za <c>Touchpad</c>, <c>Keys</c>, <c>Power</c> i <c>Display</c>).</param>
 /// <param name="AutoHide">Statusna traka gore i dok okruženja levo su sakriveni; pojavljuju se kad miš dođe do ivice.</param>
+/// <param name="NightLight">Filter plave svetlosti: topao sloj preko cele slike.</param>
 /// <param name="Preset">
 /// Verzija podrazumevanih vrednosti koje je fajl već primio (<see cref="CurrentPreset"/>). Fajl bez ovog polja je stariji pa
 /// jednom dobija nove podrazumevane vrednosti (<see cref="SettingsService"/>), posle toga se one više ne diraju.
@@ -23,7 +24,7 @@ public sealed record DesktopSettings(int AutoLockMinutes = 10, bool LockOnStart 
     IReadOnlyList<string>? PinnedApps = null, bool DoNotDisturb = false, MouseSettings? Mouse = null,
     TouchpadSettings? Touchpad = null, InputKeyboardSettings? Keys = null, PowerSettings? Power = null,
     DisplaySettings? Display = null, FormatSettings? Formats = null, AccessibilitySettings? Accessibility = null,
-    string? Wallpaper = null, bool Tiling = false, bool Fetch = true, bool AutoHide = false,
+    string? Wallpaper = null, bool Tiling = false, bool Fetch = true, bool AutoHide = false, bool NightLight = false,
     int Preset = DesktopSettings.CurrentPreset)
 {
     /// <summary>

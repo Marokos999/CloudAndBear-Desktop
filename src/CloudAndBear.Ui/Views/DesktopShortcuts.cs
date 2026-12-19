@@ -1,5 +1,6 @@
 using Avalonia.Input;
 using CloudAndBear.Ui.Input;
+using CloudAndBear.Ui.Services;
 using CloudAndBear.Ui.ViewModels;
 
 namespace CloudAndBear.Ui.Views;
@@ -28,6 +29,12 @@ public static class DesktopShortcuts
         new(Key.VolumeUp, KeyModifiers.None, d => _ = d.VolumeStepAsync(5), WhenLocked: true),
         new(Key.VolumeDown, KeyModifiers.None, d => _ = d.VolumeStepAsync(-5), WhenLocked: true),
         new(Key.VolumeMute, KeyModifiers.None, d => _ = d.ToggleMuteAsync(), WhenLocked: true),
+
+        // tasteri za muziku idu programu koji pušta (rade i kad je ekran zaključan)
+        new(Key.MediaPlayPause, KeyModifiers.None, d => d.MediaKey(MediaAction.PlayPause), WhenLocked: true),
+        new(Key.MediaNextTrack, KeyModifiers.None, d => d.MediaKey(MediaAction.Next), WhenLocked: true),
+        new(Key.MediaPreviousTrack, KeyModifiers.None, d => d.MediaKey(MediaAction.Previous), WhenLocked: true),
+        new(Key.MediaStop, KeyModifiers.None, d => d.MediaKey(MediaAction.Stop), WhenLocked: true),
 
         // tasteri za svetlinu (rade i kad je ekran zaključan)
         new(DeviceKeys.BrightnessUp, KeyModifiers.None, d => d.BrightnessStep(10), WhenLocked: true),
@@ -111,6 +118,7 @@ public static class DesktopShortcuts
         new(Key.C, SuperCtrl, d => d.ToggleCalendarCommand.Execute(null)),
         new(Key.P, SuperCtrl, d => d.TogglePowerMenuCommand.Execute(null)),
         new(Key.L, SuperCtrl, d => d.LockCommand.Execute(null)),
+        new(Key.K, SuperCtrl, d => d.OpenShortcuts()),
         new(Key.D1, Super, d => d.GoToEnvironment(1)),
         new(Key.D2, Super, d => d.GoToEnvironment(2)),
         new(Key.D3, Super, d => d.GoToEnvironment(3)),

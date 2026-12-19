@@ -58,3 +58,12 @@ application/xhtml+xml=firefox-esr.desktop
 x-scheme-handler/http=firefox-esr.desktop
 x-scheme-handler/https=firefox-esr.desktop
 application/pdf=firefox-esr.desktop
+# video i muzika: pregledač ih pušta sam, bez posebnog plejera
+video/mp4=firefox-esr.desktop
+video/webm=firefox-esr.desktop
+video/ogg=firefox-esr.desktop
+audio/mpeg=firefox-esr.desktop
+audio/ogg=firefox-esr.desktop
+audio/flac=firefox-esr.desktop
+audio/x-wav=firefox-esr.desktop
+audio/mp4=firefox-esr.desktop

@@ -17,6 +17,9 @@
     <DataTemplate DataType="vm:StyleGuideViewModel">
       <views:StyleGuideView />
     </DataTemplate>
+    <DataTemplate DataType="vm:ShortcutsViewModel">
+      <views:ShortcutsView />
+    </DataTemplate>
     <DataTemplate DataType="vm:PlaceholderViewModel">
       <views:PlaceholderView />
     </DataTemplate>
@@ -385,6 +388,10 @@
 
     <!-- ekran je "isključen" zbog mirovanja: crn je, a prvi unos ga vraća (i ne stiže do onoga ispod) -->
     <Border x:Name="ScreenOffCover" Background="Black" IsVisible="{Binding IsScreenOff}" />
+
+    <!-- filter plave svetlosti: topao sloj preko svega osim kursora; ne prima klik -->
+    <Border x:Name="NightLightLayer" Background="{DynamicResource NightLightBrush}" IsHitTestVisible="False"
+            IsVisible="{Binding NightLight}" />
 
     <!-- kursor miša: na uređaju ga Avalonia ne crta, pa ga crtamo sami (u prozoru na PC-u ostaje skriven) -->
     <Canvas x:Name="CursorLayer" IsHitTestVisible="False">

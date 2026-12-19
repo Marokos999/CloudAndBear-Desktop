@@ -42,6 +42,12 @@ public sealed record DesktopServices(
     /// <summary>Priključeni ekrani i njihovi načini rada; uređaj daje svoje.</summary>
     public IDisplayService Display { get; init; } = new NoDisplayService();
 
+    /// <summary>Programi koji puštaju muziku (tasteri za muziku); na Linuxu MPRIS, drugde ništa.</summary>
+    public IMediaPlayers Media { get; init; } = new NoMediaPlayers();
+
+    /// <summary>Obaveštenja spoljnih programa; na Linuxu D-Bus servis, drugde ništa.</summary>
+    public IAppNotifications AppNotifications { get; init; } = new NoAppNotifications();
+
     /// <summary>Poklopac laptopa i tasteri za napajanje; uređaj daje svoje.</summary>
     public IPowerHooks Power { get; init; } = new NoPowerHooks();
 
@@ -61,7 +67,7 @@ public sealed record DesktopServices(
                 new LinuxAccountService(), new PipeWireAudioService(new AlsaAudioService()), new LinuxBrightnessService(), new LinuxUsbService(),
                 new LinuxBluetoothService(), new LinuxSoftwareService(),
                 new FileService(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "/media/" + Environment.UserName),
-                new LinuxUnitService(), new LinuxTimeService(), external) { Users = new LinuxUserAdminService(), Wallpapers = WallpaperCatalog.ForLinux(), Security = new LinuxSecurityService() };
+                new LinuxUnitService(), new LinuxTimeService(), external) { Users = new LinuxUserAdminService(), Wallpapers = WallpaperCatalog.ForLinux(), Security = new LinuxSecurityService(), AppNotifications = new DBusNotificationServer(), Media = new MprisMediaPlayers() };
 
         // pregled na PC-u: isti izmišljeni nalog proverava lozinku i postavlja je; pri prvom pokretanju je nalog bez lozinke
         var account = new FakeAuthService { HasPassword = !settings.IsFirstRun };

@@ -30,6 +30,22 @@ public sealed partial class DesktopViewModel
         }
     }
 
+    /// <summary>
+    /// Filter plave svetlosti: topao providan sloj preko cele slike (i zaključanog ekrana), ispod kursora miša. Pamti se u
+    /// podešavanjima; snimak ekrana ga ne sadrži.
+    /// </summary>
+    public bool NightLight
+    {
+        get => Services.Settings.Current.NightLight;
+        set
+        {
+            if (value == NightLight) return;
+
+            Services.Settings.Update(s => s with { NightLight = value });
+            Raise(nameof(NightLight));
+        }
+    }
+
     public ICommand ToggleAutoHideCommand => new RelayCommand(() => AutoHide = !AutoHide);
 
     /// <summary>Koliko se traka i dok zadrže posle odlaska miša (da ne trepere dok se miš kreće uz ivicu).</summary>

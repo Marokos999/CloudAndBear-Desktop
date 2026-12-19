@@ -19,8 +19,11 @@ public partial class DesktopView
         var pixels = new PixelSize((int)Math.Round(target.Bounds.Width * scaling), (int)Math.Round(target.Bounds.Height * scaling));
         if (pixels.Width < 1 || pixels.Height < 1) return null;
 
+        // kursor i filter plave svetlosti nisu deo slike
         var cursor = CursorLayer.IsVisible;
+        var tint = NightLightLayer.IsVisible;
         CursorLayer.IsVisible = false;
+        NightLightLayer.IsVisible = false;
         try
         {
             var bitmap = new RenderTargetBitmap(pixels, new Vector(96 * scaling, 96 * scaling));
@@ -30,6 +33,7 @@ public partial class DesktopView
         finally
         {
             CursorLayer.IsVisible = cursor;
+            NightLightLayer.IsVisible = tint;
         }
     }
 

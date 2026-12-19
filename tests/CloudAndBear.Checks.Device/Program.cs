@@ -15,6 +15,23 @@ void Check(bool ok, string what)
     if (!ok) failures++;
 }
 
+// PowerInput zatvara svoje fajlove na pozadinskoj niti malo posle Dispose, pa brisanje foldera ume da stigne pre toga
+void DeleteWhenFree(string dir)
+{
+    for (var attempt = 0; ; attempt++)
+    {
+        try
+        {
+            Directory.Delete(dir, true);
+            return;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException && attempt < 20)
+        {
+            Thread.Sleep(100);
+        }
+    }
+}
+
 const int A = 30, B = 48, C = 46, Q = 16, Y_US = 21, Z_US = 44, One = 2, LBracket = 26, Tab = 15, Left = 105,
     LShift = 42, RShift = 54, LCtrl = 29, LAlt = 56, RAlt = 100, Caps = 58, Enter = 28, F1 = 59;
 
@@ -533,7 +550,7 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
     found.Start();
     Check(done.Wait(5000) && seen.SequenceEqual([true]), $"napajanje: poklopac se nalazi među uređajima ({string.Join(",", seen)})");
     found.Dispose();
-    Directory.Delete(root, true);
+    DeleteWhenFree(root);
 }
 
 // ================= Ekran: načini rada =================

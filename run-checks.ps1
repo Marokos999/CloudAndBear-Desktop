@@ -24,8 +24,16 @@ $failed = 0
 $summary = @()
 foreach ($check in $checks) {
     $project = "tests/CloudAndBear.Checks.$($check.Name)"
-    $output = & dotnet run --no-build --project $project 2>&1 | ForEach-Object { "$_" }
+    # napredak se ispisuje odmah, da se u dnevniku vidi koja provera traje (ili je stala) i dokle je stigla
+    Write-Host "$(Get-Date -Format HH:mm:ss) $($check.Name): $($check.Info) ..."
+    # na GitHubu (CI) ide svaki red, lokalno samo ono što nije "OK"
+    $output = & dotnet run --no-build --project $project 2>&1 | ForEach-Object {
+        $line = "$_"
+        if ($env:CI -or $line -notmatch '^OK ') { Write-Host "  $line" }
+        $line
+    }
     $exit = $LASTEXITCODE
+    Write-Host "$(Get-Date -Format HH:mm:ss) $($check.Name): gotovo (izlaz $exit)"
 
     $ok = @($output | Where-Object { $_ -match '^OK ' }).Count
     $bad = @($output | Where-Object { $_ -match '^FAIL' })

@@ -75,6 +75,13 @@ public sealed partial class DesktopViewModel : ViewModelBase
         };
 
         _noticeTimer.Tick += (_, _) => DismissNotice();
+
+        // obaveštenja spoljnih programa (Firefox, pošta) postaju obaveštenja desktopa; stižu sa pozadinske niti
+        services.AppNotifications.Received += notification => Dispatcher.UIThread.Post(() =>
+        {
+            if (notification.ToText() is { Length: > 0 } text) Notify(text, background: true);
+        });
+        services.AppNotifications.Start();
         RestartCommand = new RelayCommand(() => PowerPending = "restart");
         ShutdownCommand = new RelayCommand(() => PowerPending = "shutdown");
         ConsoleCommand = new RelayCommand(() => PowerPending = "console");

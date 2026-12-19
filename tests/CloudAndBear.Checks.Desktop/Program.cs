@@ -4714,6 +4714,53 @@ if (wall is not null)
     dWindow.Close();
 }
 
+// ================= Obaveštenja programa (org.freedesktop.Notifications) =================
+{
+    Check(new AppNotification("Firefox", "Nova poruka", "Zdravo <b>Marko</b>,\nkako si &amp; šta radiš?").ToText()
+        == "Firefox: Nova poruka — Zdravo Marko, kako si & šta radiš?", "Obaveštenja programa: oznake i prelomi se izbacuju iz teksta");
+    Check(new AppNotification("Firefox", "Firefox je ažuriran", "").ToText() == "Firefox je ažuriran"
+        && new AppNotification("", "", "Samo tekst").ToText() == "Samo tekst"
+        && new AppNotification("Pošta", "", "").ToText() == "Pošta"
+        && new AppNotification("", " ", "<i></i>").ToText() == "", "Obaveštenja programa: ime programa se ne ponavlja, prazno ostaje prazno");
+    var longText = new AppNotification("Pošta", "Naslov", new string('a', 600)).ToText();
+    Check(longText.Length == AppNotification.MaxLength && longText.EndsWith('…'), "Obaveštenja programa: predugačak tekst se skraćuje");
+
+    var apps = new FakeAppNotifications();
+    var nd = new DesktopViewModel(DesktopServices.Create() with { AppNotifications = apps });
+    Check(apps.Starts == 1, "Obaveštenja programa: desktop pokreće prijem jednom");
+
+    // stiže sa pozadinske niti, a desktop ga prikazuje na svojoj
+    Task.Run(() => apps.Send("Firefox", "Preuzimanje završeno", "slika.png")).Wait();
+    Dispatcher.UIThread.RunJobs();
+    Check(nd.IsNoticeVisible && nd.Notice == "Firefox: Preuzimanje završeno — slika.png"
+        && nd.Notifications.Items.Count == 1 && nd.Notifications.Items[0].Text == nd.Notice,
+        "Obaveštenja programa: poruka programa se prikazuje i ostaje u spisku");
+
+    nd.DismissNotice();
+    apps.Send("", "", "");
+    Dispatcher.UIThread.RunJobs();
+    Check(!nd.IsNoticeVisible && nd.Notifications.Items.Count == 1, "Obaveštenja programa: prazna poruka se ne prikazuje");
+}
+
+// ================= Tasteri za muziku (MPRIS) =================
+{
+    var media = new FakeMediaPlayers();
+    var md = new DesktopViewModel(DesktopServices.Create() with { Media = media });
+    DesktopShortcuts.Shortcut MediaShortcut(Key key) => DesktopShortcuts.All.Single(s => s.Key == key && s.Modifiers == KeyModifiers.None);
+    foreach (var key in new[] { Key.MediaPlayPause, Key.MediaNextTrack, Key.MediaPreviousTrack, Key.MediaStop }) MediaShortcut(key).Run(md);
+    Dispatcher.UIThread.RunJobs();
+    Check(media.Sent.SequenceEqual(new[] { MediaAction.PlayPause, MediaAction.Next, MediaAction.Previous, MediaAction.Stop }) && !md.IsNoticeVisible,
+        "Tasteri za muziku: četiri tastera šalju svoje radnje plejeru");
+    Check(new[] { Key.MediaPlayPause, Key.MediaNextTrack, Key.MediaPreviousTrack, Key.MediaStop }.All(k => MediaShortcut(k).WhenLocked),
+        "Tasteri za muziku: rade i dok je ekran zaključan");
+
+    media.HasPlayer = false;
+    MediaShortcut(Key.MediaPlayPause).Run(md);
+    Dispatcher.UIThread.RunJobs();
+    Check(media.Sent.Count == 4 && md.IsNoticeVisible && md.Notice == "Nijedan program ne pušta muziku." && !md.Notifications.HasItems,
+        "Tasteri za muziku: bez plejera kratka poruka koja ne ostaje u spisku");
+}
+
 // ================= Bočna traka (brza podešavanja kao fioka, uzor ML4W) =================
 {
     var sView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
@@ -4745,13 +4792,48 @@ if (wall is not null)
     appearance.IsChecked = true;
     SPump();
     Check(SAll<Slider>().Count(s => s.IsEffectivelyVisible) == 3 && SAll<ToggleSwitch>().Count(t => t.IsEffectivelyVisible) >= 3
-          && SAll<ToggleSwitch>().Where(t => t.IsEffectivelyVisible && t.Name is not ("TilingSwitch" or "FetchSwitch" or "AutoHideSwitch")).All(t => !t.IsEnabled), "Bočna traka: Izgled se otvara, ono što još ne radi je prigušeno");
+          && SAll<ToggleSwitch>().Where(t => t.IsEffectivelyVisible && t.Name is not ("TilingSwitch" or "FetchSwitch" or "AutoHideSwitch" or "NightLightSwitch")).All(t => !t.IsEnabled), "Bočna traka: Izgled se otvara, ono što još ne radi je prigušeno");
 
-    // gornji red: tema, boja i prečice još ne rade, snimak radi; Podešavanja, Sistem i Zaključaj rade
+    // filter plave svetlosti: prekidač u Izgledu pali topao sloj preko svega, pamti se, a snimak ekrana ga nema
+    var nightSwitch = SAll<ToggleSwitch>().Single(t => t.Name == "NightLightSwitch");
+    var nightLayer = SAll<Border>().Single(b => b.Name == "NightLightLayer");
+    Check(nightSwitch.IsEffectivelyVisible && nightSwitch.IsEnabled && nightSwitch.IsChecked == false && !nightLayer.IsVisible,
+        "Filter plave svetlosti: prekidač radi, podrazumevano isključen");
+    Color PixelAt(Bitmap bitmap, int x, int y)
+    {
+        using var writable = new WriteableBitmap(bitmap.PixelSize, bitmap.Dpi, Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
+        using var buffer = writable.Lock();
+        bitmap.CopyPixels(new PixelRect(bitmap.PixelSize), buffer.Address, buffer.RowBytes * bitmap.PixelSize.Height, buffer.RowBytes);
+        var at = buffer.Address + y * buffer.RowBytes + x * 4;
+        byte Channel(int offset) => System.Runtime.InteropServices.Marshal.ReadByte(at, offset);
+        // pikseli se kopiraju u redosledu same slike (RGBA ili BGRA)
+        return bitmap.Format == Avalonia.Platform.PixelFormat.Rgba8888
+            ? Color.FromRgb(Channel(0), Channel(1), Channel(2))
+            : Color.FromRgb(Channel(2), Channel(1), Channel(0));
+    }
+    // tačka na neprozirnoj bočnoj traci, levo od prekidača (pozadina desktopa se menja iz kadra u kadar)
+    var nightSpot = nightSwitch.TranslatePoint(new Point(-40, nightSwitch.Bounds.Height / 2), sWindow)!.Value;
+    var (nx, ny) = ((int)nightSpot.X, (int)nightSpot.Y);
+    static bool Near(Color a, Color b) => Math.Abs(a.R - b.R) <= 2 && Math.Abs(a.G - b.G) <= 2 && Math.Abs(a.B - b.B) <= 2;
+    var plain = PixelAt(sWindow.CaptureRenderedFrame()!, nx, ny);
+    nightSwitch.IsChecked = true;
+    SPump();
+    var warm = PixelAt(sWindow.CaptureRenderedFrame()!, nx, ny);
+    Check(sd.NightLight && sd.Services.Settings.Current.NightLight && nightLayer.IsVisible && !nightLayer.IsHitTestVisible
+        && warm.R > plain.R && warm.B <= plain.B, $"Filter plave svetlosti: slika postaje toplija ({plain} -> {warm})");
+    var nightShot = Path.Combine(outDir, "50-bez-filtera.png");
+    Check(sd.CaptureScreen!(nightShot) && nightLayer.IsVisible && Near(PixelAt(new Bitmap(nightShot), nx, ny), plain),
+        "Filter plave svetlosti: snimak ekrana je bez filtera");
+    File.Delete(nightShot);
+    nightSwitch.IsChecked = false;
+    SPump();
+    Check(!sd.NightLight && !nightLayer.IsVisible, "Filter plave svetlosti: isključuje se");
+
+    // gornji red: tema i boja još ne rade, snimak i prečice rade; Podešavanja, Sistem i Zaključaj rade
     var top = SAll<Button>().Where(b => b.Classes.Contains("sidebtn") && !b.Classes.Contains("wide")).ToList();
     var real = SAll<Button>().Where(b => b.Classes.Contains("sidebtn") && b.Classes.Contains("wide")).ToList();
-    Check(top.Count == 4 && top.All(b => b.IsEnabled == b.Classes.Contains("screenshot")) && real.Count == 3 && real.All(b => b.IsEnabled),
-        "Bočna traka: od gornje dugmadi radi samo Snimak, aplikacije rade");
+    Check(top.Count == 4 && top.All(b => b.IsEnabled == (b.Classes.Contains("screenshot") || b.Classes.Contains("shortcuts"))) && real.Count == 3 && real.All(b => b.IsEnabled),
+        "Bočna traka: od gornje dugmadi rade Snimak i Prečice, aplikacije rade");
     real.Single(b => b.Classes.Contains("opensystem")).Command!.Execute(null);
     SPump();
     Check(!sd.IsQuickOpen && sd.ActiveWindow?.Content is SystemViewModel, "Bočna traka: dugme Sistem otvara aplikaciju i zatvara fioku");
@@ -4825,6 +4907,26 @@ if (wall is not null)
     sd.CaptureScreen = _ => false;
     Check(sd.TakeScreenshot() is null && sd.Notice == "Snimak ekrana nije sačuvan." && Shots().Length == 2, "Snimak: neuspeh se javlja");
     Directory.Delete(sd.ScreenshotFolder, recursive: true);
+
+    // spisak prečica: svaki red postoji u tabeli prečica, dugme i Super+Ctrl+K otvaraju jedan prozor
+    var help = new ShortcutsViewModel().Groups.SelectMany(g => g.Items).ToList();
+    Check(help.Count > 20 && help.All(h => DesktopShortcuts.IsReserved(h.Key, h.Modifiers))
+        && help.Select(h => h.Keys).Distinct().Count() == help.Count, "Prečice: svaki red spiska je prava prečica, bez ponavljanja");
+    sd.IsQuickOpen = true;
+    SPump();
+    var shortcutsButton = SAll<Button>().Single(b => b.Classes.Contains("shortcuts") && b.IsEffectivelyVisible);
+    shortcutsButton.Command!.Execute(null);
+    SPump();
+    Check(!sd.IsQuickOpen && sd.ActiveWindow?.Title == "Prečice" && sd.ActiveWindow.Content is ShortcutsViewModel
+        && SAll<ShortcutsView>().Count() == 1, "Prečice: dugme u fioci zatvara fioku i otvara spisak");
+    var keysShown = SAll<TextBlock>().Count(t => t.Classes.Contains("shortcutkeys") && t.IsEffectivelyVisible);
+    Check(keysShown == help.Count, "Prečice: svi redovi su iscrtani");
+    sWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "49-precice.png"), new PngBitmapEncoderOptions());
+    DesktopShortcuts.All.Single(s => s.Key == Key.K && s.Modifiers == (KeyModifiers.Meta | KeyModifiers.Control)).Run(sd);
+    SPump();
+    Check(sd.Windows.Count(w => w.Title == "Prečice") == 1, "Prečice: Super+Ctrl+K ne otvara drugi prozor");
+    sd.CloseActive();
+    SPump();
 
     // podnožje je uvek vidljivo
     sd.IsQuickOpen = true;

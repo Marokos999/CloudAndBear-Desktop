@@ -16,6 +16,7 @@
     <PackageVersion Include="Avalonia.Headless" Version="12.1.6" />
     <!-- Wayland server (prozori spoljnih programa) -->
     <PackageVersion Include="NWayland.Server" Version="0.12.5" />
+    <PackageVersion Include="Tmds.DBus.Protocol" Version="0.94.1" />
   </ItemGroup>
 
 </Project>

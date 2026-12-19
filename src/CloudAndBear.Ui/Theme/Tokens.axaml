@@ -84,6 +84,8 @@
   <Color x:Key="LockDimColor">#8C0A1420</Color>
   <Color x:Key="LockCardColor">#EB0E1B2A</Color>
   <SolidColorBrush x:Key="LockDimBrush" Color="{StaticResource LockDimColor}" />
+  <!-- filter plave svetlosti: narandžasta preko slike, oko 16 % -->
+  <SolidColorBrush x:Key="NightLightBrush" Color="#2AFF7A00" />
   <SolidColorBrush x:Key="LockCardBrush" Color="{StaticResource LockCardColor}" />
 
   <!-- Terminal: pozadina, tekst, kursor, izabrani tekst i 16 osnovnih boja (ANSI 0-15) -->

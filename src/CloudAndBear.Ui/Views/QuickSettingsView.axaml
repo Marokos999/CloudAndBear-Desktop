@@ -39,7 +39,7 @@
             <TextBlock Classes="caption tilename" Text="Snimak" HorizontalAlignment="Center" />
           </StackPanel>
           <StackPanel Spacing="4">
-            <Button Classes="sidebtn" IsEnabled="False" ToolTip.Tip="Lista prečica (uskoro)">
+            <Button Classes="sidebtn shortcuts" Command="{Binding ShortcutsCommand}" ToolTip.Tip="Lista prečica (Super+Ctrl+K)">
               <Path Classes="icon" Data="{x:Static vm:Icons.Keyboard}" />
             </Button>
             <TextBlock Classes="caption tilename" Text="Prečice" HorizontalAlignment="Center" />
@@ -157,7 +157,7 @@
             </Grid>
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Text="Filter plave svetlosti" VerticalAlignment="Center" />
-              <ToggleSwitch Grid.Column="1" IsEnabled="False" OnContent="" OffContent="" ToolTip.Tip="Uskoro" />
+              <ToggleSwitch x:Name="NightLightSwitch" Grid.Column="1" IsChecked="{Binding NightLight}" OnContent="" OffContent="" />
             </Grid>
           </StackPanel>
         </StackPanel>

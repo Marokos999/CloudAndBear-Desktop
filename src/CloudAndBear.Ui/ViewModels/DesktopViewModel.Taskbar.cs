@@ -65,6 +65,7 @@ public sealed partial class DesktopViewModel
         ToggleUsbCommand = new RelayCommand(() => IsUsbOpen = !IsUsbOpen);
         TogglePowerMenuCommand = new RelayCommand(() => Toggle(PanelFlyout.Power));
         OpenSettingsCommand = new RelayCommand(() => OpenFromFlyout("Podešavanja"));
+        ShortcutsCommand = new RelayCommand(OpenShortcuts);
 
         _wifiTile = new QuickTileViewModel("network", "Mreža", Icons.Network, ToggleWifi, () => OpenFromFlyout("Mreža"));
         _bluetoothTile = new QuickTileViewModel("bluetooth", "Bluetooth", Icons.Bluetooth, () => _ = ToggleBluetoothAsync(),
@@ -195,6 +196,27 @@ public sealed partial class DesktopViewModel
                 if (restoreFocus && !IsLauncherOpen) ActiveWindow?.RequestFocus();   // pokretač zadržava tastaturu
                 break;
         }
+    }
+
+    /// <summary>Taster za muziku: radnja ide programu koji pušta; ako takvog nema, kratka poruka.</summary>
+    public void MediaKey(MediaAction action) => _ = MediaKeyAsync(action);
+
+    public async Task MediaKeyAsync(MediaAction action)
+    {
+        if (!await Services.Media.SendAsync(action)) Notify("Nijedan program ne pušta muziku.", record: false);
+    }
+
+    private static readonly AppInfo ShortcutsApp =
+        new("Prečice", Icons.Keyboard, () => new ShortcutsViewModel(), Width: 880, Height: 600);
+
+    public ICommand ShortcutsCommand { get; private set; } = null!;
+
+    /// <summary>Otvara prozor sa spiskom prečica (jedan; ako je već otvoren, dolazi napred).</summary>
+    public void OpenShortcuts()
+    {
+        CloseFlyouts(restoreFocus: false);
+        Open(ShortcutsApp);
+        ActiveWindow?.RequestFocus();
     }
 
     private void OpenFromFlyout(string app)
