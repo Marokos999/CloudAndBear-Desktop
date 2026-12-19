@@ -82,16 +82,16 @@ internal static class Program
         {
             var device = CardWait.Open(() => new DrmCard(card), c => CardWait.IsMaster(c.Fd), Console.Error.WriteLine);
             // ekran računara u načinu rada iz Podešavanja (važi tek pri pokretanju), inače u preporučenom
-            var panel = PanelOutput.Create(device, scale, preferences.Current.DisplayOrDefault().PanelMode, Console.WriteLine, out var panelMode);
+            var panel = PanelOutput.Create(device, scale, preferences.Current.DisplayOrDefault().PanelMode, Console.WriteLine, out var panelMode, out var panelConnector);
             display.PanelCurrent = panelMode;
             // monitor na drugoj grafičkoj kartici proširuje radnu površinu ili prikazuje istu sliku (Podešavanja)
             var output = new ScreenOutput(panel);
             var input = new KeyboardInputBackend(layouts, preferences, locks);
             var settings = App.Services!.Settings;
             var monitor = new ExternalMonitor(card, panel.PixelSize,
-                () => (settings.Current.ExtendDesktop, settings.Current.MonitorOnLeft, settings.Current.DisplayOrDefault().MonitorMode),
+                () => (settings.Current.ExtendDesktop, settings.Current.MonitorOnLeft, settings.Current.DisplayOrDefault().MonitorMode, settings.Current.MonitorOff),
                 arrangement => Arrange(output, input.Pointer, screens, arrangement), Redraw, Console.Error.WriteLine,
-                mode => display.MonitorCurrent = mode);
+                mode => display.MonitorCurrent = mode, device.Fd, panelConnector);
             output.Monitor = monitor;
             // razmera iz Podešavanja važi odmah (sa --scale ostaje ona iz komande)
             if (!scaleOption)

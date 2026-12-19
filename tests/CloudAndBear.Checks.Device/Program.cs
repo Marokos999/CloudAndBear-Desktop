@@ -470,6 +470,19 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
     Port("card1-HDMI-A-1", true);
     Check(gone is null && tracker.Choose(null) == hdmi, "monitor: ponovo priključen se pokušava opet");
 
+    // stoni računar: oba monitora na istoj kartici; ekran računara je na jednom priključku, drugi je spoljni monitor
+    var mainDrm = drm;
+    drm = Directory.CreateTempSubdirectory("cab-drm-pc-").FullName;
+    Port("card0-DVI-D-1", true);
+    Port("card0-HDMI-A-1", false);
+    var sameCard = new MonitorTracker(drm, "card0", "DVI-D-1");
+    Check(sameCard.Choose(null) is null, "monitor: priključak ekrana računara nije spoljni monitor");
+    Port("card0-HDMI-A-1", true);
+    var second = sameCard.Choose(null);
+    Check(second == new MonitorTracker.Port("card0", "HDMI-A-1") && second.Device == "/dev/dri/card0", $"monitor: drugi priključak iste kartice ({second})");
+    Check(new MonitorTracker(drm, "card0").Choose(null) is null, "monitor: kad se ne zna priključak ekrana računara, glavna kartica se ne dira");
+    Directory.Delete(drm, true);
+    drm = mainDrm;
     Check(new MonitorTracker(Path.Combine(drm, "nema"), "card0").Choose(null) is null, "monitor: bez /sys/class/drm nema monitora");
     Directory.Delete(drm, true);
 }

@@ -114,13 +114,14 @@
               </ComboBox.ItemTemplate>
             </ComboBox>
           </Grid>
-          <Grid ColumnDefinitions="*,Auto">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <StackPanel Spacing="2" VerticalAlignment="Center">
-              <TextBlock Text="Proširi radnu površinu" />
+              <TextBlock Text="Drugi monitor" />
               <TextBlock Classes="caption muted" TextWrapping="Wrap"
-                         Text="Isključeno: monitor prikazuje istu sliku kao ekran računara." />
+                         Text="Proširi: monitor je nastavak radne površine. Dupliraj: prikazuje istu sliku. Menja se i sa Super+P." />
             </StackPanel>
-            <ToggleSwitch x:Name="ExtendSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding ExtendDesktop}" />
+            <ComboBox x:Name="MonitorUseBox" Grid.Column="1" MinWidth="200" ItemsSource="{Binding MonitorUseChoices}"
+                      SelectedIndex="{Binding MonitorUse}" />
           </Grid>
           <Grid ColumnDefinitions="*,Auto" IsEnabled="{Binding ExtendDesktop}">
             <TextBlock Text="Monitor je levo od ekrana računara" VerticalAlignment="Center" />

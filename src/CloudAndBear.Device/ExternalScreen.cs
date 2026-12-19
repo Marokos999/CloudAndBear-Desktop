@@ -16,6 +16,7 @@ internal sealed class ExternalScreen : IDisposable
     private sealed record Buffer(uint Handle, uint Framebuffer, IntPtr Map, nuint Length, int Pitch);
 
     private readonly int _card;
+    private readonly bool _shared;   // kartica je i ekran računara: njen fajl drži Avalonia, mi ga ne zatvaramo i ne čitamo njene događaje
     private readonly List<Buffer> _buffers = [];
     private uint _crtc;
     private int _front;
@@ -26,18 +27,22 @@ internal sealed class ExternalScreen : IDisposable
     /// <summary>Način rada (rezolucija i osvežavanje) u kom monitor radi.</summary>
     public DisplayMode Mode { get; private set; }
 
-    private ExternalScreen(int card) => _card = card;
+    private ExternalScreen(int card, bool shared) => (_card, _shared) = (card, shared);
 
     /// <summary>
     /// Otvara priključak i uključuje ga u rezoluciji koju daje <see cref="FrameCopy.ChooseMode"/>; kad slika nije zadata
     /// (proširena radna površina), u načinu koji je korisnik izabrao (<paramref name="wanted"/>), inače preporučenom.
     /// </summary>
-    public static ExternalScreen Open(string device, string connector, PixelSize? picture, string? wanted = null)
+    /// <param name="sharedCard">
+    /// Otvoren fajl kartice kad je monitor na istoj kartici kao ekran računara (samo taj fajl sme da menja njene ekrane);
+    /// negativno kad je monitor na drugoj kartici, koja se tada otvara ovde.
+    /// </param>
+    public static ExternalScreen Open(string device, string connector, PixelSize? picture, string? wanted = null, int sharedCard = -1)
     {
-        var card = Kms.open(device, Kms.ReadWrite | Kms.CloseOnExec);
+        var card = sharedCard >= 0 ? sharedCard : Kms.open(device, Kms.ReadWrite | Kms.CloseOnExec);
         if (card < 0) throw Failed($"otvaranje {device}", -Marshal.GetLastPInvokeError());
 
-        var screen = new ExternalScreen(card);
+        var screen = new ExternalScreen(card, sharedCard >= 0);
         try
         {
             screen.TurnOn(connector, picture, wanted);
@@ -57,11 +62,19 @@ internal sealed class ExternalScreen : IDisposable
         var next = _buffers[1 - _front];
         FrameCopy.Place(frame, frameSize, next.Map, Size, next.Pitch);
 
-        var result = Kms.drmModePageFlip(_card, _crtc, next.Framebuffer, Kms.PageFlipEvent, IntPtr.Zero);
+        // na zajedničkoj kartici potvrde prikaza čita Avalonia (za ekran računara), pa se naša ne traži: kad prethodna
+        // slika još nije prikazana, kartica odbije novu (EBUSY) i pokušava se ponovo
+        var result = Kms.drmModePageFlip(_card, _crtc, next.Framebuffer, _shared ? 0 : Kms.PageFlipEvent, IntPtr.Zero);
+        for (var waited = 0; _shared && result == -Kms.Busy && waited < FlipTimeoutMs; waited += 2)
+        {
+            Thread.Sleep(2);
+            result = Kms.drmModePageFlip(_card, _crtc, next.Framebuffer, 0, IntPtr.Zero);
+        }
+
         if (result != 0) throw Failed("prikaz slike", result);
 
         _front = 1 - _front;
-        _flipping = true;
+        _flipping = !_shared;
     }
 
     private void TurnOn(string connectorName, PixelSize? picture, string? wanted)
@@ -99,7 +112,7 @@ internal sealed class ExternalScreen : IDisposable
                 : FrameCopy.ChooseMode(modes, picture);
             Size = modes[chosen].Size;
             Mode = DisplayModes.Of(all[chosen]);
-            _crtc = FindCrtc(resources, connector);
+            _crtc = FindCrtc(resources, connector, BusyCrtcs(resources, connector.Id));
 
             _buffers.Add(CreateBuffer());
             _buffers.Add(CreateBuffer());
@@ -114,8 +127,32 @@ internal sealed class ExternalScreen : IDisposable
         }
     }
 
-    // kontroler slike koji priključak već koristi, inače prvi koji njegov koder dozvoljava
-    private uint FindCrtc(Kms.Resources resources, Kms.Connector connector)
+    // kontroleri slike koje koriste drugi priključci (na zajedničkoj kartici: ekran računara)
+    private HashSet<uint> BusyCrtcs(Kms.Resources resources, uint ownConnector)
+    {
+        var busy = new HashSet<uint>();
+        for (var i = 0; i < resources.CountConnectors; i++)
+        {
+            var pointer = Kms.drmModeGetConnectorCurrent(_card, (uint)Marshal.ReadInt32(resources.Connectors, i * 4));
+            if (pointer == IntPtr.Zero) continue;
+
+            var other = Marshal.PtrToStructure<Kms.Connector>(pointer);
+            Kms.drmModeFreeConnector(pointer);
+            if (other.Id == ownConnector || other.EncoderId == 0) continue;
+
+            var encoderPointer = Kms.drmModeGetEncoder(_card, other.EncoderId);
+            if (encoderPointer == IntPtr.Zero) continue;
+
+            var crtc = Marshal.PtrToStructure<Kms.Encoder>(encoderPointer).CrtcId;
+            Kms.drmModeFreeEncoder(encoderPointer);
+            if (crtc != 0) busy.Add(crtc);
+        }
+
+        return busy;
+    }
+
+    // kontroler slike koji priključak već koristi, inače prvi slobodan koji njegov koder dozvoljava
+    private uint FindCrtc(Kms.Resources resources, Kms.Connector connector, HashSet<uint> busy)
     {
         for (var i = 0; i < connector.CountEncoders; i++)
         {
@@ -124,10 +161,13 @@ internal sealed class ExternalScreen : IDisposable
 
             var encoder = Marshal.PtrToStructure<Kms.Encoder>(pointer);
             Kms.drmModeFreeEncoder(pointer);
-            if (encoder.CrtcId != 0) return encoder.CrtcId;
+            if (encoder.CrtcId != 0 && !busy.Contains(encoder.CrtcId)) return encoder.CrtcId;
 
             for (var c = 0; c < resources.CountCrtcs; c++)
-                if ((encoder.PossibleCrtcs & (1u << c)) != 0) return (uint)Marshal.ReadInt32(resources.Crtcs, c * 4);
+            {
+                var crtc = (uint)Marshal.ReadInt32(resources.Crtcs, c * 4);
+                if ((encoder.PossibleCrtcs & (1u << c)) != 0 && !busy.Contains(crtc)) return crtc;
+            }
         }
 
         throw new IOException("nema slobodnog kontrolera slike (CRTC)");
@@ -178,6 +218,9 @@ internal sealed class ExternalScreen : IDisposable
 
     public void Dispose()
     {
+        // na zajedničkoj kartici se fajl ne zatvara, pa se ekran gasi izričito (inače bi ostala poslednja slika)
+        if (_shared && _crtc != 0) Kms.drmModeSetCrtc(_card, _crtc, 0, 0, 0, null, 0, IntPtr.Zero);
+
         foreach (var buffer in _buffers)
         {
             Kms.munmap(buffer.Map, buffer.Length);
@@ -186,6 +229,6 @@ internal sealed class ExternalScreen : IDisposable
         }
 
         _buffers.Clear();
-        Kms.close(_card);
+        if (!_shared) Kms.close(_card);
     }
 }

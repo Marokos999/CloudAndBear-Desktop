@@ -3334,14 +3334,28 @@ if (wall is not null)
     // Podešavanja: proširenje i strana
     xd.OpenApp("Podešavanja");
     Pump();
-    var extend = ((Visual)xWindow).GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "ExtendSwitch");
+    var monitorUse = ((Visual)xWindow).GetVisualDescendants().OfType<ComboBox>().Single(t => t.Name == "MonitorUseBox");
     var left = ((Visual)xWindow).GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "LeftSwitch");
-    Check(extend.IsChecked == true && left.IsChecked == false && left.IsEffectivelyEnabled, "Dva ekrana: podrazumevano proširenje, monitor desno");
+    Check(monitorUse.SelectedIndex == 0 && monitorUse.ItemCount == 3 && left.IsChecked == false && left.IsEffectivelyEnabled, "Dva ekrana: podrazumevano proširenje, monitor desno");
     left.IsChecked = true;
-    extend.IsChecked = false;
+    monitorUse.SelectedIndex = 1;
     Pump();
     Check(!xd.Services.Settings.Current.ExtendDesktop && xd.Services.Settings.Current.MonitorOnLeft && !left.IsEffectivelyEnabled,
         "Dva ekrana: izbor se pamti, a bez proširenja strana nije aktivna");
+    // kao Win+P: Super+P ide redom kroz Proširi, Dupliraj, Samo glavni ekran i javlja koji važi
+    monitorUse.SelectedIndex = 2;
+    Pump();
+    Check(xd.Services.Settings.Current is { MonitorOff: true, ExtendDesktop: false }, "Dva ekrana: Samo glavni ekran gasi monitor");
+    xd.DismissNotice();
+    xWindow.KeyPress(Key.P, RawInputModifiers.Meta, PhysicalKey.P, null);
+    Pump();
+    Check(xd.Services.Settings.Current is { MonitorOff: false, ExtendDesktop: true } && xd.Notice == "Drugi monitor: Proširi." && monitorUse.SelectedIndex == 0
+          && DesktopShortcuts.IsReserved(Key.P, KeyModifiers.Meta), $"Dva ekrana: Super+P prelazi na sledeći način ({xd.Notice}, {monitorUse.SelectedIndex})");
+    xd.CycleMonitorUse();
+    xd.CycleMonitorUse();
+    Check(xd.Services.Settings.Current.MonitorOff && xd.Notice == "Drugi monitor: Samo glavni ekran.", $"Dva ekrana: posle Dupliraj ide Samo glavni ekran ({xd.Notice})");
+    xd.CycleMonitorUse();
+    xd.DismissNotice();
     xWindow.Close();
 }
 

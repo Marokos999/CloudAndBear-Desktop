@@ -97,6 +97,8 @@ public static class DesktopShortcuts
         // Super prečice iz ML4W-a (isti tasteri, isto značenje gde desktop ima tu radnju)
         new(Key.Enter, Super, d => d.OpenApp("Terminal")),
         new(Key.B, Super, d => d.OpenBrowser()),
+        // drugi monitor: proširi, dupliraj, samo glavni ekran (u Windows-u Win+P)
+        new(Key.P, Super, d => d.CycleMonitorUse()),
         // istorija međuspremnika (kao Klipper u Plasmi i Win+V)
         new(Key.V, Super, d => d.ToggleClipboardCommand.Execute(null)),
         new(Key.E, Super, d => d.OpenApp("Fajlovi")),

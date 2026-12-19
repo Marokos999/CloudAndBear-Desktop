@@ -11,8 +11,9 @@ namespace CloudAndBear.Device;
 /// slike iz grafike (<see cref="Capture"/>), a sve ostalo radi ova nit, pa spor ili neispravan monitor ne zaustavlja
 /// desktop: greška ga samo isključi i ode u dnevnik.
 /// </summary>
-internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Func<(bool Extend, bool OnLeft, string? Mode)> settings,
-    Action<ScreenArrangement?> arranged, Action redraw, Action<string> log, Action<string?>? currentMode = null)
+internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Func<(bool Extend, bool OnLeft, string? Mode, bool Off)> settings,
+    Action<ScreenArrangement?> arranged, Action redraw, Action<string> log, Action<string?>? currentMode = null,
+    int primaryCard = -1, string? panelConnector = null)
 {
     private static readonly bool Timing = Environment.GetEnvironmentVariable("CLOUDANDBEAR_MONITOR_TIMING") == "1";
 
@@ -36,8 +37,30 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Fu
     {
         if (primaryDevice is null) return;   // glavna kartica nije poznata, pa ni koja je druga
 
-        var tracker = new MonitorTracker("/sys/class/drm", Path.GetFileName(primaryDevice));
+        var tracker = new MonitorTracker("/sys/class/drm", Path.GetFileName(primaryDevice), PanelConnector());
         new Thread(() => Run(tracker)) { IsBackground = true, Name = "monitor" }.Start();
+    }
+
+    // Priključak na kom je ekran računara, da se drugi priključci iste kartice mogu koristiti za monitor. Izabrani se
+    // proverava kod jezgra (mora da prikazuje sliku); kad se ne može utvrditi, monitori na glavnoj kartici se ne diraju.
+    private string? PanelConnector()
+    {
+        if (primaryCard < 0) return null;
+
+        try
+        {
+            var active = Kms.ActiveConnectors(primaryCard);
+            var found = panelConnector is not null && active.Contains(panelConnector) ? panelConnector : active.Count == 1 ? active[0] : null;
+            log(found is null
+                ? $"Spoljni monitor: ne zna se na kom je priključku ekran računara ({string.Join(", ", active)}); monitori na istoj kartici se ne uključuju."
+                : $"Ekran računara je na priključku {found}; drugi priključci iste kartice služe za monitor.");
+            return found;
+        }
+        catch (Exception e)
+        {
+            log($"Spoljni monitor: priključci glavne kartice se ne čitaju ({e.Message}).");
+            return null;
+        }
     }
 
     /// <summary>
@@ -85,7 +108,7 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Fu
     {
         ExternalScreen? screen = null;
         MonitorTracker.Port? port = null;
-        (bool Extend, bool OnLeft, string? Mode) applied = default;
+        (bool Extend, bool OnLeft, string? Mode, bool Off) applied = default;
         var canExtend = true;
         var sinceCheck = Stopwatch.StartNew();
         var sinceReport = Stopwatch.StartNew();
@@ -103,11 +126,12 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Fu
 
         void Arrange(PixelSize monitor, bool onLeft) => arranged(ScreenArrangement.SideBySide(panel, monitor, onLeft));
 
-        void TurnOn(MonitorTracker.Port wanted, (bool Extend, bool OnLeft, string? Mode) how)
+        void TurnOn(MonitorTracker.Port wanted, (bool Extend, bool OnLeft, string? Mode, bool Off) how)
         {
             port = wanted;
             // proširen monitor radi u izabranom načinu (inače preporučenom), a za istu sliku bira se rezolucija kao na računaru
-            screen = ExternalScreen.Open(wanted.Device, wanted.Connector, how.Extend ? null : panel, how.Extend ? how.Mode : null);
+            var shared = wanted.Device == primaryDevice ? primaryCard : -1;   // monitor na kartici ekrana računara ide kroz njen otvoren fajl
+            screen = ExternalScreen.Open(wanted.Device, wanted.Connector, how.Extend ? null : panel, how.Extend ? how.Mode : null, shared);
             applied = how;
             currentMode?.Invoke(screen.Mode.Key);
             var size = $"{screen.Size.Width}x{screen.Size.Height}@{screen.Mode.Hz}";
@@ -154,7 +178,7 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Fu
                     sinceCheck.Restart();
                     var how = settings();
                     how.Extend &= canExtend;
-                    var wanted = tracker.Choose(port);
+                    var wanted = how.Off ? null : tracker.Choose(port);   // "samo glavni ekran": monitor se gasi
                     if (wanted != port)
                     {
                         if (port is not null) log($"Spoljni monitor {port} je isključen.");

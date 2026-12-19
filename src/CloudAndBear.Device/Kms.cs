@@ -12,6 +12,7 @@ internal static class Kms
 
     public const int ReadWrite = 2, CloseOnExec = 0x80000;
     public const int Connected = 1;
+    public const int Busy = 16;   // EBUSY
     public const uint PreferredMode = 1 << 3;
     public const uint PageFlipEvent = 1;
     public const int ProtectReadWrite = 3, MapShared = 1;
@@ -78,6 +79,8 @@ internal static class Kms
     [DllImport(Drm)] public static extern IntPtr drmModeGetResources(int fd);
     [DllImport(Drm)] public static extern void drmModeFreeResources(IntPtr resources);
     [DllImport(Drm)] public static extern IntPtr drmModeGetConnector(int fd, uint id);
+    /// <summary>Kao <see cref="drmModeGetConnector"/>, ali bez ispitivanja monitora (samo zapamćeno stanje).</summary>
+    [DllImport(Drm)] public static extern IntPtr drmModeGetConnectorCurrent(int fd, uint id);
     [DllImport(Drm)] public static extern void drmModeFreeConnector(IntPtr connector);
     [DllImport(Drm)] public static extern IntPtr drmModeGetConnectorTypeName(uint type);
     [DllImport(Drm)] public static extern IntPtr drmModeGetEncoder(int fd, uint id);
@@ -87,6 +90,52 @@ internal static class Kms
     [DllImport(Drm)] public static extern int drmModeDestroyDumbBuffer(int fd, uint handle);
     [DllImport(Drm)] public static extern int drmModeAddFB(int fd, uint width, uint height, byte depth, byte bpp, uint pitch, uint handle, out uint id);
     [DllImport(Drm)] public static extern int drmModeRmFB(int fd, uint id);
-    [DllImport(Drm)] public static extern int drmModeSetCrtc(int fd, uint crtc, uint fb, uint x, uint y, uint[] connectors, int count, IntPtr mode);
+    [DllImport(Drm)] public static extern int drmModeSetCrtc(int fd, uint crtc, uint fb, uint x, uint y, uint[]? connectors, int count, IntPtr mode);
+
+    /// <summary>Priključci koji trenutno prikazuju sliku (imaju koder sa kontrolerom slike), po imenu.</summary>
+    public static List<string> ActiveConnectors(int fd)
+    {
+        var names = new List<string>();
+        var resourcesPointer = drmModeGetResources(fd);
+        if (resourcesPointer == IntPtr.Zero) return names;
+
+        try
+        {
+            var resources = Marshal.PtrToStructure<Resources>(resourcesPointer);
+            for (var i = 0; i < resources.CountConnectors; i++)
+            {
+                var pointer = drmModeGetConnectorCurrent(fd, (uint)Marshal.ReadInt32(resources.Connectors, i * 4));
+                if (pointer == IntPtr.Zero) continue;
+
+                var connector = Marshal.PtrToStructure<Connector>(pointer);
+                drmModeFreeConnector(pointer);
+                if (connector.EncoderId == 0) continue;
+
+                var encoderPointer = drmModeGetEncoder(fd, connector.EncoderId);
+                if (encoderPointer == IntPtr.Zero) continue;
+
+                var crtc = Marshal.PtrToStructure<Encoder>(encoderPointer).CrtcId;
+                drmModeFreeEncoder(encoderPointer);
+                if (crtc != 0) names.Add($"{Marshal.PtrToStringUTF8(drmModeGetConnectorTypeName(connector.Type))}-{connector.TypeId}");
+            }
+        }
+        finally
+        {
+            drmModeFreeResources(resourcesPointer);
+        }
+
+        return names;
+    }
+
+    /// <summary>Ime priključka kako ga piše jezgro u <c>/sys/class/drm</c> (na primer <c>HDMI-A-1</c>); null kad se ne može pročitati.</summary>
+    public static string? ConnectorName(int fd, uint id)
+    {
+        var pointer = drmModeGetConnectorCurrent(fd, id);
+        if (pointer == IntPtr.Zero) return null;
+
+        var connector = Marshal.PtrToStructure<Connector>(pointer);
+        drmModeFreeConnector(pointer);
+        return $"{Marshal.PtrToStringUTF8(drmModeGetConnectorTypeName(connector.Type))}-{connector.TypeId}";
+    }
     [DllImport(Drm)] public static extern int drmModePageFlip(int fd, uint crtc, uint fb, uint flags, IntPtr userData);
 }

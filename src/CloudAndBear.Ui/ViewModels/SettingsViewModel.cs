@@ -23,6 +23,9 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         IPowerProfileService? profiles = null, IPrinterService? printers = null)
     {
         InitPrinters(printers);
+        _settings = settings;
+        // način upotrebe monitora menja i Super+P
+        settings.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(() => Raise(nameof(MonitorUse)));
         _profiles = profiles ?? _profiles;
         _ = RefreshProfileAsync();
         _settings = settings;
@@ -79,6 +82,24 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         {
             _settings.Update(s => s with { ExtendDesktop = value });
             Raise();
+            Raise(nameof(MonitorUse));
+        }
+    }
+
+    /// <summary>Načini upotrebe drugog monitora, redom kao u izboru (i na Super+P).</summary>
+    public IReadOnlyList<string> MonitorUseChoices { get; } = DesktopViewModel.MonitorUseTitles;
+
+    /// <summary>0 proširi, 1 dupliraj, 2 samo glavni ekran.</summary>
+    public int MonitorUse
+    {
+        get => DesktopViewModel.MonitorUseOf(_settings.Current);
+        set
+        {
+            if (value < 0 || value == MonitorUse) return;   // -1 stiže dok se izbor puni
+
+            _settings.Update(s => DesktopViewModel.WithMonitorUse(s, value));
+            Raise();
+            Raise(nameof(ExtendDesktop));
         }
     }
 

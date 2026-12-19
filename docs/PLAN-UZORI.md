@@ -31,6 +31,16 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   **Ostaje deljenje ekrana uživo (ScreenCast):** traži da kompozitor šalje sliku u PipeWire tok (`libpipewire` iz .NET-a) i
   portal sa sesijama; to se ne može ni napisati pouzdano ni proveriti bez uređaja, pa se radi uz probu na laptopu. Automatsko zaključavanje i strana Napajanje su već postojali (plan je to pogrešno
   naveo kao da fale); **pre svake sledeće stavke proveriti u kodu i `docs/DESKTOP.md` šta već postoji**.
+- **(11) Drugi monitor na istoj grafičkoj kartici (u radu, 2026-12-19).** Zahtev: desktop da vidi drugi monitor i da se, kao u
+  Windows-u (Win+P), bira Proširi / Dupliraj / Samo glavni / Samo drugi. Nalaz na uređaju (PC: Ryzen 5 5500 bez
+  ugrađene grafike, GTX 1650 na `nouveau`, `card0` sa priključcima `DVI-D-1` i `HDMI-A-1`): `MonitorTracker` traži spoljni
+  monitor samo na kartici koja **nije** glavna (rešenje pisano za laptop), pa se monitor na drugom priključku iste kartice
+  nikad ne uključi. Uz to matična ploča nema sliku na svojim izlazima (procesor nema grafiku): oba monitora moraju u
+  karticu. Urađeno u kodu (headless provereno, **na uređaju još ne**): `MonitorTracker` uzima i drugi priključak glavne
+  kartice (priključak ekrana računara se utvrđuje kod jezgra), `ExternalScreen` tada radi kroz otvoren fajl glavne kartice
+  na slobodnom CRTC-u (bez potvrda prikaza, jer ih čita Avalonia); izbor Proširi / Dupliraj / Samo glavni ekran je u
+  Podešavanjima i na Super+P (`MonitorOff` u podešavanjima). Nije urađeno: "Samo drugi ekran" (ekran računara se ne može
+  ugasiti dok desktop radi) i raspored gore/dole.
 - Sledeće: proba stavki (1)-(9) na uređaju; zatim deljenje ekrana uživo (ScreenCast preko PipeWire-a).
 
 ## RHEL 10.3, pregled desktopa (2026-12-19)

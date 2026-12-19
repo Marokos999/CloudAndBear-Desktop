@@ -13,10 +13,12 @@ namespace CloudAndBear.Device;
 internal static class PanelOutput
 {
     /// <param name="current">Ključ načina koji će raditi, ako je poznat.</param>
-    public static DrmOutput Create(DrmCard device, double scale, string? wantedKey, Action<string> log, out string? current)
+    /// <param name="connectorName">Priključak koji je izabran za ekran računara (kako ga piše jezgro), ako je nađen.</param>
+    public static DrmOutput Create(DrmCard device, double scale, string? wantedKey, Action<string> log, out string? current, out string? connectorName)
     {
         var options = new DrmOutputOptions { Scaling = scale };
         current = null;
+        connectorName = null;
         try
         {
             var resources = device.GetResources(false);
@@ -25,6 +27,7 @@ internal static class PanelOutput
                 .OrderBy(c => c.ConnectorType is DrmConnectorType.eDP or DrmConnectorType.LVDS or DrmConnectorType.DSI ? 0 : 1)
                 .FirstOrDefault();
             var modes = connector is null ? null : DisplayModes.ReadFrom(device.Fd, connector.Id);
+            if (connector is not null) connectorName = Kms.ConnectorName(device.Fd, connector.Id);
             if (connector is not null && modes is { Count: > 0 })
             {
                 var preferred = modes[DisplayModes.Choose(modes, null)];
