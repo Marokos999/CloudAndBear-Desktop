@@ -5048,6 +5048,15 @@ if (wall is not null)
     CPump();
     Check(!cd.Lock.IsLocked && !usbLock.Locked && usbLock.Calls.SequenceEqual([false, true, false]) && cd.Usb.CanMountNow,
         $"USB: otključavanje skida blokadu ({string.Join(",", usbLock.Calls)})");
+    // blokada se može isključiti u Podešavanjima: zaključavanje tada ne dira USB
+    cd.Services.Settings.Update(s => s with { UsbBlockWhenLocked = false });
+    await cd.LockAsync();
+    CPump();
+    Check(cd.Lock.IsLocked && !usbLock.Locked && usbLock.Calls.Count == 4 && !usbLock.Calls[^1], $"USB: isključena blokada ne zaustavlja nove uređaje ({string.Join(",", usbLock.Calls)})");
+    cd.Lock.Password = "bear";
+    await cd.Lock.UnlockCommand.ExecuteAsync();
+    CPump();
+    cd.Services.Settings.Update(s => s with { UsbBlockWhenLocked = true });
     Check(LinuxUsbLockService.Arguments("/usr/lib/cloudandbear/usb-lock", true).SequenceEqual(["/usr/lib/cloudandbear/usb-lock", "on"])
           && LinuxUsbLockService.Arguments("x", false)[1] == "off", "USB: pomoćna skripta dobija on ili off");
     cWindow.Close();
@@ -5389,7 +5398,7 @@ if (wall is not null)
     Check(snip.IsOpen && snip.Selection == new Rect(300, 200, 200, 100) && snip.IsBarVisible && Shots().Length == 1,
         $"Snimak: puštanje miša ostavlja izbor i ništa ne snima ({snip.Selection}, {Shots().Length} fajl)");
     Check(snipBar.IsEffectivelyVisible && snipBar.Bounds.Top == 308 && (snipBar.Bounds.Right == 500 || snipBar.Bounds.Left == 0)
-          && snipBar.GetVisualDescendants().OfType<Button>().Select(b => b.Content as string).SequenceEqual(["Olovka", "Strelica", "Okvir", "Poništi", "Kopiraj", "Sačuvaj", "Otkaži"]),
+          && snipBar.GetVisualDescendants().OfType<Button>().Select(b => b.Content as string).SequenceEqual(["Olovka", "Strelica", "Okvir", "Poništi", "Ceo ekran", "Kopiraj", "Sačuvaj", "Otkaži"]),
         $"Snimak: traka radnji je ispod izbora, uz desnu ivicu ({snipBar.Bounds})");
     Check(SnipOverlay.Handles(snip.Selection!.Value).Count() == 8, "Snimak: izbor ima osam ručki");
 
@@ -5476,6 +5485,15 @@ if (wall is not null)
     File.Delete(drawn[0]);
     SnipKey(Key.Snapshot);
     Check(snip.MarkCount == 0 && snip.Tool == SnipTool.Select, "Snimak: novo biranje počinje bez crteža");
+    // "Ceo ekran" (i Ctrl+A) širi izbor na ceo ekran
+    if (snip.IsOpen)
+    {
+        var narrow = snip.Selection;
+        snip.SelectAll();
+        SPump();
+        Check(snip.Selection == new Rect(snip.Bounds.Size) && snip.IsBarVisible, $"Snimak: Ceo ekran širi izbor ({narrow} -> {snip.Selection})");
+    }
+    else Check(false, "Snimak: Ceo ekran (biranje nije otvoreno)");
     SnipKey(Key.Escape);
 
     // portal: program traži snimak; ceo ekran stiže odmah, a uz biranje se čeka da korisnik sačuva izbor ili odustane
@@ -5501,7 +5519,7 @@ if (wall is not null)
     // izbor do dna ekrana: traka ide iznad njega; izbor celog ekrana: traka je unutra
     SnipKey(Key.Snapshot);
     SnipDrag(new Point(300, 600), new Point(600, 800));
-    Check(snipBar.Bounds.Bottom == 592 && snipBar.Bounds.Right == 600, $"Snimak: kad ispod nema mesta, traka je iznad izbora ({snipBar.Bounds})");
+    Check(snipBar.Bounds.Bottom == 592 && (snipBar.Bounds.Right == 600 || snipBar.Bounds.Left == 0), $"Snimak: kad ispod nema mesta, traka je iznad izbora ({snipBar.Bounds})");
     SnipDrag(new Point(0, 0), new Point(1280, 800));
     Check(snipBar.Bounds.Bottom == 792 && snipBar.Bounds.Right == 1280, $"Snimak: uz izbor celog ekrana traka je unutra ({snipBar.Bounds})");
     SnipKey(Key.Escape);

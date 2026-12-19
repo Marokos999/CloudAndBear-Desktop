@@ -41,6 +41,13 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   na slobodnom CRTC-u (bez potvrda prikaza, jer ih čita Avalonia); izbor Proširi / Dupliraj / Samo glavni ekran je u
   Podešavanjima i na Super+P (`MonitorOff` u podešavanjima). Nije urađeno: "Samo drugi ekran" (ekran računara se ne može
   ugasiti dok desktop radi) i raspored gore/dole.
+- **(12) Sitnice iz spiska "ostaje" (2026-12-19, headless provereno):** `firefox-esr` je obavezna zavisnost paketa desktopa (uređaj ne
+  instalira preporuke); USB blokada uz zaključan ekran se isključuje u Podešavanjima (`UsbBlockWhenLocked`, podrazumevano uključeno);
+  snimak ekrana: dugme "Ceo ekran" i Ctrl+A šire izbor na ceo ekran. NVIDIA drajver: postoji `deploy/cloudandbear-nvidia.sh`, pokušaj
+  na uređaju nije uspeo (ključ za Secure Boot nije upisan), vraćen `nouveau` (vidi `docs/DEVICE.md`).
+- **I dalje ostaje:** deljenje ekrana uživo (ScreenCast, PipeWire), instalacija ažuriranja pri gašenju, dodavanje štampača sa drajverom i
+  skeniranje, snimak prozora i video snimak, zatamnjenje pre gašenja ekrana, boja naglaska, razdvajanje prozora po okruženju,
+  "Samo drugi ekran" i raspored monitora gore/dole, GPU ubrzanje za programe (`linux-dmabuf`).
 - Sledeće: proba stavki (1)-(9) na uređaju; zatim deljenje ekrana uživo (ScreenCast preko PipeWire-a).
 
 ## RHEL 10.3, pregled desktopa (2026-12-19)
@@ -173,6 +180,6 @@ potrebe (video traži kodiranje, tekst OCR paket).
 ## Ranije otvoreno (iz rada na osnovama, 2026-12-19)
 
 - ~~Sat, mreža i zvuk u donjoj traci~~: urađeno 2026-12-19 (stanje, napajanje i sat su desno u traci dole, meniji izlaze odozdo).
-- `firefox-esr` kao obavezna zavisnost umesto preporuke (uređaj ne instalira preporuke).
+- ~~`firefox-esr` kao obavezna zavisnost~~: urađeno 2026-12-19.
 - GPU ubrzanje za programe (`linux-dmabuf`), prevlačenje između programa, slika iz programa u međuspremnik desktopa.
 - Snimci ekrana privremeno u folder "linux screenshots" na uređaju (čeka da uređaj bude dostupan).

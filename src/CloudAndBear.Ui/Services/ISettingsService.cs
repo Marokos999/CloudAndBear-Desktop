@@ -5,6 +5,7 @@ namespace CloudAndBear.Ui.Services;
 /// <param name="LockOnStart">Desktop se pokreće zaključan (kao prijava).</param>
 /// <param name="ExtendDesktop">Spoljni monitor proširuje radnu površinu; isključeno = prikazuje istu sliku.</param>
 /// <param name="MonitorOnLeft">Pri proširenju monitor je levo od ekrana računara, a inače desno.</param>
+/// <param name="UsbBlockWhenLocked">Novi USB uređaji čekaju otključavanje dok je ekran zaključan.</param>
 /// <param name="MonitorOff">Spoljni monitor se ne koristi ("samo glavni ekran").</param>
 /// <param name="LauncherGroups">Programi koje je korisnik sam premestio u grupu pokretača (ključ programa → grupa).</param>
 /// <param name="PinnedApps">
@@ -27,7 +28,7 @@ public sealed record DesktopSettings(int AutoLockMinutes = 10, bool LockOnStart 
     TouchpadSettings? Touchpad = null, InputKeyboardSettings? Keys = null, PowerSettings? Power = null,
     DisplaySettings? Display = null, FormatSettings? Formats = null, AccessibilitySettings? Accessibility = null,
     string? Wallpaper = null, bool Tiling = false, bool Fetch = true, bool AutoHide = false, bool NightLight = false,
-    int Preset = DesktopSettings.CurrentPreset, IReadOnlyDictionary<string, string>? LauncherGroups = null, bool MonitorOff = false)
+    int Preset = DesktopSettings.CurrentPreset, IReadOnlyDictionary<string, string>? LauncherGroups = null, bool MonitorOff = false, bool UsbBlockWhenLocked = true)
 {
     /// <summary>
     /// 1: postavke iz ML4W-a (automatsko zaključavanje posle 10 minuta, prirodno pomeranje na dodirnoj tabli).

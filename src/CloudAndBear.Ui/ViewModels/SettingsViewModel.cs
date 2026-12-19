@@ -113,6 +113,17 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>Novi USB uređaji (osim tastature i miša) čekaju otključavanje dok je ekran zaključan.</summary>
+    public bool UsbBlockWhenLocked
+    {
+        get => _settings.Current.UsbBlockWhenLocked;
+        set
+        {
+            _settings.Update(s => s with { UsbBlockWhenLocked = value });
+            Raise();
+        }
+    }
+
     public bool LockOnStart
     {
         get => _settings.Current.LockOnStart;

@@ -95,7 +95,7 @@ public sealed class SnipOverlay : Panel
                 Children =
                 {
                     ToolButton(SnipTool.Pen, "Olovka", "sniptool-pen"), ToolButton(SnipTool.Arrow, "Strelica", "sniptool-arrow"),
-                    ToolButton(SnipTool.Box, "Okvir", "sniptool-box"), UndoButton(),
+                    ToolButton(SnipTool.Box, "Okvir", "sniptool-box"), UndoButton(), AllButton(),
                     new Border { Width = 1, Margin = new Thickness(2, 4), Background = Brushes.Gray, Opacity = 0.5 },
                     copy, save, cancel,
                 },
@@ -141,6 +141,26 @@ public sealed class SnipOverlay : Panel
 
     /// <summary>Broj poteza crteža.</summary>
     public int MarkCount => _marks.Count;
+
+    /// <summary>Izbor postaje ceo ekran (kao "Ekran" u GNOME-u i Spectacle-u); crteži ostaju.</summary>
+    public void SelectAll()
+    {
+        if (_frozen is null) return;
+
+        _area = new Rect(Bounds.Size);
+        _drag = Drag.None;
+        Changed();
+    }
+
+    private Button AllButton()
+    {
+        var button = new Button { Content = "Ceo ekran", Focusable = false, Padding = new Thickness(8, 4) };
+        button.Classes.Add("flat");
+        button.Classes.Add("snipall");
+        ToolTip.SetTip(button, "Izbor se širi na ceo ekran (Ctrl+A)");
+        button.Click += (_, _) => SelectAll();
+        return button;
+    }
 
     /// <summary>Briše poslednji potez.</summary>
     public void Undo()
@@ -431,6 +451,10 @@ public sealed class SnipOverlay : Panel
             case Key.Enter:
                 e.Handled = true;
                 Finish(Selected);
+                break;
+            case Key.A when e.KeyModifiers == KeyModifiers.Control:
+                SelectAll();
+                e.Handled = true;
                 break;
             case Key.Z when e.KeyModifiers == KeyModifiers.Control:
                 e.Handled = true;

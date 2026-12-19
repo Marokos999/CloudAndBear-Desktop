@@ -575,6 +575,15 @@
             <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding LockOnStart}" />
           </Grid>
 
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Blokiraj nove USB uređaje dok je zaključano" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                         Text="Diskovi i drugi uređaji priključeni uz zaključan ekran čekaju otključavanje. Tastatura i miš rade." />
+            </StackPanel>
+            <ToggleSwitch x:Name="UsbBlockSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding UsbBlockWhenLocked}" />
+          </Grid>
+
           <StackPanel Orientation="Horizontal" Spacing="12">
             <Button Content="Zaključaj sada" Command="{Binding LockNowCommand}" />
             <TextBlock Classes="caption muted" VerticalAlignment="Center"

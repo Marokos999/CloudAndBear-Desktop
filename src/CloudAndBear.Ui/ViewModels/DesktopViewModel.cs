@@ -68,7 +68,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
         Lock.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(LockViewModel.IsLocked)) RaiseCovered();
-            if (e.PropertyName == nameof(LockViewModel.IsLocked)) _ = Services.UsbLock.SetAsync(Lock.IsLocked);   // novi USB uređaji čekaju otključavanje
+            if (e.PropertyName == nameof(LockViewModel.IsLocked)) _ = Services.UsbLock.SetAsync(Lock.IsLocked && Services.Settings.Current.UsbBlockWhenLocked);   // novi USB uređaji čekaju otključavanje
         };
         FirstRun.PropertyChanged += (_, e) =>
         {
