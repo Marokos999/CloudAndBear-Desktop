@@ -57,11 +57,10 @@ public sealed partial class DesktopViewModel
     public bool IsLeftHover => _leftHover;
 
     /// <summary>
-    /// Statusna traka je sakrivena. Vidi se dok je miš na gornjoj ivici i dok je iznad nje otvoreno ono što iz nje izlazi
-    /// (brza podešavanja, kalendar, napajanje...), da ostane vezano za nju.
+    /// Pilula okruženja gore je sakrivena. Vidi se dok je miš na gornjoj ivici. Brza podešavanja, kalendar i napajanje izlaze iz
+    /// trake dole, koja se ne sakriva, pa pilula zbog njih ne mora da se pojavi.
     /// </summary>
-    public bool IsTopConcealed => AutoHide && !_topHover
-        && OpenFlyout is not (PanelFlyout.Quick or PanelFlyout.Calendar or PanelFlyout.Overflow or PanelFlyout.Usb or PanelFlyout.Power);
+    public bool IsTopConcealed => AutoHide && !_topHover;
 
     public bool IsLeftConcealed => AutoHide && !_leftHover;
 

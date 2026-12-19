@@ -51,6 +51,9 @@ public sealed record DesktopServices(
     /// <summary>Poklopac laptopa i tasteri za napajanje; uređaj daje svoje.</summary>
     public IPowerHooks Power { get; init; } = new NoPowerHooks();
 
+    /// <summary>Profil napajanja (štednja, ravnoteža, puna snaga); na Linuxu tuned, drugde izmišljen.</summary>
+    public IPowerProfileService Profiles { get; init; } = new FakePowerProfileService();
+
     /// <summary>
     /// Na Linuxu pravi servisi (uređaj), drugde izmišljeni (pregled na PC-u). Raspored tastature deli sa ulazom
     /// uređaja: <c>CloudAndBear.Device</c> daje svoj, a bez njega se raspored ne pamti. Isto važi za podešavanja.
@@ -67,7 +70,7 @@ public sealed record DesktopServices(
                 new LinuxAccountService(), new PipeWireAudioService(new AlsaAudioService()), new LinuxBrightnessService(), new LinuxUsbService(),
                 new LinuxBluetoothService(), new LinuxSoftwareService(),
                 new FileService(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "/media/" + Environment.UserName),
-                new LinuxUnitService(), new LinuxTimeService(), external) { Users = new LinuxUserAdminService(), Wallpapers = WallpaperCatalog.ForLinux(), Security = new LinuxSecurityService(), AppNotifications = new DBusNotificationServer(), Media = new MprisMediaPlayers() };
+                new LinuxUnitService(), new LinuxTimeService(), external) { Users = new LinuxUserAdminService(), Wallpapers = WallpaperCatalog.ForLinux(), Security = new LinuxSecurityService(), Profiles = new LinuxPowerProfileService(), AppNotifications = new DBusNotificationServer(), Media = new MprisMediaPlayers() };
 
         // pregled na PC-u: isti izmišljeni nalog proverava lozinku i postavlja je; pri prvom pokretanju je nalog bez lozinke
         var account = new FakeAuthService { HasPassword = !settings.IsFirstRun };

@@ -4,8 +4,9 @@ using Avalonia.Threading;
 namespace CloudAndBear.Ui.ViewModels;
 
 /// <summary>
-/// Snimak ekrana: Print Screen i dugme "Snimak" u bočnoj traci biraju deo ekrana mišem, Shift+Print Screen snima ceo
-/// ekran odmah. Slika ide u <c>Pictures/Snimci</c> i u međuspremnik spoljnih programa.
+/// Snimak ekrana: Print Screen i dugme "Snimak" u bočnoj traci biraju deo ekrana mišem (izbor ostaje dok se ne potvrdi:
+/// Sačuvaj ili Enter ga čuva u <c>Pictures/Snimci</c> i kopira, Kopiraj ili Ctrl+C samo kopira), Shift+Print Screen snima
+/// ceo ekran odmah. Sačuvana slika ide i u međuspremnik spoljnih programa.
 /// </summary>
 public sealed partial class DesktopViewModel
 {
@@ -38,6 +39,13 @@ public sealed partial class DesktopViewModel
 
     /// <summary>Shift+Print Screen: ceo ekran kakav jeste; vraća putanju, ili null kad snimak nije uspeo.</summary>
     public string? TakeScreenshot() => SaveScreenshot(path => CaptureScreen?.Invoke(path) == true);
+
+    /// <summary>Isečak samo u međuspremnik programa (dugme Kopiraj i Ctrl+C u biranju), bez fajla.</summary>
+    public void CopyScreenshot(byte[] png)
+    {
+        Services.External.SetClipboardImage(png);
+        Notify("Snimak ekrana je kopiran.");
+    }
 
     /// <summary>
     /// Daje ime novom snimku, čuva ga zadatom radnjom, kopira u međuspremnik programa i javlja gde je; vraća putanju,

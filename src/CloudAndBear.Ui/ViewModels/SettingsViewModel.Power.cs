@@ -57,6 +57,67 @@ public sealed partial class SettingsViewModel
         new("Ništa", PowerButtonAction.Nothing),
     ];
 
+    public sealed record ProfileChoice(string Title, PowerProfile Value);
+
+    private IPowerProfileService _profiles = new FakePowerProfileService { Available = false };
+    private bool _hasProfile;
+    private PowerProfile _profile = PowerProfile.Balanced;
+    private string _profileProblem = "";
+
+    /// <summary>Računar ima profile napajanja (tuned): bez njih se izbor ne prikazuje.</summary>
+    public bool HasPowerProfile
+    {
+        get => _hasProfile;
+        private set => Set(ref _hasProfile, value);
+    }
+
+    public IReadOnlyList<ProfileChoice> ProfileChoices { get; } =
+    [
+        new("Štednja", PowerProfile.Saver),
+        new("Ravnoteža", PowerProfile.Balanced),
+        new("Performanse", PowerProfile.Performance),
+    ];
+
+    /// <summary>Zašto profil nije promenjen (na primer nalog nema dozvolu); prazno kad je sve u redu.</summary>
+    public string ProfileProblem
+    {
+        get => _profileProblem;
+        private set
+        {
+            if (Set(ref _profileProblem, value)) Raise(nameof(HasProfileProblem));
+        }
+    }
+
+    public bool HasProfileProblem => _profileProblem.Length > 0;
+
+    public ProfileChoice SelectedProfile
+    {
+        get => ProfileChoices.First(c => c.Value == _profile);
+        set
+        {
+            // posle povratka iz ovog upisa: izbor koji se odbije mora da se vrati, a vezivanje ne čita vrednost dok samo upisuje
+            if (value is not null && value.Value != _profile) Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = SetProfileAsync(value.Value));
+        }
+    }
+
+    /// <summary>Čita profil iz sistema (i kad ga je promenilo nešto drugo, na primer brza podešavanja).</summary>
+    public async Task RefreshProfileAsync()
+    {
+        var status = await _profiles.GetAsync();
+        HasPowerProfile = status.Available;
+        _profile = status.Profile;
+        Raise(nameof(SelectedProfile));
+    }
+
+    private async Task SetProfileAsync(PowerProfile profile)
+    {
+        // izbor se prvo prihvati, pa ga odbijena promena vraća: vezivanje primećuje samo vrednost koja se razlikuje od prethodne
+        _profile = profile;
+        Raise(nameof(SelectedProfile));
+        ProfileProblem = await _profiles.SetAsync(profile) ?? "";
+        await RefreshProfileAsync();   // posle odbijene promene izbor se vraća na ono što stvarno važi
+    }
+
     private static LockChoice Pick(IReadOnlyList<LockChoice> choices, int minutes) =>
         choices.FirstOrDefault(c => c.Minutes == minutes) ?? choices[0];
 

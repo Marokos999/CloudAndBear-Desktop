@@ -351,6 +351,24 @@
         <StackPanel Spacing="12">
           <TextBlock Classes="caption muted" Text="Napajanje" />
 
+          <Grid x:Name="ProfileRow" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasPowerProfile}">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Profil napajanja" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                         Text="Štednja produžava bateriju, performanse daju punu snagu uz veću potrošnju i više toplote." />
+              <TextBlock x:Name="ProfileProblem" Classes="caption danger" TextWrapping="Wrap" Text="{Binding ProfileProblem}"
+                         IsVisible="{Binding HasProfileProblem}" />
+            </StackPanel>
+            <ComboBox x:Name="ProfileBox" Grid.Column="1" MinWidth="200" ItemsSource="{Binding ProfileChoices}"
+                      SelectedItem="{Binding SelectedProfile}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SettingsViewModel+ProfileChoice">
+                  <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <StackPanel Spacing="2" VerticalAlignment="Center">
               <TextBlock Text="Ekran postaje crn" />

@@ -73,6 +73,7 @@ public partial class DesktopView : UserControl
         _desktop.CaptureScreen = CaptureScreen;
         _desktop.BeginRegionCapture = BeginSnip;
         Snip.Selected += SaveSnip;
+        Snip.Copied += CopySnip;
         Snip.Cancelled += EndSnip;
 
         // pilule crtaju zamućen isečak pozadine ispod sebe ("staklo"); izvor prati sliku pozadine glavnog ekrana
@@ -218,10 +219,10 @@ public partial class DesktopView : UserControl
         }
     }
 
-    // skrivene ikone stoje ispod strelice u statusnoj pilulici
+    // skrivene ikone stoje iznad strelice u traci dole
     private void PlaceOverflow()
     {
-        if (StatusBar.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("overflow")) is not { } arrow
+        if (Taskbar.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("overflow")) is not { } arrow
             || arrow.TranslatePoint(new Point(arrow.Bounds.Width / 2, 0), this) is not { } center) return;
 
         var screen = CurrentScreen;
@@ -540,7 +541,9 @@ public partial class DesktopView : UserControl
                 e.Handled = true;
                 break;
             case Key.Enter:
-                _desktop.OpenSelected();
+                // upisan račun: Enter kopira rezultat (i spoljnim programima), inače otvara izabrani program
+                if (_desktop.TakeLauncherResult() is { } result) AppClipboard.Set(this, result);
+                else _desktop.OpenSelected();
                 e.Handled = true;
                 break;
             case Key.Escape:

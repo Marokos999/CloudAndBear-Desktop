@@ -175,7 +175,7 @@ quiet systemd-analyze verify /usr/lib/systemd/system/cloudandbear-firewall.servi
 echo "== alati (paket cloudandbear-tools)"
 dpkg -s cloudandbear-tools 2> /dev/null | grep -q '^Status: install ok installed'; check "paket cloudandbear-tools je instaliran" $?
 for dep in fwupd distrobox podman sosreport openscap-scanner ssg-debian systemd-zram-generator systemd-oomd tuned kdump-tools cockpit \
-  cockpit-podman cockpit-storaged usbguard firewalld selinux-basics selinux-policy-default selinux-utils policycoreutils setools; do
+  cockpit-podman cockpit-storaged usbguard firewalld mtr-tiny selinux-basics selinux-policy-default selinux-utils policycoreutils setools; do
   dpkg -s "$dep" 2> /dev/null | grep -q '^Status: install ok installed'; check "zavisnost $dep je instalirana" $?
 done
 [ ! -L /etc/systemd/system/multi-user.target.wants/firewalld.service ]; check "firewalld je instaliran, ali isključen (naš zid ostaje jedini)" $?

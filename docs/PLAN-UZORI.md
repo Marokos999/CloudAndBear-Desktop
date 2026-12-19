@@ -8,8 +8,15 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
 
 ## Stanje (2026-12-19)
 
-- Ništa odavde još nije rađeno niti odlučeno. RHEL i Fedora su pregledani; na redu je Markov izbor.
-- Predložen prvi korak (čeka odluku): automatsko zaključavanje i prekidač profila napajanja.
+- Marko je 2026-12-19 rekao da se radi sve iz plana, redom. Urađeno: (1) sat i ikone stanja u traci dole, meniji izlaze odozdo;
+  (2) zaključan ekran se gasi posle 1 min; (3) profil napajanja (`IPowerProfileService`, `tuned-adm`, polkit
+  `com.redhat.tuned.switch_profile`) u Podešavanjima i brzim podešavanjima, **na uređaju još neprovereno**; (4) snimak ekrana: izbor ostaje sa osam ručki i trakom Kopiraj / Sačuvaj / Otkaži (deo 1 iz
+  odeljka "Snimak ekrana kao u Fedori"; alati za crtanje, izbor režima i snimanje videa ostaju). (5) podrazumevani programi po okruženju u
+  doku: zamene (prva instalirana) i alati za terminal (`k9s`, `mtr`); Git, distrobox, CI/CD, Terraform, oscap i Cockpit još
+  nemaju svoje dugme (traže folder, kutiju ili adresu), `firewall-config` namerno ne (firewalld je isključen). (6) Kalkulator
+  i računanje u pretrazi pokretača (`Editing/Calc`). Automatsko zaključavanje i strana Napajanje su već postojali (plan je to pogrešno
+  naveo kao da fale); **pre svake sledeće stavke proveriti u kodu i `docs/DESKTOP.md` šta već postoji**.
+- Sledeće redom: program Programi sa ažuriranjima, folderi u pokretaču i istorija međuspremnika, portali, štampa, USB uz zaključan ekran.
 
 ## RHEL 10.3, pregled desktopa (2026-12-19)
 
@@ -18,7 +25,7 @@ VM `rhe10` u VirtualBox-u na Markovom drugom računaru, mreža Bridged, `192.168
 
 | Oblast | Kako je u RHEL-u | Stanje u C&B-u | Predlog |
 |---|---|---|---|
-| Zaključavanje | posle 5 min mirovanja, lozinka odmah (`idle-delay 300`, `lock-delay 0`) | ručno | automatsko zaključavanje sa podesivim vremenom |
+| Zaključavanje | posle 5 min mirovanja, lozinka odmah (`idle-delay 300`, `lock-delay 0`) | **ima**: automatsko zaključavanje (nikad, 5, 10, 15, 30 min; podrazumevano 10) u Podešavanjima | ništa; u prvoj verziji plana je pogrešno pisalo "ručno" |
 | Napajanje | profili štednja/balans/performanse preko `tuned-ppd`; dugme za gašenje uspavljuje | `tuned` instaliran (profil `balanced`), bez prekidača u desktopu | prekidač profila u brzim podešavanjima |
 | Portali | `xdg-desktop-portal` + `-gnome`/`-gtk`: izbor fajla, snimak i deljenje ekrana za programe | nema | svoj portal; bez njega Chrome ne deli ekran |
 | Štampa | `cups` + `avahi`, štampači se sami nađu na mreži | nema | paket i panel "Štampači" |
@@ -68,7 +75,7 @@ spolja: `spectacle -b -n -f -o fajl.png` iz SSH-a sa `WAYLAND_DISPLAY` i `DBUS_S
 | Donja traka | celom širinom; levo meni i zakačeni programi, **desno ikone stanja (mreža, zvuk, osvetljenje, ekran, međuspremnik, obaveštenja), sat sa datumom i dugme "prikaži desktop"** | traka celom širinom, dugmad na sredini, desno prazno; sat i stanje su u gornjoj pilulici | preseliti sat i ikone stanja desno u traku (već otvorena stavka) |
 | Meni programa | omiljeni + kategorije levo, pretraga gore, dole Sleep / Restart / Shut Down / Session, ime korisnika | Start postoji | uporediti: kategorije i dugmad napajanja u meniju |
 | Brzo pokretanje | KRunner: pretraga programa, fajlova, podešavanja, računanje, komande | pretraga programa | računanje i podešavanja u pretrazi |
-| Napajanje | posebno za mirovanje, zatamnjenje (5 min), gašenje ekrana (10 min; 1 min kad je zaključano), dugme za gašenje, profil | nema | ista strana u Podešavanjima (uz zaključavanje iz RHEL-a) |
+| Napajanje | posebno za mirovanje, zatamnjenje (5 min), gašenje ekrana (10 min; 1 min kad je zaključano), dugme za gašenje, profil | **ima** stranu Napajanje (crn ekran, mirovanje na bateriji i struji, poklopac, taster); zaključan ekran se od 2026-12-19 gasi posle 1 min | ostaje: zatamnjenje pre gašenja i profil napajanja |
 | Ažuriranja | Discover: broj ažuriranja u bočnoj traci (677), ikonica u traci, strana "Updates" u podešavanjima; izvori: paketi, Flatpak (Fedora + Flathub), firmver | `apt` u terminalu | panel "Ažuriranja" sa brojem u traci |
 | Dozvole programa | strana "Application Permissions" (šta koji program sme: snimak ekrana, lokacija...) | nema | uz portal, kasnije |
 | Telefon | KDE Connect (obaveštenja, fajlovi, međuspremnik sa telefonom; port 1716) | nema | po želji |
@@ -140,7 +147,7 @@ potrebe (video traži kodiranje, tekst OCR paket).
 
 ## Ranije otvoreno (iz rada na osnovama, 2026-12-19)
 
-- Sat, mreža i zvuk u donjoj traci (sada su u gornjoj pilulici; desna strana trake je prazna).
+- ~~Sat, mreža i zvuk u donjoj traci~~: urađeno 2026-12-19 (stanje, napajanje i sat su desno u traci dole, meniji izlaze odozdo).
 - `firefox-esr` kao obavezna zavisnost umesto preporuke (uređaj ne instalira preporuke).
 - GPU ubrzanje za programe (`linux-dmabuf`), prevlačenje između programa, slika iz programa u međuspremnik desktopa.
 - Snimci ekrana privremeno u folder "linux screenshots" na uređaju (čeka da uređaj bude dostupan).

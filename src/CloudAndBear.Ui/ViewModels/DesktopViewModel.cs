@@ -121,6 +121,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
             FilesApp(),
             TextApp(),
             ImageApp(),
+            new("Kalkulator", Icons.Calculator, () => new CalculatorViewModel(), Width: 340, Height: 480),
             new("Bluetooth", Icons.Bluetooth, () =>
             {
                 var bluetooth = new BluetoothViewModel(services.Bluetooth);
@@ -136,7 +137,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
             new("Servisi", Icons.Services, () => new ServicesViewModel(services.Units, RunPackageCommand), Width: 980, Height: 620),
             new("Podešavanja", Icons.Settings, () => new SettingsViewModel(services.Settings, services.Keyboard, () => _ = LockAsync(), services.Time, services.Power,
                 services.Display, services.System.RestartDesktop, () => UnsavedWarning, services.LayoutCatalog, services.Users,
-                RunPackageCommand, services.System.Hostname, services.Security),
+                RunPackageCommand, services.System.Hostname, services.Security, services.Profiles),
                 Width: 680, Height: 600),
             new("Stil",Icons.Style, () => new StyleGuideViewModel(), Width: 760, Height: 520),
         ];
@@ -181,6 +182,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
 
         UpdateClock();
         InitPower();
+        InitProfile();
         RefreshBattery();
         RefreshBrightness();
         _ = RefreshNetworkAsync();
@@ -902,6 +904,8 @@ public sealed partial class DesktopViewModel : ViewModelBase
         {
             if (!Set(ref _launcherQuery, value)) return;
             Raise(nameof(FilteredApps));
+            Raise(nameof(HasLauncherResult));
+            Raise(nameof(LauncherResultText));
             SelectFirst();
         }
     }

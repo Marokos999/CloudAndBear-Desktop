@@ -77,15 +77,31 @@ public partial class DesktopView
         _snipFocus = null;
     }
 
-    private void SaveSnip(Bitmap frozen, Rect area)
+    private static RenderTargetBitmap Crop(Bitmap frozen, Rect area)
     {
         var scaling = frozen.Dpi.X / 96;
         var pixels = new PixelSize(Math.Max(1, (int)Math.Round(area.Width * scaling)), Math.Max(1, (int)Math.Round(area.Height * scaling)));
-        using var crop = new RenderTargetBitmap(pixels, frozen.Dpi);
+        var crop = new RenderTargetBitmap(pixels, frozen.Dpi);
         using (var context = crop.CreateDrawingContext())
             context.DrawImage(frozen, area, new Rect(area.Size));
+        return crop;
+    }
 
+    // Sačuvaj (Enter): isečak ide u Pictures/Snimci i u međuspremnik
+    private void SaveSnip(Bitmap frozen, Rect area)
+    {
+        using var crop = Crop(frozen, area);
         EndSnip();
         _desktop.SaveScreenshot(path => SavePng(crop, path));
+    }
+
+    // Kopiraj (Ctrl+C): isečak ide samo u međuspremnik, bez fajla
+    private void CopySnip(Bitmap frozen, Rect area)
+    {
+        using var crop = Crop(frozen, area);
+        using var png = new MemoryStream();
+        crop.Save(png, new PngBitmapEncoderOptions());
+        EndSnip();
+        _desktop.CopyScreenshot(png.ToArray());
     }
 }

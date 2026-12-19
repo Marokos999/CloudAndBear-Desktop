@@ -1,5 +1,5 @@
 // CloudAndBear Desktop: nalog pod kojim radi desktop sme bez lozinke da restartuje, iskljuci i uspava racunar, da upravlja
-// mrezom (Wi-Fi), da montira i uklanja prenosive diskove i da osvezi spiskove paketa. Sistemski nalog cloudandbear sme
+// mrezom (Wi-Fi), da montira i uklanja prenosive diskove, da promeni profil napajanja i da osvezi spiskove paketa. Sistemski nalog cloudandbear sme
 // jos i da jednom postavi svoju lozinku (org.cloudandbear.setpassword; skripta radi samo dok nalog nema lozinku).
 // Ide u /usr/share/polkit-1/rules.d/49-cloudandbear-desktop.rules.
 polkit.addRule(function(action, subject) {
@@ -34,7 +34,10 @@ polkit.addRule(function(action, subject) {
         action.id == "org.freedesktop.udisks2.power-off-drive" ||
         // Podesavanja: vremenska zona i vreme preko mreze
         action.id == "org.freedesktop.timedate1.set-timezone" ||
-        action.id == "org.freedesktop.timedate1.set-ntp") {
+        action.id == "org.freedesktop.timedate1.set-ntp" ||
+        // profil napajanja (tuned): stednja, ravnoteza, puna snaga
+        action.id == "com.redhat.tuned.switch_profile" ||
+        action.id == "com.redhat.tuned.active_profile") {
         return polkit.Result.YES;
     }
     return polkit.Result.NOT_HANDLED;

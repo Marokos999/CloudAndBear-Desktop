@@ -18,6 +18,9 @@ public sealed partial class DesktopViewModel
     /// <summary>Koliko sekundi mirovanja između dva očitavanja znači da se računar probudio iz mirovanja.</summary>
     private const double ResumeGapSeconds = 10;
 
+    /// <summary>Posle koliko minuta bez unosa se gasi zaključan ekran (kad je gašenje ekrana uključeno).</summary>
+    public const int LockedScreenOffMinutes = 1;
+
     private ScreenBlanker _blanker = null!;
     private bool _screenOff;
     private bool _suspending;
@@ -106,7 +109,9 @@ public sealed partial class DesktopViewModel
             _ = LockAsync();
         }
 
-        if (!_screenOff && power.ScreenOffMinutes > 0 && idle >= TimeSpan.FromMinutes(power.ScreenOffMinutes)) SetScreenOff(true);
+        // zaključan ekran nema šta da pokazuje: gasi se već posle minuta (kao u Plasmi), osim ako je gašenje isključeno
+        var screenOffAfter = Lock.IsLocked ? Math.Min(power.ScreenOffMinutes, LockedScreenOffMinutes) : power.ScreenOffMinutes;
+        if (!_screenOff && screenOffAfter > 0 && idle >= TimeSpan.FromMinutes(screenOffAfter)) SetScreenOff(true);
 
         var suspendMinutes = _onBattery ? power.SuspendOnBatteryMinutes : power.SuspendOnPowerMinutes;
         if (suspendMinutes > 0 && !_suspending && idle >= TimeSpan.FromMinutes(suspendMinutes)) _ = SuspendAsync();

@@ -1,4 +1,4 @@
-﻿using Avalonia.Platform;
+using Avalonia.Platform;
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -7,6 +7,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CloudAndBear.Ui;
+using CloudAndBear.Ui.Editing;
 using CloudAndBear.Ui.Hosting;
 using CloudAndBear.Ui.Input;
 using CloudAndBear.Ui.Services;
@@ -179,8 +180,8 @@ Check(terminal.IsMinimized, "panel minimizuje aktivan prozor");
 
 // pokretač
 desktop.IsLauncherOpen = true;
-desktop.LauncherQuery = "ku";
-Check(desktop.FilteredApps.Select(a => a.Title).SequenceEqual(new[] { "Kubernetes" }), "pretraga 'ku' -> Kubernetes");
+desktop.LauncherQuery = "kub";
+Check(desktop.FilteredApps.Select(a => a.Title).SequenceEqual(new[] { "Kubernetes" }), "pretraga 'kub' -> Kubernetes");
 desktop.LauncherQuery = "ne";
 Check(desktop.FilteredApps.Select(a => a.Title).OrderBy(x => x).SequenceEqual(new[] { "Kontejneri", "Kubernetes" }), "pretraga 'ne'");
 desktop.OpenSelected();
@@ -3723,8 +3724,9 @@ if (wall is not null)
     var pBright = new FakeBrightnessService();
     var pSettings = new SettingsService();
     var pScreens = new ScreenService();
+    var pProfiles = new FakePowerProfileService();
     var pView = new DesktopView(DesktopServices.Create(null, pSettings, pApps)
-        with { Auth = pAuth, System = pSystem, Brightness = pBright, Power = hooks, Screens = pScreens });
+        with { Auth = pAuth, System = pSystem, Brightness = pBright, Power = hooks, Screens = pScreens, Profiles = pProfiles });
     var pWindow = new Window { Width = 1280, Height = 800, Content = pView };
     pWindow.Show();
     Pump();
@@ -3754,6 +3756,49 @@ if (wall is not null)
     pd.ActiveWindow!.IsMaximized = true;
     Pump();
     Check(One<Grid>("LidRow").IsVisible, "Napajanje: laptop sa poklopcem ima podešavanje poklopca");
+
+    // profil napajanja (tuned): izbor u Podešavanjima i dugme u brzim podešavanjima
+    Check(LinuxPowerProfileService.Parse("Current active profile: balanced") == PowerProfile.Balanced
+          && LinuxPowerProfileService.Parse("Current active profile: powersave\n") == PowerProfile.Saver
+          && LinuxPowerProfileService.Parse("Current active profile: throughput-performance") == PowerProfile.Performance
+          && LinuxPowerProfileService.Parse("Current active profile: virtual-guest") == PowerProfile.Balanced
+          && LinuxPowerProfileService.Parse("No current active profile.") is null && LinuxPowerProfileService.Parse("") is null,
+        "Profil napajanja: čitanje ispisa tuned-adm active");
+    Check(LinuxPowerProfileService.TunedName(PowerProfile.Saver) == "powersave" && LinuxPowerProfileService.TunedName(PowerProfile.Balanced) == "balanced"
+          && LinuxPowerProfileService.TunedName(PowerProfile.Performance) == "throughput-performance", "Profil napajanja: nazivi profila u tuned-u");
+    var profileBox = One<ComboBox>("ProfileBox");
+    Check(One<Grid>("ProfileRow").IsVisible && profileBox.SelectedIndex == 1, $"Profil napajanja: Podešavanja pokazuju ravnotežu ({profileBox.SelectedIndex})");
+    profileBox.SelectedIndex = 2;
+    Pump();
+    Check(pProfiles.Profile == PowerProfile.Performance && !One<TextBlock>("ProfileProblem").IsVisible, $"Profil napajanja: izbor menja profil ({pProfiles.Profile})");
+    pProfiles.Denied = "Nalog nema dozvolu da menja profil napajanja.";
+    profileBox.SelectedIndex = 0;
+    Pump();
+    Check(pProfiles.Profile == PowerProfile.Performance && profileBox.SelectedIndex == 2 && One<TextBlock>("ProfileProblem").IsVisible,
+        $"Profil napajanja: odbijena promena vraća izbor i ispisuje razlog ({pProfiles.Profile}, {profileBox.SelectedIndex})");
+    pProfiles.Denied = null;
+    pd.IsQuickOpen = true;
+    Pump();
+    var profileButton = ((Visual)pWindow).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("profile"));
+    string ProfileText() => profileButton.GetVisualDescendants().OfType<TextBlock>().Single().Text ?? "";
+    Check(profileButton.IsEffectivelyVisible && ProfileText() == "Performanse" && profileButton.Classes.Contains("performance"),
+        $"Profil napajanja: brza podešavanja pokazuju profil koji važi ({ProfileText()})");
+    profileButton.Command!.Execute(null);
+    Pump();
+    Check(pProfiles.Profile == PowerProfile.Saver && ProfileText() == "Štednja", $"Profil napajanja: klik prelazi na sledeći ({ProfileText()})");
+    profileButton.Command!.Execute(null);
+    Pump();
+    Check(pProfiles.Profile == PowerProfile.Balanced && ProfileText() == "Ravnoteža" && !profileButton.Classes.Contains("performance"),
+        $"Profil napajanja: posle štednje ide ravnoteža ({ProfileText()})");
+    pWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "55-profil-napajanja.png"), new PngBitmapEncoderOptions());
+    pd.CloseFlyouts(restoreFocus: false);
+    pProfiles.Available = false;
+    pd.IsQuickOpen = true;
+    Pump();
+    Check(!profileButton.IsVisible, "Profil napajanja: bez tuned-a dugmeta nema");
+    pd.CloseFlyouts(restoreFocus: false);
+    pProfiles.Available = true;
+    Pump();
     One<ComboBox>("ScreenOffBox").SelectedIndex = 3;
     One<ComboBox>("SuspendBatteryBox").SelectedIndex = 0;
     One<ComboBox>("SuspendPowerBox").SelectedIndex = 2;
@@ -3806,6 +3851,15 @@ if (wall is not null)
     Settle();
     Check(pSystem.Suspends == 1 && pd.Lock.IsLocked, $"Napajanje: mirovanje na struji posle 11 minuta ({pSystem.Suspends}, zaključano {pd.Lock.IsLocked})");
     Check(!pd.IsScreenOff, "Napajanje: posle budenja ekran nije crn");
+    // zaključan ekran se gasi već posle minuta, a ne posle podešenih pet
+    pd.NotifyActivity();
+    var lockedAt = DateTime.UtcNow;
+    pd.CheckIdle(lockedAt.AddSeconds(50));
+    Check(pd.Lock.IsLocked && !pd.IsScreenOff, "Napajanje: zaključan ekran je posle 50 sekundi još upaljen");
+    pd.CheckIdle(lockedAt.AddSeconds(70));
+    Check(pd.IsScreenOff, "Napajanje: zaključan ekran se gasi posle minuta");
+    pd.NotifyActivity();
+    Check(!pd.IsScreenOff, "Napajanje: unos budi zaključan ekran");
     pd.Lock.Release();
 
     // na bateriji važi drugo vreme
@@ -4413,12 +4467,13 @@ if (wall is not null)
     var pill = All<PanelView>().Single(p => p.Name == "Taskbar");
     var pillLeft = pill.TranslatePoint(default, tWindow)!.Value.X;
     var pillTop = pill.TranslatePoint(default, tWindow)!.Value.Y;
-    // između trake i ivica ekrana nema razmaka (levo, desno, dole); dugmad su na sredini; sat je u statusnoj pilulici gore
+    // između trake i ivica ekrana nema razmaka (levo, desno, dole); dugmad su na sredini; sat je na desnom kraju trake (kao u Windows-u i Plasmi)
     Check(Math.Abs(center - 640) <= 2 && Middle(start).X < taskOrder[0] && taskOrder.SequenceEqual(taskOrder.OrderBy(x => x))
           && pillLeft == 0 && pill.Bounds.Width == tWindow.Bounds.Width
           && pillTop + pill.Bounds.Height == tWindow.Bounds.Height && pill.Bounds.Height == 50
-          && Middle(clock).Y < 68 && Math.Abs(Middle(clock).X - 640) < 250 && Middle(start).Y > 700,
-        $"Traka: celom širinom i uz ivice ekrana kao u Windows-u, dugmad na sredini; sat u statusnoj pilulici gore ({center:0}, {pillLeft:0}+{pill.Bounds.Width:0}, dno {pillTop + pill.Bounds.Height:0}, {Middle(clock).X:0})");
+          && Middle(clock).Y > 750 && Middle(clock).X > 1180 && Middle(start).Y > 700
+          && All<PanelView>().Single(p => p.Name == "StatusBar").GetVisualDescendants().OfType<Button>().All(b => !b.Classes.Contains("clock") && !b.Classes.Contains("quick")),
+        $"Traka: celom širinom i uz ivice ekrana kao u Windows-u, dugmad na sredini, stanje i sat desno; gore samo okruženja ({center:0}, {pillLeft:0}+{pill.Bounds.Width:0}, dno {pillTop + pill.Bounds.Height:0}, {Middle(clock).X:0})");
     // još jedan zakačen program: traka ostaje celom širinom, a dugmad ostaju na sredini
     td.SetPinned("Sistem", true);
     TPump();
@@ -4623,8 +4678,8 @@ if (wall is not null)
     Click(ByClass("overflow"));
     Check(td.IsOverflowOpen && ByClass("usb").IsEffectivelyVisible && ByClass("bluetooth").IsEffectivelyVisible, "Skrivene ikone: diskovi i Bluetooth");
     var hidden = All<Border>().Single(b => b.Name == "OverflowPopup");
-    Check(Math.Abs(Middle(hidden).X - Middle(ByClass("overflow")).X) <= 2 && Middle(hidden).Y is > 68 and < 200,
-        $"Skrivene ikone: stoje ispod strelice u statusnoj pilulici ({Middle(hidden).X:0}, {Middle(ByClass("overflow")).X:0})");
+    Check(Math.Abs(Middle(hidden).X - Middle(ByClass("overflow")).X) <= 2 && Middle(hidden).Y is > 600 and < 750,
+        $"Skrivene ikone: stoje iznad strelice u traci dole ({Middle(hidden).X:0}, {Middle(ByClass("overflow")).X:0})");
     TShot("43-skrivene-ikone");
     Click(ByClass("usb"));
     Check(td.IsUsbOpen && !td.IsOverflowOpen, "Skrivene ikone: USB otvara svoj prozor");
@@ -4665,6 +4720,90 @@ if (wall is not null)
     tWindow.Close();
 }
 
+// ================= Kalkulator i računanje u pretrazi =================
+{
+    string R(string text) => Calc.Result(text) ?? "greška";
+    Check(R("2+2") == "4" && R("(1+2)*3") == "9" && R("10/4") == "2.5" && R("2^10") == "1024" && R("-2^2") == "-4" && R("2^3^2") == "512",
+        $"Računanje: osnovne operacije, zagrade i stepen ({R("2+2")}, {R("(1+2)*3")}, {R("10/4")}, {R("2^10")}, {R("-2^2")}, {R("2^3^2")})");
+    Check(R("0.1+0.2") == "0.3" && R("1,5*2") == "3" && R("1/3") == "0.3333333333" && R("3 - 3") == "0",
+        $"Računanje: decimalni brojevi su tačni, zarez je decimalni znak ({R("0.1+0.2")}, {R("1,5*2")}, {R("1/3")})");
+    Check(R("200*15%") == "30" && R("7 mod 3") == "1" && R("sqrt(16)") == "4" && R("2×3") == "6" && R("10÷4") == "2.5" && R("2 x 3") == "6" && R("2*pi").StartsWith("6.28318"),
+        $"Računanje: procenat, mod, koren i znaci × ÷ ({R("200*15%")}, {R("7 mod 3")}, {R("sqrt(16)")}, {R("2*pi")})");
+    Check(R("1/0") == "greška" && R("2+") == "greška" && R("abc") == "greška" && R("((1)") == "greška" && R("1.5.2") == "greška" && R("") == "greška"
+          && R("9999999999999999999999999999*9999999999999999999999999999") == "greška" && R(new string('(', 500) + "1") == "greška",
+        "Računanje: neispravan izraz, deljenje nulom i prevelik rezultat se odbijaju");
+    Check(!Calc.LooksLikeExpression("2026") && !Calc.LooksLikeExpression("firefox") && Calc.LooksLikeExpression("12*7"),
+        "Računanje: sam broj ili naziv programa nije račun");
+
+    var cView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var cWindow = new Window { Width = 1280, Height = 800, Content = cView };
+    cWindow.Show();
+    var cd = (DesktopViewModel)cView.DataContext!;
+    void CPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    CPump();
+    IEnumerable<T> CAll<T>() where T : Visual => ((Visual)cWindow).GetVisualDescendants().OfType<T>();
+    T COne<T>(string name) where T : Control => CAll<T>().Single(c => c.Name == name);
+
+    // pretraga u pokretaču: račun daje rezultat iznad spiska, Enter ga kopira
+    cd.IsLauncherOpen = true;
+    CPump();
+    cd.LauncherQuery = "ter";
+    CPump();
+    Check(!cd.HasLauncherResult && !COne<Border>("CalcRow").IsVisible, "Pretraga: naziv programa nije račun");
+    cd.LauncherQuery = "12*7";
+    CPump();
+    Check(cd.HasLauncherResult && COne<Border>("CalcRow").IsVisible && COne<TextBlock>("CalcText").Text == "= 84",
+        $"Pretraga: račun pokazuje rezultat iznad spiska ({cd.LauncherResultText})");
+    cWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "56-pretraga-racun.png"), new PngBitmapEncoderOptions());
+    COne<TextBox>("SearchBox").Focus();
+    cWindow.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+    CPump();
+    Check(!cd.IsLauncherOpen && cd.Windows.Count == 0 && cd.Notice == "Rezultat je kopiran: 84", $"Pretraga: Enter kopira rezultat i zatvara pokretač ({cd.Notice})");
+    cd.DismissNotice();
+
+    // program Kalkulator: dugmad, tastatura, istorija
+    cd.OpenApp("Kalkulator");
+    CPump();
+    var calc = cd.ActiveWindow?.Content as CalculatorViewModel;
+    Check(calc is not null && COne<TextBox>("ExpressionBox").IsFocused, "Kalkulator: otvara se iz pokretača, spreman za kucanje");
+    void CKey(string content) => CAll<Button>().Single(b => b.FindAncestorOfType<Avalonia.Controls.Primitives.UniformGrid>()?.Name == "Keys" && (b.Content as string) == content).Command!.Execute(
+        CAll<Button>().Single(b => b.FindAncestorOfType<Avalonia.Controls.Primitives.UniformGrid>()?.Name == "Keys" && (b.Content as string) == content).CommandParameter);
+    CKey("7");
+    CKey("×");
+    CKey("6");
+    CPump();
+    Check(calc!.Expression == "7*6" && COne<TextBlock>("PreviewText").Text == "= 42" && !calc.IsInvalid, $"Kalkulator: dugmad pišu izraz, rezultat se vidi odmah ({calc.Expression}, {calc.Preview})");
+    CKey("=");
+    CPump();
+    Check(calc.Expression == "42" && calc.History.SequenceEqual(["7*6 = 42"]) && calc.Preview == "", $"Kalkulator: = prenosi rezultat u izraz i pamti račun ({calc.Expression}, {string.Join("; ", calc.History)})");
+    CKey("÷");
+    CKey("0");
+    CPump();
+    Check(calc.IsInvalid && calc.Preview == "" && COne<TextBox>("ExpressionBox").Classes.Contains("invalid"), "Kalkulator: deljenje nulom je označeno kao neispravno");
+    CKey("=");
+    Check(calc.Expression == "42/0" && calc.History.Count == 1, "Kalkulator: neispravan izraz se ne računa");
+    CKey("⌫");
+    CKey("2");
+    COne<TextBox>("ExpressionBox").Focus();
+    cWindow.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+    CPump();
+    Check(calc.Expression == "21" && calc.History.Count == 2 && calc.History[1] == "42/2 = 21", $"Kalkulator: Enter računa, brisanje briše poslednji znak ({calc.Expression})");
+    cWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "57-kalkulator.png"), new PngBitmapEncoderOptions());
+    CKey("C");
+    Check(calc.Expression == "", "Kalkulator: C briše izraz");
+    for (var i = 0; i < CalculatorViewModel.HistoryLimit + 5; i++)
+    {
+        calc.Expression = $"{i}+1";
+        calc.Equals();
+    }
+
+    Check(calc.History.Count == CalculatorViewModel.HistoryLimit && calc.History[^1] == "24+1 = 25", $"Kalkulator: istorija pamti poslednjih {CalculatorViewModel.HistoryLimit} računa ({calc.History.Count})");
+    cWindow.Close();
+}
+
 // ================= Dok: okruženja i programi (samo izgled) =================
 {
     var dView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
@@ -4698,7 +4837,7 @@ if (wall is not null)
     // tri okruženja, prvo je izabrano
     Check(string.Join(", ", dd.Dock.Environments.Select(e => e.Title)) == "DevOps, Cloud, Network, Security"
           && dd.Dock.Environments.Select(e => e.IsSelected).SequenceEqual([true, false, false, false]), "Dok: DevOps, Cloud, Network i Security, prvo je izabrano");
-    Check(Titles() == "Terminal, Kontejneri, Servisi, Uređivač teksta, Fajlovi", $"Dok: programi DevOps-a ({Titles()})");
+    Check(Titles() == "Terminal, Uređivač teksta, Kontejneri, Servisi, Fajlovi", $"Dok: programi DevOps-a ({Titles()})");
     var envButtons = DAll<Button>().Where(b => b.Classes.Contains("env")).ToList();
     Check(envButtons.Count == 4 && envButtons.Count(b => b.Classes.Contains("selected")) == 1 && envButtons[0].Classes.Contains("selected"),
         "Dok: četiri dugmeta okruženja, izabrano je istaknuto");
@@ -4715,8 +4854,40 @@ if (wall is not null)
     DClick(EnvButton("security"));
     Check(dd.Dock.Selected.Key == "security" && EnvButton("security").Classes.Contains("selected") && !EnvButton("network").Classes.Contains("selected"),
         "Dok: klik na Security ga izabere");
-    Check(Titles() == "Terminal, Servisi, Mreža, Kontejneri, Sistem, Podešavanja", $"Dok: programi Security-ja ({Titles()})");
+    Check(Titles() == "Podešavanja, Servisi, Terminal, Mreža, Kontejneri, Sistem", $"Dok: programi Security-ja, prva su Podešavanja sa karticom Bezbednost ({Titles()})");
     Check(DAll<Button>().Count(b => b.Classes.Contains("dockapp")) == 6, "Dok: Security ima šest programa (među njima Podešavanja sa karticom Bezbednost)");
+
+    // podrazumevani programi po okruženju: alat za terminal se vidi samo kad je instaliran, a od zamena važi prva koja postoji
+    dd.HasCommand = name => name is "k9s" or "mtr";
+    DClick(EnvButton("cloud"));
+    Check(Titles().StartsWith("Kubernetes, Kubernetes u terminalu (k9s), Kontejneri, Terminal"), $"Dok: Cloud nudi k9s kad je instaliran ({Titles()})");
+    DClick(EnvButton("network"));
+    Check(Titles() == "Mreža, Dijagnostika mreže (mtr do 1.1.1.1), Terminal, Sistem, Servisi", $"Dok: Network nudi mtr kad je instaliran ({Titles()})");
+    dd.Dock.Apps.Single(a => a.Title.Contains("mtr")).OpenCommand.Execute(null);
+    DPump();
+    Check(dd.Windows.Count == 1 && dd.Windows[0].Title == "Dijagnostika mreže (mtr do 1.1.1.1)" && dd.Windows[0].Content is TerminalViewModel,
+        $"Dok: alat se otvara u Terminalu ({dd.Windows.FirstOrDefault()?.Title})");
+    dd.Close(dd.Windows[0]);
+    dd.HasCommand = _ => false;
+    dd.Dock.Refresh();
+    Check(Titles() == "Mreža, Terminal, Sistem, Servisi", $"Dok: bez alata ostaju samo naši programi ({Titles()})");
+    var known = new Dictionary<string, AppInfo>
+    {
+        ["Terminal"] = new("Terminal", Icons.Terminal, () => new object()),
+        ["Uređivač teksta"] = new("Uređivač teksta", Icons.Program, () => new object()),
+        ["codium"] = new("VSCodium", Icons.Program, () => new object(), Key: "codium"),
+    };
+    var slots = new DockViewModel(key => known.GetValueOrDefault(key), _ => { });
+    Check(string.Join(", ", slots.Apps.Select(a => a.Title)) == "Terminal, VSCodium", $"Dok: instaliran uređivač koda zamenjuje Uređivač teksta ({string.Join(", ", slots.Apps.Select(a => a.Title))})");
+    known["code"] = new("Visual Studio Code", Icons.Program, () => new object(), Key: "code");
+    known.Remove("Terminal");
+    slots.Refresh();
+    Check(string.Join(", ", slots.Apps.Select(a => a.Title)) == "Visual Studio Code", $"Dok: od više zamena važi prva sa spiska ({string.Join(", ", slots.Apps.Select(a => a.Title))})");
+    known.Remove("code");
+    known.Remove("codium");
+    slots.Refresh();
+    Check(string.Join(", ", slots.Apps.Select(a => a.Title)) == "Uređivač teksta", "Dok: bez uređivača koda ostaje Uređivač teksta");
+    DClick(EnvButton("security"));
 
     // svako okruženje ima svoju boju i pozadinu; DevOps ostaje narandžast sa izabranom pozadinom
     var dockView = (DesktopView)dWindow.Content!;
@@ -4926,24 +5097,102 @@ if (wall is not null)
         $"Snimak: Shift+Print Screen pravi PNG celog ekrana ({shots.Length} fajl, {shotSize})");
     Check(sd.IsNoticeVisible && sd.Notice.StartsWith("Snimak ekrana: Pictures/Snimci/Snimak ") && sd.Notice.EndsWith(".png"), $"Snimak: obaveštenje kaže gde je slika ({sd.Notice})");
 
+    void SnipDrag(Point from, Point to)
+    {
+        sWindow.MouseDown(from, MouseButton.Left);
+        sWindow.MouseMove(to);
+        sWindow.MouseUp(to, MouseButton.Left);
+        SPump();
+    }
+
+    void SnipPress(Key key, PhysicalKey physical, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        sWindow.KeyPress(key, modifiers, physical, null);
+        SPump();
+    }
+
+    void SnipClick(string buttonClass)
+    {
+        var button = snip.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains(buttonClass));
+        var at = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), sWindow)!.Value;
+        sWindow.MouseMove(at);
+        sWindow.MouseDown(at, MouseButton.Left);
+        sWindow.MouseUp(at, MouseButton.Left);
+        SPump();
+    }
+
     SnipKey(Key.Snapshot);
     Check(snip.IsOpen && snip.IsEffectivelyVisible && snip.IsFocused && Shots().Length == 1, "Snimak: Print Screen otvara biranje dela ekrana i još ništa ne snima");
     sWindow.MouseDown(new Point(300, 200), MouseButton.Left);
     sWindow.MouseUp(new Point(301, 201), MouseButton.Left);
     SPump();
-    Check(snip.IsOpen && snip.Selection is null && Shots().Length == 1, "Snimak: klik bez prevlačenja ne snima i ne zatvara biranje");
+    Check(snip.IsOpen && snip.Selection is null && !snip.IsBarVisible && Shots().Length == 1, "Snimak: klik bez prevlačenja ne snima i ne zatvara biranje");
     sWindow.MouseDown(new Point(500, 300), MouseButton.Left);
     sWindow.MouseMove(new Point(400, 250));
     SPump();
-    Check(snip.Selection == new Rect(400, 250, 100, 50), $"Snimak: izbor prati miš u svim smerovima ({snip.Selection})");
+    Check(snip.Selection == new Rect(400, 250, 100, 50) && !snip.IsBarVisible, $"Snimak: izbor prati miš u svim smerovima ({snip.Selection})");
     sWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "48-snimak-biranje.png"), new PngBitmapEncoderOptions());
     sWindow.MouseMove(new Point(300, 200));
     sWindow.MouseUp(new Point(300, 200), MouseButton.Left);
     SPump();
+    // kao u Spectacle-u: izbor ostaje dok se ne potvrdi, sa ručkama i trakom radnji ispod desnog ugla
+    var snipBar = snip.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("snipbar"));
+    Check(snip.IsOpen && snip.Selection == new Rect(300, 200, 200, 100) && snip.IsBarVisible && Shots().Length == 1,
+        $"Snimak: puštanje miša ostavlja izbor i ništa ne snima ({snip.Selection}, {Shots().Length} fajl)");
+    Check(snipBar.IsEffectivelyVisible && snipBar.Bounds.Top == 308 && snipBar.Bounds.Right == 500
+          && snipBar.GetVisualDescendants().OfType<Button>().Select(b => b.Content as string).SequenceEqual(["Kopiraj", "Sačuvaj", "Otkaži"]),
+        $"Snimak: traka radnji je ispod izbora, uz desnu ivicu ({snipBar.Bounds})");
+    Check(SnipOverlay.Handles(snip.Selection!.Value).Count() == 8, "Snimak: izbor ima osam ručki");
+
+    // ručke menjaju veličinu, prevlačenje iznutra pomera izbor (ne izlazi sa ekrana)
+    SnipDrag(new Point(500, 300), new Point(560, 340));
+    Check(snip.Selection == new Rect(300, 200, 260, 140), $"Snimak: ručka u donjem desnom uglu menja veličinu ({snip.Selection})");
+    SnipDrag(new Point(300, 270), new Point(280, 300));
+    Check(snip.Selection == new Rect(280, 200, 280, 140), $"Snimak: ručka na levoj ivici pomera samo tu ivicu ({snip.Selection})");
+    SnipDrag(new Point(400, 260), new Point(420, 290));
+    Check(snip.Selection == new Rect(300, 230, 280, 140) && snip.IsBarVisible, $"Snimak: prevlačenje iznutra pomera izbor ({snip.Selection})");
+    sWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "48-snimak-izbor.png"), new PngBitmapEncoderOptions());
+    SnipDrag(new Point(400, 300), new Point(0, 0));
+    Check(snip.Selection == new Rect(0, 0, 280, 140), $"Snimak: izbor ne izlazi sa ekrana ({snip.Selection})");
+    SnipDrag(new Point(100, 50), new Point(400, 280));
+    SnipDrag(new Point(580, 370), new Point(300, 230));
+    Check(snip.Selection == new Rect(300, 230, 280, 140), $"Snimak: izbor skupljen ručkom ni u šta se vraća ({snip.Selection})");
+    SnipDrag(new Point(700, 500), new Point(900, 600));
+    Check(snip.Selection == new Rect(700, 500, 200, 100) && Shots().Length == 1, $"Snimak: prevlačenje van izbora počinje novi ({snip.Selection})");
+
+    // Enter čuva (i kopira), Ctrl+C samo kopira, dugmad rade isto
+    SnipPress(Key.Enter, PhysicalKey.Enter);
     var cut = Shots().Except(shots).ToArray();
     var cutSize = cut.Length == 1 ? ShotSize(cut[0]) : default;
     Check(cut.Length == 1 && cutSize == new PixelSize(200, 100) && !snip.IsOpen && !snip.IsVisible && !snip.IsFocused,
-        $"Snimak: puštanje miša čuva isečak i zatvara biranje ({cut.Length} fajl, {cutSize})");
+        $"Snimak: Enter čuva isečak i zatvara biranje ({cut.Length} fajl, {cutSize})");
+    SnipKey(Key.Snapshot);
+    SnipPress(Key.Enter, PhysicalKey.Enter);
+    Check(snip.IsOpen && Shots().Length == 2, "Snimak: Enter bez izbora ne radi ništa");
+    SnipDrag(new Point(300, 200), new Point(500, 300));
+    SnipPress(Key.C, PhysicalKey.C, RawInputModifiers.Control);
+    Check(!snip.IsOpen && Shots().Length == 2 && sd.Notice == "Snimak ekrana je kopiran.", $"Snimak: Ctrl+C kopira bez fajla ({sd.Notice}, {Shots().Length} fajla)");
+    SnipKey(Key.Snapshot);
+    SnipDrag(new Point(300, 200), new Point(500, 300));
+    SnipClick("snipcopy");
+    Check(!snip.IsOpen && Shots().Length == 2, "Snimak: dugme Kopiraj kopira bez fajla");
+    SnipKey(Key.Snapshot);
+    SnipDrag(new Point(300, 200), new Point(360, 240));
+    SnipClick("snipcancel");
+    Check(!snip.IsOpen && Shots().Length == 2, "Snimak: dugme Otkaži zatvara bez snimka");
+    SnipKey(Key.Snapshot);
+    SnipDrag(new Point(300, 200), new Point(360, 240));
+    SnipClick("snipsave");
+    var saved = Shots().Except(shots).Except(cut).ToArray();
+    Check(!snip.IsOpen && saved.Length == 1 && ShotSize(saved[0]) == new PixelSize(60, 40), $"Snimak: dugme Sačuvaj čuva isečak ({saved.Length} fajl)");
+    File.Delete(saved[0]);
+    // izbor do dna ekrana: traka ide iznad njega; izbor celog ekrana: traka je unutra
+    SnipKey(Key.Snapshot);
+    SnipDrag(new Point(300, 600), new Point(600, 800));
+    Check(snipBar.Bounds.Bottom == 592 && snipBar.Bounds.Right == 600, $"Snimak: kad ispod nema mesta, traka je iznad izbora ({snipBar.Bounds})");
+    SnipDrag(new Point(0, 0), new Point(1280, 800));
+    Check(snipBar.Bounds.Bottom == 792 && snipBar.Bounds.Right == 1280, $"Snimak: uz izbor celog ekrana traka je unutra ({snipBar.Bounds})");
+    SnipKey(Key.Escape);
 
     SnipKey(Key.Snapshot);
     SnipKey(Key.Escape);
@@ -5286,10 +5535,10 @@ if (wall is not null)
 
     hide.IsQuickOpen = true;
     Pump();
-    Check(!hide.IsTopConcealed && hide.IsLeftConcealed, "Sakrivanje: dok su brza podešavanja otvorena, traka iz koje izlaze se vidi");
+    Check(hide.IsTopConcealed && hide.IsLeftConcealed, "Sakrivanje: brza podešavanja izlaze iz trake dole, pa pilula gore ostaje sakrivena");
     hide.CloseFlyouts(restoreFocus: false);
     Pump();
-    Check(hide.IsTopConcealed, "Sakrivanje: kad se zatvore, traka se opet sakriva");
+    Check(hide.IsTopConcealed, "Sakrivanje: i kad se zatvore, pilula je sakrivena");
 
     hideWindow.KeyPress(Key.B, RawInputModifiers.Meta | RawInputModifiers.Alt, PhysicalKey.B, null);
     Pump();
@@ -5391,9 +5640,9 @@ if (wall is not null)
         PwPump();
     }
 
-    // dugme na desnom kraju statusne pilule otvara meni; isto radi Ctrl+Alt+P
+    // dugme u traci dole (uz ikone stanja) otvara meni; isto radi Ctrl+Alt+P
     var powerButton = PwAll<Button>().Single(b => b.Classes.Contains("powerbutton"));
-    Check(powerButton.IsEffectivelyVisible && PwMiddle(powerButton).Y < 68, "Napajanje: dugme je u statusnoj pilulici gore");
+    Check(powerButton.IsEffectivelyVisible && PwMiddle(powerButton).Y > pwWindow.Bounds.Height - 50, "Napajanje: dugme je u traci dole");
     PwClick(powerButton);
     Check(pw.IsPowerMenuOpen && PwAll<Border>().Single(b => b.Name == "PowerPopup").IsEffectivelyVisible && powerButton.Classes.Contains("open"),
         "Napajanje: klik na dugme otvara meni");

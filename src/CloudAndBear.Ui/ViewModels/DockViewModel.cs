@@ -99,15 +99,17 @@ public sealed class DockViewModel : ViewModelBase
         Environments =
         [
             new("devops", "DevOps", "DevOps", Icons.EnvDevOps,
-                ["Terminal", "Kontejneri", "Servisi", "Uređivač teksta", "Fajlovi"], Select),
+                ["Terminal", "code|codium|Uređivač teksta", "Kontejneri", "Servisi", "Fajlovi"], Select),
             new("cloud", "Cloud", "Cloud i Platform", Icons.EnvCloud,
-                ["Kubernetes", "Kontejneri", "Terminal", "firefox-esr", "Uređivač teksta"], Select,
+                ["Kubernetes", "tool:k9s", "Kontejneri", "Terminal", "firefox-esr|firefox|chromium", "Uređivač teksta"], Select,
                 "#38BDF8"),
             new("network", "Network", "Network", Icons.EnvNetwork,
-                ["Mreža", "Terminal", "Sistem", "Servisi"], Select,
+                ["Mreža", "tool:mtr", "org.wireshark.Wireshark|wireshark", "org.remmina.Remmina|remmina",
+                    "Terminal", "Sistem", "Servisi"], Select,
                 "#2DD4BF"),
             new("security", "Security", "Security", Icons.EnvSecurity,
-                ["Terminal", "Servisi", "Mreža", "Kontejneri", "Sistem", "Podešavanja"], Select,
+                ["Podešavanja", "Servisi", "org.keepassxc.KeePassXC|keepassxc", "org.gnome.seahorse.Application|seahorse",
+                    "Terminal", "Mreža", "Kontejneri", "Sistem"], Select,
                 "#A78BFA"),
         ];
         for (var i = 0; i < Environments.Count; i++) Environments[i].Number = i + 1;
@@ -118,7 +120,11 @@ public sealed class DockViewModel : ViewModelBase
 
     public IReadOnlyList<DockEnvironmentViewModel> Environments { get; }
 
-    /// <summary>Programi izabranog okruženja (oni koji nisu instalirani se preskaču).</summary>
+    /// <summary>
+    /// Programi izabranog okruženja. Svako mesto je naša aplikacija, ime <c>.desktop</c> fajla instaliranog programa ili alat za
+    /// terminal (<c>tool:ime</c>); zamene se razdvajaju uspravnom crtom i važi prva koja postoji (<c>code|codium|Uređivač
+    /// teksta</c>). Mesto bez ijednog instaliranog programa se preskače.
+    /// </summary>
     public ObservableCollection<DockAppViewModel> Apps { get; } = [];
 
     public DockEnvironmentViewModel Selected => _selected;
@@ -139,7 +145,8 @@ public sealed class DockViewModel : ViewModelBase
     /// <summary>Spisak programa izabranog okruženja iznova (pri izboru i kad se promeni spisak instaliranih programa).</summary>
     public void Refresh()
     {
-        var apps = _selected.Apps.Select(_find).OfType<AppInfo>().ToList();
+        var apps = _selected.Apps.Select(slot => slot.Split('|').Select(_find).FirstOrDefault(a => a is not null))
+            .OfType<AppInfo>().DistinctBy(a => a.Group).ToList();
         if (apps.Select(a => a.Group).SequenceEqual(Apps.Select(a => a.App.Group))) return;
 
         Apps.Clear();

@@ -19,8 +19,11 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
     public SettingsViewModel(ISettingsService settings, IKeyboardLayoutService keyboard, Action lockNow, ITimeService time,
         IPowerHooks? power = null, IDisplayService? display = null, Action? restartDesktop = null, Func<string>? unsavedWarning = null,
         IReadOnlyList<LayoutEntry>? layoutCatalog = null, IUserAdminService? users = null,
-        Action<PackageCommand, Action>? runCommand = null, string hostname = "", ISecurityService? security = null)
+        Action<PackageCommand, Action>? runCommand = null, string hostname = "", ISecurityService? security = null,
+        IPowerProfileService? profiles = null)
     {
+        _profiles = profiles ?? _profiles;
+        _ = RefreshProfileAsync();
         _settings = settings;
         _keyboard = keyboard;
         _catalog = layoutCatalog ?? [];

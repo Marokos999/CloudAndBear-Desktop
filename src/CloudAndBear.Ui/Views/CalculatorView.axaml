@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             x:Class="CloudAndBear.Ui.Views.CalculatorView"
+             x:DataType="vm:CalculatorViewModel">
+
+  <UserControl.Styles>
+    <!-- izraz koji ne može da se izračuna (deljenje nulom, otvorena zagrada) -->
+    <Style Selector="TextBox.invalid">
+      <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="*,Auto,Auto,Auto" RowSpacing="8" Margin="12">
+    <!-- istorija: najnoviji račun je dole, uz polje -->
+    <ScrollViewer x:Name="HistoryScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl x:Name="HistoryList" ItemsSource="{Binding History}" VerticalAlignment="Bottom">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Classes="caption muted" Text="{Binding}" TextAlignment="Right" TextWrapping="Wrap" Margin="0,2" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <TextBox x:Name="ExpressionBox" Grid.Row="1" Text="{Binding Expression}" PlaceholderText="0" FontSize="22"
+             TextAlignment="Right" KeyDown="OnExpressionKeyDown" Classes.invalid="{Binding IsInvalid}" />
+
+    <TextBlock x:Name="PreviewText" Grid.Row="2" Text="{Binding Preview}" FontSize="16" TextAlignment="Right" MinHeight="22"
+               Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis" />
+
+    <UniformGrid x:Name="Keys" Grid.Row="3" Columns="4">
+      <UniformGrid.Styles>
+        <Style Selector="Button">
+          <Setter Property="HorizontalAlignment" Value="Stretch" />
+          <Setter Property="HorizontalContentAlignment" Value="Center" />
+          <Setter Property="Height" Value="44" />
+          <Setter Property="Margin" Value="3" />
+          <Setter Property="FontSize" Value="16" />
+          <Setter Property="Focusable" Value="False" />
+        </Style>
+      </UniformGrid.Styles>
+      <Button Content="C" Command="{Binding ClearCommand}" ToolTip.Tip="Obriši sve" />
+      <Button Content="(" Command="{Binding KeyCommand}" CommandParameter="(" />
+      <Button Content=")" Command="{Binding KeyCommand}" CommandParameter=")" />
+      <Button Content="÷" Command="{Binding KeyCommand}" CommandParameter="/" />
+      <Button Content="7" Command="{Binding KeyCommand}" CommandParameter="7" />
+      <Button Content="8" Command="{Binding KeyCommand}" CommandParameter="8" />
+      <Button Content="9" Command="{Binding KeyCommand}" CommandParameter="9" />
+      <Button Content="×" Command="{Binding KeyCommand}" CommandParameter="*" />
+      <Button Content="4" Command="{Binding KeyCommand}" CommandParameter="4" />
+      <Button Content="5" Command="{Binding KeyCommand}" CommandParameter="5" />
+      <Button Content="6" Command="{Binding KeyCommand}" CommandParameter="6" />
+      <Button Content="−" Command="{Binding KeyCommand}" CommandParameter="-" />
+      <Button Content="1" Command="{Binding KeyCommand}" CommandParameter="1" />
+      <Button Content="2" Command="{Binding KeyCommand}" CommandParameter="2" />
+      <Button Content="3" Command="{Binding KeyCommand}" CommandParameter="3" />
+      <Button Content="+" Command="{Binding KeyCommand}" CommandParameter="+" />
+      <Button Content="0" Command="{Binding KeyCommand}" CommandParameter="0" />
+      <Button Content="." Command="{Binding KeyCommand}" CommandParameter="." />
+      <Button Content="⌫" Command="{Binding BackCommand}" ToolTip.Tip="Obriši poslednji znak" />
+      <Button x:Name="EqualsButton" Classes="accent" Content="=" Command="{Binding EqualsCommand}" />
+    </UniformGrid>
+  </Grid>
+</UserControl>

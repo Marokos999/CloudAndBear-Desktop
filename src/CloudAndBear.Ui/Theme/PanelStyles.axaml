@@ -218,6 +218,16 @@
   <Style Selector="Button.batteryrow TextBlock.batterytext">
     <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
   </Style>
+  <!-- profil napajanja: ravnoteža je mirna, performanse su u boji isticanja -->
+  <Style Selector="Button.profile TextBlock.profiletext">
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+  </Style>
+  <Style Selector="Button.profile.performance TextBlock.profiletext">
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="Button.profile.performance Path.icon">
+    <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
+  </Style>
   <Style Selector="Button.low TextBlock.batterytext">
     <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
   </Style>

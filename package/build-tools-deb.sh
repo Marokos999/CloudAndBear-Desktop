@@ -42,6 +42,7 @@ cloudandbear-tools ($version) stable; urgency=medium
     sosreport (dijagnostika jednom naredbom), openscap-scanner i ssg-debian (provera usklađenosti), zram swap,
     cockpit (web konzola), kdump-tools (snimak pada jezgra), systemd-oomd, tuned (profil balanced).
   * Instalirani, ali isključeni do probe: firewalld, usbguard i SELinux (selinux-basics, selinux-policy-default).
+  * mtr-tiny: dijagnostika mreže u doku okruženja Network (putanja do javne adrese).
   * Paket napravljen od deploy/tools (package/build-tools-deb.sh).
 
  -- Marokos999 <Marokos999@users.noreply.github.com>  $(date -u -R)
@@ -61,7 +62,7 @@ Version: $version
 Architecture: amd64
 Maintainer: Marokos999 <Marokos999@users.noreply.github.com>
 Installed-Size: $size
-Depends: fwupd, distrobox, podman, sosreport, openscap-scanner, ssg-debian, systemd-zram-generator, systemd-oomd, tuned, kdump-tools, cockpit, cockpit-podman, cockpit-storaged, usbguard, firewalld, selinux-basics, selinux-policy-default, selinux-utils, policycoreutils, setools, systemd
+Depends: fwupd, distrobox, podman, sosreport, openscap-scanner, ssg-debian, systemd-zram-generator, systemd-oomd, tuned, kdump-tools, cockpit, cockpit-podman, cockpit-storaged, usbguard, firewalld, mtr-tiny, selinux-basics, selinux-policy-default, selinux-utils, policycoreutils, setools, systemd
 Section: admin
 Priority: optional
 Homepage: https://github.com/Marokos999/CloudAndBear-Desktop

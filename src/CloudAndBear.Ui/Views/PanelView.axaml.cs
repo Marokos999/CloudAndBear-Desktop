@@ -6,7 +6,7 @@ using CloudAndBear.Ui.ViewModels;
 
 namespace CloudAndBear.Ui.Views;
 
-/// <summary>Šta traka pokazuje: sve (traka drugog ekrana), samo programe (dok dole) ili samo stanje sistema (pilula gore).</summary>
+/// <summary>Šta traka pokazuje: traka drugog ekrana, traka glavnog ekrana dole (programi, stanje sistema i sat) ili pilula sa okruženjima gore.</summary>
 public enum PanelMode
 {
     Full,
@@ -45,8 +45,8 @@ public partial class PanelView : UserControl
     }
 
     /// <summary>
-    /// Traka preko cele širine (drugi ekran), ili pilula koja stoji na sredini: <see cref="PanelMode.Dock"/> je dok sa programima
-    /// (dole), a <see cref="PanelMode.Status"/> sat, mreža, zvuk i baterija (gore).
+    /// <see cref="PanelMode.Full"/> je traka drugog ekrana, <see cref="PanelMode.Dock"/> traka glavnog ekrana dole (Start i programi na
+    /// sredini, stanje sistema i sat desno), a <see cref="PanelMode.Status"/> pilula sa okruženjima gore na sredini.
     /// </summary>
     public PanelMode Mode
     {
@@ -58,21 +58,21 @@ public partial class PanelView : UserControl
             Frame.Classes.Set("pill", value != PanelMode.Full);
             Frame.Classes.Set("appdock", value == PanelMode.Dock);   // ne "dock": tako se zove ploča okruženja (DockStyles)
             Frame.Classes.Set("statuspill", value == PanelMode.Status);
-            Parts.Hug = value != PanelMode.Full;
+            // traka dole (kao u Windows-u i Plasmi) je preko cele širine: Start i programi na sredini, stanje i sat desno;
+            // samo pilula gore se skuplja oko sadržaja
+            Parts.Hug = value == PanelMode.Status;
             // deo koji pilula ne pokazuje se ukida iz stabla, da ga provere i fokus ne nalaze dvaput (sat, Start, dugmad programa)
-            if (value == PanelMode.Dock) Parts.Children.Remove(RightPart);
-            // traka dole je preko cele širine, a Start i programi stoje na njenoj sredini
-            if (value == PanelMode.Dock) Parts.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
-            if (value == PanelMode.Status) Parts.Children.Remove(Strip);
-            EnvChip.IsVisible = value == PanelMode.Status;
-            ClockSeparator.IsVisible = value == PanelMode.Status;
-
-            // u statusnoj pilulici sat ide u sredinu (posle okruženja), a ne na desni kraj kao na traci
             if (value == PanelMode.Status)
             {
+                Parts.Children.Remove(Strip);
+                // gore ostaju samo okruženja: ikone stanja, napajanje i sat su u traci dole
+                RightPart.Children.Remove(ClockSeparator);
+                RightPart.Children.Remove(Tray);
                 RightPart.Children.Remove(Clock);
-                RightPart.Children.Insert(RightPart.Children.IndexOf(EnvChip) + 1, Clock);
+                RightPart.Margin = new Avalonia.Thickness(0, 0, 6, 0);
             }
+            if (value == PanelMode.Dock) RightPart.Children.Remove(EnvChip);
+            EnvChip.IsVisible = value == PanelMode.Status;
         }
     }
 
