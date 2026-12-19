@@ -8,7 +8,7 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
 
 ## Stanje (2026-12-19)
 
-- Ništa odavde još nije rađeno niti odlučeno. Marko je rekao da prvo hoće da pregleda i Fedoru, pa da se bira iz oba.
+- Ništa odavde još nije rađeno niti odlučeno. RHEL i Fedora su pregledani; na redu je Markov izbor.
 - Predložen prvi korak (čeka odluku): automatsko zaključavanje i prekidač profila napajanja.
 
 ## RHEL 10.3, pregled desktopa (2026-12-19)
@@ -37,9 +37,91 @@ Nije pročitano (traži `sudo`): podešavanja SSH servera, pravila `firewalld`-a
 Snimci ekrana: `snapshots/rhel10/` (van gita). Pravi ih Marko Print Screen-om u VM-u, preuzimaju se iz
 `~/Pictures/Screenshots`. Za sada postoji samo jedan mali isečak.
 
-## Fedora
+## Fedora 45, pregled desktopa (2026-12-19)
 
-Još nije pregledana. Marko ima "još mnogo toga" da pokaže odatle.
+VM `fedora` u VirtualBox-u na istom Markovom računaru, `192.168.1.44`, korisnik `marokos`, isti SSH ključ (bez `sudo`-a).
+Workstation izdanje sa dodatim **KDE Plasma 6.8** (sesija Plasma na Waylandu, prijava preko GDM-a; GNOME 51 je takođe
+instaliran). 2.806 paketa, dizanje 29 s, Btrfs, swap u `zram`-u, kernel 7.3.
+
+Snimci: `snapshots/fedora45/` (23 komada, van gita): desktop, meni programa, pregled prozora, KRunner, 13 strana
+podešavanja, Dolphin, sistemski monitor, podaci o sistemu, Discover, dobrodošlica, kalkulator. Na Fedori snimanje radi i
+spolja: `spectacle -b -n -f -o fajl.png` iz SSH-a sa `WAYLAND_DISPLAY` i `DBUS_SESSION_BUS_ADDRESS` korisnikove sesije
+(programi se otvaraju jedan po jedan, slikaju i zatvaraju).
+
+| Oblast | Kako je u Fedori (Plasma) | Stanje u C&B-u | Predlog |
+|---|---|---|---|
+| Donja traka | celom širinom; levo meni i zakačeni programi, **desno ikone stanja (mreža, zvuk, osvetljenje, ekran, međuspremnik, obaveštenja), sat sa datumom i dugme "prikaži desktop"** | traka celom širinom, dugmad na sredini, desno prazno; sat i stanje su u gornjoj pilulici | preseliti sat i ikone stanja desno u traku (već otvorena stavka) |
+| Meni programa | omiljeni + kategorije levo, pretraga gore, dole Sleep / Restart / Shut Down / Session, ime korisnika | Start postoji | uporediti: kategorije i dugmad napajanja u meniju |
+| Brzo pokretanje | KRunner: pretraga programa, fajlova, podešavanja, računanje, komande | pretraga programa | računanje i podešavanja u pretrazi |
+| Napajanje | posebno za mirovanje, zatamnjenje (5 min), gašenje ekrana (10 min; 1 min kad je zaključano), dugme za gašenje, profil | nema | ista strana u Podešavanjima (uz zaključavanje iz RHEL-a) |
+| Ažuriranja | Discover: broj ažuriranja u bočnoj traci (677), ikonica u traci, strana "Updates" u podešavanjima; izvori: paketi, Flatpak (Fedora + Flathub), firmver | `apt` u terminalu | panel "Ažuriranja" sa brojem u traci |
+| Dozvole programa | strana "Application Permissions" (šta koji program sme: snimak ekrana, lokacija...) | nema | uz portal, kasnije |
+| Telefon | KDE Connect (obaveštenja, fajlovi, međuspremnik sa telefonom; port 1716) | nema | po želji |
+| Udaljeni desktop | `krdp` (RDP server) i `krfb` (VNC), strana u podešavanjima | nema | po želji |
+| Sef | Plasma Vault (šifrovan folder iz trake) | nema | po želji |
+| Međuspremnik | istorija međuspremnika u traci (Klipper) | jedan unos | istorija međuspremnika |
+| Raspored prozora | pločice 25/50/25 sa razmakom 4, pregled svih prozora | slaganje postoji | uporediti raspored pločica |
+| Programi | Dolphin, Konsole, Kate, Okular, Gwenview, Ark, KCalc, Filelight, Spectacle, Elisa, sistemski monitor, podaci o sistemu, upravnik particija, skener, LibreOffice | deo postoji | kalkulator, arhive, pregled zauzeća diska |
+| Sistem | `systemd-oomd`, `zram`, `tuned-ppd`, `firewalld` (zona FedoraWorkstation), SELinux enforcing, `fwupd`, `toolbox` | isto kroz `cloudandbear-tools` | ništa novo |
+| Podešavanja | 83 strane; grupe: izgled, radni prostor, bezbednost i privatnost, jezik i vreme, sistem, hardver, mreža | deo postoji | spisak grupa kao uzor za raspored naših Podešavanja |
+
+Ne kopirati: 2.806 paketa i mnogo pozadinskih servisa (Akonadi, Baloo, `abrt`, `packagekit` nosi 14 s dizanja); otvoreni
+portovi 1716 (KDE Connect), 5355 i 27500 prema mreži.
+
+## Podrazumevani programi po okruženju (Markov zahtev, 2026-12-19)
+
+**Zahtev:** svako okruženje (DevOps, Cloud, Network, Security) treba da ima svoje podrazumevane programe, one koji odgovaraju
+tom poslu, a ne isti skup u svima.
+
+**Sada** (`DockViewModel`, spisak je upisan u kod): okruženja već imaju različite programe u doku levo, ali to su uglavnom isti
+naši ugrađeni programi u drugom redosledu:
+
+| Okruženje | Programi u doku sada |
+|---|---|
+| DevOps | Terminal, Kontejneri, Servisi, Uređivač teksta, Fajlovi |
+| Cloud | Kubernetes, Kontejneri, Terminal, Firefox, Uređivač teksta |
+| Network | Mreža, Terminal, Sistem, Servisi |
+| Security | Terminal, Servisi, Mreža, Kontejneri, Sistem, Podešavanja |
+
+Uz to još nije urađeno (vidi `docs/DESKTOP.md`, "Dok i okruženja"): razdvajanje prozora po okruženju, kačenje i otkačivanje
+programa po okruženju, pamćenje izbora.
+
+**Skup po okruženju** (Marko je 2026-12-19 prihvatio nacrt "za sada"; može da se menja; alati su iz RHEL-a, Fedore i našeg
+`cloudandbear-tools`):
+
+| Okruženje | Programi i alati |
+|---|---|
+| DevOps | Terminal, uređivač koda, Git, Kontejneri (Docker/Podman), Servisi, kutije sa alatima (`distrobox`), CI/CD pregled, Fajlovi |
+| Cloud | Kubernetes (`kubectl`, `helm`, `k9s`), Kontejneri, pregledač sa konzolama oblaka, Terraform/OpenTofu, Terminal |
+| Network | Mreža (veze, Wi-Fi, VPN), zaštitni zid, alati za dijagnostiku (ping, trasa, DNS, portovi, snimanje saobraćaja), udaljeni pristup (SSH/RDP), Terminal |
+| Security | kartica Bezbednost (SELinux, zid, USB), provera usklađenosti (`oscap`), dnevnik i audit, ključevi i lozinke, šifrovan sef, Cockpit |
+
+**Pretpostavke za izradu** (Claudeov predlog, Marko ih nije posebno potvrdio):
+- "Podrazumevani" znači zakačene programe u doku tog okruženja; prečice i tipovi fajlova ostaju isti u svim okruženjima.
+- Fajlovi, Podešavanja i pregledač su dostupni svuda (Start i donja traka), a dok okruženja nosi samo ono što je za taj posao.
+- Program koji nije instaliran se u doku ne prikazuje (kao sada); alati koji fale stižu paketom `cloudandbear-tools`, ne pri
+  prvom otvaranju okruženja.
+
+## Snimak ekrana kao u Fedori (Markov uzor, 2026-12-19)
+
+Uzor: Spectacle u Plasmi, slika `snapshots/fedora45/24-snimak-ekrana-isecanje.png`. Marko hoće da naše isecanje radi tako.
+
+**Sada u C&B-u:** Print Screen otvara isecanje dela ekrana (prevlačenjem), Shift+Print Screen snima ceo ekran; snimak ide u
+`~/Pictures/Snimci` i u međuspremnik. Posle prevlačenja se odmah snima, bez dorade.
+
+**Šta uzor ima, a mi nemamo:**
+- Izabrani pravougaonik ostaje na ekranu i **može da se popravi**: osam ručki na uglovima i stranicama, pomeranje celog okvira;
+  ostatak ekrana je zatamnjen.
+- **Veličina izbora** ispisana uz okvir (`1.200×476`).
+- **Traka radnji ispod okvira:** Prihvati, Otkaži, Sačuvaj, Sačuvaj kao, Kopiraj, Izvuci tekst (OCR), Izvezi.
+- **Traka alata iznad okvira** za crtanje po snimku pre čuvanja: poništi/ponovi, izbor, olovka, marker, linija, strelica,
+  pravougaonik, elipsa, zamućenje/pikselizacija, tekst, redni brojevi.
+- **Traka na dnu ekrana dok traje snimanje** (slika `25-snimak-ekrana-ceo-prikaz.webp`): "Novi snimak" (izbor: deo ekrana, ceo
+  ekran, prozor), "Novo snimanje" (video snimak ekrana) i "Opcije"; stoji na sredini naše donje trake, a ostatak ekrana je zatamnjen.
+
+**Predlog redosleda:** (1) okvir sa ručkama, veličina i traka radnji (Kopiraj, Sačuvaj, Otkaži; Enter prihvata, Esc otkazuje);
+(2) alati za crtanje: strelica, pravougaonik, olovka, tekst, zamućenje; (3) traka na dnu sa izborom načina (deo, ceo ekran, prozor) i opcijama; (4) video snimak ekrana i izvlačenje teksta, ako bude
+potrebe (video traži kodiranje, tekst OCR paket).
 
 ## Ranije otvoreno (iz rada na osnovama, 2026-12-19)
 
