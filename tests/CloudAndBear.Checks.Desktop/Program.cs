@@ -41,6 +41,27 @@ void Pump()
     AvaloniaHeadlessPlatform.ForceRenderTimerTick();
 }
 
+// Čeka posao koji se završava u pozadini (čitanje arhive, instalacija) i za to vreme pokreće poslove UI niti, jer se
+// nastavak posla vraća na nju: goli "await" ovde ume da čeka zauvek (nema ko da pokrene UI nit dok glavni program čeka).
+// Posao se čita iznova jer ga pogled u hodu zamenjuje sledećim; posle pola minuta provera pada umesto da stoji.
+void WaitFor(Func<Task> work)
+{
+    var watch = System.Diagnostics.Stopwatch.StartNew();
+    while (!work().IsCompleted)
+    {
+        if (watch.Elapsed > TimeSpan.FromSeconds(30))
+        {
+            Check(false, "čekanje posla u pozadini traje duže od 30 s");
+            return;
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        Thread.Sleep(2);
+    }
+
+    work().GetAwaiter().GetResult();
+}
+
 void Shot(string name)
 {
     Pump();
@@ -321,7 +342,7 @@ desktop.Open(App("Mreža"));
 Pump();
 var netWin = desktop.Windows.Single(w => w.Title == "Mreža");
 var net = (NetworkViewModel)netWin.Content;
-await net.Ready;
+WaitFor(() => net.Ready);
 Pump();
 Check(net.Devices.Count == 2, "Mreža: dva adaptera");
 var wlan = net.Devices.Single(d => d.Name == "wlan0");
@@ -685,7 +706,7 @@ desktop.Open(App("Kontejneri"));
 Pump();
 var cWin = desktop.Windows.Single(w => w.Title == "Kontejneri");
 var cvm = (ContainersViewModel)cWin.Content;
-await cvm.Ready;
+WaitFor(() => cvm.Ready);
 Pump();
 Check(cvm.Containers.Select(c => c.Info.Name).SequenceEqual(["nginx", "postgres", "redis", "registry", "worker"]), $"Kontejneri: spisak sortiran ({string.Join(",", cvm.Containers.Select(c => c.Info.Name))})");
 Check(cvm.Summary == "Pokrenuto 2 od 5" && !cvm.HasProblem, $"Kontejneri: '{cvm.Summary}'");
@@ -732,7 +753,7 @@ desktop.Open(App("Kubernetes"));
 Pump();
 var kWin = desktop.Windows.Single(w => w.Title == "Kubernetes");
 var kvm = (KubernetesViewModel)kWin.Content;
-await kvm.Ready;
+WaitFor(() => kvm.Ready);
 Pump();
 Check(kvm.Contexts.SequenceEqual(["kind-dev", "prod-eks", "staging-aks"]) && kvm.SelectedContext == "kind-dev", $"Kubernetes: konteksti, izabran tekući ('{kvm.SelectedContext}')");
 Check(kvm.Nodes.Count == 1 && kvm.Pods.Count == 10 && kvm.Summary == "Čvorova: 1  ·  podova: 10 (radi: 6)", $"Kubernetes: '{kvm.Summary}'");
@@ -1524,7 +1545,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     td.OpenBluetoothCommand.Execute(null);
     Pump();
     var vm = td.Windows.Select(w => w.Content).OfType<BluetoothViewModel>().Single();
-    await vm.Ready;
+    WaitFor(() => vm.Ready);
     Pump();
     List<string?> Texts() => ((Visual)tWindow).GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
     Check(vm.Devices.Single() is { Name: "MX Anywhere", StateText: "povezan" } && vm.PowerText == "Bluetooth je uključen" && Texts().Contains("MX Anywhere") && !vm.Pair.CanExecute(null),
@@ -1626,7 +1647,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     td.OpenBluetoothCommand.Execute(null);
     Pump();
     var empty = td.Windows.Select(w => w.Content).OfType<BluetoothViewModel>().Single();
-    await empty.Ready;
+    WaitFor(() => empty.Ready);
     Pump();
     Check(empty.HasProblem && empty.Problem.Contains("nema Bluetooth") && !empty.Scan.CanExecute(null) && Texts().Contains(empty.Problem), $"Bluetooth: bez njega aplikacija piše zašto ('{empty.Problem}')");
     tWindow.Close();
@@ -1653,14 +1674,14 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     pd.OpenApp("Programi");
     Pump();
     var vm = pd.Windows.Select(w => w.Content).OfType<SoftwareViewModel>().Single();
-    await vm.Ready;
+    WaitFor(() => vm.Ready);
     Pump();
     Check(!vm.HasUpdates && !vm.UpgradeAll.CanExecute(null) && vm.UpdatesText.StartsWith("Nema nadogradnji"), $"Programi: bez spiska nema nadogradnji ('{vm.UpdatesText}')");
 
     // osvežavanje spiska ne traži lozinku
     await vm.CheckUpdates.ExecuteAsync();
     Pump();
-    await vm.Ready;
+    WaitFor(() => vm.Ready);
     Pump();
     Check(packages.Refreshed && vm.Updates.Count == 2 && vm.UpgradeAll.CanExecute(null) && Texts().Contains("0.2.0 → 0.2.1") && vm.UpdatesText == "Za nadogradnju: 2.",
         $"Programi: osvežen spisak ('{vm.UpdatesText}')");
@@ -1695,7 +1716,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
         "Programi: otvara terminal koji traži lozinku");
     Check(pWindow.FocusManager?.GetFocusedElement() is TerminalControl, "Programi: tastatura je u terminalu (lozinka se odmah kuca)");
     PKey(Key.Enter, PhysicalKey.Enter);
-    await vm.Ready;
+    WaitFor(() => vm.Ready);
     Pump();
     Check(commandTerminal.IsExited && Screen().Contains("Gotovo.") && vm.Results.Single(r => r.Name == "mc").StateText == "instaliran" && vm.Status == "Radnja je završena; spisak je osvežen.",
         $"Programi: posle instalacije spisak pokazuje 'instaliran' ('{vm.Status}')");
@@ -1726,7 +1747,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     pd.Activate(upgrade);
     Pump();
     PKey(Key.Enter, PhysicalKey.Enter);
-    await vm.Ready;
+    WaitFor(() => vm.Ready);
     Pump();
     Check(!vm.HasUpdates, "Programi: posle nadogradnje nema šta da se nadogradi");
 
@@ -1739,7 +1760,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Pump();
     pWindow.KeyPress(Key.C, RawInputModifiers.Control, PhysicalKey.C, null);
     Pump();
-    await vm.Ready;
+    WaitFor(() => vm.Ready);
     Check(vm.Results.Single(r => r.Name == "tree").StateText == "", "Programi: odustajanje u terminalu ne instalira");
 
     // terminal kao korisnik sa sudo
@@ -1923,7 +1944,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     vd.OpenApp("Servisi");
     Pump();
     var sv = vd.Windows.Select(w => w.Content).OfType<ServicesViewModel>().Single();
-    await sv.Ready;
+    WaitFor(() => sv.Ready);
     Pump();
     string Rows() => string.Join(",", sv.Rows.Select(r => r.Name));
     Check(Rows() == "nginx,cloudandbear-desktop,docker,NetworkManager,ssh" && sv.Summary == "Radi: 4, neuspelih: 1." && sv.Rows[0] is { StateText: "neuspeo", IsBad: true },
@@ -1934,7 +1955,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Check(Rows() == "ssh", $"Servisi: pretraga po opisu ({Rows()})");
     sv.Filter = "";
     sv.Selected = sv.Rows.Single(r => r.Name == "nginx");
-    await sv.Ready;
+    WaitFor(() => sv.Ready);
     Pump();
     Check(sv.Log.Contains("Address already in use") && sv.Start.CanExecute(null) && !sv.Stop.CanExecute(null) && Texts().Contains("pokreće se sa sistemom"),
         "Servisi: izabran neuspeli, vidi se dnevnik");
@@ -1948,7 +1969,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Check(command.IsActive && controlTerminal.Emulator.Screen.ScreenText().Contains("Password:"), "Servisi: radnja u terminalu sa lozinkom");
     vWindow.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
     Pump();
-    await sv.Ready;
+    WaitFor(() => sv.Ready);
     Pump();
     Check(sv.Selected is { Name: "nginx", StateText: "radi" } && sv.Stop.CanExecute(null), $"Servisi: posle radnje novo stanje ({sv.Selected?.StateText})");
     vd.Close(command);
@@ -1971,7 +1992,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Pump();
     var settings = vd.Windows.Select(w => w.Content).OfType<SettingsViewModel>().Single();
     var time = settings.Time;
-    await time.Ready;
+    WaitFor(() => time.Ready);
     Pump();
     Check(time.Zone == "Europe/Belgrade" && time.Automatic && time.StateText == "Sat je usklađen preko mreže." && !time.HasMatches, "Vreme: zona i usklađenost");
     time.Filter = "ber";
@@ -1986,11 +2007,11 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     var ntp = ((Visual)vWindow).GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "NtpSwitch");
     ntp.IsChecked = false;
     Pump();
-    await time.Ready;
+    WaitFor(() => time.Ready);
     Check(!time.Automatic && time.StateText == "Sat se ne usklađuje sam.", "Vreme: isključeno vreme preko mreže");
     clock.Denied = "Nalog nema dozvolu da menja vreme.";
     time.Automatic = true;
-    await time.Ready;
+    WaitFor(() => time.Ready);
     Pump();
     Check(!time.Automatic && ntp.IsChecked == false && time.Message == clock.Denied, $"Vreme: bez dozvole prekidač se vraća ('{time.Message}')");
     vWindow.Close();
@@ -2941,7 +2962,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     nd.OpenNetworkCommand.Execute(null);
     Pump();
     var nvm = nd.Windows.Select(w => w.Content).OfType<NetworkViewModel>().Single();
-    await nvm.Ready;
+    WaitFor(() => nvm.Ready);
 
     // kućna mreža: oznaka samo za povezan adapter, uključuje se i skida
     var homeRow = nvm.Devices.Single(d => d.Name == "wlan0");
@@ -3307,7 +3328,7 @@ if (wall is not null)
         $"Instaler: preuzeti fajlovi ({string.Join(", ", installer.Files.Select(f => f.Name))}; {installer.Files.FirstOrDefault()?.Details})");
 
     Click(Buttons("installerfile")[0]);
-    await installer.Ready;
+    WaitFor(() => installer.Ready);
     IPump();
     Check(installer is { IsShowing: true, Name: "code 1.90.2", InstallLabel: "Instaliraj", HasWhyNot: false } && installer.Plan == "Instalira se (2): code, libnss3"
           && id.ActiveWindow.Title == "Instalacija: code" && installer.Install.CanExecute(null) && Buttons("install").Count == 1
@@ -3325,7 +3346,7 @@ if (wall is not null)
         $"Instaler: lozinka se unosi u terminalu ({terminalWindow.Title})");
     iWindow.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
     IPump();
-    await installer.Ready;
+    WaitFor(() => installer.Ready);
     IPump();
     Check(installer is { IsInstalled: true, Status: "Gotovo.", InstalledText: "Instalirano.", CanOffer: false } && installer.Programs.Select(p => p.Title).SequenceEqual(["Visual Studio Code"]),
         $"Instaler: posle instalacije nudi program ({installer.Status}; {string.Join(", ", installer.Programs.Select(p => p.Title))})");
@@ -3343,11 +3364,11 @@ if (wall is not null)
     id.Activate(installerWindow);
     IPump();
     Click(Buttons("back").Single());
-    await installer.Ready;
+    WaitFor(() => installer.Ready);
     IPump();
     Check(installer.IsChoosing && installer.Files.Count == 2, "Instaler: nazad na spisak");
     Click(Buttons("installerfile")[1]);
-    await installer.Ready;
+    WaitFor(() => installer.Ready);
     IPump();
     Check(installer.WhyNot == "Ne može da se instalira: nedostaje libgl1-mesa-dri:i386." && !installer.Install.CanExecute(null) && Texts().Contains(installer.WhyNot),
         $"Instaler: kaže zašto ne može ({installer.WhyNot})");
@@ -3381,7 +3402,7 @@ if (wall is not null)
     IPump();
     iWindow.KeyPress(Key.C, RawInputModifiers.Control, PhysicalKey.C, null);
     IPump();
-    await cancelled.Ready;
+    WaitFor(() => cancelled.Ready);
     IPump();
     Check(cancelled is { IsInstalled: false } && cancelled.Status.StartsWith("Nije instalirano") && cancelled.Install.CanExecute(null),
         $"Instaler: prekinuta instalacija ({cancelled.Status})");
@@ -3416,7 +3437,7 @@ if (wall is not null)
     installer = (InstallerViewModel)id.ActiveWindow!.Content;
     Check(installer.Files.Select(f => f.Name).Contains("postman-linux-x64.tar.gz") && !installer.HasInstalledArchives, "Instaler: arhive su na spisku preuzetih");
     Click(All<Button>().Single(b => b.Classes.Contains("installerfile") && ((InstallerFileRow)b.DataContext!).Name == "postman-linux-x64.tar.gz"));
-    await installer.Ready;
+    WaitFor(() => installer.Ready);
     IPump();
     var archive = installer.Archive!;
     Check(installer is { IsArchive: true, IsShowing: false } && archive is { ProgramName: "Postman", HasChoice: false, AsTerminal: true, InstallLabel: "Instaliraj" }
@@ -3432,7 +3453,7 @@ if (wall is not null)
     IPump();
     iWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "48-arhiva.png"), new PngBitmapEncoderOptions());
     Click(Buttons("unpack").Single());
-    await archive.Ready;
+    WaitFor(() => archive.Ready);
     IPump();
     var unpacked = Path.Combine(home, ".local", "opt", "postman", "app", "Postman");
     Check(File.Exists(unpacked) && archive.Status == "Instalirano. Program je u Start meniju." && archive.InstallLabel == "Zameni"
@@ -3448,7 +3469,7 @@ if (wall is not null)
 
     // uklanjanje sa potvrdom
     Click(Buttons("archiveback").Single());
-    await installer.Ready;
+    WaitFor(() => installer.Ready);
     IPump();
     Check(installer.IsChoosing && installer.InstalledArchives is [{ Name: "Postman" }] && Texts().Contains("Instalirano iz arhiva i AppImage fajlova"), "Instaler: spisak instaliranih iz arhiva");
     Click(Buttons("removearchive").Single());
@@ -3466,7 +3487,7 @@ if (wall is not null)
     id.OpenFile(tools);
     IPump();
     var chooser = (InstallerViewModel)id.ActiveWindow!.Content;
-    await chooser.Ready;
+    WaitFor(() => chooser.Ready);
     IPump();
     var list = All<ListBox>().Single(l => l.Name == "Choices" && l.IsEffectivelyVisible);
     Check(id.Windows.Count(w => w.Content is InstallerViewModel { Path: var opened } && opened == tools) == 1
@@ -3479,7 +3500,7 @@ if (wall is not null)
     id.OpenFile(junkArchive);
     IPump();
     var damaged = (InstallerViewModel)id.ActiveWindow!.Content;
-    await damaged.Ready;
+    WaitFor(() => damaged.Ready);
     IPump();
     Check(damaged.Archive is { HasInfo: false } bad && bad.Problem.StartsWith("Arhiva nije pročitana") && Buttons("unpack").Count(b => b.IsEffectivelyEnabled) <= 1,
         $"Instaler: pokvarena arhiva ({damaged.Archive?.Problem})");
@@ -3494,19 +3515,19 @@ if (wall is not null)
     id.OpenFile(zipped);
     IPump();
     var fromZip = (InstallerViewModel)id.ActiveWindow!.Content;
-    await fromZip.Ready;
+    WaitFor(() => fromZip.Ready);
     IPump();
     Check(fromZip.Archive is { HasInfo: true, ProgramName: "Alatka" }, $"Instaler: zip iz Fajlova ({fromZip.Archive?.ProgramName}; {fromZip.Archive?.Problem})");
     id.OpenFile(strange);
     IPump();
     var fromImage = (InstallerViewModel)id.ActiveWindow!.Content;
-    await fromImage.Ready;
+    WaitFor(() => fromImage.Ready);
     IPump();
     Check(fromImage.Archive is { HasInfo: false } odd && odd.Problem.StartsWith("Ovaj AppImage nije podržan"), $"Instaler: neispravan AppImage ({fromImage.Archive?.Problem})");
     foreach (var rest in id.Windows.Where(w => w.Content != fromImage).ToList()) id.Close(rest);
     IPump();
     Click(Buttons("archiveback").Single());
-    await fromImage.Ready;
+    WaitFor(() => fromImage.Ready);
     IPump();
     Check(new[] { "alatka-linux.zip", "Cudo.AppImage" }.All(n => fromImage.Files.Any(f => f.Name == n)), "Instaler: zip i AppImage su na spisku preuzetih");
     iWindow.Close();
