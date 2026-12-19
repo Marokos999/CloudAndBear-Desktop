@@ -6,9 +6,14 @@ namespace CloudAndBear.Ui.ViewModels;
 public sealed partial class DesktopViewModel
 {
     /// <summary>Super+B: pregledač zakačen u traci (Firefox), ako je instaliran.</summary>
-    public void OpenBrowser()
+    /// <summary>Super+B: otvara podrazumevani pregledač (korisnikov izbor za veb adrese); ako nije izabran ili nije instaliran, Firefox.</summary>
+    public void OpenBrowser() => _ = OpenBrowserAsync();
+
+    public async Task OpenBrowserAsync()
     {
-        if (FindProgram("firefox-esr") is { } browser) Open(browser);
+        var chosen = await Services.External.DefaultBrowserAsync();
+        var browser = (chosen is null ? null : FindProgram(chosen)) ?? FindProgram("firefox-esr");
+        if (browser is not null) Open(browser);
         else Notify("Pregledač nije instaliran (firefox-esr).", record: false);
     }
 

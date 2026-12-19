@@ -187,6 +187,12 @@ public interface IExternalApps
     Task<(ExternalProgram? Program, string? Problem)> FindHandlerAsync(string path);
 
     /// <summary>
+    /// Podrazumevani pregledač: ime <c>.desktop</c> fajla (bez nastavka) programa koji otvara veb adrese, po korisnikovom
+    /// izboru pa po spisku iz paketa; null ako nijedan nije izabran.
+    /// </summary>
+    Task<string?> DefaultBrowserAsync();
+
+    /// <summary>
     /// Ekrani koje programi vide, glavni prvi (najviše dva): radne površine u koordinatama desktopa. Meniji ostaju na
     /// ekranu na kom se otvaraju.
     /// </summary>
@@ -233,6 +239,8 @@ public sealed class NoExternalApps : IExternalApps
         add { }
         remove { }
     }
+
+    public Task<string?> DefaultBrowserAsync() => Task.FromResult<string?>(null);
 
     public Task<(ExternalProgram? Program, string? Problem)> FindHandlerAsync(string path) =>
         Task.FromResult<(ExternalProgram?, string?)>((null, "Ovu vrstu fajla desktop još ne otvara (probaj iz Terminala)."));

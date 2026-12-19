@@ -4763,6 +4763,34 @@ if (wall is not null)
     Check(!nd.IsNoticeVisible && nd.Notifications.Items.Count == 1, "Obaveštenja programa: prazna poruka se ne prikazuje");
 }
 
+// ================= Pregledač (Super+B otvara podrazumevani) =================
+{
+    var apps = new FakeApps();
+    apps.Install(new ExternalProgram("Firefox ESR", ["/usr/lib/firefox-esr/firefox-esr"], Id: "firefox-esr"),
+        new ExternalProgram("Google Chrome", ["/usr/bin/google-chrome-stable"], Id: "google-chrome"));
+    var bd = new DesktopViewModel(DesktopServices.Create(external: apps));
+    var superB = DesktopShortcuts.All.Single(s => s.Key == Key.B && s.Modifiers == KeyModifiers.Meta);
+
+    apps.Browser = "google-chrome";
+    superB.Run(bd);
+    Dispatcher.UIThread.RunJobs();
+    Check(apps.Launched.SequenceEqual(["/usr/bin/google-chrome-stable"]), $"Pregledač: Super+B otvara podrazumevani ({string.Join("; ", apps.Launched)})");
+
+    apps.Launched.Clear();
+    apps.Browser = null;
+    await bd.OpenBrowserAsync();
+    Check(apps.Launched.SequenceEqual(["/usr/lib/firefox-esr/firefox-esr"]), "Pregledač: bez izbora otvara Firefox");
+
+    apps.Launched.Clear();
+    apps.Browser = "brave-browser";
+    await bd.OpenBrowserAsync();
+    Check(apps.Launched.SequenceEqual(["/usr/lib/firefox-esr/firefox-esr"]), "Pregledač: izabran a neinstaliran, otvara Firefox");
+
+    var none = new DesktopViewModel(DesktopServices.Create(external: new FakeApps { Browser = "google-chrome" }));
+    await none.OpenBrowserAsync();
+    Check(none.IsNoticeVisible && none.Notice == "Pregledač nije instaliran (firefox-esr)." && !none.Notifications.HasItems, "Pregledač: bez ijednog pregledača poruka");
+}
+
 // ================= Tasteri za muziku (MPRIS) =================
 {
     var media = new FakeMediaPlayers();

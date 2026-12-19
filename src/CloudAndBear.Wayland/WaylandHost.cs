@@ -164,6 +164,16 @@ public sealed class WaylandHost : IExternalApps, IDisposable
         return (program, null);
     }
 
+    public async Task<string?> DefaultBrowserAsync()
+    {
+        // isto pitanje koje postavlja xdg-open kad program otvori vezu
+        var chosen = await ProcessRunner.RunAsync("xdg-mime", ["query", "default", "x-scheme-handler/https"], timeoutSeconds: 10);
+        var id = chosen.Output.Split('\n')[0].Trim();
+        if (!chosen.Ok || id.Length == 0) return null;
+
+        return id.EndsWith(".desktop", StringComparison.Ordinal) ? id[..^".desktop".Length] : id;
+    }
+
     private static IEnumerable<string> DataDirectories()
     {
         var home = Environment.GetEnvironmentVariable("XDG_DATA_HOME");

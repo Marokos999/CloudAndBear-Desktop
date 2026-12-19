@@ -163,6 +163,11 @@ public sealed class FakeApps : IExternalApps
 
     public List<string> HandlerAsked { get; } = [];
 
+    /// <summary>Podrazumevani pregledač (ime .desktop fajla); null = nije izabran.</summary>
+    public string? Browser { get; set; }
+
+    public Task<string?> DefaultBrowserAsync() => Task.FromResult(Browser);
+
     public Task<(ExternalProgram? Program, string? Problem)> FindHandlerAsync(string path)
     {
         HandlerAsked.Add(path);
