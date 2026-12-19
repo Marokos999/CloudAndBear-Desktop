@@ -1,0 +1,4 @@
+[portal]
+DBusName=org.freedesktop.impl.portal.desktop.cloudandbear
+Interfaces=org.freedesktop.impl.portal.Screenshot;
+UseIn=CloudAndBear

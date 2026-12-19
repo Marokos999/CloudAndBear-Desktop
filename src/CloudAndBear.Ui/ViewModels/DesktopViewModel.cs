@@ -83,6 +83,8 @@ public sealed partial class DesktopViewModel : ViewModelBase
             if (notification.ToText() is { Length: > 0 } text) Notify(text, background: true);
         });
         services.AppNotifications.Start();
+        // programi traže snimak ekrana preko portala; pravi ga nit prikaza
+        services.ScreenshotPortal.Start(interactive => Dispatcher.UIThread.InvokeAsync(() => PortalScreenshotAsync(interactive)));
         RestartCommand = new RelayCommand(() => PowerPending = "restart");
         ShutdownCommand = new RelayCommand(() => PowerPending = "shutdown");
         ConsoleCommand = new RelayCommand(() => PowerPending = "console");
@@ -129,7 +131,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
                 bluetooth.Changed += () => _ = RefreshBluetoothAsync();
                 return bluetooth;
             }, Width: 720, Height: 620),
-            new("Programi", Icons.Software, () => new SoftwareViewModel(services.Software, RunPackageCommand), Width: 760, Height: 640),
+            new("Programi", Icons.Software, () => new SoftwareViewModel(services.Software, RunPackageCommand, services.Firmware), Width: 760, Height: 640),
             InstallerApp(),
             .. asAdmin,
             new("Kontejneri", Icons.Containers, () => new ContainersViewModel(services.Containers), Width: 860, Height: 540),

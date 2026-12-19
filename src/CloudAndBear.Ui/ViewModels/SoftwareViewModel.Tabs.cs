@@ -51,7 +51,28 @@ public sealed partial class SoftwareViewModel
     public bool IsUpdates => _tab == UpdatesTab;
 
     /// <summary>Naslov treće kartice nosi broj nadogradnji koje čekaju.</summary>
-    public string UpdatesTabTitle => Updates.Count > 0 ? $"Ažuriranja ({Updates.Count})" : "Ažuriranja";
+    public string UpdatesTabTitle => Updates.Count + Firmware.Count > 0 ? $"Ažuriranja ({Updates.Count + Firmware.Count})" : "Ažuriranja";
+
+    private readonly IFirmwareService _firmwareService;
+    private IReadOnlyList<UpdateRow> _firmware = [];
+
+    /// <summary>Firmver uređaja za koji postoji novija verzija (fwupd).</summary>
+    public IReadOnlyList<UpdateRow> Firmware
+    {
+        get => _firmware;
+        private set
+        {
+            if (!Set(ref _firmware, value)) return;
+            Raise(nameof(HasFirmware));
+            Raise(nameof(FirmwareText));
+        }
+    }
+
+    public bool HasFirmware => _firmware.Count > 0;
+
+    public string FirmwareText => $"Firmver uređaja: {_firmware.Count}. Nadogradnja traži struju i ponekad restart.";
+
+    public AsyncRelayCommand UpgradeFirmware { get; }
 
     /// <summary>Opis izabranog paketa i dugmad se vide na karticama Istraži i Instalirano.</summary>
     public bool ShowSelection => HasSelection && !IsUpdates;

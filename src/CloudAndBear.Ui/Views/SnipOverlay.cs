@@ -13,10 +13,29 @@ namespace CloudAndBear.Ui.Views;
 /// Biranje dela ekrana za snimak (uzor: Spectacle u Plasmi): preko svega stoji zamrznuta slika ekrana, zatamnjena, a mišem
 /// se prevlači pravougaonik koji ostaje svetao. Kad se dugme pusti, izbor ostaje: ima osam ručki za promenu veličine, može
 /// da se pomeri prevlačenjem iznutra, a prevlačenje van njega počinje novi. Uz izbor stoji traka sa radnjama: Kopiraj
-/// (Ctrl+C), Sačuvaj (Enter ili dvoklik u izboru) i Otkaži (Escape ili desni klik).
+/// (Ctrl+C), Sačuvaj (Enter ili dvoklik u izboru) i Otkaži (Escape ili desni klik). Pre toga se po izboru može crtati:
+/// olovka, strelica i okvir (dugmad u traci; Ctrl+Z briše poslednji potez). Crtež ulazi u sačuvanu i kopiranu sliku.
 /// </summary>
+/// <summary>Čime se crta po izboru; <see cref="Select"/> znači da miš pomera i menja izbor.</summary>
+public enum SnipTool
+{
+    Select,
+    Pen,
+    Arrow,
+    Box,
+}
+
 public sealed class SnipOverlay : Panel
 {
+    /// <summary>Debljina poteza crteža.</summary>
+    public const double MarkThickness = 3;
+
+    private sealed record Mark(SnipTool Tool, List<Point> Points);
+
+    private readonly List<Mark> _marks = [];
+    private readonly Dictionary<SnipTool, Button> _toolButtons = [];
+    private SnipTool _tool;
+
     /// <summary>Manji izbor od ovoga je slučajan klik: biranje ostaje otvoreno, bez izbora.</summary>
     public const double MinSide = 4;
 
@@ -34,6 +53,7 @@ public sealed class SnipOverlay : Panel
         New,
         Move,
         Resize,
+        Mark,
     }
 
     private readonly Surface _surface;
@@ -68,12 +88,96 @@ public sealed class SnipOverlay : Panel
         {
             Padding = new Thickness(6),
             IsVisible = false,
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { copy, save, cancel } },
+            Child = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 6,
+                Children =
+                {
+                    ToolButton(SnipTool.Pen, "Olovka", "sniptool-pen"), ToolButton(SnipTool.Arrow, "Strelica", "sniptool-arrow"),
+                    ToolButton(SnipTool.Box, "Okvir", "sniptool-box"), UndoButton(),
+                    new Border { Width = 1, Margin = new Thickness(2, 4), Background = Brushes.Gray, Opacity = 0.5 },
+                    copy, save, cancel,
+                },
+            },
         };
         _bar.Classes.Add("flyout");
         _bar.Classes.Add("snipbar");
         Children.Add(_surface);
         Children.Add(_bar);
+    }
+
+    private Button ToolButton(SnipTool tool, string title, string name)
+    {
+        var button = new Button { Content = title, Focusable = false, Padding = new Thickness(8, 4) };
+        button.Classes.Add("flat");
+        button.Classes.Add(name);
+        ToolTip.SetTip(button, "Crtanje po izboru; ponovni klik vraća pomeranje izbora");
+        button.Click += (_, _) => Tool = _tool == tool ? SnipTool.Select : tool;
+        _toolButtons[tool] = button;
+        return button;
+    }
+
+    private Button UndoButton()
+    {
+        var button = new Button { Content = "Poništi", Focusable = false, Padding = new Thickness(8, 4) };
+        button.Classes.Add("flat");
+        button.Classes.Add("snipundo");
+        ToolTip.SetTip(button, "Briše poslednji potez (Ctrl+Z)");
+        button.Click += (_, _) => Undo();
+        return button;
+    }
+
+    /// <summary>Izabrana alatka za crtanje.</summary>
+    public SnipTool Tool
+    {
+        get => _tool;
+        set
+        {
+            _tool = value;
+            foreach (var (tool, button) in _toolButtons) button.Classes.Set("selected", tool == value);
+        }
+    }
+
+    /// <summary>Broj poteza crteža.</summary>
+    public int MarkCount => _marks.Count;
+
+    /// <summary>Briše poslednji potez.</summary>
+    public void Undo()
+    {
+        if (_marks.Count == 0) return;
+
+        _marks.RemoveAt(_marks.Count - 1);
+        Changed();
+    }
+
+    /// <summary>Crta poteze (u merama desktopa); zove ga i čuvanje, da crtež uđe u sliku.</summary>
+    public void DrawMarks(DrawingContext context)
+    {
+        var brush = this.FindResource("AccentBrush") as IBrush ?? Brushes.OrangeRed;
+        var pen = new Pen(brush, MarkThickness, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        foreach (var mark in _marks)
+        {
+            var points = mark.Points;
+            if (points.Count < 2) continue;
+
+            switch (mark.Tool)
+            {
+                case SnipTool.Pen:
+                    for (var i = 1; i < points.Count; i++) context.DrawLine(pen, points[i - 1], points[i]);
+                    break;
+                case SnipTool.Box:
+                    context.DrawRectangle(null, pen, new Rect(points[0], points[^1]).Normalize());
+                    break;
+                case SnipTool.Arrow:
+                    Point from = points[0], to = points[^1];
+                    context.DrawLine(pen, from, to);
+                    var angle = Math.Atan2(to.Y - from.Y, to.X - from.X);
+                    foreach (var side in new[] { angle + 2.6, angle - 2.6 })   // krila vrha, oko 30 stepeni od pravca
+                        context.DrawLine(pen, to, new Point(to.X + 14 * Math.Cos(side), to.Y + 14 * Math.Sin(side)));
+                    break;
+            }
+        }
     }
 
     /// <summary>Sačuvaj: izabran deo zamrznute slike (u merama desktopa). Slika važi do <see cref="Close"/>.</summary>
@@ -98,6 +202,8 @@ public sealed class SnipOverlay : Panel
         _frozen = frozen;
         _area = null;
         _drag = Drag.None;
+        _marks.Clear();
+        Tool = SnipTool.Select;
         IsVisible = true;
         Changed();
         Focus();
@@ -109,6 +215,7 @@ public sealed class SnipOverlay : Panel
         _frozen = null;
         _area = null;
         _drag = Drag.None;
+        _marks.Clear();
         IsVisible = false;
         Changed();
     }
@@ -177,6 +284,7 @@ public sealed class SnipOverlay : Panel
         var accent = this.FindResource("AccentBrush") as IBrush ?? Brushes.White;
         var pen = new Pen(accent);
         context.DrawRectangle(null, pen, area);
+        DrawMarks(context);
 
         // ručke se pojavljuju kad se izbor pusti (dok se tek prevlači, smetale bi)
         if (_drag != Drag.New)
@@ -219,6 +327,11 @@ public sealed class SnipOverlay : Panel
             _handle = handle;
             _start = area;
         }
+        else if (_tool != SnipTool.Select && _area is { } canvas && canvas.Contains(at))
+        {
+            _drag = Drag.Mark;
+            _marks.Add(new Mark(_tool, [at]));
+        }
         else if (_area is { } inside && inside.Contains(at))
         {
             if (e.ClickCount == 2)
@@ -234,6 +347,7 @@ public sealed class SnipOverlay : Panel
         {
             _drag = Drag.New;
             _area = null;
+            _marks.Clear();   // nov izbor počinje bez crteža
         }
 
         _from = at;
@@ -258,6 +372,16 @@ public sealed class SnipOverlay : Panel
         e.Handled = true;
         e.Pointer.Capture(null);
         Track(Inside(e.GetPosition(this)));
+        if (_drag == Drag.Mark)
+        {
+            // klik bez prevlačenja ne ostavlja potez
+            if (_marks[^1].Points is var drawn && (drawn.Count < 2 || Math.Abs(drawn[0].X - drawn[^1].X) + Math.Abs(drawn[0].Y - drawn[^1].Y) < 3 && drawn.Count == 2))
+                _marks.RemoveAt(_marks.Count - 1);
+            _drag = Drag.None;
+            Changed();
+            return;
+        }
+
         // slučajan klik ne ostavlja izbor; izbor koji je ručkom skupljen ni u šta vraća se na prethodni
         if (_area is not { } area || area.Width < MinSide || area.Height < MinSide) _area = _drag == Drag.New ? null : _start;
         _drag = Drag.None;
@@ -276,6 +400,12 @@ public sealed class SnipOverlay : Panel
                     Math.Clamp(_start.X + at.X - _from.X, 0, Math.Max(0, Bounds.Width - _start.Width)),
                     Math.Clamp(_start.Y + at.Y - _from.Y, 0, Math.Max(0, Bounds.Height - _start.Height)),
                     _start.Width, _start.Height);
+                break;
+            case Drag.Mark when _area is { } canvas:
+                var point = new Point(Math.Clamp(at.X, canvas.Left, canvas.Right), Math.Clamp(at.Y, canvas.Top, canvas.Bottom));
+                var points = _marks[^1].Points;
+                if (_marks[^1].Tool == SnipTool.Pen || points.Count < 2) points.Add(point);
+                else points[1] = point;
                 break;
             case Drag.Resize:
                 double left = _start.Left, top = _start.Top, right = _start.Right, bottom = _start.Bottom;
@@ -301,6 +431,10 @@ public sealed class SnipOverlay : Panel
             case Key.Enter:
                 e.Handled = true;
                 Finish(Selected);
+                break;
+            case Key.Z when e.KeyModifiers == KeyModifiers.Control:
+                e.Handled = true;
+                Undo();
                 break;
             case Key.C when e.KeyModifiers == KeyModifiers.Control:
                 e.Handled = true;

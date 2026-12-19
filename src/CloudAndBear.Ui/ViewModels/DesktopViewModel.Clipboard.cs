@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
+using Avalonia.Media.Imaging;
 
 namespace CloudAndBear.Ui.ViewModels;
 
@@ -15,6 +16,32 @@ public sealed class ClipboardEntryViewModel
         Preview = first.Length > 80 ? first[..80] + "…" : first;
         Info = lines.Length > 1 ? $"{lines.Length} reda, {text.Length} znakova" : $"{text.Length} znakova";
     }
+
+    /// <summary>Kopirana slika (snimak ekrana): umanjena za prikaz, a <see cref="Png"/> je cela.</summary>
+    public ClipboardEntryViewModel(byte[] png, Action<ClipboardEntryViewModel> choose)
+    {
+        Text = "";
+        Png = png;
+        ChooseCommand = new RelayCommand(() => choose(this));
+        Preview = "Slika";
+        Info = $"{Math.Max(1, png.Length / 1024)} kB";
+        try
+        {
+            using var stream = new MemoryStream(png);
+            Image = Bitmap.DecodeToHeight(stream, 96);
+        }
+        catch (Exception)
+        {
+            Image = null;   // nečitljiva slika ostaje u istoriji bez umanjenog prikaza
+        }
+    }
+
+    /// <summary>PNG kopirane slike; null za tekst.</summary>
+    public byte[]? Png { get; }
+
+    public Bitmap? Image { get; }
+
+    public bool HasImage => Image is not null;
 
     public string Text { get; }
 
@@ -34,6 +61,9 @@ public sealed class ClipboardEntryViewModel
 public sealed partial class DesktopViewModel
 {
     public const int ClipboardLimit = 20;
+
+    /// <summary>Slike su velike, pa ih se pamti manje.</summary>
+    public const int ClipboardImageLimit = 5;
 
     /// <summary>Duži tekst se ne pamti (ostaje samo u međuspremniku).</summary>
     public const int ClipboardMaxLength = 100_000;
@@ -82,9 +112,30 @@ public sealed partial class DesktopViewModel
     /// <summary>Izabrana stavka postaje sadržaj međuspremnika (i ide na vrh); prozor istorije se zatvara.</summary>
     public void ChooseClipboard(ClipboardEntryViewModel entry)
     {
+        if (entry.Png is { } png)
+        {
+            CopyImage(png);
+            CloseFlyouts();
+            return;
+        }
+
         CopyText?.Invoke(entry.Text);
         RememberClipboard(entry.Text);
         CloseFlyouts();
+    }
+
+    /// <summary>Slika ide u međuspremnik programa i na vrh istorije (pamti se najviše <see cref="ClipboardImageLimit"/> slika).</summary>
+    public void CopyImage(byte[] png)
+    {
+        Services.External.SetClipboardImage(png);
+        for (var i = ClipboardHistory.Count - 1; i >= 0; i--)
+            if (ClipboardHistory[i].Png is { } old && old.AsSpan().SequenceEqual(png)) ClipboardHistory.RemoveAt(i);
+
+        ClipboardHistory.Insert(0, new ClipboardEntryViewModel(png, ChooseClipboard));
+        var images = 0;
+        for (var i = 0; i < ClipboardHistory.Count; i++)
+            if (ClipboardHistory[i].Png is not null && ++images > ClipboardImageLimit) ClipboardHistory.RemoveAt(i--);
+        while (ClipboardHistory.Count > ClipboardLimit) ClipboardHistory.RemoveAt(ClipboardHistory.Count - 1);
     }
 
     public void ClearClipboard() => ClipboardHistory.Clear();

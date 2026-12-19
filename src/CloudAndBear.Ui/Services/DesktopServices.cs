@@ -57,6 +57,12 @@ public sealed record DesktopServices(
     /// <summary>Blokada novih USB uređaja dok je ekran zaključan.</summary>
     public IUsbLockService UsbLock { get; init; } = new FakeUsbLockService();
 
+    /// <summary>Portal preko kog programi traže snimak ekrana.</summary>
+    public IScreenshotPortal ScreenshotPortal { get; init; } = new NoScreenshotPortal();
+
+    /// <summary>Nadogradnje firmvera (fwupd).</summary>
+    public IFirmwareService Firmware { get; init; } = new FakeFirmwareService();
+
     /// <summary>Štampači (CUPS).</summary>
     public IPrinterService Printers { get; init; } = new FakePrinterService();
 
@@ -76,7 +82,7 @@ public sealed record DesktopServices(
                 new LinuxAccountService(), new PipeWireAudioService(new AlsaAudioService()), new LinuxBrightnessService(), new LinuxUsbService(),
                 new LinuxBluetoothService(), new LinuxSoftwareService(),
                 new FileService(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "/media/" + Environment.UserName),
-                new LinuxUnitService(), new LinuxTimeService(), external) { Users = new LinuxUserAdminService(), Wallpapers = WallpaperCatalog.ForLinux(), Security = new LinuxSecurityService(), Profiles = new LinuxPowerProfileService(), UsbLock = new LinuxUsbLockService(), Printers = new LinuxPrinterService(), AppNotifications = new DBusNotificationServer(), Media = new MprisMediaPlayers() };
+                new LinuxUnitService(), new LinuxTimeService(), external) { Users = new LinuxUserAdminService(), Wallpapers = WallpaperCatalog.ForLinux(), Security = new LinuxSecurityService(), Profiles = new LinuxPowerProfileService(), UsbLock = new LinuxUsbLockService(), Printers = new LinuxPrinterService(), Firmware = new LinuxFirmwareService(), ScreenshotPortal = new DBusScreenshotPortal(), AppNotifications = new DBusNotificationServer(), Media = new MprisMediaPlayers() };
 
         // pregled na PC-u: isti izmišljeni nalog proverava lozinku i postavlja je; pri prvom pokretanju je nalog bez lozinke
         var account = new FakeAuthService { HasPassword = !settings.IsFirstRun };

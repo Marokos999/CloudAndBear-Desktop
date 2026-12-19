@@ -17,7 +17,7 @@ app=${app:-$here/../cab-device}
 [ -f "$app/CloudAndBear.Device" ] || { echo "nema $app/CloudAndBear.Device (prvo scp -r publish ...:cab-device)"; exit 1; }
 for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam cloudandbear-desktop.rules \
   cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-usb-lock cloudandbear-usb-lock.rules org.cloudandbear.usblock.policy cloudandbear-user-admin org.cloudandbear.users.policy cloudandbear-security-fix org.cloudandbear.security.policy cloudandbear-desktop-generator \
-  cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list cloudandbear-portals.conf; do
+  cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list cloudandbear-portals.conf cloudandbear.portal; do
   [ -f "$here/$f" ] || { echo "nema $here/$f"; exit 1; }
 done
 
@@ -61,6 +61,7 @@ for f in cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-fi
   install -D -m 644 "$here/$f" "/usr/share/applications/$f"
 done
 install -D -m 644 "$here/cloudandbear-portals.conf" /usr/share/xdg-desktop-portal/cloudandbear-portals.conf
+install -D -m 644 "$here/cloudandbear.portal" /usr/share/xdg-desktop-portal/portals/cloudandbear.portal
 command -v wpctl > /dev/null && command -v xdg-open > /dev/null || echo "UPOZORENJE: za zvuk i otvaranje fajlova: apt install pipewire-audio rtkit alsa-ucm-conf libavcodec61 xdg-utils file shared-mime-info"
 systemd-sysusers /usr/lib/sysusers.d/cloudandbear.conf
 # svetlina ekrana: grupa video sme da je menja (udev pravilo, odmah primenjeno)

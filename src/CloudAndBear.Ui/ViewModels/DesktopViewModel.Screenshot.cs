@@ -31,6 +31,29 @@ public sealed partial class DesktopViewModel
         DispatcherTimer.RunOnce(SnipScreen, ScreenshotDelay);
     });
 
+    private TaskCompletionSource<string?>? _portalShot;
+
+    /// <summary>
+    /// Snimak koji je preko portala tražio program: ceo ekran odmah, ili (<paramref name="interactive"/>) biranje dela
+    /// ekrana, kad se čeka da korisnik sačuva izbor. Vraća putanju do slike; null kad je odustao ili snimak nije uspeo.
+    /// </summary>
+    public Task<string?> PortalScreenshotAsync(bool interactive)
+    {
+        if (IsCovered) return Task.FromResult<string?>(null);   // zaključan ekran se ne snima
+        if (!interactive) return Task.FromResult(TakeScreenshot());
+
+        _portalShot?.TrySetResult(null);
+        var pending = _portalShot = new TaskCompletionSource<string?>();
+        if (BeginRegionCapture?.Invoke() != true) pending.TrySetResult(null);
+        return pending.Task;
+    }
+
+    /// <summary>Biranje dela ekrana je zatvoreno (javlja pogled): ako ništa nije sačuvano, program dobija odustajanje.</summary>
+    public void RegionCaptureEnded()
+    {
+        if (_portalShot is { } pending) Dispatcher.UIThread.Post(() => pending.TrySetResult(null));   // čuvanje, ako ga ima, stiže pre ovoga
+    }
+
     /// <summary>Print Screen: biranje dela ekrana mišem.</summary>
     public void SnipScreen()
     {
@@ -43,7 +66,7 @@ public sealed partial class DesktopViewModel
     /// <summary>Isečak samo u međuspremnik programa (dugme Kopiraj i Ctrl+C u biranju), bez fajla.</summary>
     public void CopyScreenshot(byte[] png)
     {
-        Services.External.SetClipboardImage(png);
+        CopyImage(png);
         Notify("Snimak ekrana je kopiran.");
     }
 
@@ -65,7 +88,7 @@ public sealed partial class DesktopViewModel
 
         try
         {
-            Services.External.SetClipboardImage(File.ReadAllBytes(path));
+            CopyImage(File.ReadAllBytes(path));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -73,6 +96,7 @@ public sealed partial class DesktopViewModel
         }
 
         Notify($"Snimak ekrana: Pictures/Snimci/{Path.GetFileName(path)}");
+        _portalShot?.TrySetResult(path);
         return path;
     }
 }

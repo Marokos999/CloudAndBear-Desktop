@@ -20,7 +20,7 @@ for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop
   cloudandbear-desktop.rules cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules \
   cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-usb-lock cloudandbear-usb-lock.rules org.cloudandbear.usblock.policy cloudandbear-user-admin org.cloudandbear.users.policy cloudandbear-desktop-generator \
   cloudandbear-security-fix org.cloudandbear.security.policy cloudandbear-fastfetch.jsonc cloudandbear-fetch-logo.txt \
-  cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list cloudandbear-portals.conf; do
+  cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list cloudandbear-portals.conf cloudandbear.portal; do
   [ -f "$deploy/$f" ] || { echo "nema $deploy/$f"; exit 1; }
 done
 command -v dpkg-deb > /dev/null || { echo "treba dpkg-deb (paket dpkg-dev)"; exit 1; }
@@ -72,6 +72,7 @@ done
 
 # portali za programe: izbor fajla i izgled preko xdg-desktop-portal-gtk
 put "$deploy/cloudandbear-portals.conf" usr/share/xdg-desktop-portal/cloudandbear-portals.conf
+put "$deploy/cloudandbear.portal" usr/share/xdg-desktop-portal/portals/cloudandbear.portal
 
 # dokumentacija
 put "$here/copyright" usr/share/doc/cloudandbear-desktop/copyright

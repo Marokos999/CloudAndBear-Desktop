@@ -53,6 +53,7 @@ getent passwd cloudandbear | grep -q ':/var/lib/cloudandbear:/usr/sbin/nologin$'
 [ "$(stat -c '%U:%a' /usr/lib/cloudandbear/usb-lock)" = "root:755" ] && [ -f /usr/share/polkit-1/actions/org.cloudandbear.usblock.policy ]; check "usb-lock: root, 755, uz polkit radnju" $?
 [ -f /usr/lib/udev/rules.d/91-cloudandbear-usb-lock.rules ] && udevadm verify /usr/lib/udev/rules.d/91-cloudandbear-usb-lock.rules > /dev/null 2>&1; check "udev pravilo za USB uz zakljucan ekran je ispravno" $?
 grep -q "^default=gtk" /usr/share/xdg-desktop-portal/cloudandbear-portals.conf; check "portali: podesavanje za desktop CloudAndBear" $?
+grep -q "^DBusName=org.freedesktop.impl.portal.desktop.cloudandbear" /usr/share/xdg-desktop-portal/portals/cloudandbear.portal; check "portali: desktop se nudi za snimak ekrana" $?
 [ "$(stat -c '%U:%a' /usr/lib/cloudandbear/user-admin)" = "root:755" ]; check "user-admin: root, 755" $?
 xmllint --noout /usr/share/polkit-1/actions/org.cloudandbear.users.policy 2> /dev/null; check "polkit akcija za naloge je ispravan XML" $?
 [ "$(stat -c '%U:%a' /usr/lib/systemd/system-generators/cloudandbear-desktop-generator)" = "root:755" ]; check "generator naloga desktopa: root, 755" $?

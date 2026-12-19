@@ -75,15 +75,21 @@ public partial class DesktopView
         Snip.Close();
         _snipFocus?.Focus();
         _snipFocus = null;
+        _desktop.RegionCaptureEnded();
     }
 
-    private static RenderTargetBitmap Crop(Bitmap frozen, Rect area)
+    private RenderTargetBitmap Crop(Bitmap frozen, Rect area)
     {
         var scaling = frozen.Dpi.X / 96;
         var pixels = new PixelSize(Math.Max(1, (int)Math.Round(area.Width * scaling)), Math.Max(1, (int)Math.Round(area.Height * scaling)));
         var crop = new RenderTargetBitmap(pixels, frozen.Dpi);
         using (var context = crop.CreateDrawingContext())
+        {
             context.DrawImage(frozen, area, new Rect(area.Size));
+            using (context.PushTransform(Matrix.CreateTranslation(-area.X, -area.Y)))
+                Snip.DrawMarks(context);   // crtež po izboru ulazi u sliku
+        }
+
         return crop;
     }
 

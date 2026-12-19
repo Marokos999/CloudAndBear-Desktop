@@ -1697,7 +1697,27 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
         $"Programi: kartica Ažuriranja nosi broj i vreme poslednje provere ({Find("updates").Content}, {vm.LastCheckText})");
     Check(SoftwareViewModel.Ago(TimeSpan.FromMinutes(12)) == "pre 12 min" && SoftwareViewModel.Ago(TimeSpan.FromHours(5)) == "pre 5 h"
           && SoftwareViewModel.Ago(TimeSpan.FromDays(3)) == "pre 3 d", "Programi: starost provere rečima");
+    // firmver (fwupd) u istoj kartici: spisak, broj u naslovu, nadogradnja u terminalu
+    var fwParsed = LinuxFirmwareService.Parse("{\"Devices\":[{\"Name\":\"System Firmware\",\"Version\":\"1.14\",\"Releases\":[{\"Version\":\"1.17\"},{\"Version\":\"1.15\"}]},{\"Name\":\"SSD\",\"Version\":\"2\",\"Releases\":[]}]}");
+    Check(fwParsed.SequenceEqual([new PackageUpdate("System Firmware", "1.14", "1.17")]) && LinuxFirmwareService.Parse("nije json").Count == 0 && LinuxFirmwareService.Parse("{}").Count == 0,
+        $"Firmver: čitanje ispisa fwupdmgr ({string.Join("; ", fwParsed)})");
+    Check(!vm.HasFirmware && !Find("firmware").IsEffectivelyVisible, "Firmver: bez nadogradnji se odeljak ne vidi");
+    var firmware = (FakeFirmwareService)pd.Services.Firmware;
+    firmware.Updates.Add(new PackageUpdate("System Firmware", "1.14", "1.17"));
+    await vm.RefreshAsync();
+    Pump();
+    Check(vm.HasFirmware && Find("firmware").IsEffectivelyVisible && (string?)Find("updates").Content == "Ažuriranja (3)" && Texts().Contains("1.14 → 1.17")
+          && vm.UpgradeFirmware.CanExecute(null), $"Firmver: nadogradnja se vidi u kartici Ažuriranja ({Find("updates").Content})");
     pWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "29-programi-azuriranja.png"), new PngBitmapEncoderOptions());
+    await vm.UpgradeFirmware.ExecuteAsync();
+    Pump();
+    var fwWindow = pd.Windows.Single(w => w.Title == "Programi: firmver");
+    Check(((TerminalViewModel)fwWindow.Content).Emulator.Screen.ScreenText().Contains("fwupdmgr update"), "Firmver: nadogradnja se otvara u terminalu");
+    WaitFor(() => vm.Ready);
+    pd.Close(fwWindow);
+    firmware.Updates.Clear();
+    await vm.RefreshAsync();
+    Pump();
 
     // Instalirano: ručno instalirani paketi sa veličinom; izbor daje opis i uklanjanje, paket sistema se ne uklanja
     Find("installed").Command!.Execute(Find("installed").CommandParameter);
@@ -4626,7 +4646,7 @@ if (wall is not null)
     TPump();
     Click(All<Button>().Single(b => b.Classes.Contains("entry") && b.DataContext is AppEntryViewModel { Title: "Sistem" } && b.IsEffectivelyVisible),
         MouseButton.Right);
-    Check(td.IsMenuOpen && !td.IsLauncherOpen && Actions() == "Otvori, Zakači na traku", $"Pokretač: desni klik nudi kačenje ({Actions()})");
+    Check(td.IsMenuOpen && !td.IsLauncherOpen && Actions() == "Otvori, Zakači na traku, U grupu Omiljeno, U grupu Razvoj, U grupu Alati, U grupu Internet, U grupu Mediji, U grupu Kancelarija, U grupu Igre", $"Pokretač: desni klik nudi kačenje i grupe ({Actions()})");
     Click(MenuButton("Zakači na traku"));
     Check(Keys().EndsWith("Podešavanja, Sistem") && TaskItem("Sistem") is { IsPinned: true, IsRunning: false } && td.Windows.Count == 0,
         $"Traka: zakačen iz pokretača ({Keys()})");
@@ -4915,6 +4935,27 @@ if (wall is not null)
     cd.IsLauncherOpen = true;
     CPump();
     Check(cd.LauncherFolder == DesktopViewModel.AllFolder && cd.FilteredApps.Count() == allCount, "Pokretač: novo otvaranje počinje od svih programa");
+
+    // sopstvene grupe: program se desnim klikom premešta u grupu po izboru (i u Omiljeno), što se pamti u podešavanjima
+    var calcEntry = cd.FilteredApps.Single(a => a.Title == "Kalkulator");
+    Check(cd.FolderChoices(calcEntry).SequenceEqual(["Omiljeno", "Razvoj", "Sistem", "Internet", "Mediji", "Kancelarija", "Igre"]) && !cd.IsMovedByUser(calcEntry),
+        $"Pokretač: program se može premestiti u svaku drugu grupu ({string.Join(", ", cd.FolderChoices(calcEntry))})");
+    cd.MoveToFolder(calcEntry, DesktopViewModel.FavoritesFolder);
+    CPump();
+    Check(Folders() == "Sve, Omiljeno, Razvoj, Sistem, Alati" && cd.Services.Settings.Current.LauncherGroups?["Kalkulator"] == "Omiljeno" && cd.IsMovedByUser(calcEntry),
+        $"Pokretač: premešten program pravi grupu Omiljeno i pamti se ({Folders()})");
+    cd.LauncherFolder = DesktopViewModel.FavoritesFolder;
+    CPump();
+    Check(string.Join(", ", cd.FilteredApps.Select(a => a.Title)) == "Kalkulator", "Pokretač: grupa Omiljeno pokazuje premešten program");
+    cd.LauncherFolder = "Alati";
+    Check(cd.FilteredApps.All(a => a.Title != "Kalkulator"), "Pokretač: premešten program više nije u staroj grupi");
+    cd.OpenEntryMenu(calcEntry, new Point(600, 400));
+    CPump();
+    Check(cd.TaskMenu!.Actions.Select(a => a.Text).Contains("Vrati u podrazumevanu grupu") && !cd.TaskMenu.Actions.Select(a => a.Text).Contains("U grupu Omiljeno"),
+        $"Pokretač: meni premeštenog programa nudi povratak ({string.Join(", ", cd.TaskMenu.Actions.Select(a => a.Text))})");
+    cd.TaskMenu.Actions.Single(a => a.Text == "Vrati u podrazumevanu grupu").Command.Execute(null);
+    CPump();
+    Check(cd.Services.Settings.Current.LauncherGroups is null && Folders() == "Sve, Razvoj, Sistem, Alati", $"Pokretač: povratak u podrazumevanu grupu briše izbor ({Folders()})");
     cd.IsLauncherOpen = false;
     cd.OpenApp("Kalkulator");
     CPump();
@@ -4945,6 +4986,31 @@ if (wall is not null)
     CPump();
     Check(!cd.IsClipboardOpen && cd.ClipboardHistory.Select(h => h.Preview).SequenceEqual(["beta", "alfa"]) && cd.ClipboardHistory[0].Text == "beta\ndrugi red",
         $"Međuspremnik: klik na stavku je vraća u međuspremnik i zatvara istoriju ({string.Join(", ", cd.ClipboardHistory.Select(h => h.Preview))})");
+    // slike (snimak ekrana) u istoriji: umanjen prikaz, klik vraća sliku u međuspremnik programa; pamti se najviše pet
+    byte[] ClipPng(int width)
+    {
+        using var bitmap = new WriteableBitmap(new PixelSize(width, 20), new Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
+        using var stream = new MemoryStream();
+        bitmap.Save(stream);
+        return stream.ToArray();
+    }
+    var clipImage = ClipPng(40);
+    cd.CopyScreenshot(clipImage);
+    cd.DismissNotice();
+    Check(cd.ClipboardHistory[0] is { HasImage: true, Preview: "Slika" } && cd.ClipboardHistory[0].Png == clipImage && cd.ClipboardHistory.Count == 3,
+        $"Međuspremnik: kopiran snimak ekrana je u istoriji ({cd.ClipboardHistory[0].Preview}, {cd.ClipboardHistory[0].Info})");
+    cd.CopyText!("posle slike");
+    var imagesBefore = cd.Services.External is FakeApps fake ? fake.ClipboardImages.Count : -1;
+    cd.ChooseClipboard(cd.ClipboardHistory.Single(h => h.Png is not null));
+    Check(cd.ClipboardHistory[0].Png == clipImage && cd.ClipboardHistory.Count(h => h.Png is not null) == 1
+          && (imagesBefore < 0 || ((FakeApps)cd.Services.External).ClipboardImages.Count == imagesBefore + 1),
+        "Međuspremnik: izabrana slika se vraća u međuspremnik i ide na vrh, bez ponavljanja");
+    cd.IsClipboardOpen = true;
+    CPump();
+    cWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "58-medjuspremnik-slika.png"), new PngBitmapEncoderOptions());
+    cd.CloseFlyouts(restoreFocus: false);
+    for (var i = 0; i < DesktopViewModel.ClipboardImageLimit + 2; i++) cd.CopyImage(ClipPng(50 + i));
+    Check(cd.ClipboardHistory.Count(h => h.Png is not null) == DesktopViewModel.ClipboardImageLimit, $"Međuspremnik: pamti najviše {DesktopViewModel.ClipboardImageLimit} slika");
     for (var i = 0; i < DesktopViewModel.ClipboardLimit + 5; i++) cd.CopyText!($"stavka {i}");
     Check(cd.ClipboardHistory.Count == DesktopViewModel.ClipboardLimit && cd.ClipboardHistory[0].Preview == "stavka 24" && cd.ClipboardHistory.All(h => h.Preview != "alfa"),
         $"Međuspremnik: pamti poslednjih {DesktopViewModel.ClipboardLimit} ({cd.ClipboardHistory.Count})");
@@ -5308,8 +5374,8 @@ if (wall is not null)
     var snipBar = snip.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("snipbar"));
     Check(snip.IsOpen && snip.Selection == new Rect(300, 200, 200, 100) && snip.IsBarVisible && Shots().Length == 1,
         $"Snimak: puštanje miša ostavlja izbor i ništa ne snima ({snip.Selection}, {Shots().Length} fajl)");
-    Check(snipBar.IsEffectivelyVisible && snipBar.Bounds.Top == 308 && snipBar.Bounds.Right == 500
-          && snipBar.GetVisualDescendants().OfType<Button>().Select(b => b.Content as string).SequenceEqual(["Kopiraj", "Sačuvaj", "Otkaži"]),
+    Check(snipBar.IsEffectivelyVisible && snipBar.Bounds.Top == 308 && (snipBar.Bounds.Right == 500 || snipBar.Bounds.Left == 0)
+          && snipBar.GetVisualDescendants().OfType<Button>().Select(b => b.Content as string).SequenceEqual(["Olovka", "Strelica", "Okvir", "Poništi", "Kopiraj", "Sačuvaj", "Otkaži"]),
         $"Snimak: traka radnji je ispod izbora, uz desnu ivicu ({snipBar.Bounds})");
     Check(SnipOverlay.Handles(snip.Selection!.Value).Count() == 8, "Snimak: izbor ima osam ručki");
 
@@ -5355,6 +5421,69 @@ if (wall is not null)
     var saved = Shots().Except(shots).Except(cut).ToArray();
     Check(!snip.IsOpen && saved.Length == 1 && ShotSize(saved[0]) == new PixelSize(60, 40), $"Snimak: dugme Sačuvaj čuva isečak ({saved.Length} fajl)");
     File.Delete(saved[0]);
+
+    // crtanje po izboru: olovka, strelica i okvir; Ctrl+Z briše poslednji potez; crtež ulazi u sačuvanu sliku
+    SnipKey(Key.Snapshot);
+    SnipDrag(new Point(300, 200), new Point(500, 320));
+    SnipClick("sniptool-box");
+    Check(snip.Tool == SnipTool.Box && snip.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("sniptool-box")).Classes.Contains("selected"),
+        "Snimak: dugme Okvir bira alatku");
+    SnipDrag(new Point(320, 220), new Point(400, 280));
+    Check(snip.MarkCount == 1 && snip.Selection == new Rect(300, 200, 200, 120) && snip.IsBarVisible, $"Snimak: prevlačenje sa alatkom crta, a izbor miruje ({snip.MarkCount}, {snip.Selection})");
+    SnipClick("sniptool-arrow");
+    SnipDrag(new Point(480, 300), new Point(420, 240));
+    SnipClick("sniptool-pen");
+    sWindow.MouseDown(new Point(330, 300), MouseButton.Left);
+    sWindow.MouseMove(new Point(340, 305));
+    sWindow.MouseMove(new Point(350, 300));
+    sWindow.MouseUp(new Point(360, 305), MouseButton.Left);
+    SPump();
+    Check(snip.MarkCount == 3, $"Snimak: strelica i olovka dodaju poteze ({snip.MarkCount})");
+    sWindow.MouseDown(new Point(450, 210), MouseButton.Left);
+    sWindow.MouseUp(new Point(450, 210), MouseButton.Left);
+    SPump();
+    Check(snip.MarkCount == 3, "Snimak: klik bez prevlačenja ne ostavlja potez");
+    sWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "48-snimak-crtanje.png"), new PngBitmapEncoderOptions());
+    SnipPress(Key.Z, PhysicalKey.Z, RawInputModifiers.Control);
+    SnipClick("snipundo");
+    Check(snip.MarkCount == 1, $"Snimak: Ctrl+Z i dugme Poništi brišu poslednji potez ({snip.MarkCount})");
+    SnipClick("sniptool-pen");
+    Check(snip.Tool == SnipTool.Select, "Snimak: ponovni klik na alatku vraća pomeranje izbora");
+    SnipClick("snipsave");
+    var drawn = Shots().Except(shots).Except(cut).ToArray();
+    using (var drawnBitmap = new Bitmap(drawn[0]))
+    {
+        // gornja ivica okvira je na (320..400, 220) ekrana, to jest (20..100, 20) isečka; sredina okvira nije dirana
+        var edge = PixelAt(drawnBitmap, 60, 20);
+        var inner = PixelAt(drawnBitmap, 60, 50);
+        Check(drawnBitmap.PixelSize == new PixelSize(200, 120) && edge.R > 200 && edge.R > edge.B + 80 && !(inner.R > 200 && inner.R > inner.B + 80),
+            $"Snimak: crtež je u sačuvanoj slici (ivica {edge}, sredina {inner})");
+    }
+    File.Delete(drawn[0]);
+    SnipKey(Key.Snapshot);
+    Check(snip.MarkCount == 0 && snip.Tool == SnipTool.Select, "Snimak: novo biranje počinje bez crteža");
+    SnipKey(Key.Escape);
+
+    // portal: program traži snimak; ceo ekran stiže odmah, a uz biranje se čeka da korisnik sačuva izbor ili odustane
+    var portalShot = await sd.PortalScreenshotAsync(interactive: false);
+    Check(portalShot is not null && File.Exists(portalShot) && ShotSize(portalShot) == new PixelSize(1280, 800), $"Portal: snimak celog ekrana vraća putanju ({portalShot})");
+    File.Delete(portalShot!);
+    var portalPick = sd.PortalScreenshotAsync(interactive: true);
+    SPump();
+    Check(snip.IsOpen && !portalPick.IsCompleted, "Portal: uz biranje se otvara izbor dela ekrana i čeka se korisnik");
+    SnipDrag(new Point(300, 200), new Point(380, 260));
+    SnipClick("snipsave");
+    SPump();
+    Check(portalPick.IsCompleted && portalPick.Result is { } picked && ShotSize(picked) == new PixelSize(80, 60), $"Portal: sačuvan izbor se vraća programu ({portalPick.Result})");
+    File.Delete(portalPick.Result!);
+    var portalCancel = sd.PortalScreenshotAsync(interactive: true);
+    SPump();
+    SnipKey(Key.Escape);
+    SPump();
+    Check(portalCancel.IsCompleted && portalCancel.Result is null && !snip.IsOpen, "Portal: odustajanje se javlja programu");
+    Check(DBusScreenshotPortal.FileUri("/home/marko/Pictures/Snimci/Snimak 2026-12-19 š.png") == "file:///home/marko/Pictures/Snimci/Snimak%202026-12-19%20%C5%A1.png",
+        $"Portal: adresa fajla ({DBusScreenshotPortal.FileUri("/home/marko/Pictures/Snimci/Snimak 2026-12-19 š.png")})");
+    sd.DismissNotice();
     // izbor do dna ekrana: traka ide iznad njega; izbor celog ekrana: traka je unutra
     SnipKey(Key.Snapshot);
     SnipDrag(new Point(300, 600), new Point(600, 800));

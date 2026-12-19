@@ -23,9 +23,15 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   štampa: `cups` i `avahi-daemon` u `cloudandbear-tools`, odeljak Štampači u Podešavanjima (spisak, podrazumevani, probna strana);
   portali: `xdg-desktop-portal` + `-gtk` i `cloudandbear-portals.conf` (izbor fajla, izgled). **Sve iz (7)-(9) je provereno samo headless,
   na uređaju još ne.** Nije urađeno: sopstveni portal za snimak i deljenje ekrana (traži PipeWire tok iz kompozitora), dodavanje
-  štampača sa drajverom iz Podešavanja (ide kroz CUPS na `localhost:631`), skeniranje, isključivanje USB blokade u Podešavanjima. Automatsko zaključavanje i strana Napajanje su već postojali (plan je to pogrešno
+  štampača sa drajverom iz Podešavanja (ide kroz CUPS na `localhost:631`), skeniranje, isključivanje USB blokade u Podešavanjima.
+  (10) Dopune istog dana: firmver (`fwupdmgr get-updates --json`) u kartici Ažuriranja; slike (snimci ekrana) u istoriji
+  međuspremnika, najviše 5; crtanje po izboru snimka (olovka, strelica, okvir, Ctrl+Z) koje ulazi u sliku; sopstvene grupe u
+  pokretaču (desni klik na program: "U grupu ...", grupa Omiljeno, pamti se u `LauncherGroups`); portal za snimak ekrana
+  (`org.freedesktop.impl.portal.Screenshot`, `cloudandbear.portal`). Headless provereno, na uređaju ne.
+  **Ostaje deljenje ekrana uživo (ScreenCast):** traži da kompozitor šalje sliku u PipeWire tok (`libpipewire` iz .NET-a) i
+  portal sa sesijama; to se ne može ni napisati pouzdano ni proveriti bez uređaja, pa se radi uz probu na laptopu. Automatsko zaključavanje i strana Napajanje su već postojali (plan je to pogrešno
   naveo kao da fale); **pre svake sledeće stavke proveriti u kodu i `docs/DESKTOP.md` šta već postoji**.
-- Sledeće: proba stavki (1)-(9) na uređaju; zatim alati za crtanje po snimku ekrana i sopstveni portal za deljenje ekrana.
+- Sledeće: proba stavki (1)-(9) na uređaju; zatim deljenje ekrana uživo (ScreenCast preko PipeWire-a).
 
 ## RHEL 10.3, pregled desktopa (2026-12-19)
 

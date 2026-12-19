@@ -35,8 +35,11 @@ public sealed partial class DesktopViewModel
 
     private const string OtherFolder = "Ostalo";
 
+    /// <summary>Grupa koju korisnik sam puni (desni klik na program u pokretaču).</summary>
+    public const string FavoritesFolder = "Omiljeno";
+
     // redosled dugmadi; grupe bez programa se ne prikazuju
-    private static readonly string[] FolderOrder = ["Razvoj", "Sistem", "Alati", "Internet", "Mediji", "Kancelarija", "Igre", OtherFolder];
+    private static readonly string[] FolderOrder = [FavoritesFolder, "Razvoj", "Sistem", "Alati", "Internet", "Mediji", "Kancelarija", "Igre", OtherFolder];
 
     private static readonly Dictionary<string, string> BuiltInFolders = new()
     {
@@ -95,7 +98,28 @@ public sealed partial class DesktopViewModel
     }
 
     private string FolderOf(AppEntryViewModel entry) =>
+        Services.Settings.Current.LauncherGroups?.GetValueOrDefault(entry.App.Group) ?? DefaultFolderOf(entry);
+
+    private string DefaultFolderOf(AppEntryViewModel entry) =>
         BuiltInFolders.GetValueOrDefault(entry.App.Group) ?? _programFolders.GetValueOrDefault(entry.App.Group) ?? OtherFolder;
+
+    /// <summary>Grupe u koje se program može premestiti iz menija (sve osim one u kojoj je).</summary>
+    public IReadOnlyList<string> FolderChoices(AppEntryViewModel entry) =>
+        FolderOrder.Where(f => f != OtherFolder && f != FolderOf(entry)).ToList();
+
+    /// <summary>Program je premešten rukom (ne stoji u grupi koju mu daje sistem).</summary>
+    public bool IsMovedByUser(AppEntryViewModel entry) => Services.Settings.Current.LauncherGroups?.ContainsKey(entry.App.Group) == true;
+
+    /// <summary>Premešta program u grupu i pamti to; null ga vraća u grupu koju mu daje sistem.</summary>
+    public void MoveToFolder(AppEntryViewModel entry, string? folder)
+    {
+        var groups = new Dictionary<string, string>(Services.Settings.Current.LauncherGroups ?? new Dictionary<string, string>());
+        if (folder is null || folder == DefaultFolderOf(entry)) groups.Remove(entry.App.Group);
+        else groups[entry.App.Group] = folder;
+        Services.Settings.Update(s => s with { LauncherGroups = groups.Count == 0 ? null : groups });
+        RefreshFolders();
+        Raise(nameof(FilteredApps));
+    }
 
     // posle svake promene spiska programa: koje grupe postoje
     private void RefreshFolders()

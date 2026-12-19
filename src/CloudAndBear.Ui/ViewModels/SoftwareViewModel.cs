@@ -34,10 +34,12 @@ public sealed partial class SoftwareViewModel : ViewModelBase
     private bool _busy;
 
     /// <param name="run">Pokreće naredbu u terminalu i zove povratnu radnju kad naredba završi.</param>
-    public SoftwareViewModel(ISoftwareService software, Action<PackageCommand, Action> run)
+    public SoftwareViewModel(ISoftwareService software, Action<PackageCommand, Action> run, IFirmwareService? firmware = null)
     {
         _software = software;
         _run = run;
+        _firmwareService = firmware ?? new FakeFirmwareService();
+        UpgradeFirmware = new AsyncRelayCommand(() => Start(_firmwareService.Upgrade()), () => !Busy && Firmware.Count > 0);
 
         CheckUpdates = new AsyncRelayCommand(() => Start(_software.Refresh()), () => !Busy);
         UpgradeAll = new AsyncRelayCommand(() => Start(_software.Upgrade()), () => !Busy && Updates.Count > 0);
@@ -156,6 +158,7 @@ public sealed partial class SoftwareViewModel : ViewModelBase
         UpdatesText = error is not null ? $"Spisak nadogradnji nije pročitan: {error}"
             : updates.Count == 0 ? "Nema nadogradnji prema poslednjem spisku. \"Proveri\" preuzima nov spisak."
             : $"Za nadogradnju: {updates.Count}.";
+        Firmware = (await _firmwareService.UpdatesAsync()).Select(u => new UpdateRow(u)).ToList();
         Raise(nameof(HasUpdates));
         Raise(nameof(UpdatesTabTitle));
         RaiseCommands();
@@ -239,7 +242,7 @@ public sealed partial class SoftwareViewModel : ViewModelBase
 
     private void RaiseCommands()
     {
-        foreach (var command in new[] { CheckUpdates, UpgradeAll, Search, Install, Remove })
+        foreach (var command in new[] { CheckUpdates, UpgradeAll, UpgradeFirmware, Search, Install, Remove })
             command.RaiseCanExecuteChanged();
     }
 }

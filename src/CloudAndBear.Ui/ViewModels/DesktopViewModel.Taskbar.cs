@@ -391,6 +391,9 @@ public sealed partial class DesktopViewModel
         [
             Action("Otvori", () => Open(entry.App)),
             Action(pinned ? "Otkači sa trake" : "Zakači na traku", () => SetPinned(key, !pinned)),
+            // grupe pokretača: program se premešta u grupu po izboru, a izbor se pamti
+            .. FolderChoices(entry).Select(folder => Action($"U grupu {folder}", () => MoveToFolder(entry, folder))),
+            .. IsMovedByUser(entry) ? new[] { Action("Vrati u podrazumevanu grupu", () => MoveToFolder(entry, null)) } : [],
         ], At: at));
     }
 

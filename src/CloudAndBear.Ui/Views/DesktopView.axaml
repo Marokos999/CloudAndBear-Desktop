@@ -307,9 +307,12 @@
                   <DataTemplate x:DataType="vm:ClipboardEntryViewModel">
                     <Button Classes="flat clip" Command="{Binding ChooseCommand}" HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Left" Padding="8,6">
-                      <StackPanel Spacing="2">
-                        <TextBlock Text="{Binding Preview}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Classes="caption muted" Text="{Binding Info}" />
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Image Source="{Binding Image}" Height="48" IsVisible="{Binding HasImage}" />
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Preview}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Classes="caption muted" Text="{Binding Info}" />
+                        </StackPanel>
                       </StackPanel>
                     </Button>
                   </DataTemplate>

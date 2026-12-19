@@ -15,6 +15,11 @@
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
   </Style>
+  <!-- alatke za crtanje po snimku ekrana: izabrana je u boji isticanja -->
+  <Style Selector="Border.snipbar Button.flat.selected">
+    <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+  </Style>
   <!-- grupe programa ispod pretrage: izabrana je u boji isticanja -->
   <Style Selector="Button.folder">
     <Setter Property="FontSize" Value="12" />
