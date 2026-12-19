@@ -11,6 +11,10 @@ public sealed record PackageInfo(string Name, string Description, bool Installed
 public sealed record PackageDetails(
     string Name, string Version, string InstalledVersion, string Description, long DownloadBytes, long InstalledKb);
 
+/// <summary>Paket koji je korisnik sam instalirao (ne zavisnost koju je neki drugi paket povukao).</summary>
+/// <param name="InstalledKb">Zauzeće na disku u KiB.</param>
+public sealed record InstalledPackage(string Name, string Description, string Version, long InstalledKb);
+
 /// <summary>Šta bi radnja promenila (proba bez ikakvih izmena).</summary>
 public sealed record PackagePlan(IReadOnlyList<string> Install, IReadOnlyList<string> Remove, string? Error = null);
 
@@ -37,6 +41,15 @@ public interface ISoftwareService
 
     /// <summary>Proba instalacije (<c>remove</c> false) ili uklanjanja paketa.</summary>
     Task<PackagePlan> PlanAsync(string name, bool remove);
+
+    /// <summary>Ručno instalirani paketi (bez zavisnosti), po imenu.</summary>
+    Task<IReadOnlyList<InstalledPackage>> ListInstalledAsync();
+
+    /// <summary>Kad su spiskovi paketa poslednji put preuzeti (UTC); null kad se ne zna.</summary>
+    Task<DateTime?> LastRefreshAsync();
+
+    /// <summary>Preuzima spiskove paketa bez prozora terminala (ne traži lozinku); null kad uspe, inače razlog.</summary>
+    Task<string?> RefreshQuietAsync();
 
     PackageCommand Refresh();
 

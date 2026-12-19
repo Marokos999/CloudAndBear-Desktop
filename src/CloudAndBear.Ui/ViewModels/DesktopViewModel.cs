@@ -68,6 +68,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
         Lock.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(LockViewModel.IsLocked)) RaiseCovered();
+            if (e.PropertyName == nameof(LockViewModel.IsLocked)) _ = Services.UsbLock.SetAsync(Lock.IsLocked);   // novi USB uređaji čekaju otključavanje
         };
         FirstRun.PropertyChanged += (_, e) =>
         {
@@ -137,7 +138,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
             new("Servisi", Icons.Services, () => new ServicesViewModel(services.Units, RunPackageCommand), Width: 980, Height: 620),
             new("Podešavanja", Icons.Settings, () => new SettingsViewModel(services.Settings, services.Keyboard, () => _ = LockAsync(), services.Time, services.Power,
                 services.Display, services.System.RestartDesktop, () => UnsavedWarning, services.LayoutCatalog, services.Users,
-                RunPackageCommand, services.System.Hostname, services.Security, services.Profiles),
+                RunPackageCommand, services.System.Hostname, services.Security, services.Profiles, services.Printers),
                 Width: 680, Height: 600),
             new("Stil",Icons.Style, () => new StyleGuideViewModel(), Width: 760, Height: 520),
         ];
@@ -183,6 +184,8 @@ public sealed partial class DesktopViewModel : ViewModelBase
         UpdateClock();
         InitPower();
         InitProfile();
+        InitClipboard();
+        _ = services.UsbLock.SetAsync(false);   // oznaka zaostala ako je desktop pao dok je ekran bio zaključan
         RefreshBattery();
         RefreshBrightness();
         _ = RefreshNetworkAsync();
@@ -198,6 +201,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
             Notifications.Tick();
             CheckResume();
             CheckIdle(DateTime.UtcNow);
+            CheckSoftware(DateTime.UtcNow);
             _tick++;
             if (_tick % 5 == 0) RefreshBattery();             // baterija se čita ređe od sata
             if (_tick % 5 == 0) RefreshBrightness();          // svetlina promenjena van desktopa
@@ -892,6 +896,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
 
             CloseFlyouts(restoreFocus: false);
             PowerPending = null;
+            LauncherFolder = AllFolder;   // svako otvaranje počinje od svih programa
             LauncherQuery = "";
             SelectFirst();
         }
@@ -905,6 +910,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
             if (!Set(ref _launcherQuery, value)) return;
             Raise(nameof(FilteredApps));
             Raise(nameof(HasLauncherResult));
+            Raise(nameof(ShowLauncherFolders));
             Raise(nameof(LauncherResultText));
             SelectFirst();
         }
@@ -912,7 +918,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
 
     public IEnumerable<AppEntryViewModel> FilteredApps =>
         string.IsNullOrWhiteSpace(_launcherQuery)
-            ? _entries
+            ? _launcherFolder == AllFolder ? _entries : _entries.Where(e => FolderOf(e) == _launcherFolder)
             : _entries.Where(e => e.Title.Contains(_launcherQuery.Trim(), StringComparison.CurrentCultureIgnoreCase));
 
     /// <summary>Najveća visina spiska u pokretaču (sa instaliranim programima se skroluje).</summary>
@@ -931,6 +937,9 @@ public sealed partial class DesktopViewModel : ViewModelBase
         var installed = programs.Select(p => new AppEntryViewModel(new AppInfo(p.Name, p.Terminal ? Icons.Terminal : Icons.Program,
             () => throw new InvalidOperationException(), Launch: () => RunProgram(p), IconFile: p.Icon, Key: p.Id), Open));
         _entries = [.. _builtIn.SkipLast(1), .. installed, _builtIn[^1]];
+        _programFolders.Clear();
+        foreach (var program in programs) _programFolders[program.Id ?? program.Name] = FolderFor(program.Categories);
+        RefreshFolders();
         Raise(nameof(FilteredApps));
         RefreshTaskbar();
         Dock?.Refresh();   // još ne postoji pri prvom pozivu iz konstruktora

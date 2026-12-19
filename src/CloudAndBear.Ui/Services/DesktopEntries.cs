@@ -158,7 +158,8 @@ public static class DesktopEntries
         if (Name(entry) is not { } name) return null;
 
         var command = Command(Unescape(entry.GetValueOrDefault("Exec") ?? ""), name, file);
-        return command.Count == 0 || !installed(command[0]) ? null : new ExternalProgram(name, command, entry.GetValueOrDefault("Terminal") == "true");
+        return command.Count == 0 || !installed(command[0]) ? null : new ExternalProgram(name, command, entry.GetValueOrDefault("Terminal") == "true",
+            Categories: (entry.GetValueOrDefault("Categories") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
     }
 
     private static string Unescape(string value)

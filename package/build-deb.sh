@@ -18,9 +18,9 @@ deploy=$root/deploy
 [ -f "$publish/CloudAndBear.Device" ] || { echo "nema $publish/CloudAndBear.Device: prvo dotnet publish (vidi zaglavlje)"; exit 1; }
 for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam \
   cloudandbear-desktop.rules cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules \
-  cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-user-admin org.cloudandbear.users.policy cloudandbear-desktop-generator \
+  cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-usb-lock cloudandbear-usb-lock.rules org.cloudandbear.usblock.policy cloudandbear-user-admin org.cloudandbear.users.policy cloudandbear-desktop-generator \
   cloudandbear-security-fix org.cloudandbear.security.policy cloudandbear-fastfetch.jsonc cloudandbear-fetch-logo.txt \
-  cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list; do
+  cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list cloudandbear-portals.conf; do
   [ -f "$deploy/$f" ] || { echo "nema $deploy/$f"; exit 1; }
 done
 command -v dpkg-deb > /dev/null || { echo "treba dpkg-deb (paket dpkg-dev)"; exit 1; }
@@ -56,6 +56,9 @@ put "$deploy/cloudandbear-backlight.rules" usr/lib/udev/rules.d/90-cloudandbear-
 put "$deploy/cloudandbear-apt-run" usr/lib/cloudandbear/apt-run 755
 put "$deploy/cloudandbear-desktop-generator" usr/lib/systemd/system-generators/cloudandbear-desktop-generator 755
 put "$deploy/org.cloudandbear.apt.policy" usr/share/polkit-1/actions/org.cloudandbear.apt.policy
+put "$deploy/cloudandbear-usb-lock" usr/lib/cloudandbear/usb-lock 755
+put "$deploy/cloudandbear-usb-lock.rules" usr/lib/udev/rules.d/91-cloudandbear-usb-lock.rules
+put "$deploy/org.cloudandbear.usblock.policy" usr/share/polkit-1/actions/org.cloudandbear.usblock.policy
 put "$deploy/cloudandbear-user-admin" usr/lib/cloudandbear/user-admin 755
 put "$deploy/org.cloudandbear.users.policy" usr/share/polkit-1/actions/org.cloudandbear.users.policy
 put "$deploy/cloudandbear-security-fix" usr/lib/cloudandbear/security-fix 755
@@ -66,6 +69,9 @@ put "$deploy/org.cloudandbear.security.policy" usr/share/polkit-1/actions/org.cl
 for f in cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list; do
   put "$deploy/$f" "usr/share/applications/$f"
 done
+
+# portali za programe: izbor fajla i izgled preko xdg-desktop-portal-gtk
+put "$deploy/cloudandbear-portals.conf" usr/share/xdg-desktop-portal/cloudandbear-portals.conf
 
 # dokumentacija
 put "$here/copyright" usr/share/doc/cloudandbear-desktop/copyright

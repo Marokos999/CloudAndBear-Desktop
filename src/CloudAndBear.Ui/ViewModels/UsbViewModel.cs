@@ -12,6 +12,9 @@ public sealed class UsbViewModel : ViewModelBase
 {
     private readonly IUsbService _service;
     private readonly Func<bool> _canMount;
+
+    /// <summary>Novi diskovi se sada montiraju sami (ne dok je ekran zaključan ili traje prvo pokretanje).</summary>
+    public bool CanMountNow => _canMount();
     private readonly Action<string> _notify;
     private readonly HashSet<string> _handled = [];   // delovi koje ne treba ponovo montirati samo od sebe
     private HashSet<string>? _known;                   // diskovi viđeni pri prošlom čitanju; null pre prvog

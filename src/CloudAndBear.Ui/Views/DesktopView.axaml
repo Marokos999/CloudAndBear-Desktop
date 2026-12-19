@@ -169,6 +169,21 @@
               </Grid>
             </Border>
 
+            <!-- grupe programa (kao folderi u pregledu programa GNOME-a): sužavaju spisak; pretraga traži u svemu -->
+            <ItemsControl x:Name="FolderList" ItemsSource="{Binding LauncherFolders}" IsVisible="{Binding ShowLauncherFolders}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:LauncherFolderViewModel">
+                  <Button Classes="flat folder" Classes.selected="{Binding IsSelected}" Content="{Binding Title}"
+                          Command="{Binding SelectCommand}" Focusable="False" Padding="10,4" Margin="0,0,4,4" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
             <ScrollViewer MaxHeight="{Binding LauncherListHeight}" HorizontalScrollBarVisibility="Disabled">
               <ItemsControl x:Name="LauncherList" ItemsSource="{Binding FilteredApps}">
                 <ItemsControl.ItemTemplate>
@@ -274,6 +289,36 @@
               </Grid>
             </StackPanel>
           </Panel>
+        </Border>
+
+        <!-- istorija međuspremnika (Super+V): klik na stavku je vraća u međuspremnik -->
+        <Border x:Name="ClipboardPopup" Classes="flyout clipboard" IsVisible="{Binding IsClipboardOpen}" Width="380"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12,12,16,12">
+          <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="Istorija međuspremnika" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <Button x:Name="ClipboardClear" Grid.Column="1" Classes="flat" Content="Obriši" Command="{Binding ClearClipboardCommand}"
+                      IsVisible="{Binding HasClipboardHistory}" />
+            </Grid>
+            <TextBlock Classes="caption muted" Text="Još ništa nije kopirano." IsVisible="{Binding !HasClipboardHistory}" />
+            <ScrollViewer MaxHeight="420" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl x:Name="ClipboardList" ItemsSource="{Binding ClipboardHistory}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ClipboardEntryViewModel">
+                    <Button Classes="flat clip" Command="{Binding ChooseCommand}" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left" Padding="8,6">
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding Preview}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="caption muted" Text="{Binding Info}" />
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                       Text="Klik vraća stavku u međuspremnik (nalepi je sa Ctrl+V). Istorija se briše kad se ekran zaključa." />
+          </StackPanel>
         </Border>
 
         <!-- skrivene ikone -->

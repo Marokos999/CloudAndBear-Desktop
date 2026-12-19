@@ -1680,15 +1680,65 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Check(!vm.HasUpdates && !vm.UpgradeAll.CanExecute(null) && vm.UpdatesText.StartsWith("Nema nadogradnji"), $"Programi: bez spiska nema nadogradnji ('{vm.UpdatesText}')");
 
     // osvežavanje spiska ne traži lozinku
+    Check(vm.IsExplore && Find("explore").Classes.Contains("selected") && !Find("check").IsEffectivelyVisible,
+        "Programi: otvara se na kartici Istraži");
     await vm.CheckUpdates.ExecuteAsync();
     Pump();
     WaitFor(() => vm.Ready);
     Pump();
-    Check(packages.Refreshed && vm.Updates.Count == 2 && vm.UpgradeAll.CanExecute(null) && Texts().Contains("0.2.0 → 0.2.1") && vm.UpdatesText == "Za nadogradnju: 2.",
-        $"Programi: osvežen spisak ('{vm.UpdatesText}')");
     var refreshWindow = pd.Windows.Single(w => w.Title == "Programi: osvežavanje spiska");
     pd.Close(refreshWindow);
+    vm.Tab = SoftwareViewModel.UpdatesTab;
     Pump();
+    Check(packages.Refreshed && vm.Updates.Count == 2 && vm.UpgradeAll.CanExecute(null) && Texts().Contains("0.2.0 → 0.2.1") && vm.UpdatesText == "Za nadogradnju: 2.",
+        $"Programi: osvežen spisak ('{vm.UpdatesText}')");
+    Check(vm.IsUpdates && Find("updates").Classes.Contains("selected") && (string?)Find("updates").Content == "Ažuriranja (2)" && Find("check").IsEffectivelyVisible
+          && vm.LastCheckText == "Poslednja provera: upravo sada." && Texts().Contains(vm.LastCheckText),
+        $"Programi: kartica Ažuriranja nosi broj i vreme poslednje provere ({Find("updates").Content}, {vm.LastCheckText})");
+    Check(SoftwareViewModel.Ago(TimeSpan.FromMinutes(12)) == "pre 12 min" && SoftwareViewModel.Ago(TimeSpan.FromHours(5)) == "pre 5 h"
+          && SoftwareViewModel.Ago(TimeSpan.FromDays(3)) == "pre 3 d", "Programi: starost provere rečima");
+    pWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "29-programi-azuriranja.png"), new PngBitmapEncoderOptions());
+
+    // Instalirano: ručno instalirani paketi sa veličinom; izbor daje opis i uklanjanje, paket sistema se ne uklanja
+    Find("installed").Command!.Execute(Find("installed").CommandParameter);
+    Pump();
+    Check(vm.IsInstalled && vm.FilteredInstalled.Select(r => r.Name).SequenceEqual(["apt", "cloudandbear-desktop", "htop", "vim"])
+          && vm.InstalledText.StartsWith("Instalirano: 4, ukupno ") && Texts().Contains("interactive processes viewer") && !vm.ShowSelection,
+        $"Programi: kartica Instalirano ({string.Join(", ", vm.FilteredInstalled.Select(r => r.Name))}; {vm.InstalledText})");
+    vm.InstalledFilter = "vim";
+    Check(vm.FilteredInstalled.Select(r => r.Name).SequenceEqual(["vim"]), "Programi: filter spiska instaliranog");
+    vm.InstalledFilter = "";
+    vm.SelectedInstalled = vm.FilteredInstalled.Single(r => r.Name == "htop");
+    Pump();
+    Check(vm.ShowSelection && vm.Remove.CanExecute(null) && !vm.Install.CanExecute(null) && vm.DetailsHeader.StartsWith("htop 3.4.1-5") && Find("uninstall").IsEffectivelyVisible,
+        $"Programi: izabran instaliran paket može da se ukloni ({vm.DetailsHeader})");
+    await vm.Remove.ExecuteAsync();
+    Pump();
+    Check(vm.HasPlan && vm.Plan == "Uklanja se (1): htop" && Find("confirm").IsEffectivelyVisible, $"Programi: plan pre uklanjanja ({vm.Plan})");
+    pWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "29-programi-instalirano.png"), new PngBitmapEncoderOptions());
+    vm.Cancel.Execute(null);
+    vm.SelectedInstalled = vm.FilteredInstalled.Single(r => r.Name == "apt");
+    Pump();
+    Check(vm.IsProtected && !vm.Remove.CanExecute(null) && vm.SelectedInstalled!.IsProtected, "Programi: paket sistema se ne uklanja ni iz spiska instaliranog");
+    vm.Tab = SoftwareViewModel.ExploreTab;
+    Pump();
+    Check(vm.IsExplore && !vm.HasSelection && vm.SelectedInstalled is null, "Programi: promena kartice briše izbor");
+    var parsed = LinuxSoftwareService.ParseInstalled("installed\tvim\t9.1\t3500\tVi IMproved\ninstalled\tlibc6\t2.41\t13000\tGNU C Library\nconfig-files\told\t1\t10\tgone\ninstalled\tapt\t3.0\t4000\tpackage manager\n",
+        new HashSet<string> { "vim", "apt", "old" });
+    Check(parsed.Select(p => p.Name).SequenceEqual(["apt", "vim"]) && parsed[1] == new InstalledPackage("vim", "Vi IMproved", "9.1", 3500),
+        $"Programi: spisak instaliranog su ručno instalirani paketi koji su na disku ({string.Join(", ", parsed.Select(p => p.Name))})");
+
+    // dnevna provera desktopa: star spisak se osvežava bez terminala, a nadogradnje koje čekaju se javljaju jednom
+    pd.DismissNotice();
+    packages.LastRefresh = DateTime.UtcNow.AddDays(-2);
+    await pd.CheckUpdatesAsync();
+    Pump();
+    Check(packages.QuietRefreshes == 1 && pd.PendingUpdates == 2 && pd.Notice == "Nadogradnji koje čekaju: 2. Otvori Programi, kartica Ažuriranja.",
+        $"Ažuriranja: dnevna provera osvežava star spisak i javlja šta čeka ({packages.QuietRefreshes}, {pd.Notice})");
+    pd.DismissNotice();
+    await pd.CheckUpdatesAsync();
+    Pump();
+    Check(packages.QuietRefreshes == 1 && !pd.IsNoticeVisible, "Ažuriranja: svež spisak se ne preuzima ponovo, isti broj se ne javlja dvaput");
 
     // pretraga i opis
     vm.Query = "manager";
@@ -3776,6 +3826,44 @@ if (wall is not null)
     Pump();
     Check(pProfiles.Profile == PowerProfile.Performance && profileBox.SelectedIndex == 2 && One<TextBlock>("ProfileProblem").IsVisible,
         $"Profil napajanja: odbijena promena vraća izbor i ispisuje razlog ({pProfiles.Profile}, {profileBox.SelectedIndex})");
+    // štampači (CUPS): spisak, podrazumevani, probna strana
+    var parsedPrinters = LinuxPrinterService.Parse("HP_LaserJet\nCanon_TS3300\nStari\n",
+        "printer HP_LaserJet is idle.  enabled since Sat 19 Dec 2026\nprinter Stari disabled since Mon 01 Jan 2026 -\n\treason unknown\n",
+        "system default destination: HP_LaserJet\n");
+    Check(parsedPrinters.SequenceEqual([new Printer("Canon_TS3300", false, "na mreži"), new Printer("HP_LaserJet", true, "spreman"), new Printer("Stari", false, "zaustavljen")])
+          && LinuxPrinterService.Parse("X\n", "printer X now printing X-12.  enabled since\n", "no system default destination\n").Single() == new Printer("X", false, "štampa"),
+        $"Štampači: čitanje ispisa lpstat ({string.Join("; ", parsedPrinters)})");
+    var pPrinters = (FakePrinterService)pd.Services.Printers;
+    var printSettings = (SettingsViewModel)pd.ActiveWindow!.Content;
+    var printerList = One<ItemsControl>("PrinterList");
+    Button PrinterButton(string kind, int index) => printerList.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains(kind)).ElementAt(index);
+    Check(printSettings.Printers.Select(p => p.Name + ": " + p.Status).SequenceEqual(["HP LaserJet M110w: spreman, podrazumevani", "Canon TS3300 series: na mreži"])
+          && One<TextBlock>("PrintersText").Text == "Štampača: 2." && !PrinterButton("printer-default", 0).IsVisible && PrinterButton("printer-default", 1).IsVisible,
+        $"Štampači: spisak u Podešavanjima ({string.Join("; ", printSettings.Printers.Select(p => p.Name + ": " + p.Status))})");
+    PrinterButton("printer-default", 1).Command!.Execute(null);
+    Pump();
+    Check(pPrinters.Printers.Single(p => p.IsDefault).Name == "Canon_TS3300_series" && printSettings.Printers[1].IsDefault && !printSettings.HasPrinterMessage,
+        "Štampači: dugme Podrazumevani menja podrazumevani štampač");
+    PrinterButton("printer-test", 0).Command!.Execute(null);
+    Pump();
+    Check(pPrinters.TestPages.SequenceEqual(["HP_LaserJet_M110w"]) && One<TextBlock>("PrinterMessage").IsVisible && printSettings.PrinterMessage == "Probna strana je poslata na HP LaserJet M110w.",
+        $"Štampači: probna strana ({printSettings.PrinterMessage})");
+    One<ItemsControl>("PrinterList").BringIntoView();
+    Pump();
+    pWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "60-stampaci.png"), new PngBitmapEncoderOptions());
+    pPrinters.Problem = "Probna strana nije poslata: štampač ne odgovara.";
+    PrinterButton("printer-test", 0).Command!.Execute(null);
+    Pump();
+    Check(pPrinters.TestPages.Count == 1 && printSettings.PrinterMessage == pPrinters.Problem, "Štampači: greška se ispisuje");
+    pPrinters.Problem = null;
+    pPrinters.Printers.Clear();
+    One<Button>("PrintersRefresh").Command!.Execute(null);
+    Pump();
+    Check(printSettings.Printers.Count == 0 && printSettings.PrintersText.StartsWith("Nema štampača."), $"Štampači: prazan spisak ({printSettings.PrintersText})");
+    pPrinters.Available = false;
+    await printSettings.RefreshPrintersAsync();
+    Check(printSettings.PrintersText == "Štampa nije instalirana (CUPS).", "Štampači: bez CUPS-a piše da štampa nije instalirana");
+
     pProfiles.Denied = null;
     pd.IsQuickOpen = true;
     Pump();
@@ -4801,6 +4889,87 @@ if (wall is not null)
     }
 
     Check(calc.History.Count == CalculatorViewModel.HistoryLimit && calc.History[^1] == "24+1 = 25", $"Kalkulator: istorija pamti poslednjih {CalculatorViewModel.HistoryLimit} računa ({calc.History.Count})");
+
+    // grupe u pokretaču: dugmad ispod pretrage sužavaju spisak; pretraga traži u svemu; svako otvaranje počinje od "Sve"
+    Check(DesktopViewModel.FolderFor(["Development", "IDE"]) == "Razvoj" && DesktopViewModel.FolderFor(["Qt", "Network", "WebBrowser"]) == "Internet"
+          && DesktopViewModel.FolderFor(["GTK", "AudioVideo"]) == "Mediji" && DesktopViewModel.FolderFor([]) == "Ostalo" && DesktopViewModel.FolderFor(null) == "Ostalo",
+        "Pokretač: grupa programa po kategorijama iz .desktop fajla");
+    cd.CloseActive();
+    cd.IsLauncherOpen = true;
+    CPump();
+    string Folders() => string.Join(", ", cd.LauncherFolders.Select(f => f.Title));
+    var allCount = cd.FilteredApps.Count();
+    Check(Folders() == "Sve, Razvoj, Sistem, Alati" && cd.LauncherFolders[0].IsSelected && cd.ShowLauncherFolders && COne<ItemsControl>("FolderList").IsEffectivelyVisible,
+        $"Pokretač: grupe ispod pretrage, izabrano je Sve ({Folders()})");
+    CAll<Button>().Single(b => b.Classes.Contains("folder") && (b.Content as string) == "Alati").Command!.Execute(null);
+    CPump();
+    Check(cd.LauncherFolder == "Alati" && string.Join(", ", cd.FilteredApps.Select(a => a.Title)) == "Fajlovi, Slike, Kalkulator, Stil"
+          && CAll<Button>().Single(b => b.Classes.Contains("folder") && (b.Content as string) == "Alati").Classes.Contains("selected"),
+        $"Pokretač: grupa Alati sužava spisak ({string.Join(", ", cd.FilteredApps.Select(a => a.Title))})");
+    cWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "59-pokretac-grupe.png"), new PngBitmapEncoderOptions());
+    cd.LauncherQuery = "term";
+    CPump();
+    Check(cd.FilteredApps.Any(a => a.Title == "Terminal") && !cd.ShowLauncherFolders && !COne<ItemsControl>("FolderList").IsVisible,
+        "Pokretač: pretraga traži u svim grupama, a dugmad grupa se sklanjaju");
+    cd.IsLauncherOpen = false;
+    cd.IsLauncherOpen = true;
+    CPump();
+    Check(cd.LauncherFolder == DesktopViewModel.AllFolder && cd.FilteredApps.Count() == allCount, "Pokretač: novo otvaranje počinje od svih programa");
+    cd.IsLauncherOpen = false;
+    cd.OpenApp("Kalkulator");
+    CPump();
+
+    // istorija međuspremnika (Super+V): pamti kopirano, bez ponavljanja; klik vraća stavku u međuspremnik
+    cd.CloseActive();
+    CPump();
+    cd.ClearClipboard();
+    cd.CopyText!("alfa");
+    cd.CopyText!("beta\ndrugi red");
+    cd.CopyText!("   ");
+    cd.CopyText!(new string('x', DesktopViewModel.ClipboardMaxLength + 1));
+    Check(cd.ClipboardHistory.Select(h => h.Preview).SequenceEqual(["beta", "alfa"]) && cd.ClipboardHistory[0].Info == "2 reda, 14 znakova" && cd.ClipboardHistory[1].Info == "4 znakova",
+        $"Međuspremnik: istorija pamti kopirano, najnovije je prvo ({string.Join(" | ", cd.ClipboardHistory.Select(h => h.Preview + ": " + h.Info))})");
+    cd.CopyText!("alfa");
+    Check(cd.ClipboardHistory.Select(h => h.Preview).SequenceEqual(["alfa", "beta"]), "Međuspremnik: isti tekst se ne ponavlja, nego ide na vrh");
+    cWindow.KeyPress(Key.V, RawInputModifiers.Meta, PhysicalKey.V, null);
+    CPump();
+    var clipPopup = COne<Border>("ClipboardPopup");
+    Check(cd.IsClipboardOpen && clipPopup.IsEffectivelyVisible && DesktopShortcuts.IsReserved(Key.V, KeyModifiers.Meta)
+          && clipPopup.GetVisualDescendants().OfType<Button>().Count(b => b.Classes.Contains("clip")) == 2, "Međuspremnik: Super+V otvara istoriju");
+    cWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "58-medjuspremnik.png"), new PngBitmapEncoderOptions());
+    var second = clipPopup.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("clip")).ElementAt(1);
+    var secondAt = second.TranslatePoint(new Point(second.Bounds.Width / 2, second.Bounds.Height / 2), cWindow)!.Value;
+    cWindow.MouseMove(secondAt);
+    cWindow.MouseDown(secondAt, MouseButton.Left);
+    cWindow.MouseUp(secondAt, MouseButton.Left);
+    CPump();
+    Check(!cd.IsClipboardOpen && cd.ClipboardHistory.Select(h => h.Preview).SequenceEqual(["beta", "alfa"]) && cd.ClipboardHistory[0].Text == "beta\ndrugi red",
+        $"Međuspremnik: klik na stavku je vraća u međuspremnik i zatvara istoriju ({string.Join(", ", cd.ClipboardHistory.Select(h => h.Preview))})");
+    for (var i = 0; i < DesktopViewModel.ClipboardLimit + 5; i++) cd.CopyText!($"stavka {i}");
+    Check(cd.ClipboardHistory.Count == DesktopViewModel.ClipboardLimit && cd.ClipboardHistory[0].Preview == "stavka 24" && cd.ClipboardHistory.All(h => h.Preview != "alfa"),
+        $"Međuspremnik: pamti poslednjih {DesktopViewModel.ClipboardLimit} ({cd.ClipboardHistory.Count})");
+    cd.IsClipboardOpen = true;
+    CPump();
+    COne<Button>("ClipboardClear").Command!.Execute(null);
+    CPump();
+    Check(!cd.HasClipboardHistory && !COne<Button>("ClipboardClear").IsVisible, "Međuspremnik: dugme Obriši prazni istoriju");
+    cd.CloseFlyouts(restoreFocus: false);
+    cd.CopyText!("lozinka123");
+    cd.LockCommand.Execute(null);
+    for (var i = 0; i < 10 && !cd.Lock.IsLocked; i++) { Thread.Sleep(10); CPump(); }
+    Check(cd.Lock.IsLocked && !cd.HasClipboardHistory, $"Međuspremnik: zaključavanje briše istoriju (zaključano {cd.Lock.IsLocked}, stavki {cd.ClipboardHistory.Count})");
+
+    // novi USB uređaji čekaju otključavanje: blokada se uključuje sa zaključavanjem i skida sa otključavanjem
+    var usbLock = (FakeUsbLockService)cd.Services.UsbLock;
+    Check(usbLock.Locked && usbLock.Calls.SequenceEqual([false, true]) && !cd.Usb.CanMountNow,
+        $"USB: zaključan ekran blokira nove uređaje i ne montira diskove ({string.Join(",", usbLock.Calls)})");
+    cd.Lock.Password = "bear";
+    await cd.Lock.UnlockCommand.ExecuteAsync();
+    CPump();
+    Check(!cd.Lock.IsLocked && !usbLock.Locked && usbLock.Calls.SequenceEqual([false, true, false]) && cd.Usb.CanMountNow,
+        $"USB: otključavanje skida blokadu ({string.Join(",", usbLock.Calls)})");
+    Check(LinuxUsbLockService.Arguments("/usr/lib/cloudandbear/usb-lock", true).SequenceEqual(["/usr/lib/cloudandbear/usb-lock", "on"])
+          && LinuxUsbLockService.Arguments("x", false)[1] == "off", "USB: pomoćna skripta dobija on ili off");
     cWindow.Close();
 }
 

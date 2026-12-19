@@ -5,7 +5,9 @@ namespace CloudAndBear.Ui.Services;
 /// <param name="Terminal">Program za terminal (pokreće se u našem Terminalu).</param>
 /// <param name="Icon">PNG slika ikone, ako postoji.</param>
 /// <param name="Id">Ime <c>.desktop</c> fajla bez nastavka (po njemu se kači na traku i spaja sa svojim prozorima).</param>
-public sealed record ExternalProgram(string Name, IReadOnlyList<string> Command, bool Terminal = false, string? Icon = null, string? Id = null)
+/// <param name="Categories">Kategorije iz <c>.desktop</c> fajla (<c>Development</c>, <c>Network</c>...), za grupe u pokretaču.</param>
+public sealed record ExternalProgram(string Name, IReadOnlyList<string> Command, bool Terminal = false, string? Icon = null, string? Id = null,
+    IReadOnlyList<string>? Categories = null)
 {
     public bool Equals(ExternalProgram? other) =>
         other is not null && Name == other.Name && Terminal == other.Terminal && Icon == other.Icon && Id == other.Id

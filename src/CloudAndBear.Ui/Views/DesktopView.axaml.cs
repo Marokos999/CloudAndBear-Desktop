@@ -21,6 +21,7 @@ public partial class DesktopView : UserControl
     private Point? _pointerAt;
     private bool _drawsCursor;
     private Action<string>? _externalCopy;
+    private Action<string>? _storedCopy;
     private IReadOnlyList<Rect> _clip = [];
 
     // na PC-u izmišljeni podaci, na Linuxu pravi (vidi DesktopServices.Create)
@@ -203,6 +204,9 @@ public partial class DesktopView : UserControl
                 break;
             case PanelFlyout.Usb:
                 First(UsbPopup);
+                break;
+            case PanelFlyout.Clipboard:
+                First(ClipboardPopup);
                 break;
             case PanelFlyout.Power:
                 First(PowerPopup);
@@ -428,6 +432,10 @@ public partial class DesktopView : UserControl
         AppClipboard.Copied += external.SetClipboard;
         _externalCopy = text => Dispatcher.UIThread.Post(() => AppClipboard.Remember(this, text));
         external.Copied += _externalCopy;
+        // istorija međuspremnika (Super+V): pamti sve što se kopira, a izabrana stavka se vraća u međuspremnik
+        _storedCopy = _desktop.RememberClipboard;
+        AppClipboard.Stored += _storedCopy;
+        _desktop.CopyText = text => AppClipboard.Set(this, text);
 
         // na uređaju (nije prozor) crtamo sopstveni kursor, jer ga Avalonia ne crta
         _drawsCursor = top is not Window;
@@ -445,6 +453,8 @@ public partial class DesktopView : UserControl
         AppClipboard.Copied -= _desktop.Services.External.SetClipboard;
         if (_externalCopy is not null) _desktop.Services.External.Copied -= _externalCopy;
         _externalCopy = null;
+        if (_storedCopy is not null) AppClipboard.Stored -= _storedCopy;
+        _storedCopy = null;
     }
 
     // ---------- spoljni programi ----------

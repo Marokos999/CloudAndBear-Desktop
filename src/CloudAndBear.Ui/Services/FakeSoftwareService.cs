@@ -57,6 +57,24 @@ public sealed class FakeSoftwareService : ISoftwareService
         return Task.FromResult(plan);
     }
 
+    public Task<IReadOnlyList<InstalledPackage>> ListInstalledAsync() => Task.FromResult<IReadOnlyList<InstalledPackage>>(
+        _packages.Where(p => p.Installed && p.Name != "mc-data").Select(p => new InstalledPackage(p.Name, p.Description, p.Version, 1_840)).ToList());
+
+    /// <summary>Kad je spisak poslednji put osvežen; provera može da ga postavi.</summary>
+    public DateTime? LastRefresh { get; set; }
+
+    /// <summary>Koliko je puta spisak osvežen bez terminala (dnevna provera desktopa).</summary>
+    public int QuietRefreshes { get; private set; }
+
+    public Task<DateTime?> LastRefreshAsync() => Task.FromResult(LastRefresh);
+
+    public Task<string?> RefreshQuietAsync()
+    {
+        QuietRefreshes++;
+        Apply(["apt-run", "update"]);
+        return Task.FromResult<string?>(null);
+    }
+
     public PackageCommand Refresh() => Command("Programi: osvežavanje spiska", "update");
     public PackageCommand Upgrade() => Command("Programi: nadogradnja", "upgrade");
     public PackageCommand Install(string name) => Command($"Programi: instalacija {name}", "install", name);
@@ -99,6 +117,7 @@ public sealed class FakeSoftwareService : ISoftwareService
         {
             case ["update"]:
                 _refreshed = true;
+                LastRefresh = DateTime.UtcNow;
                 _updates = [.. Waiting];
                 break;
             case ["upgrade"]:

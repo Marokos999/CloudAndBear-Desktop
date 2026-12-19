@@ -89,7 +89,7 @@ Tokeni u `Theme/Tokens.axaml` izvedeni iz pozadine i loga: tamnoplava noć (`Bac
   - **Spisak prečica:** prozor "Prečice" (`ShortcutsViewModel`, `ShortcutsView`) otvaraju dugme u bočnoj traci i Super+Ctrl+K. Provera traži da svaki red spiska postoji u `DesktopShortcuts`.
   - **Filter plave svetlosti:** prekidač u bočnoj traci (Izgled) pali topao providan sloj preko cele slike (`NightLightLayer`, oko 16 % narandžaste), pamti se u podešavanjima, a snimak ekrana ga nema. To je sloj boje, ne promena gama krive: crna postaje blago smeđa.
   - **Pregledač:** Super+B otvara podrazumevani pregledač (`xdg-mime query default x-scheme-handler/https`, dakle korisnikov izbor pa spisak iz paketa), a ako nije izabran ili nije instaliran, Firefox. Paket preporučuje `firefox-esr` (ranije ga ništa nije povlačilo, pa uređaj instaliran iz paketa nije imao pregledač); PDF, video i muzika se otvaraju u njemu.
-  - **I dalje ne postoji:** grafička kartica za programe (`linux-dmabuf`), svetla tema (odluka od 2026-11-22), štampa i skeniranje (CUPS nije instaliran), prevlačenje između programa, slika iz programa u međuspremnik desktopa, deljenje ekrana.
+  - **I dalje ne postoji:** grafička kartica za programe (`linux-dmabuf`), svetla tema (odluka od 2026-11-22), skeniranje (štampa: CUPS i odeljak Štampači u Podešavanjima od 2026-12-19, na uređaju još neprobano), prevlačenje između programa, slika iz programa u međuspremnik desktopa, deljenje ekrana.
 - Miš i touchpad: prevlačenje naslovne trake, promena veličine sa ivica. Sve mora da radi i **bez miša**; fokus uvek vidljiv.
 
 ## Odluke koje čekaju
@@ -115,6 +115,10 @@ Aplikacija = ViewModel + View + servis. Servis je interfejs u `Services/` sa dve
 | Uređivač teksta | `TextFiles`, `Editing/TextBuffer` | gotovo: vidi odeljak Uređivač teksta |
 | Slike | `ImageFiles` | gotovo: PNG, JPEG, GIF (prva sličica), BMP, WebP; listanje fascikle, uvećanje, pomeranje mišem, okretanje (samo prikaz), orijentacija fotografija iz EXIF-a |
 | Kalkulator | `Editing/Calc` | gotovo (2026-12-19): izraz se kuca ili unosi dugmadima, rezultat se vidi odmah, `=` ili Enter ga prenosi u izraz i pamti u istoriji (20 računa). Isti parser računa u pretrazi pokretača: upisan račun (`12*7`, `200*15%`, `sqrt(16)`, `7 mod 3`) pokazuje rezultat iznad spiska, a Enter ga kopira. Podržano `+ - * / ^`, zagrade, procenat, `mod`, `sqrt`, `pi`; decimalni znak tačka ili zarez; računa se u decimalnim brojevima |
+| Istorija međuspremnika | `DesktopViewModel.Clipboard` | gotovo (2026-12-19): Super+V otvara poslednjih 20 kopiranih tekstova (iz desktopa i iz programa); klik vraća stavku u međuspremnik. Samo u memoriji, briše se pri zaključavanju. Slike se ne pamte. |
+| Grupe u pokretaču | `DesktopViewModel.Folders` | gotovo (2026-12-19): dugmad Sve / Razvoj / Sistem / Alati / Internet / Mediji / Kancelarija / Igre / Ostalo ispod pretrage (samo grupe koje imaju program); instalirani programi po `Categories` iz `.desktop` fajla; pretraga traži u svemu. |
+| Programi: kartice | `SoftwareViewModel.Tabs` | gotovo (2026-12-19): Istraži, Instalirano (ručno instalirani paketi sa veličinom), Ažuriranja (broj u naslovu, vreme poslednje provere); desktop jednom dnevno sam proveri i obavesti. |
+| Štampači | `SettingsViewModel.Printers` | gotovo (2026-12-19), na uređaju neprobano: spisak iz CUPS-a, podrazumevani, probna strana. |
 | Zaključani ekran | `IAuthService` | gotovo: lozinka naloga preko PAM-a (Linux) ili izmišljena "bear" (PC) |
 | Prvo pokretanje | `IAccountService`, `ISettingsService` | gotovo: dobrodošlica, tastatura, lozinka naloga (`pkexec` + skripta), kraj |
 

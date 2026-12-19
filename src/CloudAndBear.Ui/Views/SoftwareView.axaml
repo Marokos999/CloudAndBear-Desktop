@@ -4,34 +4,38 @@
              x:Class="CloudAndBear.Ui.Views.SoftwareView"
              x:DataType="vm:SoftwareViewModel">
 
-  <Grid Margin="24" RowDefinitions="Auto,*" RowSpacing="16">
+  <UserControl.Styles>
+    <!-- kartice na vrhu: izabrana je podvučena bojom isticanja -->
+    <Style Selector="Button.softtab">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0,0,0,2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="14,8" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    </Style>
+    <Style Selector="Button.softtab.selected">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </UserControl.Styles>
 
-    <!-- nadogradnje -->
-    <Border Classes="card">
-      <StackPanel Spacing="8">
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-          <TextBlock Classes="updates-text" Text="{Binding UpdatesText}" TextWrapping="Wrap" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Classes="check" Content="Proveri" Command="{Binding CheckUpdates}" />
-          <Button Grid.Column="2" Classes="accent upgrade" Content="Nadogradi sve" Command="{Binding UpgradeAll}" />
-        </Grid>
-        <ScrollViewer MaxHeight="96" IsVisible="{Binding HasUpdates}">
-          <ItemsControl ItemsSource="{Binding Updates}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:UpdateRow">
-                <Grid ColumnDefinitions="260,*" Margin="0,2">
-                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Versions}" TextTrimming="CharacterEllipsis" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </ScrollViewer>
-      </StackPanel>
-    </Border>
+  <Grid Margin="24,12,24,24" RowDefinitions="Auto,*,Auto" RowSpacing="12">
 
-    <!-- pretraga i izabrani paket -->
-    <Border Grid.Row="1" Classes="card">
-      <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+    <!-- tri kartice, kao u prodavnici programa u RHEL-u -->
+    <StackPanel x:Name="Tabs" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4">
+      <Button Classes="softtab explore" Classes.selected="{Binding IsExplore}" Content="Istraži"
+              Command="{Binding ShowTab}" CommandParameter="0" />
+      <Button Classes="softtab installed" Classes.selected="{Binding IsInstalled}" Content="Instalirano"
+              Command="{Binding ShowTab}" CommandParameter="1" />
+      <Button Classes="softtab updates" Classes.selected="{Binding IsUpdates}" Content="{Binding UpdatesTabTitle}"
+              Command="{Binding ShowTab}" CommandParameter="2" />
+    </StackPanel>
+
+    <!-- Istraži: pretraga paketa -->
+    <Border Grid.Row="1" Classes="card" IsVisible="{Binding IsExplore}">
+      <Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
           <TextBox x:Name="PackageSearch" Text="{Binding Query}" PlaceholderText="ime ili opis programa">
             <TextBox.KeyBindings>
@@ -54,27 +58,74 @@
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
+      </Grid>
+    </Border>
 
-        <StackPanel Grid.Row="3" Spacing="8" IsVisible="{Binding HasSelection}">
-          <TextBlock Classes="details-header" Text="{Binding DetailsHeader}" FontWeight="SemiBold" TextWrapping="Wrap" />
-          <ScrollViewer MaxHeight="72">
-            <TextBlock Classes="caption muted" Text="{Binding DetailsText}" TextWrapping="Wrap" />
-          </ScrollViewer>
-          <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding !HasPlan}">
-            <Button Classes="accent install" Content="Instaliraj" Command="{Binding Install}" />
-            <Button Classes="uninstall" Content="Ukloni" Command="{Binding Remove}" />
-            <TextBlock Classes="caption muted" Text="Ovaj paket drži sistem i ne uklanja se." IsVisible="{Binding IsProtected}"
-                       VerticalAlignment="Center" />
-          </StackPanel>
-          <StackPanel Spacing="8" IsVisible="{Binding HasPlan}">
-            <TextBlock Classes="plan" Text="{Binding Plan}" TextWrapping="Wrap" MaxHeight="64" />
-            <StackPanel Orientation="Horizontal" Spacing="12">
-              <Button Classes="accent confirm" Content="Nastavi (traži lozinku)" Command="{Binding Confirm}" />
-              <Button Content="Odustani" Command="{Binding Cancel}" />
-            </StackPanel>
+    <!-- Instalirano: ono što je korisnik sam instalirao, sa veličinom; izbor daje opis i dugme Ukloni -->
+    <Border Grid.Row="1" Classes="card" IsVisible="{Binding IsInstalled}">
+      <Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
+        <TextBox x:Name="InstalledFilter" Text="{Binding InstalledFilter}" PlaceholderText="filter po imenu ili opisu" />
+        <TextBlock Grid.Row="1" Classes="caption muted installed-text" Text="{Binding InstalledText}" TextWrapping="Wrap" />
+        <ListBox x:Name="InstalledList" Grid.Row="2" MinHeight="80" ItemsSource="{Binding FilteredInstalled}"
+                 SelectedItem="{Binding SelectedInstalled}" Background="Transparent">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:InstalledRow">
+              <Grid ColumnDefinitions="200,*,80" ColumnSpacing="8">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Classes="muted" Text="{Binding SizeText}" TextAlignment="Right" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </Border>
+
+    <!-- Ažuriranja: šta čeka, kad je poslednji put provereno -->
+    <Border Grid.Row="1" Classes="card" IsVisible="{Binding IsUpdates}">
+      <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <TextBlock Classes="updates-text" Text="{Binding UpdatesText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="check" Content="Proveri" Command="{Binding CheckUpdates}" />
+          <Button Grid.Column="2" Classes="accent upgrade" Content="Nadogradi sve" Command="{Binding UpgradeAll}" />
+        </Grid>
+        <TextBlock Grid.Row="1" Classes="caption muted last-check" Text="{Binding LastCheckText}" />
+        <ScrollViewer Grid.Row="2" IsVisible="{Binding HasUpdates}">
+          <ItemsControl ItemsSource="{Binding Updates}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:UpdateRow">
+                <Grid ColumnDefinitions="260,*" Margin="0,2">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Versions}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Grid>
+    </Border>
+
+    <!-- izabrani paket (iz pretrage ili iz spiska instaliranog): opis, pa proba radnje pre lozinke -->
+    <Border x:Name="SelectionCard" Grid.Row="2" Classes="card" IsVisible="{Binding ShowSelection}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="details-header" Text="{Binding DetailsHeader}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <ScrollViewer MaxHeight="72">
+          <TextBlock Classes="caption muted" Text="{Binding DetailsText}" TextWrapping="Wrap" />
+        </ScrollViewer>
+        <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding !HasPlan}">
+          <Button Classes="accent install" Content="Instaliraj" Command="{Binding Install}" />
+          <Button Classes="uninstall" Content="Ukloni" Command="{Binding Remove}" />
+          <TextBlock Classes="caption muted" Text="Ovaj paket drži sistem i ne uklanja se." IsVisible="{Binding IsProtected}"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Spacing="8" IsVisible="{Binding HasPlan}">
+          <TextBlock Classes="plan" Text="{Binding Plan}" TextWrapping="Wrap" MaxHeight="64" />
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button Classes="accent confirm" Content="Nastavi (traži lozinku)" Command="{Binding Confirm}" />
+            <Button Content="Odustani" Command="{Binding Cancel}" />
           </StackPanel>
         </StackPanel>
-      </Grid>
+      </StackPanel>
     </Border>
 
   </Grid>

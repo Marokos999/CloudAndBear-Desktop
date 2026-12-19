@@ -50,6 +50,9 @@ getent passwd cloudandbear | grep -q ':/var/lib/cloudandbear:/usr/sbin/nologin$'
 [ -x /opt/cloudandbear-desktop/CloudAndBear.Device ]; check "program je izvršan" $?
 [ "$(stat -c '%U:%a' /usr/lib/cloudandbear/set-password)" = "root:755" ]; check "set-password: root, 755" $?
 [ "$(stat -c '%U:%a' /usr/lib/cloudandbear/apt-run)" = "root:755" ]; check "apt-run: root, 755" $?
+[ "$(stat -c '%U:%a' /usr/lib/cloudandbear/usb-lock)" = "root:755" ] && [ -f /usr/share/polkit-1/actions/org.cloudandbear.usblock.policy ]; check "usb-lock: root, 755, uz polkit radnju" $?
+[ -f /usr/lib/udev/rules.d/91-cloudandbear-usb-lock.rules ] && udevadm verify /usr/lib/udev/rules.d/91-cloudandbear-usb-lock.rules > /dev/null 2>&1; check "udev pravilo za USB uz zakljucan ekran je ispravno" $?
+grep -q "^default=gtk" /usr/share/xdg-desktop-portal/cloudandbear-portals.conf; check "portali: podesavanje za desktop CloudAndBear" $?
 [ "$(stat -c '%U:%a' /usr/lib/cloudandbear/user-admin)" = "root:755" ]; check "user-admin: root, 755" $?
 xmllint --noout /usr/share/polkit-1/actions/org.cloudandbear.users.policy 2> /dev/null; check "polkit akcija za naloge je ispravan XML" $?
 [ "$(stat -c '%U:%a' /usr/lib/systemd/system-generators/cloudandbear-desktop-generator)" = "root:755" ]; check "generator naloga desktopa: root, 755" $?
@@ -175,7 +178,7 @@ quiet systemd-analyze verify /usr/lib/systemd/system/cloudandbear-firewall.servi
 echo "== alati (paket cloudandbear-tools)"
 dpkg -s cloudandbear-tools 2> /dev/null | grep -q '^Status: install ok installed'; check "paket cloudandbear-tools je instaliran" $?
 for dep in fwupd distrobox podman sosreport openscap-scanner ssg-debian systemd-zram-generator systemd-oomd tuned kdump-tools cockpit \
-  cockpit-podman cockpit-storaged usbguard firewalld mtr-tiny selinux-basics selinux-policy-default selinux-utils policycoreutils setools; do
+  cockpit-podman cockpit-storaged usbguard firewalld mtr-tiny cups cups-client cups-filters avahi-daemon libnss-mdns xdg-desktop-portal xdg-desktop-portal-gtk selinux-basics selinux-policy-default selinux-utils policycoreutils setools; do
   dpkg -s "$dep" 2> /dev/null | grep -q '^Status: install ok installed'; check "zavisnost $dep je instalirana" $?
 done
 [ ! -L /etc/systemd/system/multi-user.target.wants/firewalld.service ]; check "firewalld je instaliran, ali isključen (naš zid ostaje jedini)" $?

@@ -16,8 +16,8 @@ app=${app:-$here/../cab-device}
 [ "$(id -u)" = 0 ] || { echo "pokreni sa sudo"; exit 1; }
 [ -f "$app/CloudAndBear.Device" ] || { echo "nema $app/CloudAndBear.Device (prvo scp -r publish ...:cab-device)"; exit 1; }
 for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam cloudandbear-desktop.rules \
-  cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-user-admin org.cloudandbear.users.policy cloudandbear-security-fix org.cloudandbear.security.policy cloudandbear-desktop-generator \
-  cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list; do
+  cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-usb-lock cloudandbear-usb-lock.rules org.cloudandbear.usblock.policy cloudandbear-user-admin org.cloudandbear.users.policy cloudandbear-security-fix org.cloudandbear.security.policy cloudandbear-desktop-generator \
+  cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list cloudandbear-portals.conf; do
   [ -f "$here/$f" ] || { echo "nema $here/$f"; exit 1; }
 done
 
@@ -46,6 +46,10 @@ install -D -m 644 "$here/org.cloudandbear.setpassword.policy" /usr/share/polkit-
 # aplikacija Programi: instalacija i nadogradnja paketa (pkexec + lozinka administratora)
 install -D -m 755 -o root -g root "$here/cloudandbear-apt-run" /usr/lib/cloudandbear/apt-run
 install -D -m 644 "$here/org.cloudandbear.apt.policy" /usr/share/polkit-1/actions/org.cloudandbear.apt.policy
+# novi USB uredjaji dok je ekran zakljucan
+install -D -m 755 -o root -g root "$here/cloudandbear-usb-lock" /usr/lib/cloudandbear/usb-lock
+install -D -m 644 "$here/cloudandbear-usb-lock.rules" /usr/lib/udev/rules.d/91-cloudandbear-usb-lock.rules
+install -D -m 644 "$here/org.cloudandbear.usblock.policy" /usr/share/polkit-1/actions/org.cloudandbear.usblock.policy
 # Podešavanja: novi nalozi i SSH (pkexec + lozinka administratora)
 install -D -m 755 -o root -g root "$here/cloudandbear-user-admin" /usr/lib/cloudandbear/user-admin
 install -D -m 644 "$here/org.cloudandbear.users.policy" /usr/share/polkit-1/actions/org.cloudandbear.users.policy
@@ -56,6 +60,7 @@ command -v pkexec > /dev/null || echo "UPOZORENJE: nema pkexec (apt install pkex
 for f in cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list; do
   install -D -m 644 "$here/$f" "/usr/share/applications/$f"
 done
+install -D -m 644 "$here/cloudandbear-portals.conf" /usr/share/xdg-desktop-portal/cloudandbear-portals.conf
 command -v wpctl > /dev/null && command -v xdg-open > /dev/null || echo "UPOZORENJE: za zvuk i otvaranje fajlova: apt install pipewire-audio rtkit alsa-ucm-conf libavcodec61 xdg-utils file shared-mime-info"
 systemd-sysusers /usr/lib/sysusers.d/cloudandbear.conf
 # svetlina ekrana: grupa video sme da je menja (udev pravilo, odmah primenjeno)

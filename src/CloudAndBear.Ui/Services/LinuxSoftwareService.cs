@@ -19,10 +19,15 @@ public sealed partial class LinuxSoftwareService : ISoftwareService
     private readonly string _aptCache;
     private readonly string _dpkgQuery;
     private readonly string _dpkgDeb;
+    private readonly string _aptMark;
+    private readonly string _lists;
 
+    /// <param name="lists">Folder sa preuzetim spiskovima paketa (po njemu se zna kad su poslednji put osveženi).</param>
     public LinuxSoftwareService(string aptGet = "apt-get", string aptCache = "apt-cache", string dpkgQuery = "dpkg-query",
-        string dpkgDeb = "dpkg-deb")
+        string dpkgDeb = "dpkg-deb", string aptMark = "apt-mark", string lists = "/var/lib/apt/lists")
     {
+        _aptMark = aptMark;
+        _lists = lists;
         _aptGet = aptGet;
         _aptCache = aptCache;
         _dpkgQuery = dpkgQuery;
@@ -163,6 +168,54 @@ public sealed partial class LinuxSoftwareService : ISoftwareService
         }
 
         return fields;
+    }
+
+    public async Task<IReadOnlyList<InstalledPackage>> ListInstalledAsync()
+    {
+        // ručno instalirani (apt-mark) koji su zaista na disku (dpkg-query), sa veličinom i kratkim opisom
+        var manual = await ProcessRunner.RunAsync(_aptMark, ["showmanual"], 30, Locale);
+        if (!manual.Ok) return [];
+
+        var names = manual.Output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+        var result = await ProcessRunner.RunAsync(_dpkgQuery,
+            ["-W", "-f", "${db:Status-Status}\t${Package}\t${Version}\t${Installed-Size}\t${binary:Summary}\n"], 30, Locale);
+        return ParseInstalled(result.Output, names);
+    }
+
+    /// <summary>Redovi <c>stanje, ime, verzija, veličina u KiB, opis</c> razdvojeni tabulatorom; ostaju instalirani sa spiska <paramref name="manual"/>.</summary>
+    public static IReadOnlyList<InstalledPackage> ParseInstalled(string output, IReadOnlySet<string> manual) =>
+        output.Split('\n').Select(line => line.Split('\t'))
+            .Where(p => p.Length == 5 && p[0] == "installed" && manual.Contains(p[1]))
+            .Select(p => new InstalledPackage(p[1], p[4].Trim(), p[2], long.TryParse(p[3], CultureInfo.InvariantCulture, out var kb) ? kb : 0))
+            .DistinctBy(p => p.Name).OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
+
+    public Task<DateTime?> LastRefreshAsync()
+    {
+        // "apt update" piše u folder spiskova i u "partial" ispod njega: važi poslednja izmena
+        DateTime? last = null;
+        foreach (var path in new[] { _lists, Path.Combine(_lists, "partial") })
+        {
+            try
+            {
+                if (!Directory.Exists(path)) continue;
+
+                var time = Directory.GetLastWriteTimeUtc(path);
+                if (last is null || time > last) last = time;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // ne zna se
+            }
+        }
+
+        return Task.FromResult(last);
+    }
+
+    public async Task<string?> RefreshQuietAsync()
+    {
+        // ista naredba kao dugme "Proveri"; polkit pravilo je dozvoljava bez lozinke, pa ne treba terminal
+        var result = await ProcessRunner.RunAsync("pkexec", [Helper, "update"], 300, Locale);
+        return result.Ok ? null : ProcessRunner.FirstLine(result);
     }
 
     public PackageCommand Refresh() => Command("Programi: osvežavanje spiska", "update");

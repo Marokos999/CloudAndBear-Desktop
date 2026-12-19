@@ -14,9 +14,18 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   odeljka "Snimak ekrana kao u Fedori"; alati za crtanje, izbor režima i snimanje videa ostaju). (5) podrazumevani programi po okruženju u
   doku: zamene (prva instalirana) i alati za terminal (`k9s`, `mtr`); Git, distrobox, CI/CD, Terraform, oscap i Cockpit još
   nemaju svoje dugme (traže folder, kutiju ili adresu), `firewall-config` namerno ne (firewalld je isključen). (6) Kalkulator
-  i računanje u pretrazi pokretača (`Editing/Calc`). Automatsko zaključavanje i strana Napajanje su već postojali (plan je to pogrešno
+  i računanje u pretrazi pokretača (`Editing/Calc`). (7) Programi: kartice Istraži / Instalirano / Ažuriranja, vreme poslednje
+  provere i dnevna tiha provera sa obaveštenjem (vidi `docs/DEVICE.md`); firmver, instalacija pri gašenju i baner ostaju.
+  (8) Grupe u pokretaču (dugmad Sve / Razvoj / Sistem / Alati / Internet... ispod pretrage, instalirani programi po `Categories`
+  iz `.desktop` fajla) i istorija međuspremnika na Super+V (poslednjih 20 tekstova, samo u memoriji, briše se pri zaključavanju).
+  Nije urađeno: sopstveni folderi koje korisnik pravi prevlačenjem, slike u istoriji međuspremnika.
+  (9) USB uz zaključan ekran: `usb-lock` + udev pravilo (novi USB interfejsi osim tastature, miša i razdelnika čekaju otključavanje);
+  štampa: `cups` i `avahi-daemon` u `cloudandbear-tools`, odeljak Štampači u Podešavanjima (spisak, podrazumevani, probna strana);
+  portali: `xdg-desktop-portal` + `-gtk` i `cloudandbear-portals.conf` (izbor fajla, izgled). **Sve iz (7)-(9) je provereno samo headless,
+  na uređaju još ne.** Nije urađeno: sopstveni portal za snimak i deljenje ekrana (traži PipeWire tok iz kompozitora), dodavanje
+  štampača sa drajverom iz Podešavanja (ide kroz CUPS na `localhost:631`), skeniranje, isključivanje USB blokade u Podešavanjima. Automatsko zaključavanje i strana Napajanje su već postojali (plan je to pogrešno
   naveo kao da fale); **pre svake sledeće stavke proveriti u kodu i `docs/DESKTOP.md` šta već postoji**.
-- Sledeće redom: program Programi sa ažuriranjima, folderi u pokretaču i istorija međuspremnika, portali, štampa, USB uz zaključan ekran.
+- Sledeće: proba stavki (1)-(9) na uređaju; zatim alati za crtanje po snimku ekrana i sopstveni portal za deljenje ekrana.
 
 ## RHEL 10.3, pregled desktopa (2026-12-19)
 

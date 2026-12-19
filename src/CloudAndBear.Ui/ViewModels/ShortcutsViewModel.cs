@@ -25,6 +25,7 @@ public sealed class ShortcutsViewModel : ViewModelBase
             new("Super + E", "Fajlovi", Key.E, Super),
             new("Alt + F1", "Pokretač programa", Key.F1, Alt),
             new("Super + Ctrl + Enter", "Pokretač programa", Key.Enter, Super | Ctrl),
+            new("Super + V", "Istorija međuspremnika", Key.V, Super),
             new("Super + Ctrl + K", "Ovaj spisak prečica", Key.K, Super | Ctrl),
         ]),
         new("Prozori",

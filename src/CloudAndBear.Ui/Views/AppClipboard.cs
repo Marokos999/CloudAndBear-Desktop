@@ -15,11 +15,15 @@ internal static class AppClipboard
     /// <summary>Kopirano u desktopu (da stigne i do spoljnih programa).</summary>
     public static event Action<string>? Copied;
 
+    /// <summary>Nešto je kopirano, u desktopu ili u spoljnom programu (za istoriju međuspremnika).</summary>
+    public static event Action<string>? Stored;
+
     public static void Set(Visual owner, string text)
     {
         _text = text;
         _ = SetSystemAsync(owner, text);
         Copied?.Invoke(text);
+        Stored?.Invoke(text);
     }
 
     /// <summary>Kopirano u spoljnom programu: pamti se, a ne vraća se programima.</summary>
@@ -27,6 +31,7 @@ internal static class AppClipboard
     {
         _text = text;
         _ = SetSystemAsync(owner, text);
+        Stored?.Invoke(text);
     }
 
     public static async Task<string> GetAsync(Visual owner)

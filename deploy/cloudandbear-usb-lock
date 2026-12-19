@@ -1,0 +1,30 @@
+#!/bin/sh
+# usb-lock: novi USB uredjaji dok je ekran zakljucan (uzor: UsbProtection u GNOME-u). Ide u /usr/lib/cloudandbear/usb-lock;
+# desktop ga zove preko pkexec (polkit pravilo pusta bez lozinke nalog pod kojim radi desktop).
+#   usb-lock on    ekran je zakljucan: udev pravilo 91-cloudandbear-usb-lock.rules iskljucuje nove USB interfejse koji nisu
+#                  tastatura, mis ili razdelnik (diskovi, mrezne kartice, telefoni...)
+#   usb-lock off   ekran je otkljucan: ono sto je za to vreme prikljuceno i iskljuceno, ukljucuje se
+# Vec prikljuceni uredjaji se ne diraju. Tastature i misevi se ne blokiraju, da se posle mirovanja ne ostane bez tastature
+# pred zakljucanim ekranom (uredjaji se tada ponekad ponovo prijave). Oznaka je u /run, pa je restart brise.
+set -eu
+flag=/run/cloudandbear/usb-locked
+
+case "${1:-}" in
+  on)
+    mkdir -p /run/cloudandbear
+    : > "$flag"
+    ;;
+  off)
+    rm -f "$flag"
+    for interface in /sys/bus/usb/devices/*:*; do
+      [ -f "$interface/authorized" ] || continue
+      [ "$(cat "$interface/authorized")" = 0 ] || continue
+      echo 1 > "$interface/authorized" 2>/dev/null || continue
+      echo "${interface##*/}" > /sys/bus/usb/drivers_probe 2>/dev/null || true
+    done
+    ;;
+  *)
+    echo "upotreba: usb-lock on | off" >&2
+    exit 2
+    ;;
+esac

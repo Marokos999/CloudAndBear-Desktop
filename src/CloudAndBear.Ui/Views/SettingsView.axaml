@@ -439,6 +439,36 @@
         </StackPanel>
       </Border>
 
+      <!-- štampači (CUPS): spisak, podrazumevani, probna strana -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="caption muted" Text="Štampači" VerticalAlignment="Center" />
+            <Button x:Name="PrintersRefresh" Grid.Column="1" Classes="flat" Content="Osveži" Command="{Binding RefreshPrintersCommand}" />
+          </Grid>
+          <TextBlock x:Name="PrintersText" Classes="caption muted" TextWrapping="Wrap" Text="{Binding PrintersText}" />
+          <ItemsControl x:Name="PrinterList" ItemsSource="{Binding Printers}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PrinterRowViewModel">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,8">
+                  <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="caption muted" Text="{Binding Status}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="printer-default" Content="Podrazumevani" Command="{Binding MakeDefault}"
+                          IsVisible="{Binding CanMakeDefault}" />
+                  <Button Grid.Column="2" Classes="printer-test" Content="Probna strana" Command="{Binding TestPage}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock x:Name="PrinterMessage" Classes="caption" TextWrapping="Wrap" Text="{Binding PrinterMessage}"
+                     IsVisible="{Binding HasPrinterMessage}" />
+          <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                     Text="Štampač sa posebnim drajverom dodaje se u CUPS-u: otvori http://localhost:631 u pregledaču." />
+        </StackPanel>
+      </Border>
+
       <!-- nalozi i SSH -->
       <Border Classes="card">
         <StackPanel Spacing="12">

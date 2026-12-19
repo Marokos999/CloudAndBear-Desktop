@@ -1,0 +1,4 @@
+# CloudAndBear Desktop: dok je ekran zakljucan (oznaka /run/cloudandbear/usb-locked, postavlja je /usr/lib/cloudandbear/usb-lock),
+# novi USB interfejsi koji nisu tastatura ili mis (klasa 03) ni razdelnik (09) ostaju iskljuceni do otkljucavanja.
+# Ide u /usr/lib/udev/rules.d/91-cloudandbear-usb-lock.rules.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", TEST=="/run/cloudandbear/usb-locked", ATTR{bInterfaceClass}!="03", ATTR{bInterfaceClass}!="09", ATTR{authorized}="0"

@@ -21,7 +21,7 @@ public sealed record PackageRow(PackageInfo Package)
 /// Programi: nadogradnje i pretraga paketa. Svaka izmena se prvo pokaže (šta se dodaje i uklanja), pa se izvršava u
 /// prozoru terminala, gde se unosi lozinka administratora.
 /// </summary>
-public sealed class SoftwareViewModel : ViewModelBase
+public sealed partial class SoftwareViewModel : ViewModelBase
 {
     private readonly ISoftwareService _software;
     private readonly Action<PackageCommand, Action> _run;
@@ -51,6 +51,7 @@ public sealed class SoftwareViewModel : ViewModelBase
             await Start(command);
         });
         Cancel = new RelayCommand(ClearPlan);
+        ShowTab = new RelayCommand(tab => Tab = tab is string text && int.TryParse(text, out var index) ? index : 0);
 
         Ready = RefreshAsync();
     }
@@ -91,6 +92,7 @@ public sealed class SoftwareViewModel : ViewModelBase
             ClearPlan();
             Details = null;
             Raise(nameof(HasSelection));
+            Raise(nameof(ShowSelection));
             Raise(nameof(IsProtected));
             RaiseCommands();
             if (value is not null) _ = LoadDetailsAsync(value.Name);
@@ -155,7 +157,9 @@ public sealed class SoftwareViewModel : ViewModelBase
             : updates.Count == 0 ? "Nema nadogradnji prema poslednjem spisku. \"Proveri\" preuzima nov spisak."
             : $"Za nadogradnju: {updates.Count}.";
         Raise(nameof(HasUpdates));
+        Raise(nameof(UpdatesTabTitle));
         RaiseCommands();
+        await LoadInstalledAsync();
 
         if (Results.Count > 0) await SearchAsync();
     }
@@ -169,7 +173,7 @@ public sealed class SoftwareViewModel : ViewModelBase
             : results.Count == 0 ? "Nema pogodaka."
             : results.Count >= LinuxSoftwareService.ResultLimit ? $"Prikazano prvih {results.Count}; dodaj reč da suziš pretragu."
             : $"Pogodaka: {results.Count}.";
-        Selected = Results.FirstOrDefault(r => r.Name == selected);
+        if (IsExplore) Selected = Results.FirstOrDefault(r => r.Name == selected);   // na drugim karticama izbor nije iz pretrage
     }
 
     private async Task LoadDetailsAsync(string name)
