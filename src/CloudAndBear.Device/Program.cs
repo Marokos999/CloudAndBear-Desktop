@@ -24,6 +24,9 @@ internal static class Program
 {
     public static int Main(string[] args)
     {
+        // proba toka za deljenje ekrana bez desktopa: probne slike idu u PipeWire, da se vidi da ih drugi program čita
+        if (args.Contains("--cast-probe")) return CastProbe.Run(int.TryParse(Option(args, "--seconds"), out var seconds) ? seconds : 20);
+
         if (!OperatingSystem.IsLinux())
         {
             Console.Error.WriteLine("CloudAndBear.Device radi samo na Linuxu (DRM). Na PC-u koristi CloudAndBear.Preview.");
@@ -60,7 +63,10 @@ internal static class Program
         power.Start();
         // ekrani za Podešavanja: koje načine rada nude i koji sada radi
         var display = new DisplayService();
-        App.Services = DesktopServices.Create(layouts, preferences, wayland) with { Screens = screens, Power = power, Display = display };
+        // deljenje ekrana: tok u PipeWire-u koji se otvara tek kad korisnik dozvoli programu
+        var cast = new PipeWireCast(Console.Error.WriteLine);
+        var caster = new DeviceScreenCaster(cast);
+        App.Services = DesktopServices.Create(layouts, preferences, wayland) with { Screens = screens, Power = power, Display = display, ScreenCaster = caster };
         void Repeat()
         {
             var keys = preferences.Current.KeysOrDefault();
@@ -93,6 +99,9 @@ internal static class Program
                 arrangement => Arrange(output, input.Pointer, screens, arrangement), Redraw, Console.Error.WriteLine,
                 mode => display.MonitorCurrent = mode, device.Fd, panelConnector);
             output.Monitor = monitor;
+            output.Cast = cast;
+            caster.Size = () => panel.PixelSize;
+            cast.Streaming += Redraw;
             // razmera iz Podešavanja važi odmah (sa --scale ostaje ona iz komande)
             if (!scaleOption)
                 preferences.Changed += () => ApplyScale(output, input.Pointer, screens, display, preferences.Current.DisplayOrDefault().Scale);

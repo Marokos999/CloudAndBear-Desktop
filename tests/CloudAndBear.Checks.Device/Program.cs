@@ -484,6 +484,15 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
     Directory.Delete(drm, true);
     drm = mainDrm;
     Check(new MonitorTracker(Path.Combine(drm, "nema"), "card0").Choose(null) is null, "monitor: bez /sys/class/drm nema monitora");
+    // deljenje ekrana: opis formata i bafera za PipeWire (na uređaju ga je pw-cli pročitao kao Format, BGRx, 640x360, 0/1)
+    var castFormat = SpaPod.VideoFormat(640, 360);
+    Check(castFormat.Length == 136 && BitConverter.ToUInt32(castFormat, 0) == 128 && BitConverter.ToUInt32(castFormat, 4) == 15
+          && BitConverter.ToUInt32(castFormat, 8) == 0x40003 && BitConverter.ToUInt32(castFormat, 12) == 3
+          && BitConverter.ToUInt32(castFormat, 16 + 3 * 24 + 16) == 640 && BitConverter.ToUInt32(castFormat, 16 + 3 * 24 + 20) == 360,
+        $"deljenje: format slike za PipeWire ({castFormat.Length} bajtova)");
+    var castBuffers = SpaPod.Buffers(640, 360);
+    Check(castBuffers.Length % 8 == 0 && BitConverter.ToUInt32(castBuffers, 0) == castBuffers.Length - 8 && BitConverter.ToUInt32(castBuffers, 8) == 0x40004
+          && BitConverter.ToUInt32(castBuffers, 12) == 5, $"deljenje: opis bafera za PipeWire ({castBuffers.Length} bajtova)");
     Directory.Delete(drm, true);
 }
 

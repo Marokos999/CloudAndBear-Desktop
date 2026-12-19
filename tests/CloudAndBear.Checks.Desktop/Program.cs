@@ -5057,6 +5057,31 @@ if (wall is not null)
     await cd.Lock.UnlockCommand.ExecuteAsync();
     CPump();
     cd.Services.Settings.Update(s => s with { UsbBlockWhenLocked = true });
+
+    // deljenje ekrana: program traži ekran preko portala, desktop pita, a zaključavanje prekida
+    Check(DesktopViewModel.ShareAppName("com.google.Chrome") == "Chrome" && DesktopViewModel.ShareAppName("") == "Program" && DesktopViewModel.ShareAppName("firefox-esr") == "Firefox esr",
+        "Deljenje: ime programa iz oznake portala");
+    var shareCaster = (FakeScreenCaster)cd.Services.ScreenCaster;
+    var shareAsk = cd.AskShareAsync("com.google.Chrome");
+    CPump();
+    Check(cd.IsShareRequested && cd.ShareRequestText == "Chrome traži da deli ceo ekran." && !shareAsk.IsCompleted, $"Deljenje: desktop pita korisnika ({cd.ShareRequestText})");
+    cd.DenyShareCommand.Execute(null);
+    Check(shareAsk.IsCompleted && !shareAsk.Result && !cd.IsShareRequested, "Deljenje: Odbij vraća odbijanje i sklanja pitanje");
+    var shareFirst = cd.AskShareAsync("a.b");
+    var shareSecond = cd.AskShareAsync("c.d");
+    Check(shareFirst.IsCompleted && !shareFirst.Result && !shareSecond.IsCompleted && cd.ShareRequestApp == "D", "Deljenje: nov zahtev odbija prethodni");
+    cd.AllowShareCommand.Execute(null);
+    Check(shareSecond.IsCompleted && shareSecond.Result, "Deljenje: Dozvoli vraća dozvolu");
+    var sharePending = cd.AskShareAsync("x.y");
+    await cd.LockAsync();
+    CPump();
+    Check(sharePending.IsCompleted && !sharePending.Result && !cd.IsShareRequested, "Deljenje: zaključavanje odbija zahtev koji čeka");
+    var shareLocked = cd.AskShareAsync("x.y");
+    Check(shareLocked.IsCompleted && !shareLocked.Result && shareCaster.Starts == 0, "Deljenje: dok je zaključano, zahtevi se odbijaju");
+    cd.Lock.Password = "bear";
+    await cd.Lock.UnlockCommand.ExecuteAsync();
+    CPump();
+    Check(!cd.Lock.IsLocked && cd.Services.ScreenshotPortal.Cast is not null, "Deljenje: portal za deljenje je vezan uz portal za snimak");
     Check(LinuxUsbLockService.Arguments("/usr/lib/cloudandbear/usb-lock", true).SequenceEqual(["/usr/lib/cloudandbear/usb-lock", "on"])
           && LinuxUsbLockService.Arguments("x", false)[1] == "off", "USB: pomoćna skripta dobija on ili off");
     cWindow.Close();

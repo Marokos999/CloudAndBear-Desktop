@@ -11,11 +11,16 @@ public interface IScreenshotPortal
     /// Zove se sa niti magistrale.
     /// </param>
     void Start(Func<bool, Task<string?>> capture);
+
+    /// <summary>Deljenje ekrana preko iste veze; zove se pre <see cref="Start"/>.</summary>
+    ScreenCastPortal? Cast { get; set; }
 }
 
 /// <summary>Za pregled na PC-u i provere: portala nema.</summary>
 public sealed class NoScreenshotPortal : IScreenshotPortal
 {
+    public ScreenCastPortal? Cast { get; set; }
+
     public void Start(Func<bool, Task<string?>> capture)
     {
     }
@@ -56,6 +61,8 @@ public sealed class DBusScreenshotPortal : IScreenshotPortal, IDisposable
     private Func<bool, Task<string?>>? _capture;
     private int _started;
 
+    public ScreenCastPortal? Cast { get; set; }
+
     public DBusScreenshotPortal(Action<string>? log = null)
     {
         _log = log ?? Console.Error.WriteLine;
@@ -86,6 +93,12 @@ public sealed class DBusScreenshotPortal : IScreenshotPortal, IDisposable
             var connection = new DBusConnection(address);
             await connection.ConnectAsync().ConfigureAwait(false);
             connection.AddMethodHandler(new Handler(this));
+            if (Cast is { } cast)
+            {
+                cast.Attach(connection);
+                connection.AddMethodHandler(new SessionHandler(cast));
+            }
+
             if (!await connection.TryRequestNameAsync(BusName, RequestNameOptions.None).ConfigureAwait(false))
                 _log("Portal za snimak: ime na magistrali je zauzeto.");
             _connection = connection;
@@ -102,6 +115,21 @@ public sealed class DBusScreenshotPortal : IScreenshotPortal, IDisposable
         _connection = null;
     }
 
+    // sesije deljenja ekrana: putanju bira xdg-desktop-portal, ispod zajedničkog korena
+    private sealed class SessionHandler(ScreenCastPortal cast) : IPathMethodHandler
+    {
+        public string Path => ScreenCastPortal.SessionRoot;
+
+        public bool HandlesChildPaths => true;
+
+        public ValueTask HandleMethodAsync(MethodContext context)
+        {
+            if (context.IsDBusIntrospectRequest) context.ReplyIntrospectXml([]);
+            else cast.HandleSession(context);
+            return default;
+        }
+    }
+
     private sealed class Handler(DBusScreenshotPortal owner) : IPathMethodHandler
     {
         public string Path => ObjectPath;
@@ -112,9 +140,13 @@ public sealed class DBusScreenshotPortal : IScreenshotPortal, IDisposable
         {
             if (context.IsDBusIntrospectRequest)
             {
-                context.ReplyIntrospectXml([Encoding.UTF8.GetBytes(Introspection)]);
+                context.ReplyIntrospectXml(owner.Cast is null
+                    ? [Encoding.UTF8.GetBytes(Introspection)]
+                    : [Encoding.UTF8.GetBytes(Introspection), Encoding.UTF8.GetBytes(ScreenCastPortal.Introspection)]);
                 return default;
             }
+
+            if (owner.Cast?.TryHandle(context) == true) return default;
 
             var request = context.Request;
             if (context.IsPropertiesInterfaceRequest)

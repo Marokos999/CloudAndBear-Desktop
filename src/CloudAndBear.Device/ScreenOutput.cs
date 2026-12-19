@@ -20,6 +20,9 @@ internal sealed class ScreenOutput(DrmOutput inner) : IGlOutputBackend, IGlPlatf
 
     public ExternalMonitor? Monitor { get; set; }
 
+    /// <summary>Tok za deljenje ekrana: dobija sliku ekrana računara dok deljenje traje.</summary>
+    public PipeWireCast? Cast { get; set; }
+
     /// <summary>Raspored proširene radne površine; null = crta se samo ekran računara.</summary>
     public ScreenArrangement? Arrangement
     {
@@ -90,10 +93,12 @@ internal sealed class ScreenOutput(DrmOutput inner) : IGlOutputBackend, IGlPlatf
                 {
                     _output._surface.CopyToScreen(arrangement.Panel);
                     _output.Monitor?.Capture(Context, _output._surface.Id, arrangement.Monitor, arrangement.Total.Height);
+                    _output.Cast?.Capture(Context, _output._surface.Id, arrangement.Panel, arrangement.Total.Height);
                 }
                 else
                 {
                     _output.Monitor?.Capture(Context, 0, new PixelRect(_inner.Size), _inner.Size.Height);
+                    _output.Cast?.Capture(Context, 0, new PixelRect(_inner.Size), _inner.Size.Height);
                 }
             }
             finally

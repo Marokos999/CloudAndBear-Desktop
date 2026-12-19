@@ -45,7 +45,15 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   instalira preporuke); USB blokada uz zaključan ekran se isključuje u Podešavanjima (`UsbBlockWhenLocked`, podrazumevano uključeno);
   snimak ekrana: dugme "Ceo ekran" i Ctrl+A šire izbor na ceo ekran. NVIDIA drajver: postoji `deploy/cloudandbear-nvidia.sh`, pokušaj
   na uređaju nije uspeo (ključ za Secure Boot nije upisan), vraćen `nouveau` (vidi `docs/DEVICE.md`).
-- **I dalje ostaje:** deljenje ekrana uživo (ScreenCast, PipeWire), instalacija ažuriranja pri gašenju, dodavanje štampača sa drajverom i
+- **(13) Deljenje ekrana uživo (2026-12-19).** `PipeWireCast` (Device) otvara tok `Video/Source` u PipeWire-u (BGRx, veličina ekrana
+  računara, do 30 slika/s, slika se čita iz grafike kao za spoljni monitor) samo dok deljenje traje; `ScreenCastPortal` (Ui) je pozadinska
+  strana `org.freedesktop.impl.portal.ScreenCast` na istoj vezi kao portal za snimak (CreateSession, SelectSources, Start, sesija sa
+  Close/Closed); desktop pita korisnika ("X traži da deli ceo ekran": Odbij / Dozvoli), dok traje stoji oznaka "Ekran se deli" sa
+  dugmetom Prekini, zaključavanje prekida. `cloudandbear.portal` i `cloudandbear-portals.conf` sada prijavljuju ScreenCast.
+  **Provereno na uređaju samo dopola:** proba `CloudAndBear.Device --cast-probe` je napravila čvor i `pw-cli` mu je pročitao format;
+  da li program (Chrome) stvarno dobija sliku i da li portal prolazi kroz xdg-desktop-portal **nije probano**. Deli se uvek ceo ekran
+  računara (bez izbora prozora ili drugog monitora), bez zvuka.
+- **I dalje ostaje:** instalacija ažuriranja pri gašenju, dodavanje štampača sa drajverom i
   skeniranje, snimak prozora i video snimak, zatamnjenje pre gašenja ekrana, boja naglaska, razdvajanje prozora po okruženju,
   "Samo drugi ekran" i raspored monitora gore/dole, GPU ubrzanje za programe (`linux-dmabuf`).
 - Sledeće: proba stavki (1)-(9) na uređaju; zatim deljenje ekrana uživo (ScreenCast preko PipeWire-a).

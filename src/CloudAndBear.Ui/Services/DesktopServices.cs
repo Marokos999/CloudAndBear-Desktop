@@ -60,6 +60,9 @@ public sealed record DesktopServices(
     /// <summary>Portal preko kog programi traže snimak ekrana.</summary>
     public IScreenshotPortal ScreenshotPortal { get; init; } = new NoScreenshotPortal();
 
+    /// <summary>Izvor slike za deljenje ekrana (na uređaju PipeWire tok iz kompozitora).</summary>
+    public IScreenCaster ScreenCaster { get; init; } = new FakeScreenCaster();
+
     /// <summary>Nadogradnje firmvera (fwupd).</summary>
     public IFirmwareService Firmware { get; init; } = new FakeFirmwareService();
 

@@ -237,7 +237,7 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Fu
     }
 
     // deo slike iz grafike, u rasporedu bajtova koji očekuje ekran
-    private sealed class GlReader
+    internal sealed class GlReader
     {
         private const int Framebuffer = 0x8D40, FramebufferBinding = 0x8CA6, Bgra = 0x80E1, UnsignedByte = 0x1401;
 

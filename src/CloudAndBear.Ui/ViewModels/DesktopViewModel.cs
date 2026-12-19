@@ -83,6 +83,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
             if (notification.ToText() is { Length: > 0 } text) Notify(text, background: true);
         });
         services.AppNotifications.Start();
+        StartScreenShare(services);   // pre portala: deljenje ide preko iste veze
         // programi traže snimak ekrana preko portala; pravi ga nit prikaza
         services.ScreenshotPortal.Start(interactive => Dispatcher.UIThread.InvokeAsync(() => PortalScreenshotAsync(interactive)));
         RestartCommand = new RelayCommand(() => PowerPending = "restart");

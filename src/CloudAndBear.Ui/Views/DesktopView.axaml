@@ -426,6 +426,25 @@
         </Border>
       </Grid>
 
+      <!-- deljenje ekrana: pitanje za dozvolu i oznaka dok traje, gore na sredini -->
+      <Border x:Name="SharePrompt" Grid.Row="1" Classes="toast" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12,0,12,12"
+              IsVisible="{Binding IsShareRequested}">
+        <StackPanel Spacing="10">
+          <TextBlock Text="{Binding ShareRequestText}" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button x:Name="ShareDeny" Content="Odbij" Command="{Binding DenyShareCommand}" />
+            <Button x:Name="ShareAllow" Classes="accent" Content="Dozvoli" Command="{Binding AllowShareCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <Border x:Name="ShareBadge" Grid.Row="1" Classes="toast" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12,0,12,12"
+              IsVisible="{Binding IsScreenShared}">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock Text="Ekran se deli" VerticalAlignment="Center" />
+          <Button x:Name="ShareStop" Content="Prekini" Command="{Binding StopSharingCommand}" />
+        </StackPanel>
+      </Border>
+
       <!-- obaveštenje: gore desno, ispod statusne pilule; nestaje samo ili na klik -->
       <Border Grid.Row="1" Classes="toast" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12,0,16,12"
               IsVisible="{Binding IsNoticeVisible}" PointerPressed="OnNoticePressed">
