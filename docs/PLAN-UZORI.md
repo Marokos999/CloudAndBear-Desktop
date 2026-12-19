@@ -50,6 +50,9 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   strana `org.freedesktop.impl.portal.ScreenCast` na istoj vezi kao portal za snimak (CreateSession, SelectSources, Start, sesija sa
   Close/Closed); desktop pita korisnika ("X traži da deli ceo ekran": Odbij / Dozvoli), dok traje stoji oznaka "Ekran se deli" sa
   dugmetom Prekini, zaključavanje prekida. `cloudandbear.portal` i `cloudandbear-portals.conf` sada prijavljuju ScreenCast.
+  Na uređaju 2026-12-19 (`0.2.0+202612191853`): portal je prijavljen i CreateSession / SelectSources / Close odgovaraju; nađeno da
+  xdg-desktop-portal pri pokretanju desktopa krene pre nego što smo na magistrali i prijavi `AvailableSourceTypes=0`, pa ga desktop
+  sada sam pokreće iznova čim preuzme ime (`DBusScreenshotPortal`).
   **Provereno na uređaju samo dopola:** proba `CloudAndBear.Device --cast-probe` je napravila čvor i `pw-cli` mu je pročitao format;
   da li program (Chrome) stvarno dobija sliku i da li portal prolazi kroz xdg-desktop-portal **nije probano**. Deli se uvek ceo ekran
   računara (bez izbora prozora ili drugog monitora), bez zvuka.

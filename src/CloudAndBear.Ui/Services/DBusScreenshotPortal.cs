@@ -102,6 +102,10 @@ public sealed class DBusScreenshotPortal : IScreenshotPortal, IDisposable
             if (!await connection.TryRequestNameAsync(BusName, RequestNameOptions.None).ConfigureAwait(false))
                 _log("Portal za snimak: ime na magistrali je zauzeto.");
             _connection = connection;
+            // xdg-desktop-portal čita naše mogućnosti kad se pokrene; pri pokretanju desktopa krene pre nego što smo na
+            // magistrali, pa bi deljenje ekrana prijavio kao nedostupno. Zato se pokreće iznova tek sada.
+            if (OperatingSystem.IsLinux())
+                _ = ProcessRunner.RunAsync("systemctl", ["--user", "try-restart", "--no-block", "xdg-desktop-portal.service"], timeoutSeconds: 10);
         }
         catch (Exception e)
         {
