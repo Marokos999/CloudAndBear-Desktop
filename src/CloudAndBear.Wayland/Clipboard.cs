@@ -15,7 +15,7 @@ internal sealed class DataSource(ClientState client)
 }
 
 /// <summary>
-/// Međuspremnik: izbor je tekst desktopa ili ponuda programa. Program sa tastaturom dobija ponudu; tekst koji program
+/// Međuspremnik: izbor je tekst ili slika desktopa, ili ponuda programa. Program sa tastaturom dobija ponudu; tekst koji program
 /// kopira odmah se prenosi i desktopu.
 /// </summary>
 internal sealed class Clipboard(Compositor compositor)
@@ -26,7 +26,8 @@ internal sealed class Clipboard(Compositor compositor)
     private static readonly string[] TextTypes = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING", "TEXT"];
 
     private DataSource? _source;
-    private string? _text;
+    private byte[]? _data;
+    private string[] _dataTypes = [];
     private int _generation;
 
     public void SetClientSelection(ClientState client, DataSource? source)
@@ -36,17 +37,23 @@ internal sealed class Clipboard(Compositor compositor)
 
         if (_source is { } old && old != source) old.Resource.Cancelled();
         _source = source;
-        _text = null;
+        _data = null;
         _generation++;
         Announce();
         if (source is not null) CopyToDesktop(source, _generation);
     }
 
-    public void SetDesktopText(string text)
+    public void SetDesktopText(string text) => SetDesktopData(TextTypes, Encoding.UTF8.GetBytes(text));
+
+    /// <summary>Slika iz desktopa (snimak ekrana): programi je dobijaju kao <c>image/png</c>.</summary>
+    public void SetDesktopImage(byte[] png) => SetDesktopData(["image/png"], png);
+
+    private void SetDesktopData(string[] types, byte[] data)
     {
         _source?.Resource.Cancelled();
         _source = null;
-        _text = text;
+        _data = data;
+        _dataTypes = types;
         _generation++;
         Announce();
     }
@@ -78,7 +85,7 @@ internal sealed class Clipboard(Compositor compositor)
     /// <summary>Šalje programu trenutni izbor (pre nego što dobije tastaturu i kad se izbor promeni).</summary>
     public void Offer(WlDataDevice.Server device)
     {
-        var types = _source?.Types ?? (_text is null ? null : TextTypes.ToList());
+        var types = _source?.Types ?? (_data is null ? null : _dataTypes.ToList());
         if (types is null)
         {
             device.Selection(null);
@@ -99,9 +106,8 @@ internal sealed class Clipboard(Compositor compositor)
             return;
         }
 
-        if (generation == _generation && _text is { } text)
+        if (generation == _generation && _data is { } bytes && _dataTypes.Contains(type))
         {
-            var bytes = Encoding.UTF8.GetBytes(text);
             new Thread(() => Pipe.WriteAll(fd, bytes)) { IsBackground = true, Name = "clipboard-write" }.Start();
             return;
         }

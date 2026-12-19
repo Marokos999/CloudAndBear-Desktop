@@ -169,6 +169,9 @@ public interface IExternalApps
     /// <summary>Desktop je kopirao tekst: programi ga mogu nalepiti.</summary>
     void SetClipboard(string text);
 
+    /// <summary>Desktop je kopirao sliku (PNG, na primer snimak ekrana): programi je mogu nalepiti.</summary>
+    void SetClipboardImage(byte[] png);
+
     /// <summary>Pokreće program; vraća poruku kad ne uspe.</summary>
     string? Launch(ExternalProgram program);
 
@@ -214,6 +217,10 @@ public sealed class NoExternalApps : IExternalApps
     }
 
     public void SetClipboard(string text)
+    {
+    }
+
+    public void SetClipboardImage(byte[] png)
     {
     }
 

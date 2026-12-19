@@ -71,6 +71,9 @@ public partial class DesktopView : UserControl
         InitializeComponent();
         DataContext = _desktop;
         _desktop.CaptureScreen = CaptureScreen;
+        _desktop.BeginRegionCapture = BeginSnip;
+        Snip.Selected += SaveSnip;
+        Snip.Cancelled += EndSnip;
 
         // pilule crtaju zamućen isečak pozadine ispod sebe ("staklo"); izvor prati sliku pozadine glavnog ekrana
         Glass.SetSource(this, new GlassSource(this, Wallpaper));
@@ -99,6 +102,7 @@ public partial class DesktopView : UserControl
             if (e.PropertyName is nameof(DesktopViewModel.WorkAreas) or nameof(DesktopViewModel.WindowAreas)
                 or nameof(DesktopViewModel.IsCovered) or nameof(DesktopViewModel.OnSecondScreen)) ApplyScreens();
             if (e.PropertyName == nameof(DesktopViewModel.OnSecondScreen)) UpdateOverlayInsets();
+            if (e.PropertyName == nameof(DesktopViewModel.IsCovered) && _desktop.IsCovered) EndSnip();   // zaključan ekran prekida biranje snimka
             if (e.PropertyName == nameof(DesktopViewModel.AutoHide)) UpdateLayoutMetrics();   // raspored se ne menja, pa ga niko drugi ne javlja
             if (e.PropertyName == nameof(DesktopViewModel.IsLauncherOpen) && _desktop.IsLauncherOpen)
                 Dispatcher.UIThread.Post(() => SearchBox.Focus());

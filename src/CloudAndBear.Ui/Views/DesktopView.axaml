@@ -371,6 +371,9 @@
 
     </Grid>
 
+    <!-- biranje dela ekrana za snimak (Print Screen): zamrznuta slika preko desktopa, ispod zaključanog ekrana -->
+    <views:SnipOverlay x:Name="Snip" />
+
     <!-- drugi ekran dok je desktop prekriven: zatamnjen i ne prima klik -->
     <Border x:Name="SecondCover" Background="{DynamicResource LockDimBrush}" IsVisible="False" />
 
@@ -384,7 +387,7 @@
     <Border x:Name="ScreenOffCover" Background="Black" IsVisible="{Binding IsScreenOff}" />
 
     <!-- kursor miša: na uređaju ga Avalonia ne crta, pa ga crtamo sami (u prozoru na PC-u ostaje skriven) -->
-    <Canvas IsHitTestVisible="False">
+    <Canvas x:Name="CursorLayer" IsHitTestVisible="False">
       <Path x:Name="MouseCursor" IsVisible="False" Fill="White" Stroke="Black" StrokeThickness="1"
             Data="M0,0 L0,17 L4.5,13 L7.5,20 L10,19 L7,12 L12.5,12 Z" />
       <!-- kursor spoljnog programa dok je miš nad njim -->

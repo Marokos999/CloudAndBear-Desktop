@@ -4756,35 +4756,71 @@ if (wall is not null)
     SPump();
     Check(!sd.IsQuickOpen && sd.ActiveWindow?.Content is SystemViewModel, "Bočna traka: dugme Sistem otvara aplikaciju i zatvara fioku");
 
-    // snimak ekrana: Print Screen snima ceo ekran u Pictures/Snimci, a dugme u fioci je prvo zatvara
+    // snimak ekrana u Pictures/Snimci: Shift+Print Screen snima ceo ekran, Print Screen i dugme u fioci biraju deo ekrana mišem
     if (Directory.Exists(sd.ScreenshotFolder)) Directory.Delete(sd.ScreenshotFolder, recursive: true);
     string[] Shots() => Directory.Exists(sd.ScreenshotFolder) ? Directory.GetFiles(sd.ScreenshotFolder, "*.png") : [];
-    Check(DesktopShortcuts.IsReserved(Key.Snapshot, KeyModifiers.None), "Snimak: Print Screen je prečica desktopa (programi ga ne dobijaju)");
-    sWindow.KeyPress(Key.Snapshot, RawInputModifiers.None, PhysicalKey.PrintScreen, null);
-    SPump();
-    var shots = Shots();
-    var shotSize = default(PixelSize);
-    if (shots.Length == 1)
+    PixelSize ShotSize(string path)
     {
-        using var shot = new Bitmap(shots[0]);
-        shotSize = shot.PixelSize;
+        using var shot = new Bitmap(path);
+        return shot.PixelSize;
     }
 
-    Check(shots.Length == 1 && shotSize == new PixelSize(1280, 800) && new FileInfo(shots[0]).Length > 10_000,
-        $"Snimak: Print Screen pravi PNG celog ekrana ({shots.Length} fajl, {shotSize})");
+    void SnipKey(Key key, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        sWindow.KeyPress(key, modifiers, key == Key.Snapshot ? PhysicalKey.PrintScreen : PhysicalKey.Escape, null);
+        SPump();
+    }
+
+    var snip = SAll<SnipOverlay>().Single();
+    Check(DesktopShortcuts.IsReserved(Key.Snapshot, KeyModifiers.None) && DesktopShortcuts.IsReserved(Key.Snapshot, KeyModifiers.Shift),
+        "Snimak: Print Screen je prečica desktopa (programi ga ne dobijaju)");
+    SnipKey(Key.Snapshot, RawInputModifiers.Shift);
+    var shots = Shots();
+    var shotSize = shots.Length == 1 ? ShotSize(shots[0]) : default;
+    Check(shots.Length == 1 && shotSize == new PixelSize(1280, 800) && new FileInfo(shots[0]).Length > 10_000 && !snip.IsOpen,
+        $"Snimak: Shift+Print Screen pravi PNG celog ekrana ({shots.Length} fajl, {shotSize})");
     Check(sd.IsNoticeVisible && sd.Notice.StartsWith("Snimak ekrana: Pictures/Snimci/Snimak ") && sd.Notice.EndsWith(".png"), $"Snimak: obaveštenje kaže gde je slika ({sd.Notice})");
+
+    SnipKey(Key.Snapshot);
+    Check(snip.IsOpen && snip.IsEffectivelyVisible && snip.IsFocused && Shots().Length == 1, "Snimak: Print Screen otvara biranje dela ekrana i još ništa ne snima");
+    sWindow.MouseDown(new Point(300, 200), MouseButton.Left);
+    sWindow.MouseUp(new Point(301, 201), MouseButton.Left);
+    SPump();
+    Check(snip.IsOpen && snip.Selection is null && Shots().Length == 1, "Snimak: klik bez prevlačenja ne snima i ne zatvara biranje");
+    sWindow.MouseDown(new Point(500, 300), MouseButton.Left);
+    sWindow.MouseMove(new Point(400, 250));
+    SPump();
+    Check(snip.Selection == new Rect(400, 250, 100, 50), $"Snimak: izbor prati miš u svim smerovima ({snip.Selection})");
+    sWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "48-snimak-biranje.png"), new PngBitmapEncoderOptions());
+    sWindow.MouseMove(new Point(300, 200));
+    sWindow.MouseUp(new Point(300, 200), MouseButton.Left);
+    SPump();
+    var cut = Shots().Except(shots).ToArray();
+    var cutSize = cut.Length == 1 ? ShotSize(cut[0]) : default;
+    Check(cut.Length == 1 && cutSize == new PixelSize(200, 100) && !snip.IsOpen && !snip.IsVisible && !snip.IsFocused,
+        $"Snimak: puštanje miša čuva isečak i zatvara biranje ({cut.Length} fajl, {cutSize})");
+
+    SnipKey(Key.Snapshot);
+    SnipKey(Key.Escape);
+    Check(!snip.IsOpen && Shots().Length == 2, "Snimak: Escape odustaje bez snimka");
+    SnipKey(Key.Snapshot);
+    sWindow.MouseDown(new Point(300, 200), MouseButton.Right);
+    sWindow.MouseUp(new Point(300, 200), MouseButton.Right);
+    SPump();
+    Check(!snip.IsOpen && Shots().Length == 2, "Snimak: desni klik odustaje bez snimka");
 
     sd.ScreenshotDelay = TimeSpan.FromMilliseconds(1);
     sd.IsQuickOpen = true;
     SPump();
     SAll<Button>().Single(b => b.Classes.Contains("screenshot")).Command!.Execute(null);
-    for (var i = 0; i < 20 && Shots().Length < 2; i++)
+    for (var i = 0; i < 20 && !snip.IsOpen; i++)
     {
         Thread.Sleep(20);
         SPump();
     }
 
-    Check(!sd.IsQuickOpen && Shots().Length == 2, $"Snimak: dugme u fioci zatvara fioku pa snima, drugi snimak ne prepisuje prvi ({Shots().Length} fajla)");
+    Check(!sd.IsQuickOpen && snip.IsOpen && Shots().Length == 2, "Snimak: dugme u fioci zatvara fioku pa otvara biranje");
+    SnipKey(Key.Escape);
 
     sd.CaptureScreen = _ => false;
     Check(sd.TakeScreenshot() is null && sd.Notice == "Snimak ekrana nije sačuvan." && Shots().Length == 2, "Snimak: neuspeh se javlja");

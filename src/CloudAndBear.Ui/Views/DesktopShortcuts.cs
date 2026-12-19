@@ -33,8 +33,9 @@ public static class DesktopShortcuts
         new(DeviceKeys.BrightnessUp, KeyModifiers.None, d => d.BrightnessStep(10), WhenLocked: true),
         new(DeviceKeys.BrightnessDown, KeyModifiers.None, d => d.BrightnessStep(-10), WhenLocked: true),
 
-        // snimak ekrana u Pictures/Snimci
-        new(Key.Snapshot, KeyModifiers.None, d => d.TakeScreenshot()),
+        // snimak ekrana u Pictures/Snimci: biranje dela ekrana mišem, sa Shift ceo ekran odmah
+        new(Key.Snapshot, KeyModifiers.None, d => d.SnipScreen()),
+        new(Key.Snapshot, KeyModifiers.Shift, d => d.TakeScreenshot()),
 
         // zaključavanje ekrana
         new(Key.L, KeyModifiers.Control | Alt, d => d.LockCommand.Execute(null)),

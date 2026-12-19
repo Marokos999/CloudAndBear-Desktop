@@ -136,6 +136,10 @@ public sealed class FakeApps : IExternalApps
 
     public void SetClipboard(string text) => Clipboard.Add(text);
 
+    public List<byte[]> ClipboardImages { get; } = [];
+
+    public void SetClipboardImage(byte[] png) => ClipboardImages.Add(png);
+
     public string? Launch(ExternalProgram program)
     {
         Launched.Add(string.Join(" ", program.Command));

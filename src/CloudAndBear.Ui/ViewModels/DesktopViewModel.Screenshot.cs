@@ -3,7 +3,10 @@ using Avalonia.Threading;
 
 namespace CloudAndBear.Ui.ViewModels;
 
-/// <summary>Snimak ekrana: taster Print Screen i dugme "Snimak" u bočnoj traci. Slika ide u <c>Pictures/Snimci</c>.</summary>
+/// <summary>
+/// Snimak ekrana: Print Screen i dugme "Snimak" u bočnoj traci biraju deo ekrana mišem, Shift+Print Screen snima ceo
+/// ekran odmah. Slika ide u <c>Pictures/Snimci</c> i u međuspremnik spoljnih programa.
+/// </summary>
 public sealed partial class DesktopViewModel
 {
     private ICommand? _screenshotCommand;
@@ -11,30 +14,54 @@ public sealed partial class DesktopViewModel
     /// <summary>Crta ceo ekran u PNG na zadatoj putanji (daje ga pogled); false kad ne uspe.</summary>
     public Func<string, bool>? CaptureScreen { get; set; }
 
+    /// <summary>Otvara biranje dela ekrana (daje ga pogled); false kad ekran ne može da se nacrta.</summary>
+    public Func<bool>? BeginRegionCapture { get; set; }
+
     /// <summary>Folder u koji idu snimci.</summary>
     public string ScreenshotFolder => Path.Combine(Services.Files.Home, "Pictures", "Snimci");
 
     /// <summary>Koliko dugme čeka da se bočna traka skloni pre snimanja.</summary>
     public TimeSpan ScreenshotDelay { get; set; } = TimeSpan.FromMilliseconds(300);
 
-    /// <summary>Dugme u bočnoj traci: prvo zatvara traku (da ne bude na slici), pa snima.</summary>
+    /// <summary>Dugme u bočnoj traci: prvo zatvara traku (da ne bude na slici), pa otvara biranje.</summary>
     public ICommand ScreenshotCommand => _screenshotCommand ??= new RelayCommand(() =>
     {
         CloseFlyouts();
-        DispatcherTimer.RunOnce(() => TakeScreenshot(), ScreenshotDelay);
+        DispatcherTimer.RunOnce(SnipScreen, ScreenshotDelay);
     });
 
-    /// <summary>Snima ekran kakav jeste i javlja gde je slika; vraća putanju, ili null kad snimak nije uspeo.</summary>
-    public string? TakeScreenshot()
+    /// <summary>Print Screen: biranje dela ekrana mišem.</summary>
+    public void SnipScreen()
+    {
+        if (BeginRegionCapture?.Invoke() != true) Notify("Snimak ekrana nije uspeo.");
+    }
+
+    /// <summary>Shift+Print Screen: ceo ekran kakav jeste; vraća putanju, ili null kad snimak nije uspeo.</summary>
+    public string? TakeScreenshot() => SaveScreenshot(path => CaptureScreen?.Invoke(path) == true);
+
+    /// <summary>
+    /// Daje ime novom snimku, čuva ga zadatom radnjom, kopira u međuspremnik programa i javlja gde je; vraća putanju,
+    /// ili null kad čuvanje nije uspelo.
+    /// </summary>
+    public string? SaveScreenshot(Func<string, bool> save)
     {
         var name = $"Snimak {DateTime.Now:yyyy-MM-dd HH-mm-ss}";
         var path = Path.Combine(ScreenshotFolder, name + ".png");
         for (var n = 2; File.Exists(path); n++) path = Path.Combine(ScreenshotFolder, $"{name} ({n}).png");
 
-        if (CaptureScreen?.Invoke(path) != true)
+        if (!save(path))
         {
             Notify("Snimak ekrana nije sačuvan.");
             return null;
+        }
+
+        try
+        {
+            Services.External.SetClipboardImage(File.ReadAllBytes(path));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // slika je sačuvana, samo se ne lepi
         }
 
         Notify($"Snimak ekrana: Pictures/Snimci/{Path.GetFileName(path)}");

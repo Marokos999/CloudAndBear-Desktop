@@ -144,6 +144,8 @@ public sealed class WaylandHost : IExternalApps, IDisposable
 
     public void SetClipboard(string text) => _compositor.Post(() => _compositor.Clipboard.SetDesktopText(text));
 
+    public void SetClipboardImage(byte[] png) => _compositor.Post(() => _compositor.Clipboard.SetDesktopImage(png));
+
     public event Action<string>? OpenRequested;
 
     public async Task<(ExternalProgram? Program, string? Problem)> FindHandlerAsync(string path)
