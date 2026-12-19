@@ -31,6 +31,18 @@ configure)
         systemctl start systemd-zram-setup@zram0.service > /dev/null 2>&1 || true
         systemctl try-restart systemd-oomd.service > /dev/null 2>&1 || true
 
+        # usbguard se pri instalaciji nakratko pokrene i tada jezgru zabrani nove USB uređaje (authorized_default=0), a to
+        # ne vrati kad se zaustavi: miš ili disk koji se posle toga ponovo prijavi ostaje mrtav do restarta. Dok usbguard
+        # ne radi, zabrana se vraća i odbijeni uređaji se puštaju.
+        if ! systemctl is-active --quiet usbguard.service; then
+            for f in /sys/bus/usb/devices/usb*/authorized_default; do
+                [ -w "$f" ] && echo 1 > "$f" 2> /dev/null || true
+            done
+            for f in /sys/bus/usb/devices/*/authorized; do
+                [ "$(cat "$f" 2> /dev/null)" = 0 ] && echo 1 > "$f" 2> /dev/null || true
+            done
+        fi
+
         # kdump (pad jezgra se snima za analizu): jednom po računaru, jer traži rezervisanu memoriju (crashkernel, važi posle
         # restarta) i izmenu GRUB-a; kexec_load_disabled je zato 0 u sysctl-u ovog paketa zaštite
         if [ ! -e "$stamp" ]; then
