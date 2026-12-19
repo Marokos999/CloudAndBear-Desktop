@@ -61,6 +61,8 @@ public partial class PanelView : UserControl
             Parts.Hug = value != PanelMode.Full;
             // deo koji pilula ne pokazuje se ukida iz stabla, da ga provere i fokus ne nalaze dvaput (sat, Start, dugmad programa)
             if (value == PanelMode.Dock) Parts.Children.Remove(RightPart);
+            // traka dole je preko cele širine, a Start i programi stoje na njenoj sredini
+            if (value == PanelMode.Dock) Parts.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
             if (value == PanelMode.Status) Parts.Children.Remove(Strip);
             EnvChip.IsVisible = value == PanelMode.Status;
             ClockSeparator.IsVisible = value == PanelMode.Status;

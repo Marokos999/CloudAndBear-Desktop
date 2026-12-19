@@ -17,9 +17,12 @@
     <Setter Property="CornerRadius" Value="{DynamicResource RadiusL}" />
     <Setter Property="Padding" Value="6,0" />
   </Style>
-  <!-- dok programa: traka preko cele širine, dugmad sleva nadesno kao u Windows-u -->
+  <!-- dok programa: traka kao u Windows-u, celom širinom ekrana i uz samu donju ivicu (bez razmaka i zaobljenja, ivica
+       samo gore); Start i programi su na njenoj sredini -->
   <Style Selector="Border.panel.pill.appdock">
     <Setter Property="Height" Value="50" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
   </Style>
   <Style Selector="Border.panel.pill.statuspill">
     <Setter Property="Height" Value="44" />
