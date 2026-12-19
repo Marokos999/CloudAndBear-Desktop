@@ -4747,13 +4747,48 @@ if (wall is not null)
     Check(SAll<Slider>().Count(s => s.IsEffectivelyVisible) == 3 && SAll<ToggleSwitch>().Count(t => t.IsEffectivelyVisible) >= 3
           && SAll<ToggleSwitch>().Where(t => t.IsEffectivelyVisible && t.Name is not ("TilingSwitch" or "FetchSwitch" or "AutoHideSwitch")).All(t => !t.IsEnabled), "Bočna traka: Izgled se otvara, ono što još ne radi je prigušeno");
 
-    // gornji red: tema, boja, snimak i prečice još ne rade; Podešavanja, Sistem i Zaključaj rade
+    // gornji red: tema, boja i prečice još ne rade, snimak radi; Podešavanja, Sistem i Zaključaj rade
     var top = SAll<Button>().Where(b => b.Classes.Contains("sidebtn") && !b.Classes.Contains("wide")).ToList();
     var real = SAll<Button>().Where(b => b.Classes.Contains("sidebtn") && b.Classes.Contains("wide")).ToList();
-    Check(top.Count == 4 && top.All(b => !b.IsEnabled) && real.Count == 3 && real.All(b => b.IsEnabled), "Bočna traka: gornja dugmad prigušena, aplikacije rade");
+    Check(top.Count == 4 && top.All(b => b.IsEnabled == b.Classes.Contains("screenshot")) && real.Count == 3 && real.All(b => b.IsEnabled),
+        "Bočna traka: od gornje dugmadi radi samo Snimak, aplikacije rade");
     real.Single(b => b.Classes.Contains("opensystem")).Command!.Execute(null);
     SPump();
     Check(!sd.IsQuickOpen && sd.ActiveWindow?.Content is SystemViewModel, "Bočna traka: dugme Sistem otvara aplikaciju i zatvara fioku");
+
+    // snimak ekrana: Print Screen snima ceo ekran u Pictures/Snimci, a dugme u fioci je prvo zatvara
+    if (Directory.Exists(sd.ScreenshotFolder)) Directory.Delete(sd.ScreenshotFolder, recursive: true);
+    string[] Shots() => Directory.Exists(sd.ScreenshotFolder) ? Directory.GetFiles(sd.ScreenshotFolder, "*.png") : [];
+    Check(DesktopShortcuts.IsReserved(Key.Snapshot, KeyModifiers.None), "Snimak: Print Screen je prečica desktopa (programi ga ne dobijaju)");
+    sWindow.KeyPress(Key.Snapshot, RawInputModifiers.None, PhysicalKey.PrintScreen, null);
+    SPump();
+    var shots = Shots();
+    var shotSize = default(PixelSize);
+    if (shots.Length == 1)
+    {
+        using var shot = new Bitmap(shots[0]);
+        shotSize = shot.PixelSize;
+    }
+
+    Check(shots.Length == 1 && shotSize == new PixelSize(1280, 800) && new FileInfo(shots[0]).Length > 10_000,
+        $"Snimak: Print Screen pravi PNG celog ekrana ({shots.Length} fajl, {shotSize})");
+    Check(sd.IsNoticeVisible && sd.Notice.StartsWith("Snimak ekrana: Pictures/Snimci/Snimak ") && sd.Notice.EndsWith(".png"), $"Snimak: obaveštenje kaže gde je slika ({sd.Notice})");
+
+    sd.ScreenshotDelay = TimeSpan.FromMilliseconds(1);
+    sd.IsQuickOpen = true;
+    SPump();
+    SAll<Button>().Single(b => b.Classes.Contains("screenshot")).Command!.Execute(null);
+    for (var i = 0; i < 20 && Shots().Length < 2; i++)
+    {
+        Thread.Sleep(20);
+        SPump();
+    }
+
+    Check(!sd.IsQuickOpen && Shots().Length == 2, $"Snimak: dugme u fioci zatvara fioku pa snima, drugi snimak ne prepisuje prvi ({Shots().Length} fajla)");
+
+    sd.CaptureScreen = _ => false;
+    Check(sd.TakeScreenshot() is null && sd.Notice == "Snimak ekrana nije sačuvan." && Shots().Length == 2, "Snimak: neuspeh se javlja");
+    Directory.Delete(sd.ScreenshotFolder, recursive: true);
 
     // podnožje je uvek vidljivo
     sd.IsQuickOpen = true;

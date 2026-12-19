@@ -70,6 +70,7 @@ public partial class DesktopView : UserControl
         _desktop = new DesktopViewModel(services);
         InitializeComponent();
         DataContext = _desktop;
+        _desktop.CaptureScreen = CaptureScreen;
 
         // pilule crtaju zamućen isečak pozadine ispod sebe ("staklo"); izvor prati sliku pozadine glavnog ekrana
         Glass.SetSource(this, new GlassSource(this, Wallpaper));

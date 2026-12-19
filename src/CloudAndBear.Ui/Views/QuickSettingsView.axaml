@@ -33,7 +33,7 @@
             <TextBlock Classes="caption tilename" Text="Boja" HorizontalAlignment="Center" />
           </StackPanel>
           <StackPanel Spacing="4" Margin="0,0,8,0">
-            <Button Classes="sidebtn" IsEnabled="False" ToolTip.Tip="Snimak ekrana (uskoro)">
+            <Button Classes="sidebtn screenshot" Command="{Binding ScreenshotCommand}" ToolTip.Tip="Snimak ekrana (Print Screen)">
               <Path Classes="icon" Data="{x:Static vm:Icons.Screenshot}" />
             </Button>
             <TextBlock Classes="caption tilename" Text="Snimak" HorizontalAlignment="Center" />
