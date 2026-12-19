@@ -478,10 +478,10 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
 {
     var environment = new Dictionary<string, string> { ["WAYLAND_DISPLAY"] = "wayland-cab", ["XDG_CURRENT_DESKTOP"] = "CloudAndBear", ["QT_QPA_PLATFORM"] = "" };
     var commands = SessionSetup.Commands(name => environment.GetValueOrDefault(name)).Select(c => string.Join(" ", c)).ToList();
-    Check(commands.Count == 3 && commands[0] == "daemon-reload" && commands[1] == "import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP"
+    Check(commands.Count == 4 && commands[3] == "try-restart --no-block xdg-desktop-portal-gtk.service xdg-desktop-portal.service" && commands[0] == "daemon-reload" && commands[1] == "import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP"
           && commands[2].StartsWith("start --no-block pipewire.socket ") && commands[2].Contains("wireplumber.service"),
         $"sesija: novo učitavanje, okruženje pa zvuk ({string.Join(" | ", commands)})");
-    Check(SessionSetup.Commands(_ => null).Select(c => c[0]).SequenceEqual(["daemon-reload", "start"]), "sesija: bez promenljivih ništa se ne uvozi");
+    Check(SessionSetup.Commands(_ => null).Select(c => c[0]).SequenceEqual(["daemon-reload", "start", "try-restart"]), "sesija: bez promenljivih ništa se ne uvozi");
 }
 
 // ================= Poklopac i tasteri za napajanje =================

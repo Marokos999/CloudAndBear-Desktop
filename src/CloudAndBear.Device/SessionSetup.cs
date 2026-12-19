@@ -16,6 +16,8 @@ public static class SessionSetup
     private static readonly string[] Sound =
         ["pipewire.socket", "pipewire-pulse.socket", "pipewire.service", "pipewire-pulse.service", "wireplumber.service"];
 
+    private static readonly string[] Portals = ["xdg-desktop-portal-gtk.service", "xdg-desktop-portal.service"];
+
     /// <summary>Argumenti za <c>systemctl --user</c>, redom.</summary>
     public static IReadOnlyList<IReadOnlyList<string>> Commands(Func<string, string?> environment)
     {
@@ -23,6 +25,8 @@ public static class SessionSetup
         var commands = new List<IReadOnlyList<string>> { new[] { "daemon-reload" } };   // jedinice instalirane posle prijave
         if (set.Count > 0) commands.Add(["import-environment", .. set]);
         commands.Add(["start", "--no-block", .. Sound]);
+        // portali su vezani za Wayland vezu prethodnog pokretanja desktopa (i čitaju podešavanje samo na startu): neka krenu iznova
+        commands.Add(["try-restart", "--no-block", .. Portals]);
         return commands;
     }
 
