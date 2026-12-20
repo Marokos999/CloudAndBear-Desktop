@@ -115,6 +115,24 @@ public static class CameraImage
     public static CameraSize PhotoSize(int width, int height, int wantedWidth) =>
         wantedWidth <= width || width <= 0 ? new CameraSize(width, height) : new CameraSize(wantedWidth, (int)Math.Round(height * (double)wantedWidth / width));
 
+    /// <summary>Širine na koje se živa slika može uvećati, od najveće: samo veće od onoga što kamera sama daje.</summary>
+    public static IReadOnlyList<int> LiveWidths(int cameraWidth) => cameraWidth <= 0 ? [] : [.. new[] { 1920, 1280 }.Where(w => w > cameraWidth)];
+
+    /// <summary>Uvećava živu sliku na traženu širinu (glatko, isti odnos strana); manja ili ista širina vraća istu sliku.</summary>
+    public static CameraFrame Enlarge(CameraFrame frame, int wantedWidth)
+    {
+        var size = PhotoSize(frame.Width, frame.Height, wantedWidth);
+        if (size.Width == frame.Width) return frame;
+
+        using var original = new SKBitmap(new SKImageInfo(frame.Width, frame.Height, SKColorType.Bgra8888, SKAlphaType.Opaque));
+        Marshal.Copy(frame.Pixels, 0, original.GetPixels(), Math.Min(frame.Pixels.Length, original.ByteCount));
+        using var large = new SKBitmap(new SKImageInfo(size.Width, size.Height, SKColorType.Bgra8888, SKAlphaType.Opaque));
+        original.ScalePixels(large, new SKSamplingOptions(SKCubicResampler.CatmullRom));
+        var pixels = new byte[size.Width * size.Height * 4];
+        for (var y = 0; y < size.Height; y++) Marshal.Copy(large.GetPixels() + y * large.RowBytes, pixels, y * size.Width * 4, size.Width * 4);
+        return new CameraFrame(size.Width, size.Height, pixels);
+    }
+
     /// <summary>PNG slike sa kamere: izoštrena, pa uvećana na traženu širinu (glatko, bikubno).</summary>
     public static byte[] Png(CameraFrame frame, int wantedWidth, int sharpen)
     {

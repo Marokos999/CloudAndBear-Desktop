@@ -5036,7 +5036,7 @@ if (wall is not null)
     CPump();
     var cam = cd.ActiveWindow?.Content as CameraViewModel;
     var camSession = fakeCamera.Sessions.LastOrDefault();
-    Check(cam is { IsLive: true, HasProblem: false } && camSession is { IsDisposed: false } && COne<ComboBox>("SizeBox").ItemCount == 2 && COne<ComboBox>("SizeBox").SelectedIndex == 0
+    Check(cam is { IsLive: true, HasProblem: false } && camSession is { IsDisposed: false } && COne<ComboBox>("SizeBox").ItemCount == 4 && COne<ComboBox>("SizeBox").SelectedIndex == 2
           && !COne<ComboBox>("CameraBox").IsEffectivelyVisible, $"Kamera: otvara se i čita kameru ({cam?.Problem})");
     Check(COne<Image>("Preview").Source is null && cam!.TakePhoto() is null && cam.Message == "Nema slike za snimanje.", "Kamera: pre prve slike nema šta da se sačuva");
     camSession!.Send();
@@ -5091,10 +5091,20 @@ if (wall is not null)
     COne<Slider>("SharpenSlider").Value = 40;
     CPump();
 
-    COne<ComboBox>("SizeBox").SelectedIndex = 1;
+    Check(cam.Sizes.SequenceEqual(["1920 × 1440 (uvećano)", "1280 × 960 (uvećano)", "640 × 480", "320 × 240"]) && cam.SelectedSize == 2,
+        $"Kamera: uz veličine kamere nude se i uvećane ({string.Join(", ", cam.Sizes)}; {cam.SelectedSize})");
+    COne<ComboBox>("SizeBox").SelectedIndex = 0;
+    CPump();
+    var camLarge = fakeCamera.Sessions.Last();
+    camLarge.Send();
+    CPump();
+    Check(camLarge != camSession && camLarge.Size == new CameraSize(640, 480) && cam.Latest is { Width: 1920, Height: 1440 } && cam.SelectedSize == 0
+          && cd.Services.Settings.Current.CameraLiveWidth == 1920, $"Kamera: uvećana živa slika se pravi od najveće koju kamera daje i pamti se ({cam.Latest?.Width}, {cam.SelectedSize})");
+
+    COne<ComboBox>("SizeBox").SelectedIndex = 3;
     CPump();
     var smaller = fakeCamera.Sessions.Last();
-    Check(camSession.IsDisposed && smaller != camSession && smaller.Size == new CameraSize(320, 240) && cam.SelectedSize == 1 && COne<Image>("Preview").Source is null,
+    Check(camSession.IsDisposed && smaller != camSession && smaller.Size == new CameraSize(320, 240) && cam.SelectedSize == 3 && cd.Services.Settings.Current.CameraLiveWidth == 0 && COne<Image>("Preview").Source is null,
         $"Kamera: nova veličina otvara kameru ponovo ({camSession.IsDisposed}, {smaller.Size}, {cam.SelectedSize}, {COne<Image>("Preview").Source is null})");
     smaller.Unplug();
     CPump();
