@@ -209,6 +209,12 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
     pokreće servis desktopa. Desktop pokrenut prelaskom kreće zaključan bez obzira na podešavanja (i ispred prvog
     pokretanja), pa se bez lozinke novog naloga ne ulazi; nalog bez lozinke se odbija.
   - Ograničenje: jedna sesija. Prelazak gasi programe prethodnog korisnika; dve sesije u isto vreme nisu podržane.
+  - Proba u VM `cab-secureboot-test` (2026-12-20, paket `+202612201038`): meni napajanja, zaključavanje, spisak
+    naloga i sam prelazak rade (polkit pušta, `desktop-user`, oznaka i generator su upisani), ali se desktop posle toga
+    nije podigao: `systemctl restart` ga ostavlja ugašenog (OnSuccess= vraća prijavu na tty1, novi proces dobija SIGHUP).
+    Ispravljeno: stop, pauza, start iz posebne jedinice (`systemd-run`). Ispravka još nije probana u VM.
+  - Ista proba: `systemd-sysctl` je pao pri nadogradnji jer se `kernel.kexec_load_disabled` sa 1 ne vraća na 0 do
+    restarta; u fajlu je sada sa crticom (greška upisa se zanemaruje).
   - Na uređaju proveriti: da polkit pušta radnju iz sesije desktopa, da se servis digne pod novim nalogom i da
     posle restarta računara ostane poslednji izabrani nalog.
   - Sitnica sa Markovog snimka: prozor Sistem na računaru bez baterije umesto "nema baterije" pokazuje koliko radi.

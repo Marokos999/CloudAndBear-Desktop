@@ -35,7 +35,11 @@ printf '%s\n' "$name" > /etc/cloudandbear/desktop-user.new
 chmod 644 /etc/cloudandbear/desktop-user.new
 mv /etc/cloudandbear/desktop-user.new /etc/cloudandbear/desktop-user
 
-# generator iznova piše pod kojim nalogom servis radi; restart ide bez čekanja (gasi i ovu skriptu)
+# generator iznova piše pod kojim nalogom servis radi
 systemctl daemon-reload
-systemctl --no-block restart cloudandbear-desktop.service
+# Ponovno pokretanje ide iz posebne jedinice, van servisa desktopa (njegovo gašenje bi ugasilo i ovu skriptu pre nego što
+# stigne da ga pokrene). Namerno stop, pauza, start, kao u postinst: atomski "systemctl restart" ostavlja desktop ugašen,
+# jer OnSuccess= vraća prijavu na tty1 baš kad se on ponovo diže (viđeno u VM 2026-12-20: novi proces ubijen sa SIGHUP).
+systemd-run --quiet --collect --no-block --unit="cloudandbear-switch-$$" /bin/sh -c \
+    'systemctl stop cloudandbear-desktop.service; sleep 1; systemctl reset-failed cloudandbear-desktop.service 2> /dev/null; systemctl start cloudandbear-desktop.service'
 echo "Prelazak na nalog $name."
