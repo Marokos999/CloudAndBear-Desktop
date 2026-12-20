@@ -8283,6 +8283,8 @@ if (wall is not null)
     TPump();
     var ctHint = ((Visual)ctNoneWindow).GetVisualDescendants().OfType<Border>().Single(b => b.Name == "CatalogHint");
     Check(ctNone.ShowCatalogHint && ctHint.IsEffectivelyVisible && ctNone.CatalogCategories.Count == 1, "Katalog: bez podataka stoji uputstvo kako se katalog preuzima");
+    Check(!ctNone.IsCatalogLoading && !((Visual)ctNoneWindow).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "CatalogLoading").IsVisible
+          && new SoftwareViewModel(new FakeSoftwareService(), (_, _) => { }).IsCatalogLoading, "Katalog: dok se čita stoji poruka, posle čitanja nestaje");
     ctNone.FindCatalogPackage.Execute(null);
     Check(ctNone.Query == "appstream", "Katalog: dugme u uputstvu traži paket appstream");
     ctNoneWindow.Close();

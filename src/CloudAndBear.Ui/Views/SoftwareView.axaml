@@ -83,6 +83,8 @@
 
         <!-- naslovna strana: baner i tri preporučena programa, dok ništa nije traženo -->
         <StackPanel x:Name="FeaturedPanel" Grid.Row="2" Spacing="12" IsVisible="{Binding ShowFeatured}">
+          <!-- katalog se još čita: kategorije levo stižu za koji trenutak -->
+          <TextBlock x:Name="CatalogLoading" Classes="caption muted" Text="Čitam katalog programa…" IsVisible="{Binding IsCatalogLoading}" />
           <!-- katalog još nije preuzet: kako se dobija -->
           <Border x:Name="CatalogHint" Classes="card" IsVisible="{Binding ShowCatalogHint}">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">

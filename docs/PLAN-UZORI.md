@@ -235,7 +235,20 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   - Kompozitor: izvor prevlačenja je sada program ili desktop (`IDragSource`, `DesktopDragSource`).
   - Provereno probnim programom u VM (196 provera, 6 novih) i proverama desktopa na PC-u. Sa pravim pregledačem još
     nije probano.
+- (30) Proba u VM `cab-secureboot-test` 2026-12-20 (paket `+202612201151`), mišem i tastaturom spolja (VirtualBox
+  API), sa snimcima ekrana. **Radi:** Uređivač sa karticama (dva fajla iz Fajlova = dve kartice); redosled ikona u
+  traci prevlačenjem; alati za snimak (marker, elipsa, tekst, zamućenje; crtež je u sačuvanoj slici); Programi sa
+  katalogom (2.085 programa, prave ikone, dugme u redu pokazuje plan instalacije); Zauzeće diska; prevlačenje fajla
+  iz Fajlova u pravi Firefox (otvorio ga je u novoj kartici, stiglo "Program je preuzeo"); premeštanje kartica
+  unutar Firefoxa (protokol: target, action, dnd_finished).
+  - Nađeno: prvo čitanje kataloga u VM traje nekoliko sekundi bez ikakve poruke (dodato "Čitam katalog programa…");
+    Fajlovi ne primete izmenu foldera spolja (obrisani fajlovi ostaju na spisku do ponovnog ulaska u folder);
+    jednom se biranje snimka zatvorilo samo ("Snimak ekrana je kopiran") dok su klikovi stizali bez pauze, a u
+    ponovljenoj probi sa pauzama nije: uzrok nije nađen.
+  - Nije probano: "Izvuci tekst" (nema `tesseract-ocr`), dok po okruženju i Super+Shift+N (jedan ekran, dok je u
+    ovom izgledu sakriven), prevlačenje između dva različita programa.
 - **I dalje ostaje:**
+  - Fajlovi: praćenje izmena foldera spolja.
   - Prevlačenje iz tuđih programa u naše Fajlove (obrnut smer), i više izabranih fajlova odjednom i slika iz programa u naš međuspremnik; Orca i AT-SPI;
     vremenska prognoza u traci (spoljni servis); particionisanje diskova; SELinux i prelazak na `firewalld` (traže
     Marka uz uređaj i `sudo`); dok na drugom monitoru.

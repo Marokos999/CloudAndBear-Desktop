@@ -121,6 +121,9 @@ public sealed partial class SoftwareViewModel
     /// <summary>Katalog je pročitan i prazan: pokazuje se uputstvo kako se preuzima.</summary>
     public bool ShowCatalogHint => _catalogLoaded && !HasCatalog;
 
+    /// <summary>Katalog se još čita (prvo čitanje nekoliko hiljada programa traje koju sekundu).</summary>
+    public bool IsCatalogLoading => !_catalogLoaded;
+
     /// <summary>Katalog postoji, ali nijedan program nema ikonu: arhive ikona još nisu preuzete.</summary>
     public bool ShowIconsHint => HasCatalog && _catalogApps.All(a => a.IconPath is null);
 
@@ -208,6 +211,7 @@ public sealed partial class SoftwareViewModel
         Raise(nameof(CatalogCategories));
         Raise(nameof(HasCatalog));
         Raise(nameof(ShowCatalogHint));
+        Raise(nameof(IsCatalogLoading));
         Raise(nameof(ShowIconsHint));
         Raise(nameof(Companion));
         Raise(nameof(HasCompanionHint));
