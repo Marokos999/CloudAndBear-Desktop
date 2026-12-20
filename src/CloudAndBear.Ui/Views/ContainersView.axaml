@@ -8,7 +8,7 @@
 
     <Grid ColumnDefinitions="*,Auto">
       <TextBlock Classes="title" Text="{Binding Summary}" VerticalAlignment="Center" />
-      <Button Grid.Column="1" Content="Osveži" Command="{Binding Refresh}" />
+      <Button Grid.Column="1" Classes="tool" Tag="{x:Static vm:Icons.Refresh}" Content="Osveži" Command="{Binding Refresh}" />
     </Grid>
 
     <TextBlock Grid.Row="1" Text="{Binding Problem}" IsVisible="{Binding HasProblem}"
@@ -32,10 +32,10 @@
     </Border>
 
     <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="12" IsVisible="{Binding NotConfirming}">
-      <Button Content="Pokreni" Command="{Binding Start}" />
-      <Button Content="Zaustavi" Command="{Binding Stop}" />
-      <Button Content="Restartuj" Command="{Binding Restart}" />
-      <Button Content="Obriši" Command="{Binding Remove}" />
+      <Button Classes="tool" Tag="{x:Static vm:Icons.Play}" Content="Pokreni" Command="{Binding Start}" />
+      <Button Classes="tool" Tag="{x:Static vm:Icons.Stop}" Content="Zaustavi" Command="{Binding Stop}" />
+      <Button Classes="tool" Tag="{x:Static vm:Icons.Restart}" Content="Restartuj" Command="{Binding Restart}" />
+      <Button Classes="tool" Tag="{x:Static vm:Icons.Trash}" Content="Obriši" Command="{Binding Remove}" />
       <TextBlock Classes="muted" Text="{Binding Message}" IsVisible="{Binding HasMessage}"
                  VerticalAlignment="Center" Margin="8,0,0,0" />
     </StackPanel>

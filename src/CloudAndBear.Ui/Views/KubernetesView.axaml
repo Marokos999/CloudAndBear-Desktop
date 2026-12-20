@@ -8,7 +8,7 @@
 
     <Grid ColumnDefinitions="*,Auto">
       <TextBlock Classes="title" Text="{Binding Summary}" VerticalAlignment="Center" />
-      <Button Grid.Column="1" Content="Osveži" Command="{Binding Refresh}" />
+      <Button Grid.Column="1" Classes="tool" Tag="{x:Static vm:Icons.Refresh}" Content="Osveži" Command="{Binding Refresh}" />
     </Grid>
 
     <TextBlock Grid.Row="1" Text="{Binding Problem}" IsVisible="{Binding HasProblem}"

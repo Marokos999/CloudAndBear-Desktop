@@ -42,7 +42,7 @@
               <KeyBinding Gesture="Enter" Command="{Binding Search}" />
             </TextBox.KeyBindings>
           </TextBox>
-          <Button Grid.Column="1" Classes="search" Content="Traži" Command="{Binding Search}" />
+          <Button Grid.Column="1" Classes="tool search" Tag="{x:Static vm:Icons.Search}" Content="Traži" Command="{Binding Search}" />
         </Grid>
 
         <TextBlock Grid.Row="1" Classes="caption muted" Text="{Binding Status}" TextWrapping="Wrap" />
@@ -86,7 +86,7 @@
       <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
           <TextBlock Classes="updates-text" Text="{Binding UpdatesText}" TextWrapping="Wrap" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Classes="check" Content="Proveri" Command="{Binding CheckUpdates}" />
+          <Button Grid.Column="1" Classes="tool check" Tag="{x:Static vm:Icons.Refresh}" Content="Proveri" Command="{Binding CheckUpdates}" />
           <Button Grid.Column="2" Classes="accent upgrade" Content="Nadogradi sve" Command="{Binding UpgradeAll}" />
         </Grid>
         <TextBlock Grid.Row="1" Classes="caption muted last-check" Text="{Binding LastCheckText}" />
@@ -106,7 +106,7 @@
         <StackPanel x:Name="FirmwarePanel" Grid.Row="3" Spacing="6" IsVisible="{Binding HasFirmware}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBlock Classes="caption muted firmware-text" Text="{Binding FirmwareText}" TextWrapping="Wrap" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Classes="firmware" Content="Nadogradi firmver" Command="{Binding UpgradeFirmware}" />
+            <Button Grid.Column="1" Classes="tool firmware" Tag="{x:Static vm:Icons.Download}" Content="Nadogradi firmver" Command="{Binding UpgradeFirmware}" />
           </Grid>
           <ItemsControl ItemsSource="{Binding Firmware}">
             <ItemsControl.ItemTemplate>
@@ -131,7 +131,7 @@
         </ScrollViewer>
         <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding !HasPlan}">
           <Button Classes="accent install" Content="Instaliraj" Command="{Binding Install}" />
-          <Button Classes="uninstall" Content="Ukloni" Command="{Binding Remove}" />
+          <Button Classes="tool uninstall" Tag="{x:Static vm:Icons.Trash}" Content="Ukloni" Command="{Binding Remove}" />
           <TextBlock Classes="caption muted" Text="Ovaj paket drži sistem i ne uklanja se." IsVisible="{Binding IsProtected}"
                      VerticalAlignment="Center" />
         </StackPanel>

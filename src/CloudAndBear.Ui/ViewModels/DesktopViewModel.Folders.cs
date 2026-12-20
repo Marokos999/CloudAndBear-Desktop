@@ -15,6 +15,21 @@ public sealed class LauncherFolderViewModel : ViewModelBase
 
     public string Title { get; }
 
+    /// <summary>Ikona grupe u levoj koloni menija.</summary>
+    public string Icon => Title switch
+    {
+        "Sve" => Icons.Apps,
+        "Omiljeno" => Icons.Star,
+        "Razvoj" => Icons.Terminal,
+        "Sistem" => Icons.Settings,
+        "Alati" => Icons.Calculator,
+        "Internet" => Icons.Globe,
+        "Mediji" => Icons.Play,
+        "Kancelarija" => Icons.File,
+        "Igre" => Icons.Program,
+        _ => Icons.Folder,
+    };
+
     public ICommand SelectCommand { get; }
 
     public bool IsSelected

@@ -143,7 +143,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
             new("Podešavanja", Icons.Settings, () => new SettingsViewModel(services.Settings, services.Keyboard, () => _ = LockAsync(), services.Time, services.Power,
                 services.Display, services.System.RestartDesktop, () => UnsavedWarning, services.LayoutCatalog, services.Users,
                 RunPackageCommand, services.System.Hostname, services.Security, services.Profiles, services.Printers, services.Audio),
-                Width: 680, Height: 600),
+                Width: 920, Height: 640),
             new("Stil",Icons.Style, () => new StyleGuideViewModel(), Width: 760, Height: 520),
         ];
 
@@ -805,6 +805,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
         _onSecondScreen = second;
         Raise(nameof(OnSecondScreen));
         Raise(nameof(LauncherListHeight));
+        Raise(nameof(LauncherListMinHeight));
         Raise(nameof(NotificationListHeight));
     }
 
@@ -938,6 +939,9 @@ public sealed partial class DesktopViewModel : ViewModelBase
     /// <summary>Najveća visina spiska u pokretaču (sa instaliranim programima se skroluje).</summary>
     public double LauncherListHeight => Math.Max(120, CurrentWork.Height - 150);
 
+    /// <summary>Meni ne skače po visini kad grupa ima malo programa: spisak je bar toliko visok.</summary>
+    public double LauncherListMinHeight => Math.Min(LauncherListHeight, 380);
+
     /// <summary>Najveća visina spiska obaveštenja: ispod njega mora da stane i kalendar.</summary>
     public double NotificationListHeight => Math.Max(80, CurrentWork.Height - 490);
 
@@ -975,6 +979,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
         _screenWidth = screen.Width;
         _screenHeight = screen.Height;
         Raise(nameof(LauncherListHeight));
+        Raise(nameof(LauncherListMinHeight));
         Raise(nameof(NotificationListHeight));
         Raise(nameof(WorkAreas));
         ReportScreens();

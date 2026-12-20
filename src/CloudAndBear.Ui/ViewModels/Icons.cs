@@ -129,6 +129,32 @@ public static class Icons
 
     public const string Screenshot = "M2,5 H4.5 L5.5,3.5 H10.5 L11.5,5 H14 V12.5 H2 Z M10,8.5 A2,2 0 1 1 6,8.5 A2,2 0 1 1 10,8.5";
 
+    // ikone alatki i mesta (traka alatki u Fajlovima i Uređivaču, bočna traka Podešavanja)
+    public const string Home = "M2,8 L8,2.5 L14,8 M3.5,7 V13.5 H12.5 V7";
+    public const string Download = "M8,2.5 V10.5 M4.5,7.5 L8,11 L11.5,7.5 M3,13.5 H13";
+    public const string Trash = "M3,4.5 H13 M6,4.5 V2.5 H10 V4.5 M4.5,4.5 L5,13.5 H11 L11.5,4.5 M7,7 V11 M9,7 V11";
+    public const string Computer = "M2,3 H14 V11 H2 Z M6,13.5 H10 M8,11 V13.5";
+    public const string ArrowUp = "M8,13 V3.5 M4,7 L8,3 L12,7";
+    public const string Copy = "M5.5,5.5 H13.5 V13.5 H5.5 Z M2.5,10.5 V2.5 H10.5";
+    public const string Cut = "M2.5,12 A1.5,1.5 0 1 0 5.5,12 A1.5,1.5 0 1 0 2.5,12 M10.5,12 A1.5,1.5 0 1 0 13.5,12 A1.5,1.5 0 1 0 10.5,12 M5,10.8 L11,2.5 M11,10.8 L5,2.5";
+    public const string Paste = "M4,3.5 H3 V14 H13 V3.5 H12 M5.5,2.5 H10.5 V5 H5.5 Z";
+    public const string FolderPlus = "M1.5,4 H6 L7.5,5.5 H14.5 V13 H1.5 Z M8,7.5 V11 M6.25,9.25 H9.75";
+    public const string Search = "M10.5,7 A3.5,3.5 0 1 1 3.5,7 A3.5,3.5 0 1 1 10.5,7 M9.6,9.6 L13.5,13.5";
+    public const string Save = "M2.5,2.5 H11 L13.5,5 V13.5 H2.5 Z M5,2.5 V6 H10 V2.5 M5,13.5 V9.5 H11 V13.5";
+    public const string Undo = "M3,6.5 H10 A3.5,3.5 0 0 1 10,13.5 H6 M5.5,4 L3,6.5 L5.5,9";
+    public const string Redo = "M13,6.5 H6 A3.5,3.5 0 0 0 6,13.5 H10 M10.5,4 L13,6.5 L10.5,9";
+    public const string FilePlus = "M4,1.5 H9.5 L12.5,4.5 V14.5 H4 Z M8,7 V11 M6,9 H10";
+    public const string Mouse = "M8,1.5 A4,4 0 0 1 12,5.5 V10.5 A4,4 0 0 1 4,10.5 V5.5 A4,4 0 0 1 8,1.5 M8,4 V6.5";
+    public const string Printer = "M4.5,5.5 V2.5 H11.5 V5.5 M4.5,11 H2.5 V5.5 H13.5 V11 H11.5 M4.5,9 H11.5 V13.5 H4.5 Z";
+    public const string User = "M10.5,5 A2.5,2.5 0 1 1 5.5,5 A2.5,2.5 0 1 1 10.5,5 M3,13.5 A5,5 0 0 1 13,13.5";
+    public const string Clock = "M14,8 A6,6 0 1 1 2,8 A6,6 0 1 1 14,8 M8,4.5 V8 L10.5,9.5";
+    public const string Touchpad = "M2.5,3 H13.5 V13 H2.5 Z M2.5,10 H13.5 M8,10 V13";
+    public const string Refresh = "M13,8 A5,5 0 1 1 11.5,4.4 M11.5,1.8 V4.6 H8.7";
+    public const string ChevronLeft = "M10,3.5 L5.5,8 L10,12.5";
+    public const string Link = "M6.5,9.5 L9.5,6.5 M7,4.5 L8.5,3 A2.5,2.5 0 0 1 13,7.5 L11.5,9 M9,11.5 L7.5,13 A2.5,2.5 0 0 1 3,8.5 L4.5,7";
+    public const string Apps = "M2.5,2.5 H6.5 V6.5 H2.5 Z M9.5,2.5 H13.5 V6.5 H9.5 Z M2.5,9.5 H6.5 V13.5 H2.5 Z M9.5,9.5 H13.5 V13.5 H9.5 Z";
+    public const string Star = "M8,2 L9.8,6 L14,6.4 L10.8,9.2 L11.8,13.5 L8,11.2 L4.2,13.5 L5.2,9.2 L2,6.4 L6.2,6 Z";
+    public const string Globe = "M14,8 A6,6 0 1 1 2,8 A6,6 0 1 1 14,8 M2,8 H14 M8,2 C5.5,4 5.5,12 8,14 M8,2 C10.5,4 10.5,12 8,14";
     public const string Camera = "M1.5,5 H10.5 V12 H1.5 Z M10.5,7.5 L14.5,5.5 V11.5 L10.5,9.5 M4,7.5 L4.1,7.5";
     public const string Calculator = "M3.5,1.5 H12.5 V14.5 H3.5 Z M5.5,3.5 H10.5 V6 H5.5 Z M5.5,8.5 H6.5 M7.5,8.5 H8.5 M9.5,8.5 H10.5 M5.5,10.5 H6.5 M7.5,10.5 H8.5 M9.5,10.5 H10.5 M5.5,12.5 H6.5 M7.5,12.5 H8.5 M9.5,12.5 H10.5";
     public const string Keyboard = "M1.5,4.5 H14.5 V11.5 H1.5 Z M4,7 H4.1 M6.5,7 H6.6 M9,7 H9.1 M11.5,7 H11.6 M5,9.5 H11";

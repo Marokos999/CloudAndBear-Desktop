@@ -38,7 +38,7 @@
       <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="caption muted" Text="Wi-Fi mreže" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Content="Skeniraj" Command="{Binding Scan}" />
+          <Button Grid.Column="1" Classes="tool" Tag="{x:Static vm:Icons.Refresh}" Content="Skeniraj" Command="{Binding Scan}" />
         </Grid>
 
         <TextBlock Grid.Row="1" Text="{Binding Status}" TextWrapping="Wrap" />
@@ -68,7 +68,7 @@
           <CheckBox Content="Prikaži lozinku" IsChecked="{Binding ShowPassword}" IsVisible="{Binding NeedsPassword}" />
           <StackPanel Orientation="Horizontal" Spacing="12">
             <Button Classes="accent" Content="Poveži" Command="{Binding Connect}" />
-            <Button Content="Prekini vezu" Command="{Binding Disconnect}" IsVisible="{Binding CanDisconnect}" />
+            <Button Classes="tool" Tag="{x:Static vm:Icons.Close}" Content="Prekini vezu" Command="{Binding Disconnect}" IsVisible="{Binding CanDisconnect}" />
           </StackPanel>
         </StackPanel>
       </Grid>

@@ -86,9 +86,9 @@
           <TextBlock Classes="caption muted" Text="Napajanje" />
 
           <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding !IsPending}">
-            <Button Content="Restartuj" Command="{Binding Restart}" />
-            <Button Content="Isključi" Command="{Binding Shutdown}" />
-            <Button Content="Izađi u konzolu" Command="{Binding ExitToConsole}" />
+            <Button Classes="tool" Tag="{x:Static vm:Icons.Restart}" Content="Restartuj" Command="{Binding Restart}" />
+            <Button Classes="tool" Tag="{x:Static vm:Icons.Power}" Content="Isključi" Command="{Binding Shutdown}" />
+            <Button Classes="tool" Tag="{x:Static vm:Icons.Terminal}" Content="Izađi u konzolu" Command="{Binding ExitToConsole}" />
           </StackPanel>
 
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16" IsVisible="{Binding IsPending}">

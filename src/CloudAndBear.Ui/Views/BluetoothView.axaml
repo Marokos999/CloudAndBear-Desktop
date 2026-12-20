@@ -11,7 +11,7 @@
       <StackPanel Spacing="8">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Text="{Binding PowerText}" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Classes="power-toggle" Content="{Binding PowerAction}" Command="{Binding TogglePower}"
+          <Button Grid.Column="1" Classes="tool power-toggle" Tag="{x:Static vm:Icons.Power}" Content="{Binding PowerAction}" Command="{Binding TogglePower}"
                   IsVisible="{Binding Available}" />
         </Grid>
         <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap"
@@ -24,7 +24,7 @@
       <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="10">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="caption muted" Text="Uređaji" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Classes="scan" Content="Traži uređaje" Command="{Binding Scan}" />
+          <Button Grid.Column="1" Classes="tool scan" Tag="{x:Static vm:Icons.Search}" Content="Traži uređaje" Command="{Binding Scan}" />
         </Grid>
 
         <TextBlock Grid.Row="1" Classes="btstatus" Text="{Binding Status}" TextWrapping="Wrap" />
@@ -62,10 +62,10 @@
 
         <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="12">
           <Button Classes="accent pair" Content="Upari" Command="{Binding Pair}" />
-          <Button Content="Poveži" Command="{Binding Connect}" />
-          <Button Content="Prekini vezu" Command="{Binding Disconnect}" />
-          <Button Content="Zaboravi" Command="{Binding Forget}" />
-          <Button Content="Otkaži uparivanje" Command="{Binding CancelPairing}" IsVisible="{Binding IsPairing}" />
+          <Button Classes="tool" Tag="{x:Static vm:Icons.Link}" Content="Poveži" Command="{Binding Connect}" />
+          <Button Classes="tool" Tag="{x:Static vm:Icons.Close}" Content="Prekini vezu" Command="{Binding Disconnect}" />
+          <Button Classes="tool" Tag="{x:Static vm:Icons.Trash}" Content="Zaboravi" Command="{Binding Forget}" />
+          <Button Classes="tool" Tag="{x:Static vm:Icons.Close}" Content="Otkaži uparivanje" Command="{Binding CancelPairing}" IsVisible="{Binding IsPairing}" />
         </StackPanel>
       </Grid>
     </Border>

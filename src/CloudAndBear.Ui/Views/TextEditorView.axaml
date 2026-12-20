@@ -20,14 +20,14 @@
   <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="8" RowSpacing="8">
 
     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-      <StackPanel Orientation="Horizontal" Spacing="6">
-        <Button Classes="new" Content="Novo" Command="{Binding New}" />
-        <Button Classes="open" Content="Otvori" Command="{Binding Open}" />
-        <Button Classes="save" Content="Sačuvaj" Command="{Binding Save}" />
-        <Button Classes="saveas" Content="Sačuvaj kao" Command="{Binding SaveAs}" />
-        <Button Content="Poništi" Command="{Binding Undo}" />
-        <Button Content="Ponovi" Command="{Binding Redo}" />
-        <Button Classes="find" Content="Pronađi" Command="{Binding ShowFind}" />
+      <StackPanel Orientation="Horizontal" Spacing="2">
+        <Button Classes="tool new" Tag="{x:Static vm:Icons.FilePlus}" Content="Novo" Command="{Binding New}" />
+        <Button Classes="tool open" Tag="{x:Static vm:Icons.Folder}" Content="Otvori" Command="{Binding Open}" />
+        <Button Classes="tool save" Tag="{x:Static vm:Icons.Save}" Content="Sačuvaj" Command="{Binding Save}" />
+        <Button Classes="tool saveas" Content="Sačuvaj kao" Command="{Binding SaveAs}" />
+        <Button Classes="tool icononly" Tag="{x:Static vm:Icons.Undo}" Content="Poništi" Command="{Binding Undo}" ToolTip.Tip="Poništi (Ctrl+Z)" />
+        <Button Classes="tool icononly" Tag="{x:Static vm:Icons.Redo}" Content="Ponovi" Command="{Binding Redo}" ToolTip.Tip="Ponovi (Ctrl+Y)" />
+        <Button Classes="tool find" Tag="{x:Static vm:Icons.Search}" Content="Pronađi" Command="{Binding ShowFind}" />
       </StackPanel>
       <TextBlock Grid.Column="1" Classes="caption muted path" Text="{Binding PathText}" VerticalAlignment="Center" HorizontalAlignment="Right"
                  TextTrimming="PrefixCharacterEllipsis" />

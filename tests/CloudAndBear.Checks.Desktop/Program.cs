@@ -16,6 +16,8 @@ using Avalonia.Controls;
 using CloudAndBear.Ui.ViewModels;
 using CloudAndBear.Ui.Views;
 
+// stare provere pregledaju sve kartice Podešavanja zajedno; nov izgled (jedna strana) ima svoje provere na kraju
+SettingsView.OnePage = false;
 var outDir = args.Length > 0 ? args[0] : Path.Combine("snapshots", "checks");
 Directory.CreateDirectory(outDir);
 var failures = 0;
@@ -5101,6 +5103,16 @@ if (wall is not null)
     Check(cd.LauncherFolder == "Alati" && string.Join(", ", cd.FilteredApps.Select(a => a.Title)) == "Fajlovi, Slike, Kalkulator, Kamera, Stil"
           && CAll<Button>().Single(b => b.Classes.Contains("folder") && (b.Content as string) == "Alati").Classes.Contains("selected"),
         $"Pokretač: grupa Alati sužava spisak ({string.Join(", ", cd.FilteredApps.Select(a => a.Title))})");
+    // meni: grupe su leva kolona sa ikonama, programi desno (po uzoru na KDE meni)
+    {
+        var folderButtons = CAll<Button>().Where(b => b.Classes.Contains("folder") && b.IsEffectivelyVisible).ToList();
+        var firstEntry = CAll<Button>().First(b => b.Classes.Contains("entry") && b.IsEffectivelyVisible);
+        Check(folderButtons.Count >= 3 && folderButtons.All(b => b.Tag is string { Length: > 0 })
+              && folderButtons.Select(b => b.Bounds.Width).Distinct().Count() == 1
+              && folderButtons.Zip(folderButtons.Skip(1)).All(p => p.Second.TranslatePoint(default, cWindow)!.Value.Y > p.First.TranslatePoint(default, cWindow)!.Value.Y)
+              && firstEntry.TranslatePoint(default, cWindow)!.Value.X > folderButtons[0].TranslatePoint(default, cWindow)!.Value.X + folderButtons[0].Bounds.Width,
+            $"Pokretač: grupe su kolona sa ikonama levo od programa ({folderButtons.Count})");
+    }
     cWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "59-pokretac-grupe.png"), new PngBitmapEncoderOptions());
     cd.LauncherQuery = "term";
     CPump();
@@ -6436,6 +6448,73 @@ if (wall is not null)
     var secEmpty = await new LinuxSecurityService(Path.Combine(secRoot, "nema"), (_, _) => Task.FromResult(new CommandResult(1, "", "")), () => secNow).CheckAsync();
     Check(secEmpty.Count == 8 && secEmpty.Any(c => c.Level != SecurityLevel.Good), "Bezbednost: prazan sistem se čita bez greške");
     Directory.Delete(secRoot, recursive: true);
+}
+
+// ================= Podešavanja: bočna traka i jedna strana odjednom (po uzoru na KDE) =================
+{
+    SettingsView.OnePage = true;
+    var pView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var pWindow = new Window { Width = 1280, Height = 800, Content = pView };
+    pWindow.Show();
+    var pd = (DesktopViewModel)pView.DataContext!;
+    void PPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    PPump();
+    pd.OpenApp("Podešavanja");
+    PPump();
+    IEnumerable<T> PAll<T>() where T : Visual => ((Visual)pWindow).GetVisualDescendants().OfType<T>();
+    var settingsView = PAll<SettingsView>().Single();
+    var pageList = PAll<ListBox>().Single(l => l.Name == "PageList");
+    var cards = settingsView.GetVisualDescendants().OfType<StackPanel>().Single(s => s.Name == "Pages").Children.OfType<Border>().ToList();
+    string Title() => PAll<TextBlock>().Single(t => t.Name == "PageTitle").Text ?? "";
+    Check(pageList.ItemCount == 14 && cards.Count == 14 && pageList.SelectedIndex == 0 && Title() == "Ekran" && cards.Count(c => c.IsVisible) == 1 && cards[0].IsVisible,
+        $"Podešavanja: bočna traka sa svim stranama, vidi se samo prva ({pageList.ItemCount}, {Title()}, {cards.Count(c => c.IsVisible)})");
+    Check(pageList.Items.OfType<SettingsPage>().Select(p => p.Title).Distinct().Count() == 14 && pageList.Items.OfType<SettingsPage>().All(p => p.Icon is not null),
+        "Podešavanja: svaka strana ima naziv i ikonu");
+    pageList.SelectedItem = pageList.Items.OfType<SettingsPage>().Single(p => p.Title == "Zvuk");
+    PPump();
+    Check(Title() == "Zvuk" && cards.Count(c => c.IsVisible) == 1 && PAll<ComboBox>().Single(c => c.Name == "SoundOutputBox").IsEffectivelyVisible
+          && !PAll<ComboBox>().Single(c => c.Name == "ScaleBox").IsEffectivelyVisible, $"Podešavanja: izbor u traci otvara tu stranu ({Title()})");
+    pWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "62-podesavanja-strane.png"), new PngBitmapEncoderOptions());
+
+    var search = PAll<TextBox>().Single(t => t.Name == "PageSearch");
+    search.Text = "mikrofon";
+    PPump();
+    Check(pageList.ItemCount == 1 && Title() == "Zvuk", $"Podešavanja: pretraga traži i po tekstu u strani ({pageList.ItemCount})");
+    search.Text = "tastatur";
+    PPump();
+    Check(pageList.ItemCount >= 2 && Title() != "Zvuk" && pageList.SelectedIndex == 0 && cards.Count(c => c.IsVisible) == 1,
+        $"Podešavanja: kad izabrana strana ne odgovara pretrazi, otvara se prva koja odgovara ({Title()})");
+    search.Text = "ovoganema";
+    PPump();
+    Check(pageList.ItemCount == 0 && PAll<TextBlock>().Single(t => t.Name == "NoPages").IsEffectivelyVisible && cards.All(c => !c.IsVisible), "Podešavanja: pretraga bez rezultata to i kaže");
+    search.Text = "";
+    PPump();
+    Check(pageList.ItemCount == 14 && cards.Count(c => c.IsVisible) == 1 && settingsView.OpenPage("Napajanje") && !settingsView.OpenPage("Nema"), "Podešavanja: prazna pretraga vraća sve strane");
+    PPump();
+    Check(Title() == "Napajanje" && PAll<ComboBox>().Single(c => c.Name == "PowerButtonBox").IsEffectivelyVisible, "Podešavanja: strana se otvara i po nazivu");
+
+    // Fajlovi i Uređivač: ravne alatke sa ikonom, bočna traka sa ikonama
+    pd.OpenApp("Fajlovi");
+    PPump();
+    var tools = PAll<Button>().Where(b => b.Classes.Contains("tool") && b.IsEffectivelyVisible).ToList();
+    Check(tools.Count >= 7 && tools.All(b => b.Tag is string { Length: > 0 }) && tools.Single(b => b.Classes.Contains("up")).Content as string == "Gore"
+          && PAll<ListBox>().Single(l => l.Name == "PlaceList").Classes.Contains("side"), $"Fajlovi: alatke su ravne i imaju ikonu ({tools.Count})");
+    Check(PlaceIconConverter.For(new Place("Moji fajlovi", "/home/x")) == Icons.Home && PlaceIconConverter.For(new Place("Korpa", "trash:")) == Icons.Trash
+          && PlaceIconConverter.For(new Place("USB", "/media/x/USB")) == Icons.Usb && PlaceIconConverter.For(new Place("Nešto", "/srv")) == Icons.Folder, "Fajlovi: mesta imaju svoje ikone");
+    pWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "60-fajlovi-novi.png"), new PngBitmapEncoderOptions());
+    pd.OpenApp("Uređivač teksta");
+    PPump();
+    pWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "61-uredjivac-novi.png"), new PngBitmapEncoderOptions());
+    // dugme "Pokreni" u Servisima ne sme da nasledi širinu dugmeta Start sa trake
+    pd.OpenApp("Servisi");
+    PPump();
+    var startTool = PAll<Button>().First(b => b.Classes.Contains("tool") && b.Classes.Contains("start"));
+    Check(double.IsNaN(startTool.Width), "Servisi: alatka Pokreni nema širinu dugmeta Start");
+    SettingsView.OnePage = false;
+    pWindow.Close();
 }
 
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)

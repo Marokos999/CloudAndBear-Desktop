@@ -2,11 +2,34 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CloudAndBear.Ui.ViewModels"
              xmlns:inp="using:CloudAndBear.Ui.Input"
+             xmlns:views="using:CloudAndBear.Ui.Views"
              x:Class="CloudAndBear.Ui.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
 
-  <ScrollViewer>
-    <StackPanel Margin="24" Spacing="16">
+  <!-- po uzoru na Podešavanja sistema u KDE-u: levo pretraga i spisak strana, desno jedna strana sa naslovom -->
+  <Grid ColumnDefinitions="Auto,*">
+    <Border x:Name="Sidebar" Classes="sidebar" Width="230">
+      <DockPanel>
+        <TextBox x:Name="PageSearch" DockPanel.Dock="Top" PlaceholderText="Pretraga" Margin="2,2,2,6" />
+        <TextBlock x:Name="NoPages" DockPanel.Dock="Top" Classes="caption muted" Text="Nema takvog podešavanja." Margin="8,4" IsVisible="False" />
+        <ListBox x:Name="PageList" Classes="side">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="views:SettingsPage">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Path Classes="icon" Data="{Binding Icon}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+    <DockPanel Grid.Column="1">
+      <Border x:Name="PageHeader" DockPanel.Dock="Top" Classes="toolbar" Padding="24,12">
+        <TextBlock x:Name="PageTitle" Classes="title" />
+      </Border>
+  <ScrollViewer x:Name="PageScroll">
+    <StackPanel x:Name="Pages" Margin="24" Spacing="16">
 
       <!-- ekran: razmera i način rada ekrana računara -->
       <Border Classes="card">
@@ -706,4 +729,6 @@
 
     </StackPanel>
   </ScrollViewer>
+    </DockPanel>
+  </Grid>
 </UserControl>

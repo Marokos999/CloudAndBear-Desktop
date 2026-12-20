@@ -6,40 +6,53 @@
              x:Class="CloudAndBear.Ui.Views.FilesView"
              x:DataType="vm:FilesViewModel">
 
-  <Grid ColumnDefinitions="190,*" Margin="12" ColumnSpacing="12">
+  <!-- po uzoru na Dolphin: bočna traka sa mestima do ivice prozora, gore ravna traka alatki, ispod spisak -->
+  <Grid ColumnDefinitions="200,*">
 
     <!-- mesta -->
-    <Border Classes="card" Padding="4">
-      <ListBox x:Name="PlaceList" ItemsSource="{Binding Places}" SelectedItem="{Binding SelectedPlace}" Background="Transparent">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="svc:Place">
-            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+    <Border Classes="sidebar">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Classes="sidehead" Text="Mesta" />
+        <ListBox x:Name="PlaceList" Classes="side" ItemsSource="{Binding Places}" SelectedItem="{Binding SelectedPlace}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="svc:Place">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Path Classes="icon" Data="{Binding Converter={x:Static views:PlaceIconConverter.Instance}}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
     </Border>
 
-    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
+    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto">
 
-      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-        <Button Classes="up" Content="Gore" Command="{Binding Up}" />
-        <TextBlock Grid.Column="1" Classes="path mono" Text="{Binding Path}" VerticalAlignment="Center" TextTrimming="PrefixCharacterEllipsis" />
-        <CheckBox Grid.Column="2" Content="Skriveni" IsChecked="{Binding ShowHidden}" />
-      </Grid>
+      <Border Classes="toolbar">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+          <Button Classes="tool icononly up" Tag="{x:Static vm:Icons.ArrowUp}" Content="Gore" Command="{Binding Up}" ToolTip.Tip="Gore (Backspace)" />
+          <Border Grid.Column="1" Classes="pathbar">
+            <TextBlock Classes="path mono" Text="{Binding Path}" VerticalAlignment="Center" TextTrimming="PrefixCharacterEllipsis" />
+          </Border>
+          <CheckBox Grid.Column="2" Content="Skriveni" IsChecked="{Binding ShowHidden}" Margin="6,0" />
+        </Grid>
+      </Border>
 
-      <WrapPanel Grid.Row="1" ItemSpacing="6" LineSpacing="6">
-        <Button Classes="newfolder" Content="Nova fascikla" Command="{Binding NewFolder}" IsVisible="{Binding IsNotTrash}" />
-        <Button Content="Preimenuj" Command="{Binding Rename}" IsVisible="{Binding IsNotTrash}" IsEnabled="{Binding HasSelection}" />
-        <Button Content="Kopiraj" Command="{Binding Copy}" IsVisible="{Binding IsNotTrash}" IsEnabled="{Binding HasSelection}" />
-        <Button Content="Iseci" Command="{Binding Cut}" IsVisible="{Binding IsNotTrash}" IsEnabled="{Binding HasSelection}" />
-        <Button Classes="paste" Content="Nalepi" Command="{Binding Paste}" IsVisible="{Binding IsNotTrash}" />
-        <Button Content="U korpu" Command="{Binding Trash}" IsVisible="{Binding IsNotTrash}" />
-        <Button Content="Obriši trajno" Command="{Binding Delete}" IsEnabled="{Binding HasSelection}" />
-        <Button Classes="restore" Content="Vrati" Command="{Binding Restore}" IsVisible="{Binding IsTrash}" />
-        <Button Classes="empty" Content="Isprazni korpu" Command="{Binding EmptyTrash}" IsVisible="{Binding IsTrash}" />
+      <Border Grid.Row="1" Classes="toolbar">
+      <WrapPanel ItemSpacing="2" LineSpacing="2">
+        <Button Classes="tool newfolder" Tag="{x:Static vm:Icons.FolderPlus}" Content="Nova fascikla" Command="{Binding NewFolder}" IsVisible="{Binding IsNotTrash}" />
+        <Button Classes="tool" Tag="{x:Static vm:Icons.Edit}" Content="Preimenuj" Command="{Binding Rename}" IsVisible="{Binding IsNotTrash}" IsEnabled="{Binding HasSelection}" />
+        <Button Classes="tool" Tag="{x:Static vm:Icons.Copy}" Content="Kopiraj" Command="{Binding Copy}" IsVisible="{Binding IsNotTrash}" IsEnabled="{Binding HasSelection}" />
+        <Button Classes="tool" Tag="{x:Static vm:Icons.Cut}" Content="Iseci" Command="{Binding Cut}" IsVisible="{Binding IsNotTrash}" IsEnabled="{Binding HasSelection}" />
+        <Button Classes="tool paste" Tag="{x:Static vm:Icons.Paste}" Content="Nalepi" Command="{Binding Paste}" IsVisible="{Binding IsNotTrash}" />
+        <Button Classes="tool" Tag="{x:Static vm:Icons.Trash}" Content="U korpu" Command="{Binding Trash}" IsVisible="{Binding IsNotTrash}" />
+        <Button Classes="tool" Tag="{x:Static vm:Icons.Close}" Content="Obriši trajno" Command="{Binding Delete}" IsEnabled="{Binding HasSelection}" />
+        <Button Classes="tool restore" Tag="{x:Static vm:Icons.Undo}" Content="Vrati" Command="{Binding Restore}" IsVisible="{Binding IsTrash}" />
+        <Button Classes="tool empty" Tag="{x:Static vm:Icons.Trash}" Content="Isprazni korpu" Command="{Binding EmptyTrash}" IsVisible="{Binding IsTrash}" />
       </WrapPanel>
+      </Border>
 
-      <Border Grid.Row="2" Classes="card" Padding="4">
+      <Border Grid.Row="2" Padding="6">
         <Panel>
           <views:FileListBox x:Name="FileList" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Background="Transparent"
                              DoubleTapped="OnDoubleTapped">
@@ -69,7 +82,7 @@
         </Panel>
       </Border>
 
-      <StackPanel Grid.Row="3" Spacing="8">
+      <StackPanel Grid.Row="3" Spacing="8" Margin="10,0,10,8">
         <!-- unos imena (nova fascikla, preimenovanje) -->
         <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding IsNaming}">
           <TextBlock Text="{Binding NameTitle}" VerticalAlignment="Center" />
@@ -90,7 +103,7 @@
         </Grid>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
           <TextBlock Classes="caption muted filestatus" Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Content="Prekini" Command="{Binding Cancel}" IsVisible="{Binding IsTransferring}" />
+          <Button Grid.Column="1" Classes="tool" Tag="{x:Static vm:Icons.Close}" Content="Prekini" Command="{Binding Cancel}" IsVisible="{Binding IsTransferring}" />
         </Grid>
       </StackPanel>
     </Grid>

@@ -11,7 +11,7 @@
       <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
           <TextBox x:Name="ServiceFilter" Text="{Binding Filter}" PlaceholderText="traži servis" />
-          <Button Grid.Column="1" Content="Osveži" Command="{Binding Refresh}" />
+          <Button Grid.Column="1" Classes="tool" Tag="{x:Static vm:Icons.Refresh}" Content="Osveži" Command="{Binding Refresh}" />
         </Grid>
         <CheckBox Grid.Row="1" Content="Samo aktivni, neuspeli i uključeni" IsChecked="{Binding OnlyRelevant}" />
         <StackPanel Grid.Row="2">
@@ -44,11 +44,11 @@
           <TextBlock Classes="caption muted enabled" Text="{Binding Selected.EnabledText}" />
         </StackPanel>
         <WrapPanel Grid.Row="1" ItemSpacing="6" LineSpacing="6" IsVisible="{Binding HasSelection}">
-          <Button Classes="start" Content="Pokreni" Command="{Binding Start}" />
-          <Button Classes="stop" Content="Zaustavi" Command="{Binding Stop}" />
-          <Button Classes="restart" Content="Restartuj" Command="{Binding Restart}" />
-          <Button Content="Uključi pri pokretanju" Command="{Binding Enable}" />
-          <Button Content="Isključi pri pokretanju" Command="{Binding Disable}" />
+          <Button Classes="tool start" Tag="{x:Static vm:Icons.Play}" Content="Pokreni" Command="{Binding Start}" />
+          <Button Classes="tool stop" Tag="{x:Static vm:Icons.Stop}" Content="Zaustavi" Command="{Binding Stop}" />
+          <Button Classes="tool restart" Tag="{x:Static vm:Icons.Restart}" Content="Restartuj" Command="{Binding Restart}" />
+          <Button Classes="tool" Tag="{x:Static vm:Icons.Check}" Content="Uključi pri pokretanju" Command="{Binding Enable}" />
+          <Button Classes="tool" Tag="{x:Static vm:Icons.Close}" Content="Isključi pri pokretanju" Command="{Binding Disable}" />
         </WrapPanel>
         <TextBlock Grid.Row="2" Classes="caption muted" Text="Ovaj servis drži desktop: ne zaustavlja se odavde."
                    IsVisible="{Binding IsProtected}" />

@@ -22,14 +22,14 @@
   <Grid RowDefinitions="Auto,*,Auto" Margin="8" RowSpacing="8">
 
     <WrapPanel ItemSpacing="6" LineSpacing="6">
-      <Button Classes="previous" Content="Prethodna" Command="{Binding Previous}" Focusable="False" />
-      <Button Classes="next" Content="Sledeća" Command="{Binding Next}" Focusable="False" />
-      <Button Classes="zoomout" Content="−" Width="40" HorizontalContentAlignment="Center" Command="{Binding ZoomOut}" Focusable="False" />
-      <Button Classes="zoomin" Content="+" Width="40" HorizontalContentAlignment="Center" Command="{Binding ZoomIn}" Focusable="False" />
-      <Button Classes="fit" Content="Ceo prozor" Command="{Binding Fit}" Focusable="False" />
-      <Button Classes="actual" Content="100 %" Command="{Binding Actual}" Focusable="False" />
-      <Button Classes="rotate" Content="Okreni" Command="{Binding Rotate}" Focusable="False" />
-      <Button Classes="folder" Content="Fascikla" Command="{Binding ShowFolder}" Focusable="False" />
+      <Button Classes="tool previous" Tag="{x:Static vm:Icons.ChevronLeft}" Content="Prethodna" Command="{Binding Previous}" Focusable="False" />
+      <Button Classes="tool next" Tag="{x:Static vm:Icons.ChevronRight}" Content="Sledeća" Command="{Binding Next}" Focusable="False" />
+      <Button Classes="tool zoomout" Content="−" Width="40" HorizontalContentAlignment="Center" Command="{Binding ZoomOut}" Focusable="False" />
+      <Button Classes="tool zoomin" Content="+" Width="40" HorizontalContentAlignment="Center" Command="{Binding ZoomIn}" Focusable="False" />
+      <Button Classes="tool fit" Tag="{x:Static vm:Icons.Maximize}" Content="Ceo prozor" Command="{Binding Fit}" Focusable="False" />
+      <Button Classes="tool actual" Content="100 %" Command="{Binding Actual}" Focusable="False" />
+      <Button Classes="tool rotate" Tag="{x:Static vm:Icons.Refresh}" Content="Okreni" Command="{Binding Rotate}" Focusable="False" />
+      <Button Classes="tool folder" Tag="{x:Static vm:Icons.Folder}" Content="Fascikla" Command="{Binding ShowFolder}" Focusable="False" />
     </WrapPanel>
 
     <Border Grid.Row="1" Background="{DynamicResource TerminalBackgroundBrush}" CornerRadius="{DynamicResource RadiusS}" ClipToBounds="True">

@@ -90,6 +90,15 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   bikubno). Pamte se u podešavanjima (`CameraSharpen`, `CameraDenoise`, `CameraPhotoWidth`). Probano na pravim slikama
   sa uređaja (obrada žive slike oko 5 ms, 2K fotografija oko 1 s). Ne važi u pregledaču: za to bi trebala virtuelna
   kamera (v4l2loopback). Podešavanja tipa "meni" (npr. frekvencija mreže) se ne nude.
+- (18) **Izgled programa po uzoru na KDE (Fedora)** (2026-12-20, po Markovim snimcima Podešavanja, Fajlova i Uređivača):
+  Podešavanja imaju bočnu traku sa pretragom i 14 strana sa ikonama i pokazuju jednu stranu odjednom sa naslovom
+  (`SettingsView.OnePage`; pretraga traži i po tekstu strane); Fajlovi imaju bočnu traku "Mesta" sa ikonama do ivice
+  prozora, polje sa putanjom i ravne alatke sa ikonom; Uređivač ima ravnu traku alatki sa ikonama. Novi stilovi:
+  `Button.tool` (ikona iz `Tag`), `ListBox.side`, `Border.sidebar`, `Border.toolbar`, `Border.pathbar`. Boje i staklo
+  ostaju C&B. Iste ravne alatke sa ikonama imaju i Bluetooth, Kontejneri, Kubernetes, Mreža, Servisi, Sistem, Slike i
+  Softver. Meni programa (pokretač) je po uzoru na KDE meni: grupe sa ikonama u levoj koloni, programi desno, širina 600.
+  Viđeno na snimcima provera, na uređaju ne. Nije urađeno: prikaz fajlova kao mreža ikona, omiljeni programi kao mreža
+  velikih ikona u meniju, ime korisnika u zaglavlju menija.
 - **I dalje ostaje:** instalacija ažuriranja pri gašenju, dodavanje štampača sa drajverom i
   skeniranje, snimak prozora i video snimak, razdvajanje prozora po okruženju,
   "Samo drugi ekran" i raspored monitora gore/dole.

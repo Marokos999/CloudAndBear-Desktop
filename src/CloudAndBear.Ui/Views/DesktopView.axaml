@@ -173,21 +173,21 @@
             </Border>
 
             <!-- grupe programa (kao folderi u pregledu programa GNOME-a): sužavaju spisak; pretraga traži u svemu -->
+            <!-- po uzoru na KDE meni: grupe sa ikonama u levoj koloni, programi desno -->
+            <Grid ColumnDefinitions="Auto,*">
+            <Border x:Name="FolderColumn" Width="170" Padding="0,0,8,0" Margin="0,0,8,0" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,0,1,0" IsVisible="{Binding ShowLauncherFolders}">
             <ItemsControl x:Name="FolderList" ItemsSource="{Binding LauncherFolders}" IsVisible="{Binding ShowLauncherFolders}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <WrapPanel Orientation="Horizontal" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:LauncherFolderViewModel">
-                  <Button Classes="flat folder" Classes.selected="{Binding IsSelected}" Content="{Binding Title}"
-                          Command="{Binding SelectCommand}" Focusable="False" Padding="10,4" Margin="0,0,4,4" />
+                  <Button Classes="tool folder" Classes.selected="{Binding IsSelected}" Tag="{Binding Icon}" Content="{Binding Title}"
+                          Command="{Binding SelectCommand}" Focusable="False" />
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            </Border>
 
-            <ScrollViewer MaxHeight="{Binding LauncherListHeight}" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer Grid.Column="1" MaxHeight="{Binding LauncherListHeight}" MinHeight="{Binding LauncherListMinHeight}" VerticalAlignment="Top" HorizontalScrollBarVisibility="Disabled">
               <ItemsControl x:Name="LauncherList" ItemsSource="{Binding FilteredApps}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:AppEntryViewModel">
@@ -206,6 +206,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </ScrollViewer>
+            </Grid>
 
             <!-- napajanje: zaključaj i mirovanje odmah, restart i isključenje traže potvrdu -->
             <Border Classes="hline" />

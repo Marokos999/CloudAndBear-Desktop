@@ -3,7 +3,7 @@
 
   <!-- Pokretač -->
   <Style Selector="Border.launcher">
-    <Setter Property="Width" Value="400" />
+    <Setter Property="Width" Value="600" />
     <Setter Property="Padding" Value="12" />
     <Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
@@ -21,9 +21,13 @@
     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
   </Style>
   <!-- grupe programa ispod pretrage: izabrana je u boji isticanja -->
+  <!-- grupe programa: leva kolona menija, ikona i naziv (kao kategorije u KDE meniju) -->
   <Style Selector="Button.folder">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="MinHeight" Value="34" />
+    <Setter Property="Margin" Value="0,1" />
   </Style>
   <Style Selector="Button.folder.selected">
     <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
