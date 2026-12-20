@@ -97,7 +97,8 @@ public sealed class LinuxAppCatalog(IReadOnlyList<string>? dataFolders = null, I
             if (_cache is { } cache && cache.Stamp == stamp) return cache.Apps;
         }
 
-        UnpackIcons();
+        // Debian (appstreamcli) ikone sam raspakuje u /var/lib/swcatalog/icons; naš keš je rezerva kad toga nema
+        if (!IconSizeFolders().Any(f => Directory.EnumerateFiles(f.Folder).Any())) UnpackIcons();
         var icons = IconSizeFolders();
         var apps = new Dictionary<string, CatalogApp>();
         foreach (var file in files)
