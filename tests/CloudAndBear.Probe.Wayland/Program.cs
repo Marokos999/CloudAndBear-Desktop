@@ -923,6 +923,74 @@ using (var keymap = new Keymap())
         $"tastatura: taster Num Lock stiže programu, a stanje je ono sa uređaja ({string.Join("; ", program.Events.Where(e => e.StartsWith("mods")).TakeLast(3))})");
 }
 
+GpuBuffer? gpuLast = null;
+// ---- grafička kartica: program šalje sliku kao dmabuf, desktop je ne kopira ----
+Check(!client.Globals.ContainsKey("zwp_linux_dmabuf_v1"), "dmabuf: bez kartice se protokol ne nudi");
+Check(DmabufFormats.DeviceNumber("226:128\n") == 0xE280 && DmabufFormats.DeviceNumber("226") is null && DmabufFormats.Table().Length == DmabufFormats.Pairs.Count * 16,
+    "dmabuf: broj uređaja i tabela formata");
+host.SetGpu(0xE280);
+using (var gpu = new TestClient(socket))
+{
+    var gpuWindows = new List<IClientWindow>();
+    host.Opened += w =>
+    {
+        lock (gpuWindows) gpuWindows.Add(w);
+    };
+    Check(gpu.Globals.TryGetValue("zwp_linux_dmabuf_v1", out var gpuOffered) && gpuOffered.Version == 4, "dmabuf: program koji se poveže posle dobija protokol (verzija 4)");
+    gpu.UseDmabuf();
+    Check(Until(gpu, () => gpu.DmabufDone) && gpu.DmabufDevice == 0xE280 && gpu.DmabufTable is { } gpuTable && gpuTable.SequenceEqual(DmabufFormats.Table())
+          && gpu.DmabufFormats?.Length == DmabufFormats.Pairs.Count * 2,
+        $"dmabuf: opis formata i uređaj stižu programu ({gpu.DmabufDevice:x}, {gpu.DmabufTable?.Length})");
+    gpu.MakeWindow("GPU");
+    var (gpuFirst, firstFile) = gpu.DmabufBuffer(320, 200, DmabufFormats.Xrgb8888, GpuBuffer.NoModifier);
+    gpu.Surface.Attach(gpuFirst!, 0, 0);
+    gpu.Surface.Commit();
+    Check(Until(gpu, () =>
+    {
+        lock (gpuWindows) return gpuWindows.Count == 1;
+    }), "dmabuf: prozor sa slikom na kartici se otvara");
+    GpuBuffer? gpuShown = null;
+    gpuWindows[0].Read(layers => gpuShown = layers[0].Image.Gpu);
+    Check(gpuShown is { Width: 320, Height: 200, Format: DmabufFormats.Xrgb8888, Stride: 1280, Opaque: true, IsClosed: false } && gpuWindows[0].Width == 320,
+        "dmabuf: sloj prozora nosi bafer kartice, bez kopije piksela");
+    gpuWindows[0].Shown();
+    gpu.Display.Roundtrip();
+    Check(gpu.Released == 0, "dmabuf: bafer koji se prikazuje ostaje kod desktopa");
+    var (gpuSecond, _) = gpu.DmabufBuffer(320, 200, DmabufFormats.Argb8888, DmabufFormats.Linear);
+    gpu.Surface.Attach(gpuSecond!, 0, 0);
+    gpu.Surface.Commit();
+    GpuBuffer? gpuNext = null;
+    Check(Until(gpu, () =>
+    {
+        gpuWindows[0].Read(layers => gpuNext = layers[0].Image.Gpu);
+        return gpuNext is not null && gpuNext != gpuShown;
+    }) && gpuNext is { Opaque: false, Modifier: DmabufFormats.Linear } && gpu.Released == 0, "dmabuf: sledeća slika zamenjuje prvu, koja još nije vraćena");
+    gpuWindows[0].Shown();
+    Check(Until(gpu, () => gpu.Released == 1), "dmabuf: kad je nova slika prikazana, program dobija stari bafer nazad");
+    gpuFirst!.Destroy();
+    Check(Until(gpu, () => gpuShown!.IsClosed) && !gpuNext!.IsClosed, "dmabuf: uništen bafer zatvara svoj fajl");
+    gpu.DmabufBuffer(64, 64, 0x3231564E /* NV12 */, DmabufFormats.Linear, immediate: false);
+    Check(Until(gpu, () => gpu.DmabufFailed == 1), "dmabuf: nepodržan format se odbija bez odjave programa");
+    // posle slike sa kartice program sme da se vrati na deljenu memoriju
+    var (gpuPlain, _) = gpu.Buffer(64, 64, 0xFF0000FF);
+    gpu.Surface.Attach(gpuPlain, 0, 0);
+    gpu.Surface.Commit();
+    var gpuPixels = 0;
+    Check(Until(gpu, () =>
+    {
+        gpuWindows[0].Read(layers => gpuPixels = layers[0].Image.Gpu is null ? layers[0].Image.Pixels.Length : 0);
+        return gpuPixels == 64 * 64 * 4;
+    }), "dmabuf: povratak na deljenu memoriju");
+    Check(Wait(() => gpuNext!.IsClosed == false), "dmabuf: bafer koji program nije uništio ostaje otvoren dok program radi");
+    firstFile.Dispose();
+    host.SetGpu(null);
+    Check(Wait(() => { using var late = new TestClient(socket); return !late.Globals.ContainsKey("zwp_linux_dmabuf_v1"); }), "dmabuf: isključeno u Podešavanjima, novi program ga ne dobija");
+    gpu.Display.Roundtrip();
+    gpuLast = gpuNext;
+}
+
+Check(Wait(() => gpuLast!.IsClosed), "dmabuf: kad program ode, njegovi baferi se zatvaraju");
+
 host.Dispose();
 Check(!File.Exists(socket), "server: gašenje uklanja utičnicu");
 Directory.Delete(directory, true);

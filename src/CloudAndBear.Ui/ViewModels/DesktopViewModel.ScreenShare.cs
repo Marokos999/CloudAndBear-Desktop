@@ -55,6 +55,8 @@ public sealed partial class DesktopViewModel
 
     private void StartScreenShare(DesktopServices services)
     {
+        // uvoz slike sa grafičke kartice nije uspeo: novi programi opet šalju slike kroz deljenu memoriju
+        GpuFrames.Problem += _ => Dispatcher.UIThread.Post(() => Notify("GPU ubrzanje programa nije uspelo i isključeno je. Pokreni program ponovo."));
         _cast = new ScreenCastPortal(services.ScreenCaster,
             app => Dispatcher.UIThread.InvokeAsync(() => AskShareAsync(app)),
             sharing => Dispatcher.UIThread.Post(() =>

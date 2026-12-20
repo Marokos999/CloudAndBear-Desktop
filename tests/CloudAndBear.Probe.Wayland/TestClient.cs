@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using NWayland;
 using NWayland.Protocols.IdleInhibitUnstableV1;
+using NWayland.Protocols.LinuxDmabufV1;
 using NWayland.Protocols.Viewporter;
 using NWayland.Protocols.Wayland;
 using NWayland.Protocols.XdgActivationV1;
@@ -219,6 +220,58 @@ public sealed class TestClient : IDisposable
         return (buffer, file);
     }
 
+    // ---- grafička kartica (linux-dmabuf) ----
+
+    public byte[]? DmabufTable;
+    public ulong? DmabufDevice;
+    public byte[]? DmabufFormats;
+    public bool DmabufDone;
+    public int DmabufFailed;
+    private ZwpLinuxDmabufV1? _dmabuf;
+
+    /// <summary>Vezuje linux-dmabuf i traži opis formata (stiže u polja iznad).</summary>
+    public void UseDmabuf()
+    {
+        var global = Globals["zwp_linux_dmabuf_v1"];
+        _dmabuf = ZwpLinuxDmabufV1.Bind(_registry, global.Name, global.Version, new NoEvents.Dmabuf(), null!);
+        _dmabuf.GetDefaultFeedback(new FeedbackEvents(this), null!);
+    }
+
+    /// <summary>Bafer "na kartici": za probu je to običan fajl u memoriji (server ga ne otvara, samo prosleđuje crtanju).</summary>
+    public (WlBuffer? Buffer, SafeFileHandle File) DmabufBuffer(int width, int height, uint format, ulong modifier, bool immediate = true)
+    {
+        var file = Memory.Create(width * height * 4);
+        var parameters = _dmabuf!.CreateParams(new ParamsEvents(this), null!);
+        parameters.Add((int)file.DangerousGetHandle(), 0, 0, (uint)(width * 4), (uint)(modifier >> 32), (uint)modifier);
+        WlBuffer? buffer = null;
+        if (immediate) buffer = parameters.CreateImmed(width, height, format, 0, new BufferEvents(this), null!);
+        else parameters.Create(width, height, format, 0);
+        if (immediate) parameters.Destroy();   // inače odgovor ("napravljen" ili "nije uspelo") stiže na ovaj objekat
+        return (buffer, file);
+    }
+
+    private sealed class FeedbackEvents(TestClient c) : ZwpLinuxDmabufFeedbackV1.Listener
+    {
+        protected override void FormatTable(ZwpLinuxDmabufFeedbackV1 sender, WaylandFd fd, uint size)
+        {
+            using var file = new SafeFileHandle(fd.Consume(), ownsHandle: true);
+            var table = new byte[size];
+            RandomAccess.Read(file, table, 0);
+            c.DmabufTable = table;
+        }
+
+        protected override void MainDevice(ZwpLinuxDmabufFeedbackV1 sender, ReadOnlySpan<byte> device) => c.DmabufDevice = BitConverter.ToUInt64(device);
+
+        protected override void TrancheFormats(ZwpLinuxDmabufFeedbackV1 sender, ReadOnlySpan<byte> indices) => c.DmabufFormats = indices.ToArray();
+
+        protected override void Done(ZwpLinuxDmabufFeedbackV1 sender) => c.DmabufDone = true;
+    }
+
+    private sealed class ParamsEvents(TestClient c) : ZwpLinuxBufferParamsV1.Listener
+    {
+        protected override void Failed(ZwpLinuxBufferParamsV1 sender) => c.DmabufFailed++;
+    }
+
     public WlCallback Frame(Action done) => Frame(Surface, done);
 
     public WlCallback Frame(WlSurface surface, Action done) => surface.Frame(new CallbackEvents(done), null!);
@@ -422,6 +475,7 @@ public sealed class TestClient : IDisposable
     private static class NoEvents
     {
         public sealed class Compositor : WlCompositor.Listener;
+        public sealed class Dmabuf : ZwpLinuxDmabufV1.Listener;
         public sealed class Subcompositor : WlSubcompositor.Listener;
         public sealed class Subsurface : WlSubsurface.Listener;
         public sealed class Pool : WlShmPool.Listener;

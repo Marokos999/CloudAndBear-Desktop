@@ -1223,6 +1223,22 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     slider.Value = 20;
     Pump();
     Check((await audio.GetAsync()).Volume == 20 && ad.AudioIconData == Icons.SoundLow && ad.VolumeText == "20 %", $"Zvuk: klizač postavlja jačinu ('{ad.VolumeText}')");
+    // pojačanje preko 100 %: bez njega je kraj klizača 100, sa njim 150; isključivanje vraća jačinu na 100
+    await ad.SetVolumeAsync(130);
+    Check(ad.Volume == 100 && ad.MaxVolume == 100 && slider.Maximum == 100, $"Zvuk: bez pojačanja najviše 100 % ({ad.Volume})");
+    ad.Services.Settings.Update(s => s with { AudioBoost = true });
+    Pump();
+    await ad.SetVolumeAsync(130);
+    Pump();
+    Check(ad.MaxVolume == 150 && slider.Maximum == 150 && ad.Volume == 130 && slider.Value == 130 && ad.VolumeText == "130 %" && (await audio.GetAsync()).Volume == 130,
+        $"Zvuk: sa pojačanjem klizač ide do 150 % ({ad.Volume}, {slider.Maximum})");
+    await ad.VolumeStepAsync(50);
+    Check(ad.Volume == 150, $"Zvuk: tasteri staju na 150 % ({ad.Volume})");
+    ad.Services.Settings.Update(s => s with { AudioBoost = false });
+    Pump();
+    Check(ad.MaxVolume == 100 && ad.Volume == 100 && (await audio.GetAsync()).Volume == 100, $"Zvuk: isključeno pojačanje vraća jačinu na 100 % ({ad.Volume})");
+    await ad.SetVolumeAsync(20);
+    Pump();
     await ad.MuteCommand.ExecuteAsync();
     Pump();
     Check(ad.IsMuted && ad.AudioIconData == Icons.SoundOff && ad.AudioTooltip == "Zvuk je isključen" && ad.VolumeText == "isključen" && !ad.IsNoticeVisible,
@@ -4482,6 +4498,40 @@ if (wall is not null)
     Check(uSettings.Current.Accent is null && UAccent() == Color.Parse("#FF7A1A"), $"Boja naglaska: povratak na boju teme ({UAccent()})");
     Check(AccentCatalog.Valid("#12abEF") == "#12abEF" && AccentCatalog.Valid("crvena") is null && AccentCatalog.Valid("#12345G") is null && AccentCatalog.IndexOf("#a78bfa") == 6 && AccentCatalog.IndexOf("#000000") == 0,
         "Boja naglaska: neispravna boja iz fajla se ne primenjuje");
+
+    // GPU ubrzanje programa: uključeno je dok se ne isključi u Podešavanjima
+    Check(uSettings.Current.AppGpu && One<ToggleSwitch>("AppGpuSwitch").IsChecked == true, "GPU ubrzanje: podrazumevano uključeno");
+    One<ToggleSwitch>("AppGpuSwitch").IsChecked = false;
+    Pump();
+    Check(!uSettings.Current.AppGpu, "GPU ubrzanje: prekidač ga isključuje");
+    One<ToggleSwitch>("AppGpuSwitch").IsChecked = true;
+    Pump();
+    // kartica Zvuk: izlaz, pojačanje i mikrofon
+    Check(uvm.HasSound && One<ComboBox>("SoundOutputBox").ItemCount == 2 && One<ComboBox>("SoundOutputBox").SelectedIndex == 0 && uvm.HasMic
+          && One<ComboBox>("SoundInputBox").ItemCount == 2 && One<Slider>("MicSlider").Value == 80, $"Zvuk u Podešavanjima: izlazi i mikrofon ({uvm.SoundText})");
+    One<ComboBox>("SoundOutputBox").SelectedIndex = 1;
+    One<ComboBox>("SoundInputBox").SelectedIndex = 1;
+    Pump();
+    Check(uvm.SoundOutput == 1 && uvm.SoundInput == 1 && (await ud.Services.Audio.GetAsync()).Outputs[1].Selected, $"Zvuk u Podešavanjima: izbor izlaza i mikrofona ({uvm.SoundOutput}, {uvm.SoundInput}, {string.Join(";", (await ud.Services.Audio.GetAsync()).Outputs)})");
+    One<Slider>("MicSlider").Value = 40;
+    One<ToggleSwitch>("MicMuteSwitch").IsChecked = true;
+    Pump();
+    Check(uvm.MicVolumeText == "40 %" && uvm.MicMuted && (await ud.Services.Audio.GetInputAsync()) is { Volume: 40, Muted: true }, $"Zvuk u Podešavanjima: jačina i isključivanje mikrofona ({uvm.MicVolumeText})");
+    One<ToggleSwitch>("AudioBoostSwitch").IsChecked = true;
+    Pump();
+    Check(uSettings.Current.AudioBoost && ud.MaxVolume == 150, "Zvuk u Podešavanjima: pojačanje preko 100 %");
+    One<ToggleSwitch>("AudioBoostSwitch").IsChecked = false;
+    Pump();
+    var gpuBuffer = new GpuBuffer(640, 480, 0x34325258, GpuBuffer.NoModifier, 7, 0, 2560, opaque: true);
+    var gpuImage = new SurfaceImage(gpuBuffer);
+    var gpuSeen = -1;
+    Check(gpuImage is { Width: 640, Height: 480, Stride: 2560, Opaque: true, Pixels.Length: 0 } && gpuImage.Gpu == gpuBuffer && gpuBuffer.Use(fd => gpuSeen = fd) && gpuSeen == 7,
+        "GPU ubrzanje: slika na kartici nema piksele, nego bafer");
+    if (!OperatingSystem.IsLinux())   // na Linuxu bi zatvaranje pogodilo tuđi fajl broj 7
+    {
+        gpuBuffer.Close();
+        Check(gpuBuffer.IsClosed && !gpuBuffer.Use(_ => gpuSeen = 0) && gpuSeen == 7, "GPU ubrzanje: zatvoren bafer se više ne daje crtanju");
+    }
 
     // nalozi
     Check(uvm.Accounts.Select(a => a.Name).SequenceEqual(["marko", "devops"]) && uvm.Accounts[0].Kind == "administrator (ti)" && uvm.Accounts[1].Kind == "običan nalog"

@@ -11,7 +11,7 @@ namespace CloudAndBear.Ui.Services;
 /// </summary>
 public sealed partial class PipeWireAudioService(IAudioService fallback, string wpctl = "wpctl", string pwDump = "pw-dump") : IAudioService
 {
-    private const string Sink = "@DEFAULT_AUDIO_SINK@";
+    private const string Sink = "@DEFAULT_AUDIO_SINK@", Source = "@DEFAULT_AUDIO_SOURCE@";
 
     private IReadOnlyList<AudioOutput> _outputs = [];
 
@@ -27,7 +27,7 @@ public sealed partial class PipeWireAudioService(IAudioService fallback, string 
     // pomeranje klizača vraća utišan zvuk
     public Task<AudioState> SetVolumeAsync(int percent) => ChangeAsync(
         () => fallback.SetVolumeAsync(percent),
-        ["set-volume", Sink, (Math.Clamp(percent, 0, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture)],
+        ["set-volume", "-l", "1.5", Sink, (Math.Clamp(percent, 0, IAudioService.MaxBoost) / 100.0).ToString("0.00", CultureInfo.InvariantCulture)],
         ["set-mute", Sink, "0"]);
 
     public Task<AudioState> ToggleMuteAsync() => ChangeAsync(fallback.ToggleMuteAsync, ["set-mute", Sink, "toggle"]);
@@ -36,6 +36,38 @@ public sealed partial class PipeWireAudioService(IAudioService fallback, string 
     {
         await RunAsync(["set-default", id.ToString(CultureInfo.InvariantCulture)]);
         return await GetAsync();
+    }
+
+    // ---- mikrofon ----
+
+    public async Task<AudioInputState> GetInputAsync()
+    {
+        var result = await RunAsync(["get-volume", Source]);
+        if (result.ExitCode == -1 || Parse(result.Output) is not { } state) return AudioInputState.None;
+
+        var dump = await ProcessRunner.RunAsync(pwDump, ["--no-colors"], timeoutSeconds: 5);
+        return new AudioInputState(true, Math.Min(state.Volume, 100), state.Muted)
+        {
+            Inputs = dump.Ok ? ParseOutputs(dump.Output, "Audio/Source", "default.audio.source") : [],
+        };
+    }
+
+    public async Task<AudioInputState> SetInputVolumeAsync(int percent)
+    {
+        await RunAsync(["set-volume", Source, (Math.Clamp(percent, 0, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture)]);
+        return await GetInputAsync();
+    }
+
+    public async Task<AudioInputState> ToggleInputMuteAsync()
+    {
+        await RunAsync(["set-mute", Source, "toggle"]);
+        return await GetInputAsync();
+    }
+
+    public async Task<AudioInputState> SelectInputAsync(int id)
+    {
+        await RunAsync(["set-default", id.ToString(CultureInfo.InvariantCulture)]);
+        return await GetInputAsync();
     }
 
     // spisak izlaza se pri promeni jačine ne čita ponovo (klizač zove često)
@@ -66,8 +98,8 @@ public sealed partial class PipeWireAudioService(IAudioService fallback, string 
         var match = VolumeLine().Match(output);
         if (!match.Success || !double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var volume)) return null;
 
-        // drugi programi smeju i iznad 100 %
-        return new AudioState(true, (int)Math.Round(Math.Clamp(volume, 0, 1) * 100), match.Groups[2].Success, CanMute: true);
+        // preko 100 % je pojačanje; više od toga (drugi programi smeju) prikazuje se kao najviše
+        return new AudioState(true, (int)Math.Round(Math.Clamp(volume, 0, IAudioService.MaxBoost / 100.0) * 100), match.Groups[2].Success, CanMute: true);
     }
 
     private async Task<IReadOnlyList<AudioOutput>> ReadOutputsAsync()
@@ -77,7 +109,7 @@ public sealed partial class PipeWireAudioService(IAudioService fallback, string 
     }
 
     /// <summary>Izlazi (čvorovi "Audio/Sink") iz JSON-a <c>pw-dump</c>-a, po imenu; izabran je podrazumevani.</summary>
-    public static IReadOnlyList<AudioOutput> ParseOutputs(string json)
+    public static IReadOnlyList<AudioOutput> ParseOutputs(string json, string mediaClass = "Audio/Sink", string defaultKey = "default.audio.sink")
     {
         try
         {
@@ -89,9 +121,9 @@ public sealed partial class PipeWireAudioService(IAudioService fallback, string 
                 if (item.TryGetProperty("metadata", out var entries) && Text(item, "props", "metadata.name") == "default")
                 {
                     foreach (var entry in entries.EnumerateArray())
-                        if (Text(entry, "key") == "default.audio.sink") chosen = Text(entry, "value", "name");
+                        if (Text(entry, "key") == defaultKey) chosen = Text(entry, "value", "name");
                 }
-                else if (Text(item, "info", "props", "media.class") == "Audio/Sink" && item.TryGetProperty("id", out var id))
+                else if (Text(item, "info", "props", "media.class") == mediaClass && item.TryGetProperty("id", out var id))
                 {
                     var node = Text(item, "info", "props", "node.name");
                     var name = Text(item, "info", "props", "node.description");

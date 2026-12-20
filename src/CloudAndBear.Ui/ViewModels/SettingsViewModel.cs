@@ -20,9 +20,10 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         IPowerHooks? power = null, IDisplayService? display = null, Action? restartDesktop = null, Func<string>? unsavedWarning = null,
         IReadOnlyList<LayoutEntry>? layoutCatalog = null, IUserAdminService? users = null,
         Action<PackageCommand, Action>? runCommand = null, string hostname = "", ISecurityService? security = null,
-        IPowerProfileService? profiles = null, IPrinterService? printers = null)
+        IPowerProfileService? profiles = null, IPrinterService? printers = null, IAudioService? audio = null)
     {
         InitPrinters(printers);
+        InitSound(audio);
         _settings = settings;
         // način upotrebe monitora menja i Super+P
         settings.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(() => Raise(nameof(MonitorUse)));
@@ -83,6 +84,17 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
             _settings.Update(s => s with { ExtendDesktop = value });
             Raise();
             Raise(nameof(MonitorUse));
+        }
+    }
+
+    /// <summary>Programi crtaju preko grafičke kartice; isključuje se ako neki program posle toga ne pokazuje sliku.</summary>
+    public bool AppGpu
+    {
+        get => _settings.Current.AppGpu;
+        set
+        {
+            _settings.Update(s => s with { AppGpu = value });
+            Raise();
         }
     }
 

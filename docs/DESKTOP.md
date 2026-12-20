@@ -89,7 +89,7 @@ Tokeni u `Theme/Tokens.axaml` izvedeni iz pozadine i loga: tamnoplava noć (`Bac
   - **Spisak prečica:** prozor "Prečice" (`ShortcutsViewModel`, `ShortcutsView`) otvaraju dugme u bočnoj traci i Super+Ctrl+K. Provera traži da svaki red spiska postoji u `DesktopShortcuts`.
   - **Filter plave svetlosti:** prekidač u bočnoj traci (Izgled) pali topao providan sloj preko cele slike (`NightLightLayer`, oko 16 % narandžaste), pamti se u podešavanjima, a snimak ekrana ga nema. To je sloj boje, ne promena gama krive: crna postaje blago smeđa.
   - **Pregledač:** Super+B otvara podrazumevani pregledač (`xdg-mime query default x-scheme-handler/https`, dakle korisnikov izbor pa spisak iz paketa), a ako nije izabran ili nije instaliran, Firefox. Paket preporučuje `firefox-esr` (ranije ga ništa nije povlačilo, pa uređaj instaliran iz paketa nije imao pregledač); PDF, video i muzika se otvaraju u njemu.
-  - **I dalje ne postoji:** grafička kartica za programe (`linux-dmabuf`), svetla tema (odluka od 2026-11-22), skeniranje (štampa: CUPS i odeljak Štampači u Podešavanjima od 2026-12-19, na uređaju još neprobano), prevlačenje između programa, slika iz programa u međuspremnik desktopa, deljenje ekrana.
+  - **I dalje ne postoji:** svetla tema (odluka od 2026-11-22), skeniranje (štampa: CUPS i odeljak Štampači u Podešavanjima od 2026-12-19, na uređaju još neprobano), prevlačenje između programa, slika iz programa u međuspremnik desktopa, deljenje ekrana.
 - Miš i touchpad: prevlačenje naslovne trake, promena veličine sa ivica. Sve mora da radi i **bez miša**; fokus uvek vidljiv.
 
 ## Odluke koje čekaju

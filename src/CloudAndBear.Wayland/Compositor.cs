@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using CloudAndBear.Ui.Input;
 using CloudAndBear.Ui.Services;
 using NWayland.Protocols.IdleInhibitUnstableV1;
+using NWayland.Protocols.LinuxDmabufV1;
 using NWayland.Protocols.Viewporter;
 using NWayland.Protocols.Wayland;
 using NWayland.Protocols.XdgActivationV1;
@@ -23,6 +24,9 @@ internal sealed class ClientState(WaylandClient wayland)
     public WaylandClient Wayland { get; } = wayland;
     public List<Surface> Surfaces { get; } = [];
     public List<ShmPool> Pools { get; } = [];
+
+    /// <summary>Baferi na grafičkoj kartici koje program još nije uništio.</summary>
+    public List<DmabufBuffer> Dmabufs { get; } = [];
     /// <summary>Ekrani koje je program prihvatio: resurs i redni broj ekrana (0 = glavni).</summary>
     public List<(WlOutput.Server Resource, int Screen)> Outputs { get; } = [];
 
@@ -89,6 +93,12 @@ internal sealed class Compositor : IDisposable
     }
 
     public object Sync { get; } = new();
+
+    /// <summary>
+    /// Broj uređaja (dev_t) grafičke kartice na kojoj desktop crta; null = programi ne dobijaju <c>linux-dmabuf</c> i
+    /// šalju slike kroz deljenu memoriju. Važi za programe koji se povežu posle.
+    /// </summary>
+    public ulong? GpuDevice { get; set; }
 
     public Seat Seat { get; }
 
@@ -220,6 +230,8 @@ internal sealed class Compositor : IDisposable
             var global = client.AddGlobal(name, version);
             if (name == "wl_output") state.PrimaryScreen = global;
         }
+
+        if (GpuDevice is not null && !GpuFrames.Failed) client.AddGlobal("zwp_linux_dmabuf_v1", 4);
 
         if (_screens.Length > 1) state.SecondScreen = client.AddGlobal("wl_output", OutputVersion);
     });
@@ -431,6 +443,16 @@ internal sealed class Compositor : IDisposable
             case "zwp_idle_inhibit_manager_v1":
                 bind.Accept<ZwpIdleInhibitManagerV1.Server>(new Listeners.IdleInhibitListener(client));
                 break;
+            case "zwp_linux_dmabuf_v1":
+                var dmabuf = bind.Accept<ZwpLinuxDmabufV1.Server>(new DmabufListeners.ManagerListener(this, client));
+                if (dmabuf.Version < 4)   // starije verzije formate dobijaju odmah, a ne kroz "feedback"
+                    foreach (var (format, modifier) in DmabufFormats.Pairs)
+                    {
+                        if (dmabuf.Version >= 3) dmabuf.Modifier(format, (uint)(modifier >> 32), (uint)modifier);
+                        else if (modifier == GpuBuffer.NoModifier) dmabuf.Format(format);
+                    }
+
+                break;
             case "xdg_wm_base":
                 bind.Accept<XdgWmBase.Server>(new Listeners.ShellListener(this));
                 break;
@@ -449,6 +471,7 @@ internal sealed class Compositor : IDisposable
         }
 
         foreach (var pool in client.Pools) pool.Close();
+        foreach (var buffer in client.Dmabufs) buffer.Gpu.Close();
     }
 
     public void Dispose()

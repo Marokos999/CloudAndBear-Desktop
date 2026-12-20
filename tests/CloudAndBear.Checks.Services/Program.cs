@@ -208,7 +208,8 @@ else
 {
     Check(PipeWireAudioService.Parse("Volume: 0.35") is { Available: true, Volume: 35, Muted: false, CanMute: true }, "pipewire: jačina");
     Check(PipeWireAudioService.Parse("Volume: 0.00 [MUTED]") is { Volume: 0, Muted: true }
-          && PipeWireAudioService.Parse("Volume: 1.45") is { Volume: 100 }, "pipewire: utišano, i preko 100 % se prikazuje kao 100");
+          && PipeWireAudioService.Parse("Volume: 1.45") is { Volume: 145 } && PipeWireAudioService.Parse("Volume: 2.10") is { Volume: 150 },
+        "pipewire: utišano, pojačanje preko 100 % se vidi, a više od 150 % se prikazuje kao 150");
     Check(PipeWireAudioService.Parse("Node '9999' not found") is null && PipeWireAudioService.Parse("") is null, "pipewire: drugi ispis nije jačina");
     Check(PipeWireAudioService.ParseOutputs("nije json").Count == 0 && PipeWireAudioService.ParseOutputs("{}").Count == 0
           && PipeWireAudioService.ParseOutputs("[1, {\"id\": 3}]").Count == 0, "pipewire: neispravan spisak izlaza ne ruši");
@@ -246,11 +247,16 @@ else
     File.Delete(stateFile + ".log");
     var set = await sound.SetVolumeAsync(65);
     Check(set is { Volume: 65, Muted: false } && set.Outputs.Count == 2 && !Calls().Contains("--no-colors")
-          && Calls().Contains("set-volume @DEFAULT_AUDIO_SINK@ 0.65") && Calls().Contains("set-mute @DEFAULT_AUDIO_SINK@ 0"),
+          && Calls().Contains("set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 0.65") && Calls().Contains("set-mute @DEFAULT_AUDIO_SINK@ 0"),
         $"pipewire: postavlja jačinu i vraća zvuk, bez ponovnog čitanja izlaza ({string.Join(" | ", Calls())})");
     Check((await sound.ToggleMuteAsync()).Muted && !(await sound.ToggleMuteAsync()).Muted, "pipewire: utišaj pa vrati");
     await sound.ToggleMuteAsync();
-    Check(await sound.SetVolumeAsync(150) is { Volume: 100, Muted: false } && (await sound.SetVolumeAsync(-5)).Volume == 0, "pipewire: granice 0..100");
+    Check(await sound.SetVolumeAsync(130) is { Volume: 130, Muted: false } && (await sound.SetVolumeAsync(200)).Volume == 150 && (await sound.SetVolumeAsync(-5)).Volume == 0,
+        "pipewire: granice 0..150 (preko 100 je pojačanje)");
+    var mic = await sound.SetInputVolumeAsync(30);
+    Check(mic is { Available: true, Volume: 30 } && Calls().Contains("set-volume @DEFAULT_AUDIO_SOURCE@ 0.30") && PipeWireAudioService.ParseOutputs("[]", "Audio/Source", "default.audio.source").Count == 0,
+        $"pipewire: jačina mikrofona ({mic.Volume})");
+    await sound.SetVolumeAsync(0);
     var chosen = await sound.SelectOutputAsync(71);
     Check(Calls().Contains("set-default 71") && chosen.Outputs.Single(o => o.Selected).Name == "WH-1000XM4", "pipewire: izbor izlaza");
     Check(alsa.Sets == 0, "pipewire: dok radi, ALSA se ne dira");

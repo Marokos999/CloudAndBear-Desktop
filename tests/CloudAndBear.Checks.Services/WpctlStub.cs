@@ -42,7 +42,7 @@ public static class WpctlStub
                 Console.WriteLine(FormattableString.Invariant($"Volume: {volume:0.00}") + (muted ? " [MUTED]" : ""));
                 return 0;
             case "set-volume":
-                volume = double.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture);
+                volume = double.Parse(args[^1], System.Globalization.CultureInfo.InvariantCulture);   // ispred mogu biti "-l 1.5"
                 break;
             case "set-mute":
                 muted = args[2] == "toggle" ? !muted : args[2] == "1";

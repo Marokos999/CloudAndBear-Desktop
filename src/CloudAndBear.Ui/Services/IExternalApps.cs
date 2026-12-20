@@ -37,11 +37,23 @@ public sealed class SurfaceImage
         Pixels = new byte[stride * height];
     }
 
+    /// <summary>Slika na grafičkoj kartici: <see cref="Pixels"/> je tada prazan, a crta se <see cref="Gpu"/>.</summary>
+    public SurfaceImage(GpuBuffer gpu)
+    {
+        Width = gpu.Width;
+        Height = gpu.Height;
+        Stride = (int)gpu.Stride;
+        Opaque = gpu.Opaque;
+        Pixels = [];
+        Gpu = gpu;
+    }
+
     public int Width { get; }
     public int Height { get; }
     public int Stride { get; }
     public bool Opaque { get; }
     public byte[] Pixels { get; }
+    public GpuBuffer? Gpu { get; }
 
     /// <summary>Raste sa svakim novim sadržajem.</summary>
     public long Version { get; set; }

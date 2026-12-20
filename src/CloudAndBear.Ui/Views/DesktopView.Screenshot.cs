@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
+using CloudAndBear.Ui.Services;
 
 namespace CloudAndBear.Ui.Views;
 
@@ -27,6 +28,19 @@ public partial class DesktopView
         try
         {
             var bitmap = new RenderTargetBitmap(pixels, new Vector(96 * scaling, 96 * scaling));
+            if (_desktop.Services.ScreenGrabber is { } grabber && GpuFrames.Used && !GpuFrames.Failed && Grab(grabber) is { } frame)
+            {
+                // prozori na grafičkoj kartici se ne mogu nacrtati u bitmapu: uzima se gotova slika ekrana
+                using var picture = new WriteableBitmap(new PixelSize(frame.Width, frame.Height), new Vector(96, 96),
+                    Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Opaque);
+                using (var locked = picture.Lock())
+                    for (var y = 0; y < frame.Height; y++)
+                        System.Runtime.InteropServices.Marshal.Copy(frame.Pixels, y * frame.Width * 4, locked.Address + y * locked.RowBytes, frame.Width * 4);
+                using var context = bitmap.CreateDrawingContext();
+                context.DrawImage(picture, new Rect(picture.Size), new Rect(bitmap.Size));
+                return bitmap;
+            }
+
             bitmap.Render(target);
             return bitmap;
         }
@@ -35,6 +49,23 @@ public partial class DesktopView
             CursorLayer.IsVisible = cursor;
             NightLightLayer.IsVisible = tint;
         }
+    }
+
+    // Čeka sliku sa niti crtanja ne puštajući UI nit: poslovi se izvršavaju dok se čeka, da sakriven kursor stigne na
+    // sliku. Bez odgovora za pola sekunde snimak se crta po starom (prozori na kartici tada ostaju crni).
+    private ScreenFrame? Grab(IScreenGrabber grabber)
+    {
+        InvalidateVisual();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var grab = grabber.GrabAsync();
+        var until = Environment.TickCount64 + 500;
+        while (!grab.IsCompleted && Environment.TickCount64 < until)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(2);
+        }
+
+        return grab.IsCompletedSuccessfully ? grab.Result : null;
     }
 
     private static bool SavePng(Bitmap bitmap, string path)

@@ -141,7 +141,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
             new("Servisi", Icons.Services, () => new ServicesViewModel(services.Units, RunPackageCommand), Width: 980, Height: 620),
             new("Podešavanja", Icons.Settings, () => new SettingsViewModel(services.Settings, services.Keyboard, () => _ = LockAsync(), services.Time, services.Power,
                 services.Display, services.System.RestartDesktop, () => UnsavedWarning, services.LayoutCatalog, services.Users,
-                RunPackageCommand, services.System.Hostname, services.Security, services.Profiles, services.Printers),
+                RunPackageCommand, services.System.Hostname, services.Security, services.Profiles, services.Printers, services.Audio),
                 Width: 680, Height: 600),
             new("Stil",Icons.Style, () => new StyleGuideViewModel(), Width: 760, Height: 520),
         ];
@@ -193,6 +193,12 @@ public sealed partial class DesktopViewModel : ViewModelBase
         RefreshBrightness();
         _ = RefreshNetworkAsync();
         _ = RefreshAudioAsync();
+        // pojačanje preko 100 % (Podešavanja): klizač dobija novi kraj, a isključeno pojačanje vraća jačinu na 100 %
+        Services.Settings.Changed += () => Dispatcher.UIThread.Post(() =>
+        {
+            Raise(nameof(MaxVolume));
+            if (HasAudio && Volume > MaxVolume) _ = SetVolumeAsync(MaxVolume);
+        });
         _ = RefreshBluetoothAsync();
         OpenBluetoothCommand = new RelayCommand(() => OpenFromFlyout("Bluetooth"));
         RefreshTaskbar();
@@ -430,6 +436,9 @@ public sealed partial class DesktopViewModel : ViewModelBase
     public bool IsMuted => _audio.Muted;
     public string AudioProblem => _audio.Available ? "" : $"Zvuk nije dostupan: {_audio.Problem}.";
 
+    /// <summary>Kraj klizača jačine: 100 %, a sa uključenim pojačanjem (Podešavanja, Zvuk) 150 %.</summary>
+    public int MaxVolume => Services.Settings.Current.AudioBoost ? IAudioService.MaxBoost : 100;
+
     /// <summary>Jačina za klizač; dok se nova vrednost primenjuje, vidi se ona koju je korisnik tražio.</summary>
     public double Volume
     {
@@ -473,7 +482,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
     /// </summary>
     public Task SetVolumeAsync(int percent)
     {
-        _wantedVolume = Math.Clamp(percent, 0, 100);
+        _wantedVolume = Math.Clamp(percent, 0, MaxVolume);
         RaiseAudio();
 
         if (_applyingVolume.IsCompleted) _applyingVolume = ApplyVolumeAsync();
@@ -565,6 +574,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
     {
         Raise(nameof(Audio));
         Raise(nameof(HasAudio));
+        Raise(nameof(MaxVolume));
         Raise(nameof(CanMute));
         Raise(nameof(IsMuted));
         Raise(nameof(AudioProblem));

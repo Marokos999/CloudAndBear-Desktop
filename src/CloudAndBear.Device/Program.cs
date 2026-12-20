@@ -66,7 +66,8 @@ internal static class Program
         // deljenje ekrana: tok u PipeWire-u koji se otvara tek kad korisnik dozvoli programu
         var cast = new PipeWireCast(Console.Error.WriteLine);
         var caster = new DeviceScreenCaster(cast);
-        App.Services = DesktopServices.Create(layouts, preferences, wayland) with { Screens = screens, Power = power, Display = display, ScreenCaster = caster };
+        var grabber = new FrameGrabber(Redraw);
+        App.Services = DesktopServices.Create(layouts, preferences, wayland) with { Screens = screens, Power = power, Display = display, ScreenCaster = caster, ScreenGrabber = grabber };
         void Repeat()
         {
             var keys = preferences.Current.KeysOrDefault();
@@ -78,6 +79,13 @@ internal static class Program
 
         var card = Option(args, "--card") ?? FindCard();
         display.PrimaryCard = card is null ? null : Path.GetFileName(card);
+        // programi smeju da crtaju preko iste grafičke kartice (linux-dmabuf); isključuje se u Podešavanjima
+        var gpu = GpuDevice(card);
+        void AppGpu() => wayland?.SetGpu(preferences.Current.AppGpu ? gpu : null);
+        preferences.Changed += AppGpu;
+        AppGpu();
+        GpuFrames.Problem += reason => Console.Error.WriteLine($"GPU ubrzanje programa je isključeno: {reason}");
+        Console.WriteLine(gpu is null ? "GPU ubrzanje programa: kartica nije nađena." : $"GPU ubrzanje programa: uređaj {gpu.Value:x}, {(preferences.Current.AppGpu ? "uključeno" : "isključeno u Podešavanjima")}.");
         // razmera: --scale ima prednost, inače Podešavanja (važi i dok desktop radi)
         var scaleOption = double.TryParse(Option(args, "--scale"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s) && s > 0;
         var scale = scaleOption ? s : preferences.Current.DisplayOrDefault().Scale;
@@ -100,6 +108,7 @@ internal static class Program
                 mode => display.MonitorCurrent = mode, device.Fd, panelConnector);
             output.Monitor = monitor;
             output.Cast = cast;
+            output.Grabber = grabber;
             caster.Size = () => panel.PixelSize;
             cast.Streaming += Redraw;
             // razmera iz Podešavanja važi odmah (sa --scale ostaje ona iz komande)
@@ -122,6 +131,24 @@ internal static class Program
             // ekran nije mogao da se otvori: kratka poruka umesto pada (greške posle pokretanja i dalje padaju, da se vide)
             Console.Error.WriteLine(DisplayError.Describe(e, card));
             return DisplayError.ExitCode;
+        }
+    }
+
+    // Broj uređaja (dev_t) čvora za crtanje iste kartice (renderD*), inače same kartice; null kad se ne može pročitati.
+    private static ulong? GpuDevice(string? card)
+    {
+        if (card is null) return null;
+
+        try
+        {
+            var sys = Path.Combine("/sys/class/drm", Path.GetFileName(card));
+            var nodes = Path.Combine(sys, "device", "drm");
+            var render = Directory.Exists(nodes) ? Directory.GetDirectories(nodes, "renderD*").Order().FirstOrDefault() : null;
+            return DmabufFormats.DeviceNumber(File.ReadAllText(Path.Combine(render ?? sys, "dev")));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 

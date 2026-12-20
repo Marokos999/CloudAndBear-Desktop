@@ -75,6 +75,12 @@ public sealed class WaylandHost : IExternalApps, IDisposable
         Locks();
     }
 
+    /// <summary>
+    /// Programi od sada smeju da šalju slike sa grafičke kartice (<c>linux-dmabuf</c>); <paramref name="device"/> je broj
+    /// uređaja kartice na kojoj desktop crta, a null to isključuje. Važi za programe koji se pokrenu posle.
+    /// </summary>
+    public void SetGpu(ulong? device) => _compositor.Post(() => _compositor.GpuDevice = device);
+
     /// <summary>Ponavljanje držanog tastera u programima (ponavljanja u sekundi, odlaganje u ms).</summary>
     public void SetKeyRepeat(int rate, int delay) => _compositor.Post(() => _compositor.SetRepeat(rate, delay));
 

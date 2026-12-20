@@ -46,7 +46,7 @@ internal static class Listeners
         protected override void Destroy(WlSurface.Server resource) => Surface.Destroy();
 
         protected override void Attach(WlSurface.Server resource, WlBuffer.Server? buffer, int x, int y) =>
-            Surface.Attach((buffer?.Listener as BufferListener)?.Buffer);
+            Surface.Attach((buffer?.Listener as IBufferSource)?.Buffer);
 
         protected override void Frame(WlSurface.Server resource, NewId<WlCallback.Server, WlCallback.ServerListener> callback) =>
             Surface.AddFrameCallback(callback.GetAndConsume(new CallbackListener()));
@@ -244,9 +244,11 @@ internal static class Listeners
         protected override void Destroy(WlShmPool.Server resource) => pool.Destroy();
     }
 
-    private sealed class BufferListener(ShmBuffer buffer) : WlBuffer.ServerListener
+    private sealed class BufferListener(ShmBuffer buffer) : WlBuffer.ServerListener, IBufferSource
     {
         public ShmBuffer Buffer { get; } = buffer;
+
+        ClientBuffer IBufferSource.Buffer => Buffer;
 
         protected override void Destroy(WlBuffer.Server resource)
         {

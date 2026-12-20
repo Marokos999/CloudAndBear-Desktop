@@ -10,7 +10,15 @@ namespace CloudAndBear.Ui.Views;
 internal sealed class ClientBitmaps(bool popups) : IDisposable
 {
     /// <summary>Deo za crtanje: isečak bitmape i gde ide, od ugla prozora.</summary>
-    public readonly record struct Piece(WriteableBitmap Bitmap, Rect Source, Rect Target);
+    /// <remarks>Slika na grafičkoj kartici nema bitmapu: crta je <see cref="GpuDrawOperation"/>.</remarks>
+    public readonly record struct Piece(WriteableBitmap? Bitmap, Rect Source, Rect Target, GpuBuffer? Gpu = null)
+    {
+        public void Draw(Avalonia.Media.DrawingContext context, Rect target)
+        {
+            if (Bitmap is not null) context.DrawImage(Bitmap, Source, target);
+            else if (Gpu is not null) context.Custom(new GpuDrawOperation(target, Gpu, Source, target));
+        }
+    }
 
     private readonly Dictionary<SurfaceImage, (WriteableBitmap Bitmap, long Version)> _bitmaps = [];
 
@@ -26,6 +34,16 @@ internal sealed class ClientBitmaps(bool popups) : IDisposable
                 if (layer.Popup != popups) continue;
 
                 var image = layer.Image;
+                var source = layer.Source;
+                var area = new Rect(source.X, source.Y, source.Width, source.Height);
+                var place = new Rect(layer.X, layer.Y, layer.Width, layer.Height);
+                if (image.Gpu is { } gpu)
+                {
+                    GpuFrames.Use();
+                    pieces.Add(new Piece(null, area, place, gpu));
+                    continue;
+                }
+
                 used.Add(image);
                 if (!_bitmaps.TryGetValue(image, out var entry)) entry = (Create(image), -1);
                 if (entry.Version != image.Version)
@@ -35,9 +53,7 @@ internal sealed class ClientBitmaps(bool popups) : IDisposable
                 }
 
                 _bitmaps[image] = entry;
-                var source = layer.Source;
-                pieces.Add(new Piece(entry.Bitmap, new Rect(source.X, source.Y, source.Width, source.Height),
-                    new Rect(layer.X, layer.Y, layer.Width, layer.Height)));
+                pieces.Add(new Piece(entry.Bitmap, area, place));
             }
         });
 

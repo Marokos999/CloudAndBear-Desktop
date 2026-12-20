@@ -63,6 +63,9 @@ public sealed record DesktopServices(
     /// <summary>Izvor slike za deljenje ekrana (na uređaju PipeWire tok iz kompozitora).</summary>
     public IScreenCaster ScreenCaster { get; init; } = new FakeScreenCaster();
 
+    /// <summary>Čitanje gotove slike ekrana (uređaj); null = snimak ekrana se crta u bitmapu.</summary>
+    public IScreenGrabber? ScreenGrabber { get; init; }
+
     /// <summary>Nadogradnje firmvera (fwupd).</summary>
     public IFirmwareService Firmware { get; init; } = new FakeFirmwareService();
 

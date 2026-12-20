@@ -90,7 +90,7 @@ public sealed class ClientPopupLayer : Control, ICustomHitTest
     {
         foreach (var (owner, origin) in Visible().Reverse())
         foreach (var piece in owner.Pieces)
-            context.DrawImage(piece.Bitmap, piece.Source, piece.Target.Translate(origin));
+            piece.Draw(context, piece.Target.Translate(origin));
     }
 
     // ---------- miš ----------

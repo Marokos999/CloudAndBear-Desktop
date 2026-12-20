@@ -107,7 +107,7 @@ public sealed class ClientSurfaceControl : Control, IWindowFocusTarget
     {
         // cela površina prima miša, i pre prve slike
         context.DrawRectangle(Brushes.Black, null, new Rect(Bounds.Size));
-        foreach (var piece in _pieces) context.DrawImage(piece.Bitmap, piece.Source, piece.Target);
+        foreach (var piece in _pieces) piece.Draw(context, piece.Target);
 
         // program crta sledeću sliku tek kad je ova prikazana (skriven prozor ga zaustavlja)
         if (!_unshown || !IsEffectivelyVisible) return;

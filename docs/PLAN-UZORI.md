@@ -60,9 +60,26 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   (`IsScreenDimmed`, sloj `ScreenDimCover`; unos ga vraća i stiže do programa). Boja naglaska se bira u Podešavanjima
   (kartica "Izgled i pristupačnost", `AccentCatalog`, polje `Accent` u podešavanjima); okruženja Cloud, Network i
   Security zadržavaju svoju boju. Deljenje ekrana je potvrđeno na uređaju u Chrome-u (verzija `…1904`).
+- (15) **GPU ubrzanje za programe** (`linux-dmabuf`, 2026-12-20): kompozitor nudi `zwp_linux_dmabuf_v1` verzije 4
+  (opis formata kroz "feedback": ARGB/XRGB/ABGR/XBGR, modifikator "nije naveden" i linearan, uređaj = čvor za crtanje
+  iste kartice). Slika programa se ne kopira: `GpuBuffer` nosi dmabuf, a `GpuDrawOperation` ga na niti crtanja uvozi
+  kao EGL sliku i teksturu i crta Skijom (`src/CloudAndBear.Ui/Views/GpuSurfaceDraw.cs`). Bafer se programu vraća tek
+  kad je sledeća slika prikazana. Snimak ekrana tada čita gotovu sliku ekrana (`FrameGrabber`), jer se takvi prozori ne
+  mogu nacrtati u bitmapu. Prekidač "GPU ubrzanje programa" u Podešavanjima (važi za programe pokrenute posle);
+  prva greška pri uvozu ga sama gasi i javlja. Na uređaju (GTX 1650, nouveau, `NV167`) probano pre paketa: protokol
+  pravom `libwayland-client` (`tests/CloudAndBear.Probe.Wayland`, 176 provera) i uvoz gbm bafera kao teksture kroz EGL.
+  **Nije probano:** crtanje kroz Skiju u samom desktopu, Chrome i Firefox, snimak ekrana sa takvim prozorom.
+  Video formati sa više ravni (NV12) se ne nude.
+- (16) **Zvuk: pojačanje i kartica u Podešavanjima** (2026-12-20): prekidač "Pojačanje preko 100 %" (`AudioBoost`) pomera
+  kraj klizača i tastera za jačinu na 150 % (`wpctl set-volume -l 1.5`); isključivanje vraća jačinu na 100 %. Kartica
+  "Zvuk" u Podešavanjima: izbor izlaza, izbor mikrofona, jačina i isključivanje mikrofona (`@DEFAULT_AUDIO_SOURCE@`).
+  Na uređaju nije probano.
+- **Sledeće (Marko, 2026-12-20): kamera** – program "Kamera" i podešavanja, i da radi u pregledaču i drugim programima.
+  Uređaj ima kameru: Sony PlayStation Eye (`1415:2000`, drajver gspca, `/dev/video0`), PipeWire je vidi kao
+  "USB Camera-B4.09.24.1 (V4L2)"; nalog je u grupi `video`, pa pregledači mogu da je čitaju direktno (nije probano).
 - **I dalje ostaje:** instalacija ažuriranja pri gašenju, dodavanje štampača sa drajverom i
   skeniranje, snimak prozora i video snimak, razdvajanje prozora po okruženju,
-  "Samo drugi ekran" i raspored monitora gore/dole, GPU ubrzanje za programe (`linux-dmabuf`).
+  "Samo drugi ekran" i raspored monitora gore/dole.
   "Samo drugi ekran" traži gašenje ekrana računara dok Avalonia crta na njega, pa se radi tek uz probu na uređaju
   (nouveau se već jednom ukočio pri promeni izlaza).
 - Sledeće: proba stavki (1)-(9) na uređaju; zatim deljenje ekrana uživo (ScreenCast preko PipeWire-a).

@@ -100,6 +100,14 @@
             </StackPanel>
             <ComboBox x:Name="AccentBox" Grid.Column="1" MinWidth="200" ItemsSource="{Binding AccentChoices}" SelectedIndex="{Binding Accent}" />
           </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="GPU ubrzanje programa" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                         Text="Pregledači i drugi programi crtaju preko grafičke kartice. Važi za programe pokrenute posle promene; isključi ako neki program ostane bez slike." />
+            </StackPanel>
+            <ToggleSwitch x:Name="AppGpuSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding AppGpu}" />
+          </Grid>
         </StackPanel>
       </Border>
 
@@ -443,6 +451,46 @@
                 </DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- zvuk: izlaz, pojačanje preko 100 % i mikrofon -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="caption muted" Text="Zvuk" VerticalAlignment="Center" />
+            <Button x:Name="SoundRefresh" Grid.Column="1" Classes="flat" Content="Osveži" Command="{Binding RefreshSoundCommand}" />
+          </Grid>
+          <TextBlock x:Name="SoundText" Classes="caption muted" TextWrapping="Wrap" Text="{Binding SoundText}" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasSound}">
+            <TextBlock Text="Izlaz" VerticalAlignment="Center" />
+            <ComboBox x:Name="SoundOutputBox" Grid.Column="1" MinWidth="200" MaxWidth="320" ItemsSource="{Binding SoundOutputs}"
+                      SelectedIndex="{Binding SoundOutput}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Pojačanje preko 100 %" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                         Text="Klizač jačine i tasteri idu do 150 %. Za tihe snimke; glasan zvuk preko 100 % može da krči." />
+            </StackPanel>
+            <ToggleSwitch x:Name="AudioBoostSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding AudioBoost}" />
+          </Grid>
+          <TextBlock Classes="caption muted" Text="{Binding MicText}" IsVisible="{Binding !HasMic}" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasMic}">
+            <TextBlock Text="Mikrofon" VerticalAlignment="Center" />
+            <ComboBox x:Name="SoundInputBox" Grid.Column="1" MinWidth="200" MaxWidth="320" ItemsSource="{Binding SoundInputs}"
+                      SelectedIndex="{Binding SoundInput}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,200,56" ColumnSpacing="8" IsVisible="{Binding HasMic}">
+            <TextBlock Text="Jačina mikrofona" VerticalAlignment="Center" />
+            <Slider x:Name="MicSlider" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10"
+                    Value="{Binding MicVolume, Mode=TwoWay}" />
+            <TextBlock Grid.Column="2" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding MicVolumeText}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasMic}">
+            <TextBlock Text="Isključi mikrofon" VerticalAlignment="Center" />
+            <ToggleSwitch x:Name="MicMuteSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding MicMuted}" />
           </Grid>
         </StackPanel>
       </Border>

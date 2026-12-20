@@ -275,7 +275,7 @@ internal sealed class Seat(Compositor compositor, Keymap keymap)
         if (_pointerWindow is not { } window) return;
 
         if (client.CursorSurface is not { } surface) window.SetCursor(new ClientCursor(CursorKind.Hidden));
-        else if (surface.Image is { Width: <= 256, Height: <= 256 } image)
+        else if (surface.Image is { Width: <= 256, Height: <= 256, Gpu: null } image)
         {
             // kopija: slika kursora se ne menja dok je desktop crta
             var copy = new SurfaceImage(image.Width, image.Height, image.Stride, image.Opaque) { Version = image.Version };

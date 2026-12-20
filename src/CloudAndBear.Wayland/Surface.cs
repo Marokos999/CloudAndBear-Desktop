@@ -40,15 +40,25 @@ internal sealed class ShmPool(SafeFileHandle file, long size)
     }
 }
 
-internal sealed class ShmBuffer(ShmPool pool, int offset, int width, int height, int stride, bool opaque)
+/// <summary>Bafer programa: deljena memorija ili slika na grafičkoj kartici.</summary>
+internal abstract class ClientBuffer
+{
+    public WlBuffer.Server? Resource { get; set; }
+}
+
+/// <summary>Bafer na grafičkoj kartici (dmabuf): ne kopira se, pa ga program dobija nazad tek kad ga zameni sledeći.</summary>
+internal sealed class DmabufBuffer(GpuBuffer gpu) : ClientBuffer
+{
+    public GpuBuffer Gpu { get; } = gpu;
+}
+
+internal sealed class ShmBuffer(ShmPool pool, int offset, int width, int height, int stride, bool opaque) : ClientBuffer
 {
     public ShmPool Pool { get; } = pool;
     public int Width { get; } = width;
     public int Height { get; } = height;
     public int Stride { get; } = stride;
     public bool Opaque { get; } = opaque;
-
-    public WlBuffer.Server? Resource { get; set; }
 
     public void CopyTo(SurfaceImage image)
     {
@@ -98,7 +108,7 @@ internal sealed class Region
 internal sealed class SurfaceState
 {
     public bool Attached { get; set; }
-    public ShmBuffer? Buffer { get; set; }
+    public ClientBuffer? Buffer { get; set; }
     public List<WlCallback.Server> Callbacks { get; } = [];
     public (bool Changed, Region? Value) InputRegion { get; set; }
     public (bool Changed, SourceArea? Value) Source { get; set; }
@@ -132,6 +142,8 @@ internal sealed class Surface(Compositor compositor, ClientState client)
     private Region? _inputRegion;
     private SourceArea? _source;
     private (int Width, int Height)? _destination;
+    private DmabufBuffer? _shown;                       // bafer na kartici koji se upravo prikazuje
+    private readonly List<DmabufBuffer> _retired = [];   // zamenjeni: program ih dobija nazad kad se nova slika prikaže
     private int _bufferScale = 1;   // slika je ovoliko puta veća od površine (program crta oštro na većoj razmeri)
 
     public ClientState Client { get; } = client;
@@ -199,7 +211,7 @@ internal sealed class Surface(Compositor compositor, ClientState client)
     public bool Accepts(double x, double y) =>
         Image is not null && x >= 0 && y >= 0 && x < Width && y < Height && (_inputRegion?.Contains(x, y) ?? true);
 
-    public void Attach(ShmBuffer? buffer)
+    public void Attach(ClientBuffer? buffer)
     {
         _pending.Attached = true;
         _pending.Buffer = buffer;
@@ -257,9 +269,21 @@ internal sealed class Surface(Compositor compositor, ClientState client)
         if (state.BufferScale.Changed) _bufferScale = state.BufferScale.Value;
         if (state.Attached)
         {
-            if (state.Buffer is not { } buffer) Image = null;
+            if (state.Buffer is DmabufBuffer gpu)
+            {
+                if (_shown != gpu) Retire();
+                _shown = gpu;
+                Image = new SurfaceImage(gpu.Gpu) { Version = compositor.NextVersion() };
+            }
+            else if (state.Buffer is not ShmBuffer buffer)
+            {
+                Retire();
+                Image = null;
+            }
             else
             {
+                Retire();
+                if (Image?.Gpu is not null) Image = null;
                 if (Image is null || Image.Width != buffer.Width || Image.Height != buffer.Height || Image.Stride != buffer.Stride
                     || Image.Opaque != buffer.Opaque)
                     Image = new SurfaceImage(buffer.Width, buffer.Height, buffer.Stride, buffer.Opaque) { Version = compositor.NextVersion() };
@@ -297,8 +321,18 @@ internal sealed class Surface(Compositor compositor, ClientState client)
         else SendFrameDone();
     }
 
+    private void Retire()
+    {
+        if (_shown is { } old) _retired.Add(old);
+        _shown = null;
+    }
+
     public void SendFrameDone()
     {
+        foreach (var old in _retired)
+            if (old != _shown) old.Resource?.Release();
+        _retired.Clear();
+
         foreach (var callback in _callbacks)
         {
             callback.Done(Compositor.Time);
@@ -345,6 +379,9 @@ internal sealed class Surface(Compositor compositor, ClientState client)
     public void Destroy()
     {
         _callbacks.Clear();
+        Retire();
+        foreach (var old in _retired) old.Resource?.Release();
+        _retired.Clear();
         _pending = new SurfaceState();
         Image = null;
         compositor.Seat.Forget(this);
