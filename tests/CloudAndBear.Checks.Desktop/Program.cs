@@ -7015,7 +7015,9 @@ if (wall is not null)
     weWindow.Show();
     var we = (DesktopViewModel)weView.DataContext!;
     for (var i = 0; i < 4; i++) Pump();
-    var weNow = new DateTime(2026, 12, 20, 10, 0, 0, DateTimeKind.Utc);
+    // Daleko u budućnosti: desktop i sam svake sekunde proverava vreme po pravom satu, pa bi sa današnjim datumom
+    // (provera je padala u CI 2026-12-20 posle 10:30 UTC) taj otkucaj izgledao kao "prošlo je pola sata" i tražio iznova.
+    var weNow = new DateTime(2099, 12, 20, 10, 0, 0, DateTimeKind.Utc);
     we.CheckWeather(weNow);
     Check(!we.HasWeather && weService.Asked.Count == 0, "Vreme: bez upisanog mesta se ništa ne traži");
     we.Services.Settings.Update(s => s with { WeatherPlace = "Novi Sad" });
