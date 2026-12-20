@@ -1,6 +1,5 @@
 using System.Windows.Input;
 using CloudAndBear.Ui.Services;
-using SkiaSharp;
 
 namespace CloudAndBear.Ui.ViewModels;
 
@@ -58,11 +57,19 @@ public sealed class CameraViewModel : ViewModelBase, IDisposable
     private int _camera = -1, _size = -1;
     private string _problem = "", _message = "";
     private bool _mirror = true, _disposed;
-    private volatile CameraFrame? _latest;
+    private volatile CameraFrame? _latest, _raw;
 
-    public CameraViewModel(ICameraService service, string home)
+    private readonly ISettingsService? _settings;
+    private int _sharpen, _photoWidth;
+    private bool _denoise;
+
+    /// <param name="settings">Pamti izoštravanje i veličinu fotografije; bez njega važe do zatvaranja prozora.</param>
+    public CameraViewModel(ICameraService service, string home, ISettingsService? settings = null)
     {
-        (_service, _home) = (service, home);
+        (_service, _home, _settings) = (service, home, settings);
+        _sharpen = Math.Clamp(settings?.Current.CameraSharpen ?? 40, 0, 100);
+        _denoise = settings?.Current.CameraDenoise ?? true;
+        _photoWidth = CameraImage.PhotoWidths.Contains(settings?.Current.CameraPhotoWidth ?? 0) ? settings?.Current.CameraPhotoWidth ?? 0 : 0;
         PhotoCommand = new RelayCommand(() => TakePhoto());
         RefreshCommand = new RelayCommand(Refresh);
         ResetCommand = new RelayCommand(ResetControls);
@@ -125,6 +132,61 @@ public sealed class CameraViewModel : ViewModelBase, IDisposable
     {
         get => _mirror;
         set => Set(ref _mirror, value);
+    }
+
+    /// <summary>Softversko izoštravanje žive slike i fotografije, 0..100 (važi u ovom programu, ne u pregledaču).</summary>
+    public double Sharpen
+    {
+        get => _sharpen;
+        set
+        {
+            var wanted = Math.Clamp((int)Math.Round(value), 0, 100);
+            if (wanted == _sharpen) return;
+
+            _sharpen = wanted;
+            _settings?.Update(s => s with { CameraSharpen = wanted });
+            Raise();
+            Raise(nameof(SharpenText));
+            // i mirna slika (kamera stoji) odmah pokazuje novu jačinu
+            if (_raw is { } raw)
+            {
+                _latest = CameraImage.Sharpen(raw, wanted);
+                FrameArrived?.Invoke();
+            }
+        }
+    }
+
+    /// <summary>Smanjenje šuma senzora (zrno u slabom svetlu).</summary>
+    public bool Denoise
+    {
+        get => _denoise;
+        set
+        {
+            if (value == _denoise) return;
+
+            _denoise = value;
+            _settings?.Update(s => s with { CameraDenoise = value });
+            Raise();
+        }
+    }
+
+    public string SharpenText => _sharpen == 0 ? "isključeno" : $"{_sharpen} %";
+
+    /// <summary>Veličine fotografije: kako daje kamera, ili uvećano do 2K.</summary>
+    public IReadOnlyList<string> PhotoSizes { get; } =
+        [.. CameraImage.PhotoWidths.Select(w => w == 0 ? "Kao kamera" : w == 2560 ? "2K (2560 px)" : w == 1920 ? "Full HD (1920 px)" : $"HD ({w} px)")];
+
+    public int SelectedPhotoSize
+    {
+        get => CameraImage.PhotoWidths.ToList().IndexOf(_photoWidth);
+        set
+        {
+            if (value < 0 || value >= CameraImage.PhotoWidths.Count || CameraImage.PhotoWidths[value] == _photoWidth) return;
+
+            _photoWidth = CameraImage.PhotoWidths[value];
+            _settings?.Update(s => s with { CameraPhotoWidth = _photoWidth });
+            Raise();
+        }
     }
 
     public IReadOnlyList<CameraControlViewModel> Controls => _controls;
@@ -194,7 +256,10 @@ public sealed class CameraViewModel : ViewModelBase, IDisposable
         {
             if (_session != session) return;
 
-            _latest = frame;
+            // nit kamere: šum se smanjuje prema prethodnoj očišćenoj slici, pa se slika izoštrava
+            var clean = _denoise ? CameraImage.Denoise(_raw, frame) : frame;
+            _raw = clean;
+            _latest = CameraImage.Sharpen(clean, _sharpen);
             FrameArrived?.Invoke();
         };
         session.Stopped += reason => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
@@ -214,6 +279,7 @@ public sealed class CameraViewModel : ViewModelBase, IDisposable
         var session = _session;
         _session = null;
         _latest = null;
+        _raw = null;
         _controls = [];
         session?.Dispose();
     }
@@ -237,7 +303,7 @@ public sealed class CameraViewModel : ViewModelBase, IDisposable
     /// <summary>Čuva trenutnu sliku kao PNG u <see cref="PhotoFolder"/>; vraća putanju ili null.</summary>
     public string? TakePhoto()
     {
-        if (_latest is not { } frame)
+        if (_raw is not { } frame)
         {
             Message = "Nema slike za snimanje.";
             return null;
@@ -250,11 +316,9 @@ public sealed class CameraViewModel : ViewModelBase, IDisposable
             var path = Path.Combine(PhotoFolder, name + ".png");
             for (var i = 2; File.Exists(path); i++) path = Path.Combine(PhotoFolder, $"{name}-{i}.png");
 
-            using var bitmap = new SKBitmap(new SKImageInfo(frame.Width, frame.Height, SKColorType.Bgra8888, SKAlphaType.Opaque));
-            System.Runtime.InteropServices.Marshal.Copy(frame.Pixels, 0, bitmap.GetPixels(), frame.Pixels.Length);
-            using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
-            using (var file = File.Create(path)) data.SaveTo(file);
-            Message = $"Sačuvano: Pictures/Kamera/{Path.GetFileName(path)}";
+            File.WriteAllBytes(path, CameraImage.Png(frame, _photoWidth, _sharpen));
+            var size = CameraImage.PhotoSize(frame.Width, frame.Height, _photoWidth);
+            Message = $"Sačuvano: Pictures/Kamera/{Path.GetFileName(path)} ({size})";
             return path;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

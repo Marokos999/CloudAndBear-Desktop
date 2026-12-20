@@ -84,6 +84,9 @@ public sealed class FakeCameraService : ICameraService
 
         public bool IsDisposed { get; private set; }
 
+        /// <summary>Pikseli poslednje poslate slike.</summary>
+        public byte[]? LastSent { get; private set; }
+
         public event Action<CameraFrame>? Frame;
 
         public event Action<string>? Stopped;
@@ -116,6 +119,7 @@ public sealed class FakeCameraService : ICameraService
             }
 
             _frames++;
+            LastSent = pixels;
             Frame?.Invoke(new CameraFrame(Size.Width, Size.Height, pixels));
         }
 

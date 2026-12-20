@@ -83,7 +83,13 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   Kameru čita jedan program u jednom trenutku: zatvaranje prozora je oslobađa za pregledač, a zauzeta kamera se javlja
   sa razlogom. Čitanje je probano na uređaju (`CloudAndBear.Probe.Wayland --camera`): PlayStation Eye, 640×480 i
   320×240, oko 30 slika u sekundi, podešavanja se menjaju. Sam prozor na uređaju i kamera u Chrome/Firefox (čitaju
-  `/dev/video0` direktno; nalog ima pristup) nisu probani. Podešavanja tipa "meni" (npr. frekvencija mreže) se ne nude.
+  `/dev/video0` direktno; nalog ima pristup) nisu probani. PlayStation Eye daje najviše 640×480 (veća rezolucija traži drugu
+  kameru; MJPEG kamere do 1280 px rade istim kodom), a njena kontrola "Oštrina" sliku zamućuje: najoštrija je na 0.
+  Softverska obrada u programu (`CameraImage`, 2026-12-20): smanjenje šuma (usrednjavanje mirnih delova kroz vreme,
+  pokret se prepoznaje po okolini 3×3), izoštravanje 0..100 sa pragom za šum, fotografija uvećana do 2K (2560 px,
+  bikubno). Pamte se u podešavanjima (`CameraSharpen`, `CameraDenoise`, `CameraPhotoWidth`). Probano na pravim slikama
+  sa uređaja (obrada žive slike oko 5 ms, 2K fotografija oko 1 s). Ne važi u pregledaču: za to bi trebala virtuelna
+  kamera (v4l2loopback). Podešavanja tipa "meni" (npr. frekvencija mreže) se ne nude.
 - **I dalje ostaje:** instalacija ažuriranja pri gašenju, dodavanje štampača sa drajverom i
   skeniranje, snimak prozora i video snimak, razdvajanje prozora po okruženju,
   "Samo drugi ekran" i raspored monitora gore/dole.

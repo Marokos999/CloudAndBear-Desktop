@@ -5027,8 +5027,35 @@ if (wall is not null)
     COne<Button>("PhotoButton").Command!.Execute(null);
     var photo = Directory.Exists(cam.PhotoFolder) ? Directory.GetFiles(cam.PhotoFolder, "Kamera-*.png").OrderBy(File.GetLastWriteTimeUtc).LastOrDefault() : null;
     using (var saved = photo is null ? null : new Avalonia.Media.Imaging.Bitmap(photo))
-        Check(saved is { PixelSize: { Width: 640, Height: 480 } } && cam.Message == $"Sačuvano: Pictures/Kamera/{Path.GetFileName(photo)}", $"Kamera: Slikaj čuva PNG u Pictures/Kamera ({cam.Message})");
+        Check(saved is { PixelSize: { Width: 640, Height: 480 } } && cam.Message == $"Sačuvano: Pictures/Kamera/{Path.GetFileName(photo)} (640 × 480)", $"Kamera: Slikaj čuva PNG u Pictures/Kamera ({cam.Message})");
     if (photo is not null) File.Delete(photo);
+
+    // softversko izoštravanje i fotografija uvećana do 2K; oba se pamte u podešavanjima
+    var camBefore = cam.Latest!.Pixels.ToArray();
+    Check(COne<Slider>("SharpenSlider").Value == 40 && cam.SharpenText == "40 %" && COne<ComboBox>("PhotoSizeBox").ItemCount == 4 && COne<ComboBox>("PhotoSizeBox").SelectedIndex == 0,
+        $"Kamera: izoštravanje je uključeno, fotografija je kao kamera ({cam.SharpenText})");
+    COne<Slider>("SharpenSlider").Value = 100;
+    CPump();
+    Check(cd.Services.Settings.Current.CameraSharpen == 100 && cam.Latest!.Pixels.Length == camBefore.Length, "Kamera: jačina izoštravanja se pamti");
+    COne<Slider>("SharpenSlider").Value = 0;
+    CPump();
+    Check(cam.SharpenText == "isključeno" && cam.Latest!.Pixels.SequenceEqual(camSession.LastSent!), "Kamera: bez izoštravanja je slika onakva kakvu daje kamera");
+    Check(cam.Denoise && COne<ToggleSwitch>("DenoiseSwitch").IsChecked == true, "Kamera: smanjenje šuma je uključeno");
+    COne<ToggleSwitch>("DenoiseSwitch").IsChecked = false;
+    CPump();
+    Check(!cd.Services.Settings.Current.CameraDenoise, "Kamera: smanjenje šuma se isključuje i pamti");
+    COne<ToggleSwitch>("DenoiseSwitch").IsChecked = true;
+    CPump();
+    COne<ComboBox>("PhotoSizeBox").SelectedIndex = 3;
+    CPump();
+    var large = cam.TakePhoto();
+    using (var savedLarge = large is null ? null : new Avalonia.Media.Imaging.Bitmap(large))
+        Check(savedLarge is { PixelSize: { Width: 2560, Height: 1920 } } && cam.Message.EndsWith("(2560 × 1920)") && cd.Services.Settings.Current.CameraPhotoWidth == 2560,
+            $"Kamera: fotografija uvećana na 2K ({cam.Message})");
+    if (large is not null) File.Delete(large);
+    COne<ComboBox>("PhotoSizeBox").SelectedIndex = 0;
+    COne<Slider>("SharpenSlider").Value = 40;
+    CPump();
 
     COne<ComboBox>("SizeBox").SelectedIndex = 1;
     CPump();

@@ -9,6 +9,9 @@ namespace CloudAndBear.Ui.Services;
 /// <param name="Accent">Boja naglaska (<c>#RRGGBB</c>) umesto narandžaste iz teme; null = boja teme. Okruženje sa svojom bojom je zadržava.</param>
 /// <param name="AppGpu">Programi smeju da crtaju preko grafičke kartice (<c>linux-dmabuf</c>); važi za programe pokrenute posle promene.</param>
 /// <param name="AudioBoost">Klizač jačine ide do 150 % (softversko pojačanje) umesto do 100 %.</param>
+/// <param name="CameraSharpen">Softversko izoštravanje slike u programu Kamera, 0..100.</param>
+/// <param name="CameraPhotoWidth">Širina fotografije iz Kamere (uvećava se do 2K); 0 je veličina koju daje kamera.</param>
+/// <param name="CameraDenoise">Smanjenje šuma u programu Kamera (usrednjavanje mirnih delova slike kroz vreme).</param>
 /// <param name="MonitorOff">Spoljni monitor se ne koristi ("samo glavni ekran").</param>
 /// <param name="LauncherGroups">Programi koje je korisnik sam premestio u grupu pokretača (ključ programa → grupa).</param>
 /// <param name="PinnedApps">
@@ -31,7 +34,8 @@ public sealed record DesktopSettings(int AutoLockMinutes = 10, bool LockOnStart 
     TouchpadSettings? Touchpad = null, InputKeyboardSettings? Keys = null, PowerSettings? Power = null,
     DisplaySettings? Display = null, FormatSettings? Formats = null, AccessibilitySettings? Accessibility = null,
     string? Wallpaper = null, bool Tiling = false, bool Fetch = true, bool AutoHide = false, bool NightLight = false,
-    int Preset = DesktopSettings.CurrentPreset, IReadOnlyDictionary<string, string>? LauncherGroups = null, bool MonitorOff = false, bool UsbBlockWhenLocked = true, string? Accent = null, bool AppGpu = true, bool AudioBoost = false)
+    int Preset = DesktopSettings.CurrentPreset, IReadOnlyDictionary<string, string>? LauncherGroups = null, bool MonitorOff = false, bool UsbBlockWhenLocked = true, string? Accent = null, bool AppGpu = true, bool AudioBoost = false,
+    int CameraSharpen = 40, int CameraPhotoWidth = 0, bool CameraDenoise = true)
 {
     /// <summary>
     /// 1: postavke iz ML4W-a (automatsko zaključavanje posle 10 minuta, prirodno pomeranje na dodirnoj tabli).

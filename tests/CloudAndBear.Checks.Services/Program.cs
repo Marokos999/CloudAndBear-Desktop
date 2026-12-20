@@ -291,6 +291,34 @@ else
     Check(shortRow[0] == 100 && shortRow[8] == 0, "kamera: nepotpuna slika ne ruši");
     Check(LinuxCameraService.ControlName(0x00980900, "Brightness") == "Svetlina" && LinuxCameraService.ControlName(0x12345, "Zoom") == "Zoom", "kamera: imena podešavanja");
     Check(new LinuxCameraService(Path.Combine(Path.GetTempPath(), "cab-nema-kamere")).List().Count == 0, "kamera: bez uređaja je spisak prazan");
+
+    // izoštravanje: ravna površina ostaje ista, ivica postaje jača; uvećanje čuva odnos strana
+    byte[] Gray(int w, int h, Func<int, int, byte> at)
+    {
+        var p = new byte[w * h * 4];
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+            (p[(y * w + x) * 4], p[(y * w + x) * 4 + 1], p[(y * w + x) * 4 + 2], p[(y * w + x) * 4 + 3]) = (at(x, y), at(x, y), at(x, y), 255);
+        return p;
+    }
+
+    var flat = new CameraFrame(8, 8, Gray(8, 8, (_, _) => 120));
+    Check(CameraImage.Sharpen(flat, 100).Pixels.SequenceEqual(flat.Pixels) && ReferenceEquals(CameraImage.Sharpen(flat, 0), flat), "kamera: izoštravanje ne menja ravnu površinu; 0 ga isključuje");
+    var edge = new CameraFrame(8, 8, Gray(8, 8, (x, _) => (byte)(x < 4 ? 100 : 140)));
+    var sharp = CameraImage.Sharpen(edge, 100).Pixels;
+    Check(sharp[(3 * 8 + 3) * 4] < 100 && sharp[(3 * 8 + 4) * 4] > 140 && sharp[(3 * 8 + 1) * 4] == 100 && sharp[(3 * 8 + 3) * 4 + 3] == 255,
+        $"kamera: izoštravanje pojačava ivicu ({sharp[(3 * 8 + 3) * 4]}, {sharp[(3 * 8 + 4) * 4]})");
+    var weak = CameraImage.Sharpen(edge, 30).Pixels;
+    Check(weak[(3 * 8 + 3) * 4] > sharp[(3 * 8 + 3) * 4] && weak[(3 * 8 + 3) * 4] < 100, "kamera: slabije izoštravanje menja manje");
+    // smanjenje šuma: mala promena se meša sa prethodnom slikom, velika (pokret) se uzima odmah
+    var calm = new CameraFrame(12, 12, Gray(12, 12, (_, _) => 100));
+    // usamljen piksel sa jakim šumom (128) i pokret (desna polovina postaje 200)
+    var noisy = new CameraFrame(12, 12, Gray(12, 12, (x, y) => (byte)(x >= 7 ? 200 : x == 2 && y == 2 ? 128 : 100)));
+    var cleaned = CameraImage.Denoise(calm, noisy).Pixels;
+    Check(cleaned[(2 * 12 + 2) * 4] == 107 && cleaned[(5 * 12 + 9) * 4] == 200 && cleaned[(5 * 12 + 1) * 4] == 100 && cleaned[3] == 255 && ReferenceEquals(CameraImage.Denoise(null, noisy), noisy)
+          && ReferenceEquals(CameraImage.Denoise(new CameraFrame(2, 2, new byte[16]), noisy), noisy), $"kamera: smanjenje šuma meša male promene, pokret ostaje ({cleaned[(2 * 12 + 2) * 4]}, {cleaned[(5 * 12 + 9) * 4]})");
+    Check(CameraImage.PhotoSize(640, 480, 2560) == new CameraSize(2560, 1920) && CameraImage.PhotoSize(640, 480, 0) == new CameraSize(640, 480)
+          && CameraImage.PhotoSize(1920, 1080, 1280) == new CameraSize(1920, 1080), "kamera: veličina fotografije čuva odnos strana i ne smanjuje sliku");
 }
 
 // ---- svetlina: /sys/class/backlight (ovde izmišljen folder) ----

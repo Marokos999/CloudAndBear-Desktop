@@ -11,7 +11,8 @@ using NWayland.Protocols.XdgShell;
 //   ./publish-wayland/CloudAndBear.Probe.Wayland
 // stanja koja prozor uvek ima (priljubljen sa sve četiri strane)
 if (args.Contains("--camera")) return CameraProbe.Run();
-if (args.Length == 2 && args[0] == "--camera-shot") return CameraProbe.Shot(args[1]);
+if (args.Length == 4 && args[0] == "--camera-photo") return CameraProbe.Photo(args[1], int.Parse(args[2]), int.Parse(args[3]));
+if (args.Length >= 2 && args[0] == "--camera-shot") return CameraProbe.Shot(args[1], args.Length > 2 ? int.Parse(args[2]) : null);
 
 const string Tiled = "5,6,7,8";
 var failures = 0;

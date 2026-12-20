@@ -5,7 +5,7 @@ using CloudAndBear.Ui.Services;
 internal static class CameraProbe
 {
     /// <summary>Snima jednu pravu sliku posle nekoliko sekundi (da se ekspozicija smiri): <c>--camera-shot slika.bmp</c>.</summary>
-    public static int Shot(string path)
+    public static int Shot(string path, int? sharpness = null)
     {
         var service = new LinuxCameraService();
         var camera = service.List().FirstOrDefault();
@@ -29,8 +29,11 @@ internal static class CameraProbe
             last = frame;
             frames++;
         };
+        var before = session.Controls().FirstOrDefault(c => c.Id == 0x0098091B);
+        if (sharpness is { } wanted && before is not null) Console.WriteLine($"oštrina {before.Value} -> {wanted}: {session.Set(before.Id, wanted)}");
         foreach (var control in session.Controls()) Console.WriteLine($"  {control.Name} = {control.Value}");
         Thread.Sleep(4000);
+        if (sharpness is not null && before is not null) session.Set(before.Id, before.Value);   // posle slike se vraća
         if (last is null)
         {
             Console.WriteLine("nema slika");
@@ -57,6 +60,37 @@ internal static class CameraProbe
         file.Write(0);
         file.Write(last.Pixels);
         Console.WriteLine($"{frames} slika, {last.Width}x{last.Height}, prosek {last.Pixels.Where((_, i) => i % 4 != 3).Average(b => (double)b):0}");
+        return 0;
+    }
+
+    /// <summary>Fotografija kao iz programa Kamera (izoštrena, uvećana): <c>--camera-photo slika.png širina izoštravanje</c>.</summary>
+    public static int Photo(string path, int width, int sharpen)
+    {
+        var service = new LinuxCameraService();
+        var camera = service.List().FirstOrDefault();
+        using var session = camera is null ? null : service.Open(camera.Device, null, out _);
+        if (session is null)
+        {
+            Console.WriteLine("kamera se ne otvara");
+            return 1;
+        }
+
+        CameraFrame? last = null;
+        CameraFrame? first = null;
+        session.Frame += frame =>
+        {
+            first = frame;
+            last = CameraImage.Denoise(last, frame);
+        };
+        Thread.Sleep(4000);
+        if (last is null) return 1;
+
+        var watch = Stopwatch.StartNew();
+        var live = CameraImage.Sharpen(last, sharpen);
+        var liveMs = watch.Elapsed.TotalMilliseconds;
+        File.WriteAllBytes(path, CameraImage.Png(last, width, sharpen));
+        File.WriteAllBytes(path + ".bez.png", CameraImage.Png(first!, width, 0));   // sirova slika kamere, za poređenje
+        Console.WriteLine($"{CameraImage.PhotoSize(last.Width, last.Height, width)}, izoštravanje žive slike {liveMs:0.0} ms, fotografija {watch.ElapsedMilliseconds} ms");
         return 0;
     }
 

@@ -126,7 +126,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
             TextApp(),
             ImageApp(),
             new("Kalkulator", Icons.Calculator, () => new CalculatorViewModel(), Width: 340, Height: 480),
-            new("Kamera", Icons.Camera, () => new CameraViewModel(services.Camera, services.Files.Home), Width: 900, Height: 600),
+            new("Kamera", Icons.Camera, () => new CameraViewModel(services.Camera, services.Files.Home, services.Settings), Width: 900, Height: 600),
             new("Bluetooth", Icons.Bluetooth, () =>
             {
                 var bluetooth = new BluetoothViewModel(services.Bluetooth);
