@@ -70,7 +70,7 @@ public sealed partial class DesktopViewModel
         ["Terminal"] = "Razvoj", ["Terminal (sudo)"] = "Razvoj", ["Kontejneri"] = "Razvoj", ["Kubernetes"] = "Razvoj", ["Uređivač teksta"] = "Razvoj",
         ["Sistem"] = "Sistem", ["Servisi"] = "Sistem", ["Mreža"] = "Sistem", ["Bluetooth"] = "Sistem", ["Podešavanja"] = "Sistem",
         ["Programi"] = "Sistem", ["Instaler"] = "Sistem",
-        ["Fajlovi"] = "Alati", ["Slike"] = "Alati", ["Kalkulator"] = "Alati", ["Kamera"] = "Alati", ["Prečice"] = "Alati", ["Stil"] = "Alati",
+        ["Fajlovi"] = "Alati", ["Slike"] = "Alati", ["Kalkulator"] = "Alati", ["Zauzeće diska"] = "Sistem", ["Kamera"] = "Alati", ["Prečice"] = "Alati", ["Stil"] = "Alati",
     };
 
     private readonly Dictionary<string, string> _programFolders = [];

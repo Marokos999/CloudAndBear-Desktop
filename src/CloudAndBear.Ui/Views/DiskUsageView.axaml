@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             x:Class="CloudAndBear.Ui.Views.DiskUsageView"
+             x:DataType="vm:DiskUsageViewModel">
+
+  <Grid Margin="24,12,24,24" RowDefinitions="Auto,Auto,*" RowSpacing="10">
+    <!-- gde smo, nagore, ponovo izmeri, otvori u Fajlovima -->
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+      <Button x:Name="UsageUp" Classes="tool" Tag="{x:Static vm:Icons.ArrowUp}" Content="Nagore" Command="{Binding Up}" />
+      <TextBlock x:Name="UsageFolder" Grid.Column="1" Text="{Binding Folder}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+      <Button x:Name="UsageRefresh" Grid.Column="2" Classes="tool" Tag="{x:Static vm:Icons.Refresh}" Content="Izmeri ponovo" Command="{Binding Refresh}" />
+      <Button x:Name="UsageFiles" Grid.Column="3" Classes="tool" Tag="{x:Static vm:Icons.Folder}" Content="Otvori u Fajlovima" Command="{Binding ShowInFiles}" />
+    </Grid>
+
+    <TextBlock x:Name="UsageStatus" Grid.Row="1" Classes="caption muted" Text="{Binding Status}" TextWrapping="Wrap" />
+
+    <Border Grid.Row="2" Classes="card">
+      <ScrollViewer>
+        <ItemsControl x:Name="UsageList" ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:UsageRow">
+              <Button Classes="flat usagerow" Command="{Binding OpenCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,6" Focusable="False">
+                <Grid ColumnDefinitions="Auto,*,90" ColumnSpacing="12">
+                  <Viewbox Width="18" Height="18" VerticalAlignment="Center">
+                    <Panel Width="16" Height="16">
+                      <Path Classes="icon" Data="{Binding IconData}" />
+                    </Panel>
+                  </Viewbox>
+                  <StackPanel Grid.Column="1" Spacing="4">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding Percent}" Height="4" MinWidth="0" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Classes="muted" Text="{Binding SizeText}" TextAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+  </Grid>
+</UserControl>

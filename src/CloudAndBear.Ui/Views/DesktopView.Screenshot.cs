@@ -169,6 +169,19 @@ public partial class DesktopView
         _desktop.SaveScreenshot(path => SavePng(crop, path));
     }
 
+    // Izvuci tekst: na čitanje ide isečak bez crteža (strelice i okviri bi smetali čitanju)
+    private void ReadSnipText(Bitmap frozen, Rect area)
+    {
+        var scaling = frozen.Dpi.X / 96;
+        using var crop = new RenderTargetBitmap(new PixelSize(Math.Max(1, (int)Math.Round(area.Width * scaling)), Math.Max(1, (int)Math.Round(area.Height * scaling))), frozen.Dpi);
+        using (var context = crop.CreateDrawingContext())
+            context.DrawImage(frozen, area, new Rect(area.Size));
+        using var png = new MemoryStream();
+        crop.Save(png, new PngBitmapEncoderOptions());
+        EndSnip();
+        _ = _desktop.ReadScreenshotTextAsync(png.ToArray());
+    }
+
     // Kopiraj (Ctrl+C): isečak ide samo u međuspremnik, bez fajla
     private void CopySnip(Bitmap frozen, Rect area)
     {

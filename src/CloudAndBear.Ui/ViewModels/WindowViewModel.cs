@@ -218,6 +218,20 @@ public sealed class WindowViewModel : ViewModelBase
         RefreshBounds();
     }
 
+    /// <summary>Prozor prelazi sa jednog ekrana na drugi: isti položaj u odnosu na ekran, a veličina najviše koliko novi ekran ima.</summary>
+    internal void MoveToArea(Rect from, Rect to)
+    {
+        static double Share(double position, double start, double room) => room > 0 ? Math.Clamp((position - start) / room, 0, 1) : 0;
+
+        var across = Share(_x, from.X, from.Width - _width);
+        var down = Share(_y, from.Y, from.Height - _height);
+        _width = Math.Max(MinWidth, Math.Min(_width, to.Width));
+        _height = Math.Max(MinHeight, Math.Min(_height, to.Height));
+        _x = to.X + across * Math.Max(0, to.Width - _width);
+        _y = to.Y + down * Math.Max(0, to.Height - _height);
+        RefreshBounds();   // maksimizovan i prozor preko celog ekrana prate ekran na kom im je sredina
+    }
+
     /// <summary>Mesto i veličina iz slaganja prozora (ne manje od najmanje veličine prozora).</summary>
     internal void Place(Rect area)
     {

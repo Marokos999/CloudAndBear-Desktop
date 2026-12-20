@@ -23,6 +23,10 @@ public enum SnipTool
     Pen,
     Arrow,
     Box,
+    Marker,
+    Ellipse,
+    Blur,
+    Text,
 }
 
 public sealed class SnipOverlay : Panel
@@ -30,7 +34,23 @@ public sealed class SnipOverlay : Panel
     /// <summary>Debljina poteza crteža.</summary>
     public const double MarkThickness = 3;
 
-    private sealed record Mark(SnipTool Tool, List<Point> Points);
+    /// <summary>Stranica kockice zamućenja (mozaika), u merama desktopa.</summary>
+    public const double BlurBlock = 10;
+
+    private sealed class Mark(SnipTool tool, List<Point> points)
+    {
+        public SnipTool Tool { get; } = tool;
+
+        public List<Point> Points { get; } = points;
+
+        /// <summary>Tekst (alatka Tekst).</summary>
+        public string Text { get; set; } = "";
+
+        /// <summary>Umanjena slika dela ispod zamućenja; uvećana bez glačanja daje mozaik.</summary>
+        public Bitmap? Mosaic { get; set; }
+    }
+
+    private Mark? _typing;   // tekst koji se upravo kuca
 
     private readonly List<Mark> _marks = [];
     private readonly Dictionary<SnipTool, Button> _toolButtons = [];
@@ -84,20 +104,33 @@ public sealed class SnipOverlay : Panel
         cancel.Classes.Add("snipcancel");
         ToolTip.SetTip(cancel, "Escape");
         cancel.Click += (_, _) => Cancelled?.Invoke();
+        var ocr = new Button { Content = "Izvuci tekst", Focusable = false };
+        ocr.Classes.Add("snipocr");
+        ToolTip.SetTip(ocr, "Čita tekst sa izabranog dela i kopira ga u međuspremnik");
+        ocr.Click += (_, _) => Finish(TextRequested);
         _bar = new Border
         {
             Padding = new Thickness(6),
             IsVisible = false,
+            // dva reda: alati za crtanje gore, radnje dole (u jednom redu traka ne staje uz manji izbor)
             Child = new StackPanel
             {
-                Orientation = Orientation.Horizontal,
                 Spacing = 6,
                 Children =
                 {
-                    ToolButton(SnipTool.Pen, "Olovka", "sniptool-pen"), ToolButton(SnipTool.Arrow, "Strelica", "sniptool-arrow"),
-                    ToolButton(SnipTool.Box, "Okvir", "sniptool-box"), UndoButton(), AllButton(),
-                    new Border { Width = 1, Margin = new Thickness(2, 4), Background = Brushes.Gray, Opacity = 0.5 },
-                    copy, save, cancel,
+                    new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        Spacing = 6,
+                        Children =
+                        {
+                            ToolButton(SnipTool.Pen, "Olovka", "sniptool-pen"), ToolButton(SnipTool.Marker, "Marker", "sniptool-marker"),
+                            ToolButton(SnipTool.Arrow, "Strelica", "sniptool-arrow"), ToolButton(SnipTool.Box, "Okvir", "sniptool-box"),
+                            ToolButton(SnipTool.Ellipse, "Elipsa", "sniptool-ellipse"), ToolButton(SnipTool.Text, "Tekst", "sniptool-text"),
+                            ToolButton(SnipTool.Blur, "Zamuti", "sniptool-blur"), UndoButton(), AllButton(),
+                        },
+                    },
+                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, Children = { ocr, copy, save, cancel } },
                 },
             },
         };
@@ -134,6 +167,7 @@ public sealed class SnipOverlay : Panel
         get => _tool;
         set
         {
+            EndTyping();
             _tool = value;
             foreach (var (tool, button) in _toolButtons) button.Classes.Set("selected", tool == value);
         }
@@ -167,6 +201,8 @@ public sealed class SnipOverlay : Panel
     {
         if (_marks.Count == 0) return;
 
+        if (ReferenceEquals(_marks[^1], _typing)) _typing = null;
+        _marks[^1].Mosaic?.Dispose();
         _marks.RemoveAt(_marks.Count - 1);
         Changed();
     }
@@ -179,10 +215,41 @@ public sealed class SnipOverlay : Panel
         foreach (var mark in _marks)
         {
             var points = mark.Points;
+            if (mark.Tool == SnipTool.Text)
+            {
+                // dok se kuca, iza teksta stoji crta
+                var shown = ReferenceEquals(mark, _typing) ? mark.Text + "|" : mark.Text;
+                var text = new FormattedText(shown, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+                    new Typeface(TextElement.GetFontFamily(this), FontStyle.Normal, FontWeight.SemiBold), TextSize, brush);
+                context.DrawText(text, points[0]);
+                continue;
+            }
+
             if (points.Count < 2) continue;
 
             switch (mark.Tool)
             {
+                case SnipTool.Marker:
+                    // jedan potez (ne duž po duž), da se providna boja ne taloži na spojevima
+                    var line = new StreamGeometry();
+                    using (var figure = line.Open())
+                    {
+                        figure.BeginFigure(points[0], false);
+                        for (var i = 1; i < points.Count; i++) figure.LineTo(points[i]);
+                        figure.EndFigure(false);
+                    }
+
+                    context.DrawGeometry(null, new Pen(MarkerBrush, MarkerThickness, lineCap: PenLineCap.Square, lineJoin: PenLineJoin.Round), line);
+                    break;
+                case SnipTool.Ellipse:
+                    var oval = new Rect(points[0], points[^1]).Normalize();
+                    context.DrawEllipse(null, pen, oval.Center, oval.Width / 2, oval.Height / 2);
+                    break;
+                case SnipTool.Blur:
+                    if (mark.Mosaic is { } mosaic)
+                        using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+                            context.DrawImage(mosaic, new Rect(points[0], points[^1]).Normalize());
+                    break;
                 case SnipTool.Pen:
                     for (var i = 1; i < points.Count; i++) context.DrawLine(pen, points[i - 1], points[i]);
                     break;
@@ -199,6 +266,52 @@ public sealed class SnipOverlay : Panel
             }
         }
     }
+
+    /// <summary>Veličina slova alatke Tekst.</summary>
+    public const double TextSize = 18;
+
+    public const double MarkerThickness = 14;
+
+    private static readonly IBrush MarkerBrush = new SolidColorBrush(Color.FromArgb(0x80, 0xFF, 0xE0, 0x40));
+
+    /// <summary>Tekst koji se upravo kuca alatkom Tekst; null kad se ne kuca.</summary>
+    public string? TypingText => _typing?.Text;
+
+    // kraj kucanja: prazan tekst ne ostaje
+    private void EndTyping()
+    {
+        if (_typing is not { } mark) return;
+
+        _typing = null;
+        if (mark.Text.Trim().Length == 0) _marks.Remove(mark);
+        Changed();
+    }
+
+    private void ClearMarks()
+    {
+        foreach (var mark in _marks) mark.Mosaic?.Dispose();
+        _marks.Clear();
+        _typing = null;
+    }
+
+    // mozaik se pravi dok se vuče (ne tokom crtanja ekrana): deo zamrznute slike umanjen na kockice
+    private void UpdateMosaic(Mark mark)
+    {
+        mark.Mosaic?.Dispose();
+        mark.Mosaic = null;
+        if (_frozen is null || mark.Points.Count < 2) return;
+
+        var area = new Rect(mark.Points[0], mark.Points[^1]).Normalize();
+        if (area.Width < 2 || area.Height < 2) return;
+
+        var small = new RenderTargetBitmap(new PixelSize(Math.Max(1, (int)Math.Ceiling(area.Width / BlurBlock)), Math.Max(1, (int)Math.Ceiling(area.Height / BlurBlock))));
+        using (var context = small.CreateDrawingContext())
+            context.DrawImage(_frozen, area, new Rect(small.Size));
+        mark.Mosaic = small;
+    }
+
+    /// <summary>Izvuci tekst: izabran deo (bez crteža) ide na čitanje teksta.</summary>
+    public event Action<Bitmap, Rect>? TextRequested;
 
     /// <summary>Sačuvaj: izabran deo zamrznute slike (u merama desktopa). Slika važi do <see cref="Close"/>.</summary>
     public event Action<Bitmap, Rect>? Selected;
@@ -222,7 +335,7 @@ public sealed class SnipOverlay : Panel
         _frozen = frozen;
         _area = null;
         _drag = Drag.None;
-        _marks.Clear();
+        ClearMarks();
         Tool = SnipTool.Select;
         IsVisible = true;
         Changed();
@@ -235,7 +348,7 @@ public sealed class SnipOverlay : Panel
         _frozen = null;
         _area = null;
         _drag = Drag.None;
-        _marks.Clear();
+        ClearMarks();
         IsVisible = false;
         Changed();
     }
@@ -258,6 +371,7 @@ public sealed class SnipOverlay : Panel
 
     private void Finish(Action<Bitmap, Rect>? action)
     {
+        EndTyping();
         if (_frozen is not null && _area is { } area && area.Width >= MinSide && area.Height >= MinSide) action?.Invoke(_frozen, area);
     }
 
@@ -347,8 +461,18 @@ public sealed class SnipOverlay : Panel
             _handle = handle;
             _start = area;
         }
+        else if (_tool == SnipTool.Text && _area is { } page && page.Contains(at))
+        {
+            // klik postavlja mesto teksta; kuca se odmah, Enter ili Escape završavaju
+            EndTyping();
+            _typing = new Mark(SnipTool.Text, [at]);
+            _marks.Add(_typing);
+            Changed();
+            return;
+        }
         else if (_tool != SnipTool.Select && _area is { } canvas && canvas.Contains(at))
         {
+            EndTyping();
             _drag = Drag.Mark;
             _marks.Add(new Mark(_tool, [at]));
         }
@@ -367,7 +491,7 @@ public sealed class SnipOverlay : Panel
         {
             _drag = Drag.New;
             _area = null;
-            _marks.Clear();   // nov izbor počinje bez crteža
+            ClearMarks();   // nov izbor počinje bez crteža
         }
 
         _from = at;
@@ -424,8 +548,9 @@ public sealed class SnipOverlay : Panel
             case Drag.Mark when _area is { } canvas:
                 var point = new Point(Math.Clamp(at.X, canvas.Left, canvas.Right), Math.Clamp(at.Y, canvas.Top, canvas.Bottom));
                 var points = _marks[^1].Points;
-                if (_marks[^1].Tool == SnipTool.Pen || points.Count < 2) points.Add(point);
+                if (_marks[^1].Tool is SnipTool.Pen or SnipTool.Marker || points.Count < 2) points.Add(point);
                 else points[1] = point;
+                if (_marks[^1].Tool == SnipTool.Blur) UpdateMosaic(_marks[^1]);
                 break;
             case Drag.Resize:
                 double left = _start.Left, top = _start.Top, right = _start.Right, bottom = _start.Bottom;
@@ -439,9 +564,33 @@ public sealed class SnipOverlay : Panel
         }
     }
 
+    protected override void OnTextInput(TextInputEventArgs e)
+    {
+        base.OnTextInput(e);
+        if (_typing is null || string.IsNullOrEmpty(e.Text)) return;
+
+        _typing.Text += e.Text;
+        e.Handled = true;
+        Changed();
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        // dok se kuca tekst, Enter i Escape završavaju kucanje (ne čuvaju i ne zatvaraju), a Backspace briše slovo
+        if (_typing is not null && e.Key is Key.Enter or Key.Escape or Key.Back)
+        {
+            e.Handled = true;
+            if (e.Key == Key.Back)
+            {
+                if (_typing.Text.Length > 0) _typing.Text = _typing.Text[..^1];
+                Changed();
+            }
+            else EndTyping();
+
+            return;
+        }
+
         switch (e.Key)
         {
             case Key.Escape:

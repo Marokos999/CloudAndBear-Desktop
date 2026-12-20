@@ -127,6 +127,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
             TextApp(),
             ImageApp(),
             new("Kalkulator", Icons.Calculator, () => new CalculatorViewModel(), Width: 340, Height: 480),
+            new("Zauzeće diska", Icons.Computer, () => new DiskUsageViewModel(services.Files.Home, OpenFolder), Width: 760, Height: 600),
             new("Kamera", Icons.Camera, () => new CameraViewModel(services.Camera, services.Files.Home, services.Settings), Width: 900, Height: 600),
             new("Bluetooth", Icons.Bluetooth, () =>
             {
@@ -1315,6 +1316,25 @@ public sealed partial class DesktopViewModel : ViewModelBase
     public void MoveActive(int dx, int dy) => ActiveWindow?.MoveBy(dx * KeyboardStep, dy * KeyboardStep);
 
     public void ResizeActive(int dw, int dh) => ActiveWindow?.ResizeBy(dw * KeyboardStep, dh * KeyboardStep);
+
+    /// <summary>Super+Shift+N: aktivni prozor prelazi na drugi ekran (kao Win+Shift+strelica u Windows-u).</summary>
+    public void MoveActiveToOtherScreen()
+    {
+        if (ActiveWindow is not { } window) return;
+
+        var areas = WorkAreas;
+        if (areas.Count < 2)
+        {
+            Notify("Drugi ekran nije priključen ili radna površina nije proširena.");
+            return;
+        }
+
+        var from = WorkAreaAt(window.Center);
+        var to = areas[from == areas[0] ? 1 : 0];
+        window.MoveToArea(from, to);
+        SetScreen(to == areas[1]);
+        RefreshCovered();
+    }
 
     private void ActivateTopmost()
     {

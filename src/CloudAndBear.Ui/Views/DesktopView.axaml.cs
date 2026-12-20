@@ -94,6 +94,7 @@ public partial class DesktopView : UserControl
         _desktop.GrabScreenFrame = GrabFrame;
         Snip.Selected += SaveSnip;
         Snip.Copied += CopySnip;
+        Snip.TextRequested += ReadSnipText;
         Snip.Cancelled += EndSnip;
 
         // pilule crtaju zamućen isečak pozadine ispod sebe ("staklo"); izvor prati sliku pozadine glavnog ekrana

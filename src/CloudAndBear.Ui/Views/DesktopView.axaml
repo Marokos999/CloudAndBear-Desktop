@@ -26,6 +26,9 @@
     <DataTemplate DataType="vm:CalculatorViewModel">
       <views:CalculatorView />
     </DataTemplate>
+    <DataTemplate DataType="vm:DiskUsageViewModel">
+      <views:DiskUsageView />
+    </DataTemplate>
     <DataTemplate DataType="vm:PlaceholderViewModel">
       <views:PlaceholderView />
     </DataTemplate>

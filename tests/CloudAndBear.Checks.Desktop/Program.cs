@@ -3158,6 +3158,14 @@ if (wall is not null)
     Check(walls.Count == 2 && Bounds(walls[0]) == right.Primary && Bounds(walls[1]) == right.Secondary,
         $"Dva ekrana: pozadina na svakom, na drugom statična ({string.Join(" | ", walls.Select(Bounds))})");
     Check(stays.Left == homeLeft && stays.Top == homeTop, "Dva ekrana: otvoreni prozor ostaje na svom mestu");
+    // Super+Shift+N: aktivni prozor na drugi ekran i nazad
+    xd.MoveActiveToOtherScreen();
+    Pump();
+    Check(xd.WorkAreas[1].Contains(new Rect(stays.Left, stays.Top, stays.Width, stays.Height)) && xd.OnSecondScreen,
+        $"Dva ekrana: prečica prebacuje aktivni prozor na drugi ekran ({stays.Left}, {stays.Top})");
+    xd.MoveActiveToOtherScreen();
+    Pump();
+    Check(Math.Abs(stays.Left - homeLeft) < 1 && Math.Abs(stays.Top - homeTop) < 1 && !xd.OnSecondScreen, $"Dva ekrana: ista prečica ga vraća na isto mesto ({stays.Left}, {stays.Top})");
     Check(programs.Screens.SequenceEqual([new ScreenArea(96, 68, 1168, 602), new ScreenArea(1280, 0, 1600, 852)]),
         $"Dva ekrana: programi vide oba ({string.Join(" | ", programs.Screens)})");
 
@@ -5649,7 +5657,7 @@ if (wall is not null)
     Check(snip.IsOpen && snip.Selection == new Rect(300, 200, 200, 100) && snip.IsBarVisible && Shots().Length == 1,
         $"Snimak: puštanje miša ostavlja izbor i ništa ne snima ({snip.Selection}, {Shots().Length} fajl)");
     Check(snipBar.IsEffectivelyVisible && snipBar.Bounds.Top == 308 && (snipBar.Bounds.Right == 500 || snipBar.Bounds.Left == 0)
-          && snipBar.GetVisualDescendants().OfType<Button>().Select(b => b.Content as string).SequenceEqual(["Olovka", "Strelica", "Okvir", "Poništi", "Ceo ekran", "Kopiraj", "Sačuvaj", "Otkaži"]),
+          && snipBar.GetVisualDescendants().OfType<Button>().Select(b => b.Content as string).SequenceEqual(["Olovka", "Marker", "Strelica", "Okvir", "Elipsa", "Tekst", "Zamuti", "Poništi", "Ceo ekran", "Izvuci tekst", "Kopiraj", "Sačuvaj", "Otkaži"]),
         $"Snimak: traka radnji je ispod izbora, uz desnu ivicu ({snipBar.Bounds})");
     Check(SnipOverlay.Handles(snip.Selection!.Value).Count() == 8, "Snimak: izbor ima osam ručki");
 
@@ -5746,6 +5754,62 @@ if (wall is not null)
     }
     else Check(false, "Snimak: Ceo ekran (biranje nije otvoreno)");
     SnipKey(Key.Escape);
+
+    // novi alati: zamućenje (mozaik), tekst, marker i elipsa; "Izvuci tekst" čita izbor i kopira tekst
+    SnipKey(Key.Snapshot);
+    SnipDrag(new Point(300, 200), new Point(600, 400));
+    SnipClick("sniptool-blur");
+    SnipDrag(new Point(320, 220), new Point(420, 300));
+    SnipClick("sniptool-marker");
+    sWindow.MouseDown(new Point(450, 230), MouseButton.Left);
+    sWindow.MouseMove(new Point(500, 232));
+    sWindow.MouseUp(new Point(560, 230), MouseButton.Left);
+    SPump();
+    SnipClick("sniptool-ellipse");
+    SnipDrag(new Point(450, 260), new Point(560, 330));
+    Check(snip.MarkCount == 3 && snip.Tool == SnipTool.Ellipse, $"Snimak: zamućenje, marker i elipsa dodaju poteze ({snip.MarkCount})");
+    SnipClick("sniptool-text");
+    sWindow.MouseDown(new Point(330, 350), MouseButton.Left);
+    sWindow.MouseUp(new Point(330, 350), MouseButton.Left);
+    SPump();
+    sWindow.KeyTextInput("Zdravoo");
+    SnipPress(Key.Back, PhysicalKey.Backspace);
+    Check(snip.TypingText == "Zdravo" && snip.MarkCount == 4, $"Snimak: alatka Tekst kuca na mestu klika, Backspace briše slovo ({snip.TypingText})");
+    sWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "83-snimak-novi-alati.png"), new PngBitmapEncoderOptions());
+    SnipPress(Key.Enter, PhysicalKey.Enter);
+    Check(snip.TypingText is null && snip.IsOpen && snip.MarkCount == 4 && Shots().Length == 2, "Snimak: Enter završava kucanje, ne čuva snimak");
+    sWindow.MouseDown(new Point(500, 370), MouseButton.Left);
+    sWindow.MouseUp(new Point(500, 370), MouseButton.Left);
+    SPump();
+    SnipPress(Key.Escape, PhysicalKey.Escape);
+    Check(snip.IsOpen && snip.MarkCount == 4 && snip.TypingText is null, "Snimak: prazan tekst ne ostaje, a Escape u kucanju ne zatvara biranje");
+    SnipClick("snipsave");
+    var tools = Shots().Except(shots).Except(cut).ToArray();
+    using (var toolsBitmap = new Bitmap(tools[0]))
+    {
+        // zamućen deo je (20..120, 20..100) isečka: unutar jedne kockice od 10 tačaka boja je ista
+        var blockA = PixelAt(toolsBitmap, 32, 32);
+        var blockB = PixelAt(toolsBitmap, 37, 37);
+        var marker = PixelAt(toolsBitmap, 200, 31);
+        Check(toolsBitmap.PixelSize == new PixelSize(300, 200) && blockA == blockB && marker.R > marker.B + 40,
+            $"Snimak: zamućenje je mozaik, a marker boji preko slike ({blockA}, {blockB}, {marker})");
+    }
+    File.Delete(tools[0]);
+
+    var ocr = (FakeOcrService)sd.Services.Ocr;
+    SnipKey(Key.Snapshot);
+    SnipDrag(new Point(300, 200), new Point(500, 300));
+    SnipClick("snipocr");
+    Check(!snip.IsOpen && ocr.LastBytes > 0 && sd.Notice == "Tekst sa slike je kopiran (14 znakova)." && sd.ClipboardHistory.Count > 0 && sd.ClipboardHistory[0].Text == "Tekst sa slike"
+          && Shots().Length == 2, $"Snimak: Izvuci tekst kopira pročitan tekst, bez fajla ({sd.Notice})");
+    ocr.IsAvailable = false;
+    SnipKey(Key.Snapshot);
+    SnipDrag(new Point(300, 200), new Point(500, 300));
+    SnipClick("snipocr");
+    Check(sd.Notice.Contains("tesseract-ocr"), $"Snimak: bez programa za čitanje stoji koji paket treba ({sd.Notice})");
+    ocr.IsAvailable = true;
+    Check(TesseractOcrService.Languages("List of available languages in \"/usr/share/tesseract-ocr/5/tessdata/\" (3):\neng\nosd\nsrp_latn") == "srp_latn+eng"
+          && TesseractOcrService.Languages("osd") == "" && TesseractOcrService.Clean("  Prvi red\r\nDrugi\n\f") == "Prvi red\nDrugi", "Snimak: jezici i čišćenje pročitanog teksta");
 
     // portal: program traži snimak; ceo ekran stiže odmah, a uz biranje se čeka da korisnik sačuva izbor ili odustane
     var portalShot = await sd.PortalScreenshotAsync(interactive: false);
@@ -8081,6 +8145,9 @@ if (wall is not null)
         - ArcadeGame
         """.Replace("\r\n", "\n");
     var ctParsed = AppCatalogParser.Parse(new StringReader(ctYaml), (origin, name) => $"{origin}/{name}").ToList();
+    var ctFont = ctParsed.Single(a => a.Package == "fonts-example");
+    ctParsed.Remove(ctFont);
+    Check(ctFont is { Name: "Example Font" } && ctFont.Categories.SequenceEqual(["Fonts"]), "Katalog: fontovi dobijaju kategoriju Fonts");
     Check(ctParsed.Count == 2 && ctParsed[0] is { Id: "org.gnome.Calculator", Package: "gnome-calculator", Name: "Calculator", Summary: "Perform arithmetic, scientific or financial calculations" }
           && ctParsed[0].Categories.SequenceEqual(["Utility", "Calculator"]) && ctParsed[0].IconPath == "debian-trixie-main/gnome-calculator_org.gnome.Calculator.png"
           && ctParsed[1] is { Package: "supertuxkart", IconPath: null }, $"Katalog: iz AppStream podataka se čitaju samo programi, sa imenom, opisom, kategorijama i ikonom ({ctParsed.Count})");
@@ -8105,7 +8172,7 @@ if (wall is not null)
     var ctState = ctLinux.InstalledAsync();
     WaitFor(() => ctState);
     var ctRow = new CatalogRow(ctLoad.Result[0], false, _ => { });
-    Check(ctLoad.Result.Select(a => a.Name).SequenceEqual(["Calculator", "SuperTuxKart"]) && ctLoad.Result[0].IconPath == Path.Combine(ctIcons, "gnome-calculator_org.gnome.Calculator.png")
+    Check(ctLoad.Result.Select(a => a.Name).SequenceEqual(["Calculator", "Example Font", "SuperTuxKart"]) && ctLoad.Result[0].IconPath == Path.Combine(ctIcons, "gnome-calculator_org.gnome.Calculator.png")
           && ctRow.HasIcon && ctRow.IconImage!.PixelSize.Width == 8 && ctState.Result.SetEquals(["supertuxkart"]), "Katalog: čita se sa diska (sažet fajl, ikone, stanje paketa)");
     Directory.Delete(ctDir, true);
 
@@ -8178,6 +8245,16 @@ if (wall is not null)
     TPump();
     Check(ctVm.ShowFeatured && ctVm.Results.Count == 0 && !TOne<Grid>("CatalogPanel").IsVisible, "Katalog: Početna vraća naslovnu stranu");
     ctWindow.Close();
+
+    // fontovi: svoja kategorija, van spiska "Sve aplikacije"
+    var ctFontCatalog = new FakeAppCatalog();
+    ctFontCatalog.Apps.Add(new CatalogApp("org.example.font", "fonts-example", "Example Font", "Probni font", ["Fonts"], null));
+    ctFontCatalog.Apps.Add(new CatalogApp("org.example.font2", "fonts-drugi", "Drugi font", "Još jedan", ["Fonts"], null));
+    var ctFonts = new SoftwareViewModel(new FakeSoftwareService(), (_, _) => { }) { Catalog = ctFontCatalog };
+    WaitFor(() => ctFonts.CatalogReady);
+    ctFonts.SelectedCatalogCategory = ctFonts.CatalogCategories.Single(c => c.Title == "Fontovi");
+    Check(ctFonts.CatalogCategories.Single(c => c.Title == "Sve aplikacije").Count == 19 && ctFonts.CatalogRows.Select(r => r.Name).SequenceEqual(["Drugi font", "Example Font"])
+          && ctFonts.CatalogTitle == "Fontovi – 2 fonta", $"Katalog: fontovi su svoja kategorija, van spiska svih aplikacija ({ctFonts.CatalogTitle})");
 
     // bez preuzetog kataloga: uputstvo i dugme koje nalazi paket
     var ctNone = new SoftwareViewModel(new FakeSoftwareService(), (_, _) => { });
@@ -8308,6 +8385,43 @@ if (wall is not null)
           && File.Exists(Path.Combine(icExpected, "bekstvo.png")) && !File.Exists(Path.Combine(icDir, "bekstvo.png")) && !File.Exists(Path.Combine(icExpected, "nije-slika.sh"))
           && !icVm.ShowIconsHint && icVm.CatalogCategories.Count > 1, $"Katalog: ikone se raspakuju iz arhive u keš, samo slike i samo u svoj folder ({icAfter.Result.Single().IconPath})");
     Directory.Delete(icDir, true);
+}
+
+// ================= Zauzeće diska =================
+{
+    var duDir = Path.Combine(Path.GetTempPath(), "cab-usage-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(Path.Combine(duDir, "Veliko", "Dublje"));
+    Directory.CreateDirectory(Path.Combine(duDir, "Malo"));
+    Directory.CreateDirectory(Path.Combine(duDir, "Prazno"));
+    File.WriteAllBytes(Path.Combine(duDir, "Veliko", "a.bin"), new byte[3000]);
+    File.WriteAllBytes(Path.Combine(duDir, "Veliko", "Dublje", "b.bin"), new byte[5000]);
+    File.WriteAllBytes(Path.Combine(duDir, "Malo", "c.bin"), new byte[500]);
+    File.WriteAllBytes(Path.Combine(duDir, "fajl.txt"), new byte[1500]);
+    var duOpened = "";
+    var du = new DiskUsageViewModel(duDir, f => duOpened = f);
+    WaitFor(() => du.Ready);
+    Check(du.Rows.Select(r => $"{r.Name} {r.Entry.Bytes} {r.IsFolder}").SequenceEqual(["Veliko 8000 True", "fajl.txt 1500 False", "Malo 500 True", "Prazno 0 True"])
+          && Math.Abs(du.Rows[0].Percent - 80) < 0.01 && du.Rows[0].SizeText == "8 kB" && du.Status.StartsWith("Ukupno 10 kB u 4 stavki") && !du.Busy,
+        $"Zauzeće diska: stavke foldera sa veličinama, najveće prve ({string.Join(", ", du.Rows.Select(r => $"{r.Name} {r.Entry.Bytes}"))}; {du.Status})");
+    var duView = new DiskUsageView { DataContext = du };
+    var duWindow = new Window { Width = 760, Height = 600, Content = duView };
+    duWindow.Show();
+    for (var i = 0; i < 4; i++) Pump();
+    var duRows = ((Visual)duWindow).GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("usagerow")).ToList();
+    Check(duRows.Count == 4 && duRows.All(b => b.IsEffectivelyVisible), "Zauzeće diska: svaka stavka je red u prozoru");
+    duWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "84-zauzece-diska.png"), new PngBitmapEncoderOptions());
+    duRows[0].Command!.Execute(null);
+    WaitFor(() => du.Ready);
+    Check(du.Folder == Path.Combine(duDir, "Veliko") && du.Rows.Select(r => r.Name).SequenceEqual(["Dublje", "a.bin"]), $"Zauzeće diska: klik na folder ulazi u njega ({du.Folder})");
+    du.Rows[1].OpenCommand.Execute(null);
+    Check(du.Folder == Path.Combine(duDir, "Veliko"), "Zauzeće diska: klik na fajl ne menja folder");
+    du.ShowInFiles.Execute(null);
+    du.Up.Execute(null);
+    WaitFor(() => du.Ready);
+    Check(du.Folder == duDir && du.Rows.Count == 4 && duOpened == Path.Combine(duDir, "Veliko"), "Zauzeće diska: Nagore se vraća, a folder se otvara u Fajlovima");
+    Check(DiskUsage.Size(1_400_000_000) == "1.4 GB" && DiskUsage.Size(320_000_000) == "320 MB" && DiskUsage.Size(999) == "999 B", "Zauzeće diska: ispis veličine");
+    duWindow.Close();
+    Directory.Delete(duDir, true);
 }
 
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)

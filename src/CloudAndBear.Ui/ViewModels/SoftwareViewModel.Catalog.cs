@@ -16,7 +16,9 @@ public sealed record CatalogCategory(string Title, string Icon, IReadOnlyList<st
     /// <summary>Broj sa tačkom između hiljada (1.136), nezavisno od jezika sistema.</summary>
     public static string Number(int value) => value.ToString("#,0", new System.Globalization.NumberFormatInfo { NumberGroupSeparator = "." });
 
-    public bool Contains(CatalogApp app) => Keys is { } keys && (keys.Count == 0 || app.Categories.Any(keys.Contains));
+    // "Sve aplikacije" su programi; fontovi su samo u svojoj kategoriji
+    public bool Contains(CatalogApp app) =>
+        Keys is { } keys && (keys.Count == 0 ? !app.Categories.Contains(AppCatalogParser.FontCategory) : app.Categories.Any(keys.Contains));
 }
 
 /// <summary>Program u spisku kategorije: ikona, ime, opis i dugme koje ga instalira ili uklanja.</summary>
@@ -84,6 +86,7 @@ public sealed partial class SoftwareViewModel
         ("Nauka", Icons.Calculator, ["Science"]),
         ("Sistem", Icons.Settings, ["System", "Settings"]),
         ("Alati", Icons.Services, ["Utility"]),
+        ("Fontovi", Icons.Style, [AppCatalogParser.FontCategory]),
     ];
 
     private static readonly CatalogCategory HomeCategory = new("Početna", Icons.Home, null, 0);
@@ -145,7 +148,11 @@ public sealed partial class SoftwareViewModel
     public bool ShowPackages => !ShowFeatured && !ShowCatalog;
 
     /// <summary>"Alati – 1.136 programa".</summary>
-    public string CatalogTitle => $"{_category.Title} – {CatalogCategory.Number(CatalogRows.Count)} {(CatalogRows.Count % 10 == 1 && CatalogRows.Count % 100 != 11 ? "program" : "programa")}";
+    public string CatalogTitle => $"{_category.Title} – {CatalogCategory.Number(CatalogRows.Count)} {Noun(CatalogRows.Count)}";
+
+    private string Noun(int count) => _category.Keys is [AppCatalogParser.FontCategory]
+        ? (count % 10 == 1 && count % 100 != 11 ? "font" : count % 10 is >= 2 and <= 4 && count % 100 is < 12 or > 14 ? "fonta" : "fontova")
+        : count % 10 == 1 && count % 100 != 11 ? "program" : "programa";
 
     public IReadOnlyList<string> CatalogSorts { get; } = ["Po imenu", "Instalirani prvo"];
 
@@ -190,7 +197,7 @@ public sealed partial class SoftwareViewModel
         var categories = new List<CatalogCategory> { HomeCategory };
         if (apps.Count > 0)
         {
-            categories.Add(new CatalogCategory("Sve aplikacije", Icons.Apps, [], apps.Count));
+            categories.Add(new CatalogCategory("Sve aplikacije", Icons.Apps, [], apps.Count(a => !a.Categories.Contains(AppCatalogParser.FontCategory))));
             categories.AddRange(CategoryMap.Select(c => new CatalogCategory(c.Title, c.Icon, c.Keys, apps.Count(a => a.Categories.Any(c.Keys.Contains)))).Where(c => c.Count > 0));
         }
 

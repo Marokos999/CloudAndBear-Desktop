@@ -27,6 +27,7 @@ public sealed class ShortcutsViewModel : ViewModelBase
             new("Super + Ctrl + Enter", "Pokretač programa", Key.Enter, Super | Ctrl),
             new("Super + V", "Istorija međuspremnika", Key.V, Super),
             new("Super + P", "Drugi monitor: proširi, dupliraj, samo glavni", Key.P, Super),
+            new("Super + Shift + N", "Aktivni prozor na drugi ekran", Key.N, Super | KeyModifiers.Shift),
             new("Super + Alt + S", "Čitač ekrana", Key.S, Super | KeyModifiers.Alt),
             new("Super + Ctrl + K", "Ovaj spisak prečica", Key.K, Super | Ctrl),
         ]),

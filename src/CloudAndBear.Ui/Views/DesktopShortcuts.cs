@@ -128,6 +128,7 @@ public static class DesktopShortcuts
         new(Key.P, SuperCtrl, d => d.TogglePowerMenuCommand.Execute(null)),
         new(Key.L, SuperCtrl, d => d.LockCommand.Execute(null)),
         new(Key.K, SuperCtrl, d => d.OpenShortcuts()),
+        new(Key.N, SuperShift, d => d.MoveActiveToOtherScreen()),
         new(Key.D1, SuperShift, d => d.MoveActiveToEnvironment(1)),
         new(Key.D2, SuperShift, d => d.MoveActiveToEnvironment(2)),
         new(Key.D3, SuperShift, d => d.MoveActiveToEnvironment(3)),

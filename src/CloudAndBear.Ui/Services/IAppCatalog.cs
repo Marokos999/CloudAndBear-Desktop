@@ -260,7 +260,10 @@ public sealed class LinuxAppCatalog(IReadOnlyList<string>? dataFolders = null, I
 /// <summary>Čitanje DEP-11 (YAML) kataloga i spiska instaliranih paketa; bez pristupa sistemu, da bi se proveravalo.</summary>
 public static class AppCatalogParser
 {
-    /// <summary>Programi sa radne površine iz jednog DEP-11 fajla.</summary>
+    /// <summary>Kategorija koju dobijaju fontovi (u katalogu su posebna vrsta, bez kategorija).</summary>
+    public const string FontCategory = "Fonts";
+
+    /// <summary>Programi sa radne površine i fontovi iz jednog DEP-11 fajla.</summary>
     /// <param name="icon">(poreklo, ime fajla ikone) → putanja slike ili null.</param>
     public static IEnumerable<CatalogApp> Parse(TextReader reader, Func<string, string, string?> icon)
     {
@@ -274,7 +277,10 @@ public static class AppCatalogParser
         {
             if (fields.GetValueOrDefault("File") == "DEP-11") origin = fields.GetValueOrDefault("Origin", "");
             CatalogApp? app = null;
-            if (fields.GetValueOrDefault("Type") == "desktop-application" && fields.TryGetValue("ID", out var id) && fields.TryGetValue("Package", out var package)
+            // fontovi nisu programi, ali se instaliraju isto: dobijaju svoju kategoriju
+            var font = fields.GetValueOrDefault("Type") == "font";
+            if (font) categories.Add(FontCategory);
+            if ((font || fields.GetValueOrDefault("Type") == "desktop-application") && fields.TryGetValue("ID", out var id) && fields.TryGetValue("Package", out var package)
                 && fields.TryGetValue("Name", out var name) && id.Length > 0 && IsPackageName(package) && name.Length > 0)
             {
                 var path = icons.Select(i => icon(origin, i)).FirstOrDefault(p => p is not null);

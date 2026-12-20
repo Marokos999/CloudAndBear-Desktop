@@ -185,9 +185,22 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   - Ograničenja: svaki X11 program je u svom Xwayland prozoru (nije "rootless", prozori programa nisu zasebni prozori
     desktopa); međuspremnik se sa X11 programima ne deli; ne zna se da li naš kompozitor daje Xwayland-u sve što traži,
     to se vidi tek na uređaju.
+- (25) Urađeno 2026-12-20 (provere prolaze na PC-u; **na uređaju još nije probano**), redom po spisku preostalog:
+  - Snimak ekrana: uz olovku, strelicu i okvir sada i marker, elipsa, tekst (klik pa kucanje; Enter ili Escape završavaju)
+    i zamućenje (mozaik); traka je u dva reda. Dugme "Izvuci tekst" čita izbor (`tesseract`, paket `tesseract-ocr` u
+    Recommends; jezici `srp_latn`, `srp`, `eng` koji su instalirani) i kopira tekst.
+  - Centar programa: kategorija Fontovi (iz AppStream vrste `font`), van spiska "Sve aplikacije".
+  - Super+Shift+N: aktivni prozor na drugi ekran (isti položaj u odnosu na ekran) i nazad.
+  - Novi program "Zauzeće diska" (grupa Sistem): stavke foldera sa veličinama, najveće prve, klik ulazi u folder.
+  - Provereno da već postoji (plan je bio zastareo): zatamnjenje pre gašenja ekrana, boja naglaska u Podešavanjima,
+    isključivanje USB blokade, `linux-dmabuf` za programe.
 - **I dalje ostaje:**
-  - RDP server (VNC je urađen, stavka 22).
-  - Pravo gašenje ekrana računara u načinu "Samo drugi ekran" (sada je crna slika); dozvole za kameru i mikrofon.
+  - RDP server (VNC je urađen, stavka 22): ceo protokol sa TLS-om i NLA proverom je veliki zaseban posao.
+  - Pravo gašenje ekrana računara u načinu "Samo drugi ekran" (sada je crna slika): traži izmenu KMS-a na uređaju uz
+    Marka pored ekrana (rizik crnog ekrana bez povratka).
+  - Dozvole za kameru i mikrofon: obični programi čitaju `/dev/video*` i zvuk direktno, pa desktop zabranu ne može da
+    sprovede; ima smisla tek za Flatpak programe.
+  - Centar programa: ocene (spoljni servis), snimci ekrana programa (preuzimanje sa mreže), Flatpak u istom spisku.
 - Sledeće: proba stavki (19) i (20) na uređaju (pomoćnik za ažuriranja, `lpadmin`, `scanimage`, `ffmpeg`, `espeak-ng`,
   `gocryptfs`, monitor iznad/ispod, `pdftoppm`, `flatpak`, umanjene slike prozora spoljnih programa u pregledu,
   "Samo drugi ekran", `kdeconnect-cli`) i (22): VNC klijent kroz SSH tunel (slika, miš, tastatura, brzina).

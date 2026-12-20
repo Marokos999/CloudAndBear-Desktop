@@ -77,6 +77,27 @@ public sealed partial class DesktopViewModel
     public string? TakeScreenshot() => SaveScreenshot(path => CaptureScreen?.Invoke(path) == true);
 
     /// <summary>Isečak samo u međuspremnik programa (dugme Kopiraj i Ctrl+C u biranju), bez fajla.</summary>
+    /// <summary>Izvuci tekst: čita tekst sa isečka i kopira ga u međuspremnik; javlja šta se desilo.</summary>
+    public async Task ReadScreenshotTextAsync(byte[] png)
+    {
+        if (!Services.Ocr.IsAvailable)
+        {
+            Notify("Za tekst sa slike treba paket tesseract-ocr. Nađi ga u Programima.");
+            return;
+        }
+
+        Notify("Čitam tekst sa slike…");
+        var (text, problem) = await Services.Ocr.ReadAsync(png);
+        if (problem is not null) Notify($"Tekst nije pročitan: {problem}");
+        else if (string.IsNullOrWhiteSpace(text)) Notify("Na izabranom delu nema teksta koji se može pročitati.");
+        else
+        {
+            CopyText?.Invoke(text);
+            RememberClipboard(text);
+            Notify($"Tekst sa slike je kopiran ({text.Length} znakova).");
+        }
+    }
+
     public void CopyScreenshot(byte[] png)
     {
         CopyImage(png);
