@@ -160,6 +160,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
         CreateAutoHide();
         services.External.Opened += window => Dispatcher.UIThread.Post(() => OpenClientWindow(window));
         services.External.OpenRequested += path => Dispatcher.UIThread.Post(() => OpenRequest(path));
+        services.External.LaunchFailed += failure => Dispatcher.UIThread.Post(() => _ = ReportLaunchFailureAsync(failure));
         ReportScreens();
         SelectFirst();
 

@@ -76,3 +76,13 @@ public sealed partial class DesktopViewModel
     // slika se uzima na UI niti (isti put kao snimak ekrana); zaključan ekran se šalje kakav jeste
     private Task<ScreenFrame?> GrabRemoteFrame() => Dispatcher.UIThread.InvokeAsync(() => GrabScreenFrame?.Invoke()).GetTask();
 }
+
+// Program koji se ugasio čim je pokrenut: korisnik dobija razlog i šta da uradi (najčešće fali paket za prikaz).
+public sealed partial class DesktopViewModel
+{
+    public async Task ReportLaunchFailureAsync(ProgramFailure failure)
+    {
+        var installed = await Services.AppCatalog.InstalledAsync();
+        Notify(ProgramLaunch.FailureText(failure, ProgramCompanions.Missing(installed).FirstOrDefault()?.Package));
+    }
+}

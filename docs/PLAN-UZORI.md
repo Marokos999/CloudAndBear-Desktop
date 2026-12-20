@@ -174,6 +174,17 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
     drajveri i dodaci kao kategorije, Flatpak programi u istom spisku (ostaju na kartici Flatpak).
   - Na uređaju proveriti: gde `appstream` ostavlja ikone (tražimo u `/var/lib/swcatalog/icons` i srodnim folderima)
     i koliko traje čitanje celog kataloga.
+- (24) Urađeno 2026-12-20 (provere prolaze na PC-u; **na uređaju još nije probano**): programi koji ne umeju Wayland.
+  Povod: LibreOffice se na uređaju nije otvarao (`X11 error: Can't open display`, falio je `libreoffice-gtk3`).
+  - Desktop prati tek pokrenut program: ako se ugasi za manje od 8 s sa greškom, jednom ga pokreće kao X11 program
+    (`/usr/lib/cloudandbear/x11-run`: sopstveni Xwayland prozor, ključ pristupa u fajlu samo za korisnika,
+    `matchbox-window-manager` širi prozor programa), a ako ni to ne ide, javlja obaveštenjem šta fali.
+  - Programi upozoravaju kad instaliranom programu fali paket za prikaz: `libreoffice-gtk3`, `qt6-wayland`,
+    `qtwayland5`, sa dugmetom "Nađi paket".
+  - U Recommends dodati `xwayland`, `xauth`, `matchbox-window-manager`, `libdecor-0-plugin-1-gtk`.
+  - Ograničenja: svaki X11 program je u svom Xwayland prozoru (nije "rootless", prozori programa nisu zasebni prozori
+    desktopa); međuspremnik se sa X11 programima ne deli; ne zna se da li naš kompozitor daje Xwayland-u sve što traži,
+    to se vidi tek na uređaju.
 - **I dalje ostaje:**
   - RDP server (VNC je urađen, stavka 22).
   - Pravo gašenje ekrana računara u načinu "Samo drugi ekran" (sada je crna slika); dozvole za kameru i mikrofon.

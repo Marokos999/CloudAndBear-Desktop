@@ -18,7 +18,7 @@ deploy=$root/deploy
 [ -f "$publish/CloudAndBear.Device" ] || { echo "nema $publish/CloudAndBear.Device: prvo dotnet publish (vidi zaglavlje)"; exit 1; }
 for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam \
   cloudandbear-desktop.rules cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules \
-  cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-usb-lock cloudandbear-usb-lock.rules org.cloudandbear.usblock.policy cloudandbear-offline-update org.cloudandbear.offlineupdate.policy cloudandbear-user-admin org.cloudandbear.users.policy cloudandbear-desktop-generator \
+  cloudandbear-apt-run cloudandbear-x11-run org.cloudandbear.apt.policy cloudandbear-usb-lock cloudandbear-usb-lock.rules org.cloudandbear.usblock.policy cloudandbear-offline-update org.cloudandbear.offlineupdate.policy cloudandbear-user-admin org.cloudandbear.users.policy cloudandbear-desktop-generator \
   cloudandbear-security-fix org.cloudandbear.security.policy cloudandbear-fastfetch.jsonc cloudandbear-fetch-logo.txt \
   cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list cloudandbear-portals.conf cloudandbear.portal; do
   [ -f "$deploy/$f" ] || { echo "nema $deploy/$f"; exit 1; }
@@ -54,6 +54,7 @@ put "$deploy/org.cloudandbear.setpassword.policy" usr/share/polkit-1/actions/org
 put "$deploy/cloudandbear-set-password" usr/lib/cloudandbear/set-password 755
 put "$deploy/cloudandbear-backlight.rules" usr/lib/udev/rules.d/90-cloudandbear-backlight.rules
 put "$deploy/cloudandbear-apt-run" usr/lib/cloudandbear/apt-run 755
+put "$deploy/cloudandbear-x11-run" usr/lib/cloudandbear/x11-run 755
 put "$deploy/cloudandbear-desktop-generator" usr/lib/systemd/system-generators/cloudandbear-desktop-generator 755
 put "$deploy/org.cloudandbear.apt.policy" usr/share/polkit-1/actions/org.cloudandbear.apt.policy
 put "$deploy/cloudandbear-usb-lock" usr/lib/cloudandbear/usb-lock 755
@@ -108,7 +109,7 @@ Architecture: amd64
 Maintainer: Marokos999 <Marokos999@users.noreply.github.com>
 Installed-Size: $size
 Depends: cloudandbear-security, cloudandbear-tools, firefox-esr, libc6 (>= 2.34), libgcc-s1, libstdc++6, zlib1g, libgl1, libfontconfig1, libdrm2, libegl1, libgbm1, libinput10, libevdev2, libgl1-mesa-dri, libegl-mesa0, libpam0g, fonts-dejavu-core, systemd, libpam-systemd, polkitd, pkexec, kbd, alsa-utils, udisks2, ntfs-3g, bluez, rfkill, libxkbcommon0, xkb-data, libwayland-client0, dbus-user-session, libnotify4, pipewire-audio, rtkit, alsa-ucm-conf, libavcodec61, xdg-utils, file, shared-mime-info, desktop-file-utils, xz-utils, bzip2, zstd, squashfs-tools, fastfetch
-Recommends: sane-utils, ffmpeg, espeak-ng, gocryptfs, poppler-utils, flatpak, appstream, network-manager, docker.io | docker-ce, kubernetes-client | kubectl, firmware-sof-signed
+Recommends: sane-utils, ffmpeg, espeak-ng, gocryptfs, poppler-utils, flatpak, appstream, xwayland, xauth, matchbox-window-manager, libdecor-0-plugin-1-gtk, network-manager, docker.io | docker-ce, kubernetes-client | kubectl, firmware-sof-signed
 Section: admin
 Priority: optional
 Homepage: https://github.com/Marokos999/CloudAndBearLinux

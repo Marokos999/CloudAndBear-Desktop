@@ -189,6 +189,13 @@ public interface IExternalApps
     /// <summary>Pokreće program; vraća poruku kad ne uspe.</summary>
     string? Launch(ExternalProgram program);
 
+    /// <summary>Pokrenut program se odmah ugasio sa greškom (sa pozadinske niti).</summary>
+    event Action<ProgramFailure>? LaunchFailed
+    {
+        add { }
+        remove { }
+    }
+
     /// <summary>Program čiji prozor ima ovaj <see cref="IClientWindow.AppId"/>.</summary>
     WindowProgram Identify(string appId);
 

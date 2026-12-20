@@ -104,6 +104,7 @@ public sealed class WaylandHost : IExternalApps, IDisposable
                          ("WAYLAND_DISPLAY", name), ("XDG_SESSION_TYPE", "wayland"), ("XDG_CURRENT_DESKTOP", DesktopEntries.Desktop),
                          ("GDK_BACKEND", "wayland"), ("QT_QPA_PLATFORM", "wayland"), ("MOZ_ENABLE_WAYLAND", "1"),
                          ("ELECTRON_OZONE_PLATFORM_HINT", "wayland"),   // programi na Electronu (starije verzije inače traže X11)
+                         ("SDL_VIDEODRIVER", "wayland,x11"), ("CLUTTER_BACKEND", "wayland"),   // igre i stariji GNOME programi
                      })
                 Environment.SetEnvironmentVariable(key, value);
             ShowProgramButtons(directory);
@@ -190,33 +191,92 @@ public sealed class WaylandHost : IExternalApps, IDisposable
         return new[] { home ?? "" }.Concat(system.Split(':'));
     }
 
+
+    /// <summary>Pomoćna skripta koja X11 program pokreće u sopstvenom Xwayland prozoru.</summary>
+    public const string X11Helper = "/usr/lib/cloudandbear/x11-run";
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _x11 = new();
+
+    public event Action<ProgramFailure>? LaunchFailed;
+
+    /// <summary>Na sistemu postoji sve za X11 programe (Xwayland, ključ pristupa i naša skripta).</summary>
+    public static bool X11Available => File.Exists(X11Helper) && File.Exists("/usr/bin/Xwayland") && File.Exists("/usr/bin/xauth");
+
     public string? Launch(ExternalProgram program)
     {
         if (program.Command.Count == 0 || !DesktopEntries.IsInstalled(program.Command[0]))
             return $"{program.Name} više nije instaliran.";
 
+        // program za koji se u ovoj sesiji već pokazalo da radi samo kao X11 ide pravo u Xwayland prozor
+        return Start(program, x11: _x11.ContainsKey(program.Command[0]) && X11Available);
+    }
+
+    private string? Start(ExternalProgram program, bool x11)
+    {
         try
         {
             // svaki program u svojoj korisničkoj systemd jedinici (odvojen od desktopa), kad korisnik ima svoj systemd
             var separate = File.Exists("/usr/bin/systemd-run") && Path.Exists(Path.Combine(_directory, "systemd", "private"));
-            var start = new ProcessStartInfo(separate ? "/usr/bin/systemd-run" : program.Command[0]) { UseShellExecute = false };
+            var first = x11 ? X11Helper : program.Command[0];
+            var start = new ProcessStartInfo(separate ? "/usr/bin/systemd-run" : first) { UseShellExecute = false };
             if (separate)
             {
                 var unit = $"cab-app-{Slug(program.Command[0])}-{Environment.ProcessId}-{Interlocked.Increment(ref _launched)}";
                 foreach (var argument in new[] { "--user", "--scope", "--collect", "--quiet", "--unit=" + unit, "--" })
                     start.ArgumentList.Add(argument);
-                start.ArgumentList.Add(program.Command[0]);
+                start.ArgumentList.Add(first);
             }
 
+            if (x11) start.ArgumentList.Add(program.Command[0]);
             foreach (var argument in program.Command.Skip(1)) start.ArgumentList.Add(argument);
             if (Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } home) start.WorkingDirectory = home;
-            using var process = Process.Start(start);
+            var process = Process.Start(start);
+            if (process is not null) Watch(process, program, x11);
             return null;
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {
             return $"{program.Name} nije pokrenut: {e.Message}";
         }
+    }
+
+    // Program koji se odmah ugasi sa greškom najčešće ne ume Wayland: jednom se proba u Xwayland prozoru, inače se javlja.
+    private void Watch(Process process, ExternalProgram program, bool x11)
+    {
+        var began = Stopwatch.StartNew();
+        process.EnableRaisingEvents = true;
+        process.Exited += (_, _) =>
+        {
+            int code;
+            try
+            {
+                code = process.ExitCode;
+            }
+            catch (InvalidOperationException)
+            {
+                return;
+            }
+            finally
+            {
+                process.Dispose();
+            }
+
+            if (_disposed) return;
+
+            switch (ProgramLaunch.AfterExit(code, began.Elapsed, x11, X11Available))
+            {
+                case ProgramLaunch.Next.RetryX11:
+                    Console.Error.WriteLine($"Wayland: {program.Name} se odmah ugasio (kod {code}); probam kao X11 program.");
+                    _x11[program.Command[0]] = true;
+                    if (Start(program, x11: true) is { } problem) Console.Error.WriteLine($"Wayland: {problem}");
+                    break;
+                case ProgramLaunch.Next.Report:
+                    if (x11) _x11.TryRemove(program.Command[0], out _);   // ni X11 ne pomaže: sledeći put opet običan start
+                    Console.Error.WriteLine($"Wayland: {program.Name} se odmah ugasio (kod {code}).");
+                    LaunchFailed?.Invoke(new ProgramFailure(program.Name, code, x11, X11Available));
+                    break;
+            }
+        };
     }
 
     private static string Slug(string path) =>

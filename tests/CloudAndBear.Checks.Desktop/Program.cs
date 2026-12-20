@@ -8217,6 +8217,37 @@ if (wall is not null)
     cmWindow.Close();
 }
 
+// ================= Pokretanje programa: brz izlazak, X11 prozor, paketi koji fale =================
+{
+    var plQuick = TimeSpan.FromSeconds(1);
+    Check(ProgramLaunch.AfterExit(1, plQuick, inX11: false, x11Available: true) == ProgramLaunch.Next.RetryX11
+          && ProgramLaunch.AfterExit(134, plQuick, false, false) == ProgramLaunch.Next.Report
+          && ProgramLaunch.AfterExit(1, plQuick, true, true) == ProgramLaunch.Next.Report
+          && ProgramLaunch.AfterExit(0, plQuick, false, true) == ProgramLaunch.Next.Nothing
+          && ProgramLaunch.AfterExit(143, plQuick, false, true) == ProgramLaunch.Next.Nothing
+          && ProgramLaunch.AfterExit(1, TimeSpan.FromSeconds(30), false, true) == ProgramLaunch.Next.Nothing,
+        "Pokretanje: program koji se odmah ugasi sa greškom proba se kao X11, pa se javlja; običan kraj rada se ne dira");
+    var plQt = ProgramCompanions.Missing(new HashSet<string> { "libqt6gui6", "libqt5gui5t64", "qtwayland5", "libreoffice-core", "libreoffice-gtk3" });
+    Check(plQt.Select(c => c.Package).SequenceEqual(["qt6-wayland"]) && ProgramCompanions.Missing(new HashSet<string> { "libqt5gui5t64" }).Single().Package == "qtwayland5"
+          && ProgramCompanions.Missing(new HashSet<string> { "libqt6gui6", "qt6-wayland" }).Count == 0, "Pokretanje: Qt programima bez dodatka za Wayland fali qt6-wayland ili qtwayland5");
+    Check(ProgramLaunch.FailureText(new ProgramFailure("VLC", 134, false, true), "qt6-wayland").Contains("fali paket qt6-wayland")
+          && ProgramLaunch.FailureText(new ProgramFailure("Xterm", 1, false, false), null).Contains("xwayland")
+          && ProgramLaunch.FailureText(new ProgramFailure("Xterm", 1, true, true), null).Contains("i kao X11 program"), "Pokretanje: poruka kaže šta fali ili šta je probano");
+
+    var plCatalog = new FakeAppCatalog();
+    plCatalog.Installed.Add("libqt6gui6");
+    var plView = new DesktopView(DesktopServices.Create() with { AppCatalog = plCatalog, Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var plWindow = new Window { Width = 800, Height = 500, Content = plView };
+    plWindow.Show();
+    var pl = (DesktopViewModel)plView.DataContext!;
+    for (var i = 0; i < 4; i++) Pump();
+    var plReport = pl.ReportLaunchFailureAsync(new ProgramFailure("VLC", 134, false, true));
+    WaitFor(() => plReport);
+    for (var i = 0; i < 4; i++) Pump();
+    Check(pl.IsNoticeVisible && pl.Notice.StartsWith("VLC se ugasio odmah po pokretanju. Verovatno mu fali paket qt6-wayland"), $"Pokretanje: desktop javlja koji paket fali ({pl.Notice})");
+    plWindow.Close();
+}
+
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)
 var leaked = bindingErrors.Messages.Where(m => m.Contains("WindowViewModel")).ToList();
 Check(leaked.Count == 0, $"Vezivanje: spiskovi u prozorima ne dobijaju stil prozora ({leaked.Count}: {leaked.FirstOrDefault()})");

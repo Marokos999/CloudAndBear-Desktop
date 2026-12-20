@@ -1,0 +1,76 @@
+#!/bin/sh
+# Pokreće X11 program u sopstvenom Xwayland prozoru na Cloud & Bear desktopu (koji sam nudi samo Wayland).
+# Upotreba: x11-run program [argumenti]
+#
+# Xwayland ovde radi kao običan Wayland program sa jednim prozorom ("rootful"); X11 program crta u njega. Pristup tom
+# X serveru ima samo onaj ko zna ključ iz fajla koji čita jedino korisnik (bez toga bi svaki lokalni nalog mogao da
+# čita tastaturu u tom prozoru). Kad se program ugasi, gasi se i prozor.
+set -u
+
+[ $# -gt 0 ] || { echo "upotreba: x11-run program [argumenti]" >&2; exit 64; }
+command -v Xwayland >/dev/null 2>&1 || { echo "x11-run: nema Xwayland (paket xwayland)" >&2; exit 69; }
+command -v xauth >/dev/null 2>&1 || { echo "x11-run: nema xauth (paket xauth)" >&2; exit 69; }
+[ -n "${WAYLAND_DISPLAY:-}" ] || { echo "x11-run: nema WAYLAND_DISPLAY (pokreni iz Cloud & Bear desktopa)" >&2; exit 69; }
+
+umask 077
+dir=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/cab-x11.XXXXXX") || exit 70
+xpid=
+wpid=
+cleanup() {
+    [ -n "$wpid" ] && kill "$wpid" 2>/dev/null
+    [ -n "$xpid" ] && kill "$xpid" 2>/dev/null
+    rm -rf "$dir"
+}
+trap cleanup EXIT
+trap 'exit 143' TERM INT HUP
+
+# slobodan broj ekrana; ako ga neko zauzme u međuvremenu, Xwayland se gasi i proba se sledeći
+n=20
+ready=
+attempt=0
+while [ "$attempt" -lt 5 ] && [ -z "$ready" ]; do
+    attempt=$((attempt + 1))
+    while [ -e "/tmp/.X11-unix/X$n" ] || [ -e "/tmp/.X$n-lock" ]; do n=$((n + 1)); done
+    cookie=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+    rm -f "$dir/auth"
+    xauth -q -f "$dir/auth" add ":$n" MIT-MAGIC-COOKIE-1 "$cookie" || exit 70
+
+    Xwayland ":$n" -auth "$dir/auth" -geometry "${CAB_X11_SIZE:-1280x800}" -decorate -terminate -nolisten tcp &
+    xpid=$!
+    i=0
+    while [ "$i" -lt 50 ]; do
+        [ -S "/tmp/.X11-unix/X$n" ] && { ready=1; break; }
+        kill -0 "$xpid" 2>/dev/null || break
+        sleep 0.1
+        i=$((i + 1))
+    done
+    if [ -z "$ready" ]; then
+        kill "$xpid" 2>/dev/null
+        xpid=
+        n=$((n + 1))
+    fi
+done
+[ -n "$ready" ] || { echo "x11-run: Xwayland nije pokrenut" >&2; exit 70; }
+
+# program od sada vidi samo X11
+export DISPLAY=":$n" XAUTHORITY="$dir/auth"
+export GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 XDG_SESSION_TYPE=x11
+unset WAYLAND_DISPLAY MOZ_ENABLE_WAYLAND ELECTRON_OZONE_PLATFORM_HINT
+
+# mali upravljač prozorima širi prozor programa na ceo Xwayland prozor (bez njega prozor ostaje u uglu, svoje veličine)
+if command -v matchbox-window-manager >/dev/null 2>&1; then
+    matchbox-window-manager -use_titlebar no -use_cursor yes &
+    wpid=$!
+fi
+
+"$@"
+code=$?
+
+if [ -n "$wpid" ]; then
+    # program je možda ostavio svoj proces u pozadini: X server se gasi sam kad ode i poslednji (-terminate)
+    kill "$wpid" 2>/dev/null
+    wpid=
+    wait "$xpid" 2>/dev/null
+    xpid=
+fi
+exit "$code"
