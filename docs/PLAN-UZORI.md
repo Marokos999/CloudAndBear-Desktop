@@ -212,7 +212,9 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   - Proba u VM `cab-secureboot-test` (2026-12-20, paket `+202612201038`): meni napajanja, zaključavanje, spisak
     naloga i sam prelazak rade (polkit pušta, `desktop-user`, oznaka i generator su upisani), ali se desktop posle toga
     nije podigao: `systemctl restart` ga ostavlja ugašenog (OnSuccess= vraća prijavu na tty1, novi proces dobija SIGHUP).
-    Ispravljeno: stop, pauza, start iz posebne jedinice (`systemd-run`). Ispravka još nije probana u VM.
+    Ispravljeno: stop, pauza, start iz posebne jedinice (`systemd-run`). **Provereno u istoj VM** paketom
+    `+202612201103`: marokos → neko (desktop se podigao kao neko, zaključan, sa "Drugi korisnik") → nazad na marokos
+    (zaključan). Lozinke nisu unošene, pa otključavanje novog naloga i prvo pokretanje za njega nisu probani.
   - Ista proba: `systemd-sysctl` je pao pri nadogradnji jer se `kernel.kexec_load_disabled` sa 1 ne vraća na 0 do
     restarta; u fajlu je sada sa crticom (greška upisa se zanemaruje).
   - Na uređaju proveriti: da polkit pušta radnju iz sesije desktopa, da se servis digne pod novim nalogom i da
@@ -227,8 +229,14 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
     na PC-u proverama desktopa. Sa pravim programima (Firefox, Chrome, LibreOffice) još nije probano.
   - Ograničenja: ikona koja prati pokazivač tokom prevlačenja se ne crta; naš program Fajlovi još nije ni izvor ni
     odredište prevlačenja za tuđe programe (fajl se u pregledač i dalje bira dijalogom).
+- (29) Urađeno 2026-12-20: fajl iz naših Fajlova se prevlači na prozor tuđeg programa (npr. u pregledač).
+  - Red u Fajlovima se posle pomeraja od 12 tačaka prevlači; oznaka sa imenom prati pokazivač; puštanje nad prozorom
+    programa spušta fajl (`text/uri-list`, i putanja kao običan tekst), puštanje bilo gde drugde prekida.
+  - Kompozitor: izvor prevlačenja je sada program ili desktop (`IDragSource`, `DesktopDragSource`).
+  - Provereno probnim programom u VM (196 provera, 6 novih) i proverama desktopa na PC-u. Sa pravim pregledačem još
+    nije probano.
 - **I dalje ostaje:**
-  - Prevlačenje iz naših Fajlova u tuđe programe i obrnuto i slika iz programa u naš međuspremnik; Orca i AT-SPI;
+  - Prevlačenje iz tuđih programa u naše Fajlove (obrnut smer), i više izabranih fajlova odjednom i slika iz programa u naš međuspremnik; Orca i AT-SPI;
     vremenska prognoza u traci (spoljni servis); particionisanje diskova; SELinux i prelazak na `firewalld` (traže
     Marka uz uređaj i `sudo`); dok na drugom monitoru.
   - RDP server (VNC je urađen, stavka 22): ceo protokol sa TLS-om i NLA proverom je veliki zaseban posao.

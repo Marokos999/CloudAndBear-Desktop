@@ -4,10 +4,116 @@ using DndAction = NWayland.Protocols.Wayland.WlDataDeviceManager.DndActionEnum;
 
 namespace CloudAndBear.Wayland;
 
-/// <summary>Prevlačenje sadržaja koje je program započeo (wl_data_device.start_drag).</summary>
-internal sealed class Drag(DataSource source)
+/// <summary>Ko daje podatke pri prevlačenju: program (wl_data_source) ili sam desktop (fajlovi iz naših Fajlova).</summary>
+internal interface IDragSource
+{
+    IReadOnlyList<string> Types { get; }
+
+    DndAction Actions { get; }
+
+    /// <summary>Program koji je izvor; null kad je izvor desktop.</summary>
+    ClientState? Client { get; }
+
+    /// <summary>Odredište prihvata ovu vrstu (null: ništa).</summary>
+    void Target(string? type);
+
+    void Action(DndAction action);
+
+    /// <summary>Piše podatke te vrste u deskriptor i zatvara ga.</summary>
+    void Send(string type, int fd);
+
+    void DropPerformed();
+
+    void Finished();
+
+    void Cancelled();
+}
+
+/// <summary>Izvor je program.</summary>
+internal sealed class ClientDragSource(DataSource source) : IDragSource
 {
     public DataSource Source { get; } = source;
+
+    public IReadOnlyList<string> Types => Source.Types;
+
+    public DndAction Actions => Source.Actions;
+
+    public ClientState? Client => Source.Client;
+
+    private WlDataSource.Server? Live => Source.Resource.IsDisposed ? null : Source.Resource;
+
+    public void Target(string? type) => Live?.Target(type);
+
+    public void Action(DndAction action)
+    {
+        if (Live is { Version: >= 3 } resource) resource.Action(action);
+    }
+
+    public void Send(string type, int fd)
+    {
+        if (Live is { } resource && Source.Types.Contains(type)) resource.Send(type, fd);   // server zatvara deskriptor
+        else Pipe.Close(fd);
+    }
+
+    public void DropPerformed()
+    {
+        if (Live is { Version: >= 3 } resource) resource.DndDropPerformed();
+    }
+
+    public void Finished()
+    {
+        if (Live is { Version: >= 3 } resource) resource.DndFinished();
+    }
+
+    public void Cancelled() => Live?.Cancelled();
+}
+
+/// <summary>Izvor je desktop: gotovi podaci po vrsti (npr. spisak fajlova kao <c>text/uri-list</c>).</summary>
+internal sealed class DesktopDragSource(IReadOnlyDictionary<string, byte[]> data, Action<bool> done) : IDragSource
+{
+    private bool _ended;
+
+    public IReadOnlyList<string> Types { get; } = [.. data.Keys];
+
+    public DndAction Actions => DndAction.Copy;   // fajl se iz Fajlova u program kopira, ne premešta
+
+    public ClientState? Client => null;
+
+    public void Target(string? type)
+    {
+    }
+
+    public void Action(DndAction action)
+    {
+    }
+
+    public void Send(string type, int fd)
+    {
+        if (data.TryGetValue(type, out var bytes)) new Thread(() => Pipe.WriteAll(fd, bytes)) { IsBackground = true, Name = "drag-write" }.Start();
+        else Pipe.Close(fd);
+    }
+
+    public void DropPerformed()
+    {
+    }
+
+    public void Finished() => End(true);
+
+    public void Cancelled() => End(false);
+
+    private void End(bool dropped)
+    {
+        if (_ended) return;
+
+        _ended = true;
+        done(dropped);
+    }
+}
+
+/// <summary>Prevlačenje sadržaja koje je započeo program (wl_data_device.start_drag) ili desktop.</summary>
+internal sealed class Drag(IDragSource source)
+{
+    public IDragSource Source { get; } = source;
 
     /// <summary>Površina preko koje se trenutno prevlači (odredište), i njen prozor.</summary>
     public Surface? Target { get; set; }
@@ -26,8 +132,9 @@ internal sealed class Drag(DataSource source)
     public bool Dropped { get; set; }
 }
 
-// Prevlačenje između programa (i unutar jednog, npr. kartice u pregledaču). Dok traje, programi ne dobijaju miš: odredište
-// dobija ponudu i enter/motion/leave/drop, a izvor target/action/dnd_drop_performed/dnd_finished ili cancelled.
+// Prevlačenje između programa (i unutar jednog, npr. kartice u pregledaču) i iz naših Fajlova u program. Dok traje,
+// programi ne dobijaju miš: odredište dobija ponudu i enter/motion/leave/drop, a izvor target/action/
+// dnd_drop_performed/dnd_finished ili cancelled.
 internal sealed partial class Seat
 {
     private Drag? _drag;
@@ -47,8 +154,37 @@ internal sealed partial class Seat
         }
 
         LeavePointer();   // po protokolu: tokom prevlačenja programi nemaju pokazivač
-        _drag = new Drag(source);
+        _drag = new Drag(new ClientDragSource(source));
         _dragActive = true;
+    }
+
+    /// <summary>Desktop počinje prevlačenje (red iz Fajlova): podaci po vrsti; <paramref name="done"/> javlja da li je spušteno.</summary>
+    public void StartDesktopDrag(IReadOnlyDictionary<string, byte[]> data, Action<bool> done)
+    {
+        if (_drag is not null || data.Count == 0)
+        {
+            done(false);
+            return;
+        }
+
+        LeavePointer();
+        _drag = new Drag(new DesktopDragSource(data, done));
+        _dragActive = true;
+    }
+
+    /// <summary>Kraj prevlačenja koje vodi desktop: spuštanje na prozor nad kojim je, ili prekid.</summary>
+    public void EndDesktopDrag(bool drop)
+    {
+        if (_drag is not { Dropped: false, Source: DesktopDragSource } drag) return;
+
+        if (drop) DragDrop();
+        else
+        {
+            DragLeave(drag);
+            drag.Source.Cancelled();
+            _drag = null;
+            _dragActive = false;
+        }
     }
 
     // pokazivač je nad prozorom (UI ga tokom prevlačenja šalje prozoru ispod pokazivača)
@@ -95,11 +231,8 @@ internal sealed partial class Seat
         drag.TargetWindow = null;
         drag.Accepted = false;
         drag.Action = DndAction.None;
-        if (!drag.Source.Resource.IsDisposed)
-        {
-            drag.Source.Resource.Target(null);
-            if (drag.Source.Resource.Version >= 3) drag.Source.Resource.Action(DndAction.None);
-        }
+        drag.Source.Target(null);
+        drag.Source.Action(DndAction.None);
     }
 
     // dugme je pušteno: spuštanje nad odredištem koje je prihvatilo, inače prekid
@@ -107,19 +240,18 @@ internal sealed partial class Seat
     {
         if (_drag is not { Dropped: false } drag) return;
 
-        var source = drag.Source.Resource;
         var wanted = drag.Target is not null && drag.Accepted && (drag.Action != DndAction.None || drag.Devices.All(d => d.Version < 3));
         if (wanted)
         {
             drag.Dropped = true;
             foreach (var device in drag.Devices.Where(d => !d.IsDisposed)) device.Drop();
-            if (!source.IsDisposed && source.Version >= 3) source.DndDropPerformed();
+            drag.Source.DropPerformed();
             // izvor ostaje dok odredište ne javi "finish" (ili dok jedan od njih ne nestane)
         }
         else
         {
             DragLeave(drag);
-            if (!source.IsDisposed) source.Cancelled();
+            drag.Source.Cancelled();
             _drag = null;
         }
 
@@ -131,7 +263,7 @@ internal sealed partial class Seat
         if (drag != _drag) return;
 
         drag.Accepted = type is not null;
-        if (!drag.Source.Resource.IsDisposed) drag.Source.Resource.Target(type);
+        drag.Source.Target(type);
     }
 
     internal void DragActions(Drag drag, WlDataOffer.Server offer, DndAction actions, DndAction preferred)
@@ -147,12 +279,12 @@ internal sealed partial class Seat
             : DndAction.None;
         drag.Action = chosen;
         if (!offer.IsDisposed) offer.Action(chosen);
-        if (drag.Source.Resource is { IsDisposed: false, Version: >= 3 } source) source.Action(chosen);
+        drag.Source.Action(chosen);
     }
 
     internal void DragReceive(Drag drag, string type, int fd)
     {
-        if (drag == _drag && !drag.Source.Resource.IsDisposed && drag.Source.Types.Contains(type)) drag.Source.Resource.Send(type, fd);   // server zatvara deskriptor
+        if (drag == _drag) drag.Source.Send(type, fd);
         else Pipe.Close(fd);
     }
 
@@ -160,19 +292,17 @@ internal sealed partial class Seat
     {
         if (drag != _drag || !drag.Dropped) return;
 
-        if (drag.Source.Resource is { IsDisposed: false, Version: >= 3 } source) source.DndFinished();
+        drag.Source.Finished();
         _drag = null;
     }
 
     /// <summary>Izvor prevlačenja je nestao (program ga je uništio).</summary>
     public void DragSourceGone(DataSource source)
     {
-        if (_drag?.Source != source) return;
+        if (_drag is not { Source: ClientDragSource client } drag || client.Source != source) return;
 
-        if (!_drag.Dropped)
-        {
-            foreach (var device in _drag.Devices.Where(d => !d.IsDisposed)) device.Leave();
-        }
+        if (!drag.Dropped)
+            foreach (var device in drag.Devices.Where(d => !d.IsDisposed)) device.Leave();
 
         _drag = null;
         _dragActive = false;
@@ -199,7 +329,7 @@ internal sealed partial class Seat
             if (drag.Dropped)
             {
                 // odredište je nestalo pre nego što je pročitalo: izvoru se javlja prekid
-                if (!drag.Source.Resource.IsDisposed) drag.Source.Resource.Cancelled();
+                drag.Source.Cancelled();
                 _drag = null;
             }
         }

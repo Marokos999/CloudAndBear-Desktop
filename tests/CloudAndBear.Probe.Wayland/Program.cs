@@ -886,6 +886,37 @@ using (var fast = new TestClient(socket))
     taker.Dispose();
 }
 
+// ---- prevlačenje fajla iz desktopa (naši Fajlovi) u program ----
+{
+    var (catcher, catcherWindow) = Show("prima fajl");
+    bool? fileDone = null;
+    host.BeginFileDrag(["/home/marko/Dokumenti/izveštaj 1.pdf"], dropped => fileDone = dropped);
+    Check(Wait(() => host.IsDragging), "prevlačenje iz desktopa: počinje bez programa kao izvora");
+    catcher.Events.Clear();
+    catcherWindow.PointerMove(15, 16);
+    Check(Until(catcher, () => catcher.Events.Contains("drag enter 15 16")) && catcher.DragTypes!.SequenceEqual(["text/uri-list", "text/plain;charset=utf-8"])
+          && catcher.OfferedActions == WlDataDeviceManager.DndActionEnum.Copy, $"prevlačenje iz desktopa: program dobija ponudu fajla ({string.Join("; ", catcher.Events)})");
+    catcher.AcceptDrag("text/uri-list");
+    Until(catcher, () => catcher.ChosenAction == WlDataDeviceManager.DndActionEnum.Copy);
+    host.EndDrag(drop: true);
+    Check(Until(catcher, () => catcher.Events.Contains("drag drop")) && Wait(() => !host.IsDragging), "prevlačenje iz desktopa: spuštanje na program");
+    var fileList = catcher.ReceiveDrag("text/uri-list");
+    Check(Until(catcher, () => fileList.IsCompleted) && fileList.Result == "file:///home/marko/Dokumenti/izve%C5%A1taj%201.pdf\r\n", $"prevlačenje iz desktopa: program čita adresu fajla ({(fileList.IsCompleted ? fileList.Result.Trim() : "nije stiglo")})");
+    catcher.FinishDrag();
+    Check(Wait(() => fileDone == true), "prevlačenje iz desktopa: desktop saznaje da je program preuzeo fajl");
+
+    // prekid: program dobija leave, desktop saznaje da nije spušteno
+    fileDone = null;
+    host.BeginFileDrag(["/tmp/a.txt"], dropped => fileDone = dropped);
+    Wait(() => host.IsDragging);
+    catcher.Events.Clear();
+    catcherWindow.PointerMove(20, 20);
+    Until(catcher, () => catcher.Events.Any(e => e.StartsWith("drag enter")));
+    host.EndDrag(drop: false);
+    Check(Until(catcher, () => catcher.Events.Contains("drag leave")) && Wait(() => fileDone == false) && !host.IsDragging, "prevlačenje iz desktopa: prekid javlja leave i ništa ne spušta");
+    catcher.Dispose();
+}
+
 // ---- greška u viewporteru ----
 using (var wrong = new TestClient(socket))
 {

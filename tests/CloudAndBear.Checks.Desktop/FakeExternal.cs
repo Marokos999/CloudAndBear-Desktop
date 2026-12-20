@@ -142,6 +142,23 @@ public sealed class FakeApps : IExternalApps
     /// <summary>Neki program upravo prevlači sadržaj.</summary>
     public bool IsDragging { get; set; }
 
+    /// <summary>Prevlačenja fajlova koja je desktop započeo, i kako su završena (true: spušteno).</summary>
+    public List<IReadOnlyList<string>> FileDrags { get; } = [];
+
+    public List<bool> DragEnds { get; } = [];
+
+    public void BeginFileDrag(IReadOnlyList<string> paths, Action<bool>? done = null)
+    {
+        FileDrags.Add(paths);
+        IsDragging = true;
+    }
+
+    public void EndDrag(bool drop)
+    {
+        DragEnds.Add(drop);
+        IsDragging = false;
+    }
+
     public void SetClipboard(string text) => Clipboard.Add(text);
 
     public List<byte[]> ClipboardImages { get; } = [];

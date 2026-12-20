@@ -678,6 +678,11 @@
     </Grid>
 
     <!-- biranje dela ekrana za snimak (Print Screen): zamrznuta slika preko desktopa, ispod zaključanog ekrana -->
+    <!-- fajl koji se prevlači iz Fajlova ka programu: oznaka sa imenom prati pokazivač -->
+    <Border x:Name="FileDragChip" Classes="toast" IsVisible="False" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" Padding="10,6">
+      <TextBlock x:Name="FileDragText" />
+    </Border>
+
     <views:SnipOverlay x:Name="Snip" />
 
     <!-- drugi ekran dok je desktop prekriven: zatamnjen i ne prima klik -->

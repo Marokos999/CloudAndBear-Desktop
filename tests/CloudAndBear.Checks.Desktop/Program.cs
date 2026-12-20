@@ -8690,6 +8690,73 @@ if (wall is not null)
     ddWindow.Close();
 }
 
+// ================= Fajlovi: prevlačenje fajla na prozor programa =================
+{
+    var fdApps = new FakeApps();
+    var fdView = new DesktopView(DesktopServices.Create() with { External = fdApps, Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var fdWindow = new Window { Width = 1280, Height = 800, Content = fdView };
+    fdWindow.Show();
+    var fd = (DesktopViewModel)fdView.DataContext!;
+    void FPump2()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    FPump2();
+    fd.OpenApp("Fajlovi");
+    FPump2();
+    var fdFiles = (FilesViewModel)fd.ActiveWindow!.Content;
+    WaitFor(() => fdFiles.Ready);
+    FPump2();
+    var fdBrowser = new FakeClient("Pregledač", 300, 200, 0xFF3366CC) { AppId = "pregledac" };
+    fdApps.Open(fdBrowser);
+    FPump2();
+    fd.Windows.First(w => w.Content is FilesViewModel).MoveTo(120, 100);
+    fd.Windows.First(w => w.Content is ClientWindowViewModel).MoveTo(900, 480);
+    FPump2();
+    var fdRow = fdFiles.Rows.First(r => !r.IsDirectory);
+    var fdItem = ((Visual)fdWindow).GetVisualDescendants().OfType<ListBoxItem>().First(i => ReferenceEquals(i.DataContext, fdRow));
+    var fdSurface = ((Visual)fdWindow).GetVisualDescendants().OfType<ClientSurfaceControl>().Single();
+    var fdChip = ((Visual)fdWindow).GetVisualDescendants().OfType<Border>().Single(b => b.Name == "FileDragChip");
+    var fdFrom = fdItem.TranslatePoint(new Point(30, fdItem.Bounds.Height / 2), fdWindow)!.Value;
+    var fdOver = fdSurface.TranslatePoint(new Point(50, 60), fdWindow)!.Value;
+
+    // kratak pomeraj je klik: ništa se ne prevlači
+    fdWindow.MouseMove(fdFrom);
+    fdWindow.MouseDown(fdFrom, MouseButton.Left);
+    fdWindow.MouseMove(new Point(fdFrom.X + 4, fdFrom.Y), RawInputModifiers.LeftMouseButton);
+    fdWindow.MouseUp(new Point(fdFrom.X + 4, fdFrom.Y), MouseButton.Left);
+    FPump2();
+    Check(fdApps.FileDrags.Count == 0 && !fdChip.IsVisible && fdFiles.Selected == fdRow, "Fajlovi: kratak pomeraj bira red, ne prevlači");
+
+    Thread.Sleep(800);   // da pritisak posle klika ne bude dvoklik (on otvara fajl)
+    fdWindow.MouseDown(fdFrom, MouseButton.Left);
+    fdWindow.MouseMove(new Point(fdFrom.X + 30, fdFrom.Y + 10), RawInputModifiers.LeftMouseButton);
+    FPump2();
+    Check(fdApps.FileDrags.Count == 1 && fdApps.FileDrags[0].SequenceEqual([fdRow.Entry.FullPath]) && fdChip.IsVisible
+          && ((Visual)fdWindow).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "FileDragText").Text == fdRow.Name,
+        $"Fajlovi: prevlačenje reda počinje prenos fajla, a oznaka sa imenom prati pokazivač ({fdApps.FileDrags.Count})");
+    fdBrowser.Log.Clear();
+    fdWindow.MouseMove(fdOver, RawInputModifiers.LeftMouseButton);
+    FPump2();
+    Check(fdBrowser.Log.SequenceEqual(["move 50,60"]), $"Fajlovi: prozor programa ispod pokazivača dobija prevlačenje ({string.Join("; ", fdBrowser.Log)})");
+    fdWindow.MouseUp(fdOver, MouseButton.Left);
+    FPump2();
+    Check(fdApps.DragEnds.SequenceEqual([true]) && !fdChip.IsVisible, $"Fajlovi: puštanje nad programom spušta fajl ({string.Join(",", fdApps.DragEnds)})");
+
+    // puštanje van prozora programa: prekid, ništa se ne spušta (drugi red, da dva pritiska ne budu dvoklik)
+    var fdOther = fdFiles.Rows.Where(r => !r.IsDirectory).Skip(1).First();
+    var fdOtherItem = ((Visual)fdWindow).GetVisualDescendants().OfType<ListBoxItem>().First(i => ReferenceEquals(i.DataContext, fdOther));
+    fdFrom = fdOtherItem.TranslatePoint(new Point(30, fdOtherItem.Bounds.Height / 2), fdWindow)!.Value;
+    fdWindow.MouseMove(fdFrom);
+    fdWindow.MouseDown(fdFrom, MouseButton.Left);
+    fdWindow.MouseMove(new Point(fdFrom.X + 40, fdFrom.Y), RawInputModifiers.LeftMouseButton);
+    fdWindow.MouseMove(new Point(700, 300), RawInputModifiers.LeftMouseButton);
+    fdWindow.MouseUp(new Point(700, 300), MouseButton.Left);
+    FPump2();
+    Check(fdApps.FileDrags.Count == 2 && fdApps.DragEnds.SequenceEqual([true, false]) && !fdChip.IsVisible, $"Fajlovi: puštanje van programa prekida prevlačenje ({string.Join(",", fdApps.DragEnds)}; počelo {fdApps.FileDrags.Count}; aktivan {fd.ActiveWindow?.Title}; izabran {fdFiles.Selected?.Name}; oznaka {fdChip.IsVisible})");
+    fdWindow.Close();
+}
+
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)
 var leaked = bindingErrors.Messages.Where(m => m.Contains("WindowViewModel")).ToList();
 Check(leaked.Count == 0, $"Vezivanje: spiskovi u prozorima ne dobijaju stil prozora ({leaked.Count}: {leaked.FirstOrDefault()})");

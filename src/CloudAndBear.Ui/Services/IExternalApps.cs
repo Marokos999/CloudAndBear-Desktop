@@ -190,6 +190,19 @@ public interface IExternalApps
     /// <summary>Neki program upravo prevlači sadržaj (drag and drop): miš tada ide prozoru ispod pokazivača, ne onom u kom je pritisnut.</summary>
     bool IsDragging => false;
 
+    /// <summary>
+    /// Desktop počinje prevlačenje fajlova (iz Fajlova) ka programima: prozor ispod pokazivača ih dobija kao spisak adresa.
+    /// <paramref name="done"/> javlja da li je program preuzeo fajlove (sa niti kompozitora).
+    /// </summary>
+    void BeginFileDrag(IReadOnlyList<string> paths, Action<bool>? done = null)
+    {
+    }
+
+    /// <summary>Kraj prevlačenja koje je počeo desktop: spuštanje na prozor ispod pokazivača, ili prekid.</summary>
+    void EndDrag(bool drop)
+    {
+    }
+
     /// <summary>Desktop je kopirao tekst: programi ga mogu nalepiti.</summary>
     void SetClipboard(string text);
 

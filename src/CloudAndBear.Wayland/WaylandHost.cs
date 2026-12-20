@@ -154,6 +154,22 @@ public sealed class WaylandHost : IExternalApps, IDisposable
 
     public bool IsDragging => _compositor.Seat.IsDragActive;
 
+    public void BeginFileDrag(IReadOnlyList<string> paths, Action<bool>? done = null)
+    {
+        if (paths.Count == 0) return;
+
+        // spisak fajlova kako ga programi očekuju (RFC 2483), i isti kao običan tekst za programe koji primaju samo tekst
+        var list = string.Concat(paths.Select(p => new Uri(p).AbsoluteUri + "\r\n"));
+        var data = new Dictionary<string, byte[]>
+        {
+            ["text/uri-list"] = System.Text.Encoding.UTF8.GetBytes(list),
+            ["text/plain;charset=utf-8"] = System.Text.Encoding.UTF8.GetBytes(string.Join("\n", paths)),
+        };
+        _compositor.Post(() => _compositor.Seat.StartDesktopDrag(data, dropped => done?.Invoke(dropped)));
+    }
+
+    public void EndDrag(bool drop) => _compositor.Post(() => _compositor.Seat.EndDesktopDrag(drop));
+
     public void SetClipboard(string text) => _compositor.Post(() => _compositor.Clipboard.SetDesktopText(text));
 
     public void SetClipboardImage(byte[] png) => _compositor.Post(() => _compositor.Clipboard.SetDesktopImage(png));
