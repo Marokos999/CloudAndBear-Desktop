@@ -20,6 +20,9 @@
     <DataTemplate DataType="vm:ShortcutsViewModel">
       <views:ShortcutsView />
     </DataTemplate>
+    <DataTemplate DataType="vm:CameraViewModel">
+      <views:CameraView />
+    </DataTemplate>
     <DataTemplate DataType="vm:CalculatorViewModel">
       <views:CalculatorView />
     </DataTemplate>

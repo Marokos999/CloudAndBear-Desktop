@@ -74,9 +74,13 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   kraj klizača i tastera za jačinu na 150 % (`wpctl set-volume -l 1.5`); isključivanje vraća jačinu na 100 %. Kartica
   "Zvuk" u Podešavanjima: izbor izlaza, izbor mikrofona, jačina i isključivanje mikrofona (`@DEFAULT_AUDIO_SOURCE@`).
   Na uređaju nije probano.
-- **Sledeće (Marko, 2026-12-20): kamera** – program "Kamera" i podešavanja, i da radi u pregledaču i drugim programima.
-  Uređaj ima kameru: Sony PlayStation Eye (`1415:2000`, drajver gspca, `/dev/video0`), PipeWire je vidi kao
-  "USB Camera-B4.09.24.1 (V4L2)"; nalog je u grupi `video`, pa pregledači mogu da je čitaju direktno (nije probano).
+- (17) **Kamera** (2026-12-20): program "Kamera" (grupa Alati) – živa slika preko V4L2 (`LinuxCameraService`: mmap, YUYV i
+  MJPEG), "Slikaj" (i razmak) čuva PNG u `Pictures/Kamera`, podešavanja: izbor kamere i veličine slike, ogledalo, i sve
+  što drajver nudi (svetlina, kontrast, zasićenje, ekspozicija, pojačanje, okretanje...), "Vrati podrazumevano".
+  Kameru čita jedan program u jednom trenutku: zatvaranje prozora je oslobađa za pregledač, a zauzeta kamera se javlja
+  sa razlogom. Čitanje je probano na uređaju (`CloudAndBear.Probe.Wayland --camera`): PlayStation Eye, 640×480 i
+  320×240, oko 30 slika u sekundi, podešavanja se menjaju. Sam prozor na uređaju i kamera u Chrome/Firefox (čitaju
+  `/dev/video0` direktno; nalog ima pristup) nisu probani. Podešavanja tipa "meni" (npr. frekvencija mreže) se ne nude.
 - **I dalje ostaje:** instalacija ažuriranja pri gašenju, dodavanje štampača sa drajverom i
   skeniranje, snimak prozora i video snimak, razdvajanje prozora po okruženju,
   "Samo drugi ekran" i raspored monitora gore/dole.

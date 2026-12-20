@@ -129,6 +129,7 @@ public static class Icons
 
     public const string Screenshot = "M2,5 H4.5 L5.5,3.5 H10.5 L11.5,5 H14 V12.5 H2 Z M10,8.5 A2,2 0 1 1 6,8.5 A2,2 0 1 1 10,8.5";
 
+    public const string Camera = "M1.5,5 H10.5 V12 H1.5 Z M10.5,7.5 L14.5,5.5 V11.5 L10.5,9.5 M4,7.5 L4.1,7.5";
     public const string Calculator = "M3.5,1.5 H12.5 V14.5 H3.5 Z M5.5,3.5 H10.5 V6 H5.5 Z M5.5,8.5 H6.5 M7.5,8.5 H8.5 M9.5,8.5 H10.5 M5.5,10.5 H6.5 M7.5,10.5 H8.5 M9.5,10.5 H10.5 M5.5,12.5 H6.5 M7.5,12.5 H8.5 M9.5,12.5 H10.5";
     public const string Keyboard = "M1.5,4.5 H14.5 V11.5 H1.5 Z M4,7 H4.1 M6.5,7 H6.6 M9,7 H9.1 M11.5,7 H11.6 M5,9.5 H11";
 

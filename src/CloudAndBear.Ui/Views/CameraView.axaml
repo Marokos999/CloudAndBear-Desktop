@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             x:Class="CloudAndBear.Ui.Views.CameraView"
+             x:DataType="vm:CameraViewModel">
+
+  <Grid ColumnDefinitions="*,280" ColumnSpacing="12" Margin="12">
+    <!-- živa slika; preko nje poruka kad slike nema -->
+    <Grid RowDefinitions="*,Auto" RowSpacing="8">
+      <Border Background="Black" CornerRadius="8" ClipToBounds="True">
+        <Grid>
+          <Image x:Name="Preview" Stretch="Uniform" RenderTransformOrigin="50%,50%" />
+          <TextBlock x:Name="ProblemText" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" Foreground="White" TextWrapping="Wrap"
+                     TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Margin="16" />
+        </Grid>
+      </Border>
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <TextBlock x:Name="MessageText" Classes="caption muted" Text="{Binding Message}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <Button x:Name="RefreshButton" Grid.Column="1" Classes="flat" Content="Osveži" Command="{Binding RefreshCommand}" />
+        <Button x:Name="PhotoButton" Grid.Column="2" Classes="accent" Content="Slikaj" Command="{Binding PhotoCommand}" IsEnabled="{Binding IsLive}"
+                ToolTip.Tip="Čuva sliku u Pictures/Kamera (razmak)" />
+      </Grid>
+    </Grid>
+
+    <!-- podešavanja kamere -->
+    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="caption muted" Text="Podešavanja" />
+        <StackPanel Spacing="4" IsVisible="{Binding HasCameraChoice}">
+          <TextBlock Text="Kamera" />
+          <ComboBox x:Name="CameraBox" HorizontalAlignment="Stretch" ItemsSource="{Binding Cameras}" SelectedIndex="{Binding SelectedCamera}" />
+        </StackPanel>
+        <StackPanel Spacing="4" IsVisible="{Binding IsLive}">
+          <TextBlock Text="Veličina slike" />
+          <ComboBox x:Name="SizeBox" HorizontalAlignment="Stretch" ItemsSource="{Binding Sizes}" SelectedIndex="{Binding SelectedSize}" />
+        </StackPanel>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <TextBlock Text="Ogledalo" VerticalAlignment="Center" />
+          <ToggleSwitch x:Name="MirrorSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding Mirror}" />
+        </Grid>
+        <ItemsControl x:Name="ControlList" ItemsSource="{Binding Controls}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CameraControlViewModel">
+              <StackPanel Margin="0,0,0,10" Spacing="2">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Classes="caption muted" Text="{Binding ValueText}" IsVisible="{Binding IsSlider}" VerticalAlignment="Center" />
+                  <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding IsOn}" IsVisible="{Binding IsToggle}" />
+                </Grid>
+                <Slider Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" SmallChange="{Binding Step}" Value="{Binding Value, Mode=TwoWay}"
+                        IsVisible="{Binding IsSlider}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button x:Name="ResetButton" Classes="flat" Content="Vrati podrazumevano" Command="{Binding ResetCommand}" IsVisible="{Binding HasControls}" />
+        <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                   Text="Kameru u jednom trenutku koristi jedan program. Zatvori ovaj prozor pre poziva u pregledaču." />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

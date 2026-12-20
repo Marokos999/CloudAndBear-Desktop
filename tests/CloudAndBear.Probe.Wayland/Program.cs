@@ -10,6 +10,9 @@ using NWayland.Protocols.XdgShell;
 //   dotnet publish tests/CloudAndBear.Probe.Wayland -r linux-x64 --self-contained -c Release -o publish-wayland
 //   ./publish-wayland/CloudAndBear.Probe.Wayland
 // stanja koja prozor uvek ima (priljubljen sa sve četiri strane)
+if (args.Contains("--camera")) return CameraProbe.Run();
+if (args.Length == 2 && args[0] == "--camera-shot") return CameraProbe.Shot(args[1]);
+
 const string Tiled = "5,6,7,8";
 var failures = 0;
 

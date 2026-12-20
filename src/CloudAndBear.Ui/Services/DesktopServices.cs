@@ -72,6 +72,8 @@ public sealed record DesktopServices(
     /// <summary>Štampači (CUPS).</summary>
     public IPrinterService Printers { get; init; } = new FakePrinterService();
 
+    public ICameraService Camera { get; init; } = new FakeCameraService();
+
     /// <summary>
     /// Na Linuxu pravi servisi (uređaj), drugde izmišljeni (pregled na PC-u). Raspored tastature deli sa ulazom
     /// uređaja: <c>CloudAndBear.Device</c> daje svoj, a bez njega se raspored ne pamti. Isto važi za podešavanja.
@@ -88,7 +90,7 @@ public sealed record DesktopServices(
                 new LinuxAccountService(), new PipeWireAudioService(new AlsaAudioService()), new LinuxBrightnessService(), new LinuxUsbService(),
                 new LinuxBluetoothService(), new LinuxSoftwareService(),
                 new FileService(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "/media/" + Environment.UserName),
-                new LinuxUnitService(), new LinuxTimeService(), external) { Users = new LinuxUserAdminService(), Wallpapers = WallpaperCatalog.ForLinux(), Security = new LinuxSecurityService(), Profiles = new LinuxPowerProfileService(), UsbLock = new LinuxUsbLockService(), Printers = new LinuxPrinterService(), Firmware = new LinuxFirmwareService(), ScreenshotPortal = new DBusScreenshotPortal(), AppNotifications = new DBusNotificationServer(), Media = new MprisMediaPlayers() };
+                new LinuxUnitService(), new LinuxTimeService(), external) { Users = new LinuxUserAdminService(), Wallpapers = WallpaperCatalog.ForLinux(), Security = new LinuxSecurityService(), Profiles = new LinuxPowerProfileService(), UsbLock = new LinuxUsbLockService(), Printers = new LinuxPrinterService(), Camera = new LinuxCameraService(), Firmware = new LinuxFirmwareService(), ScreenshotPortal = new DBusScreenshotPortal(), AppNotifications = new DBusNotificationServer(), Media = new MprisMediaPlayers() };
 
         // pregled na PC-u: isti izmišljeni nalog proverava lozinku i postavlja je; pri prvom pokretanju je nalog bez lozinke
         var account = new FakeAuthService { HasPassword = !settings.IsFirstRun };

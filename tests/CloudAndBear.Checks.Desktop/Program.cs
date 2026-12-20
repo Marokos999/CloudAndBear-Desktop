@@ -2161,9 +2161,10 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Check(ed.FilteredApps.Select(a => a.Title).Take(5).SequenceEqual(["Terminal", "Mreža", "Fajlovi", "Uređivač teksta", "Slike"]), "pokretač: uređivač i slike");
     ed.IsLauncherOpen = true;
     Settle();
-    var lastEntry = Shown<Button>().Last(b => b.Classes.Contains("entry"));
+    // spisak programa se pomera kad ih ima više nego što staje: na ekran mora da stane ceo pokretač
+    var lastEntry = Shown<Border>().Single(b => b.Name == "Launcher");
     var top = Shown<TextBox>().Single(t => t.Name == "SearchBox").TranslatePoint(default, eWindow)!.Value;
-    Check(top.Y > 0 && lastEntry.TranslatePoint(new Point(0, lastEntry.Bounds.Height), eWindow)!.Value.Y < 800 - 48, "pokretač: sve stavke staju na ekran");
+    Check(top.Y > 0 && lastEntry.TranslatePoint(new Point(0, lastEntry.Bounds.Height), eWindow)!.Value.Y < 800 - 48, "pokretač: ceo staje na ekran");
     ed.CloseLauncher();
 
     // otvaranje, kucanje, upis
@@ -4995,6 +4996,68 @@ if (wall is not null)
 
     Check(calc.History.Count == CalculatorViewModel.HistoryLimit && calc.History[^1] == "24+1 = 25", $"Kalkulator: istorija pamti poslednjih {CalculatorViewModel.HistoryLimit} računa ({calc.History.Count})");
 
+    // program Kamera: živa slika, slikanje, podešavanja; zatvaranje prozora oslobađa kameru
+    var fakeCamera = (FakeCameraService)cd.Services.Camera;
+    cd.OpenApp("Kamera");
+    CPump();
+    var cam = cd.ActiveWindow?.Content as CameraViewModel;
+    var camSession = fakeCamera.Sessions.LastOrDefault();
+    Check(cam is { IsLive: true, HasProblem: false } && camSession is { IsDisposed: false } && COne<ComboBox>("SizeBox").ItemCount == 2 && COne<ComboBox>("SizeBox").SelectedIndex == 0
+          && !COne<ComboBox>("CameraBox").IsEffectivelyVisible, $"Kamera: otvara se i čita kameru ({cam?.Problem})");
+    Check(COne<Image>("Preview").Source is null && cam!.TakePhoto() is null && cam.Message == "Nema slike za snimanje.", "Kamera: pre prve slike nema šta da se sačuva");
+    camSession!.Send();
+    CPump();
+    var shown = COne<Image>("Preview").Source as Avalonia.Media.Imaging.Bitmap;
+    Check(shown is { PixelSize: { Width: 640, Height: 480 } } && COne<Image>("Preview").RenderTransform is Avalonia.Media.ScaleTransform { ScaleX: -1 },
+        $"Kamera: slika stiže u pregled, kao u ogledalu ({shown?.PixelSize})");
+    COne<ToggleSwitch>("MirrorSwitch").IsChecked = false;
+    CPump();
+    Check(!cam!.Mirror && COne<Image>("Preview").RenderTransform is null, "Kamera: ogledalo se isključuje");
+    cWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "58-kamera.png"), new PngBitmapEncoderOptions());
+
+    var camSliders = CAll<Slider>().Where(s => s.FindAncestorOfType<ItemsControl>()?.Name == "ControlList" && s.IsEffectivelyVisible).ToList();
+    Check(cam.Controls.Count == 3 && camSliders.Count == 2 && camSliders[0].Minimum == -64 && camSliders[0].Value == 0, $"Kamera: podešavanja slike ({cam.Controls.Count}, {camSliders.Count})");
+    camSliders[0].Value = 20;
+    cam.Controls[2].IsOn = false;
+    CPump();
+    Check(camSession.Controls()[0].Value == 20 && camSession.Controls()[2].Value == 0 && cam.Controls[0].ValueText == "20", "Kamera: klizač i prekidač menjaju podešavanje na kameri");
+    COne<Button>("ResetButton").Command!.Execute(null);
+    Check(camSession.Controls()[0].Value == 0 && camSession.Controls()[2].Value == 1, "Kamera: vraćanje podrazumevanih podešavanja");
+
+    COne<Button>("PhotoButton").Command!.Execute(null);
+    var photo = Directory.Exists(cam.PhotoFolder) ? Directory.GetFiles(cam.PhotoFolder, "Kamera-*.png").OrderBy(File.GetLastWriteTimeUtc).LastOrDefault() : null;
+    using (var saved = photo is null ? null : new Avalonia.Media.Imaging.Bitmap(photo))
+        Check(saved is { PixelSize: { Width: 640, Height: 480 } } && cam.Message == $"Sačuvano: Pictures/Kamera/{Path.GetFileName(photo)}", $"Kamera: Slikaj čuva PNG u Pictures/Kamera ({cam.Message})");
+    if (photo is not null) File.Delete(photo);
+
+    COne<ComboBox>("SizeBox").SelectedIndex = 1;
+    CPump();
+    var smaller = fakeCamera.Sessions.Last();
+    Check(camSession.IsDisposed && smaller != camSession && smaller.Size == new CameraSize(320, 240) && cam.SelectedSize == 1 && COne<Image>("Preview").Source is null,
+        $"Kamera: nova veličina otvara kameru ponovo ({camSession.IsDisposed}, {smaller.Size}, {cam.SelectedSize}, {COne<Image>("Preview").Source is null})");
+    smaller.Unplug();
+    CPump();
+    Check(!cam.IsLive && smaller.IsDisposed && cam.Problem.Contains("kamera je isključena") && COne<TextBlock>("ProblemText").IsEffectivelyVisible && !COne<Button>("PhotoButton").IsEffectivelyEnabled,
+        $"Kamera: izvučena kamera se javlja ({cam.Problem})");
+    fakeCamera.Busy = "kameru koristi drugi program";
+    COne<Button>("RefreshButton").Command!.Execute(null);
+    CPump();
+    Check(!cam.IsLive && cam.Problem.Contains("kameru koristi drugi program"), $"Kamera: zauzeta kamera se javlja sa razlogom ({cam.Problem})");
+    fakeCamera.Busy = null;
+    fakeCamera.Cameras.Add(new CameraInfo("/dev/video2", "Druga kamera"));
+    COne<Button>("RefreshButton").Command!.Execute(null);
+    CPump();
+    Check(cam.IsLive && COne<ComboBox>("CameraBox").IsEffectivelyVisible && COne<ComboBox>("CameraBox").SelectedIndex == 0, "Kamera: Osveži otvara ponovo; izbor se nudi kad ima više kamera");
+    COne<ComboBox>("CameraBox").SelectedIndex = 1;
+    CPump();
+    Check(fakeCamera.Sessions.Last().Device == "/dev/video2" && cam.IsLive, "Kamera: izbor druge kamere");
+    cd.CloseActive();
+    CPump();
+    Check(fakeCamera.Sessions.All(s => s.IsDisposed) && cd.ActiveWindow?.Content is CalculatorViewModel, "Kamera: zatvaranje prozora oslobađa kameru (za pregledač i druge programe)");
+    fakeCamera.Cameras.RemoveAt(1);
+    fakeCamera.Cameras.Clear();
+    Check(new CameraViewModel(fakeCamera, Path.GetTempPath()) is { IsLive: false } none && none.Problem.StartsWith("Kamera nije nađena"), "Kamera: bez kamere se to i kaže");
+
     // grupe u pokretaču: dugmad ispod pretrage sužavaju spisak; pretraga traži u svemu; svako otvaranje počinje od "Sve"
     Check(DesktopViewModel.FolderFor(["Development", "IDE"]) == "Razvoj" && DesktopViewModel.FolderFor(["Qt", "Network", "WebBrowser"]) == "Internet"
           && DesktopViewModel.FolderFor(["GTK", "AudioVideo"]) == "Mediji" && DesktopViewModel.FolderFor([]) == "Ostalo" && DesktopViewModel.FolderFor(null) == "Ostalo",
@@ -5008,7 +5071,7 @@ if (wall is not null)
         $"Pokretač: grupe ispod pretrage, izabrano je Sve ({Folders()})");
     CAll<Button>().Single(b => b.Classes.Contains("folder") && (b.Content as string) == "Alati").Command!.Execute(null);
     CPump();
-    Check(cd.LauncherFolder == "Alati" && string.Join(", ", cd.FilteredApps.Select(a => a.Title)) == "Fajlovi, Slike, Kalkulator, Stil"
+    Check(cd.LauncherFolder == "Alati" && string.Join(", ", cd.FilteredApps.Select(a => a.Title)) == "Fajlovi, Slike, Kalkulator, Kamera, Stil"
           && CAll<Button>().Single(b => b.Classes.Contains("folder") && (b.Content as string) == "Alati").Classes.Contains("selected"),
         $"Pokretač: grupa Alati sužava spisak ({string.Join(", ", cd.FilteredApps.Select(a => a.Title))})");
     cWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "59-pokretac-grupe.png"), new PngBitmapEncoderOptions());

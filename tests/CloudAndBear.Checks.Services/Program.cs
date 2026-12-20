@@ -279,6 +279,20 @@ else
     File.Delete(stateFile + ".log");
 }
 
+// ---- kamera: pretvaranje slike i imena podešavanja ----
+{
+    // dva piksela YUYV: beo i crn (U i V na sredini), pa crven
+    var target = new byte[4 * 4];
+    LinuxCameraService.YuyvToBgra([235, 128, 16, 128, 81, 90, 81, 240], 2, 2, 4, target);
+    Check(target[0] == 235 && target[1] == 235 && target[2] == 235 && target[3] == 255 && target[4] == 16 && target[6] == 16, $"kamera: YUYV bez boje daje sivo ({target[0]}, {target[4]})");
+    Check(target[10] > 200 && target[8] < 60 && target[9] < 60 && target[11] == 255, $"kamera: YUYV crvena ({target[10]}, {target[9]}, {target[8]})");
+    var shortRow = new byte[2 * 2 * 4];
+    LinuxCameraService.YuyvToBgra([100, 128, 100, 128], 2, 2, 4, shortRow);
+    Check(shortRow[0] == 100 && shortRow[8] == 0, "kamera: nepotpuna slika ne ruši");
+    Check(LinuxCameraService.ControlName(0x00980900, "Brightness") == "Svetlina" && LinuxCameraService.ControlName(0x12345, "Zoom") == "Zoom", "kamera: imena podešavanja");
+    Check(new LinuxCameraService(Path.Combine(Path.GetTempPath(), "cab-nema-kamere")).List().Count == 0, "kamera: bez uređaja je spisak prazan");
+}
+
 // ---- svetlina: /sys/class/backlight (ovde izmišljen folder) ----
 {
     var root = Path.Combine(Path.GetTempPath(), "cab-backlight-" + Environment.ProcessId);
