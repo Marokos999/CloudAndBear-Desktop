@@ -37,6 +37,22 @@
         <Button Classes="accent" Content="Otključaj" HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Center" Command="{Binding Lock.UnlockCommand}" />
 
+        <!-- drugi korisnik: desktop prelazi na izabrani nalog i kreće zaključan (traži njegovu lozinku) -->
+        <Button x:Name="SwitchToggle" Classes="flat" Content="Drugi korisnik" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                Command="{Binding ToggleSwitchCommand}" IsVisible="{Binding HasSwitchUsers}" />
+        <StackPanel x:Name="SwitchPanel" Spacing="8" IsVisible="{Binding IsSwitchOpen}" MaxWidth="320">
+          <TextBlock x:Name="SwitchWarning" Classes="caption muted" Text="{Binding SwitchWarning}" TextWrapping="Wrap" />
+          <ItemsControl x:Name="SwitchList" ItemsSource="{Binding SwitchUsers}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SwitchUserRow">
+                <Button Classes="tool switchuser" Tag="{x:Static vm:Icons.User}" Content="{Binding Name}" Command="{Binding SwitchCommand}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,2" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock x:Name="SwitchMessage" Classes="caption" Text="{Binding SwitchMessage}" IsVisible="{Binding HasSwitchMessage}" TextWrapping="Wrap" />
+        </StackPanel>
+
         <Grid ColumnDefinitions="Auto,*">
           <!-- raspored tastature: lozinka može da ima slova koja zavise od njega -->
           <Button Classes="flat chip" Command="{Binding NextLayoutCommand}">

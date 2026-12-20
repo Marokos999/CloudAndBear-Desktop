@@ -442,6 +442,9 @@
               <Button Classes="flat powerbtn lock" Command="{Binding LockCommand}" ToolTip.Tip="Zaključaj (Ctrl+Alt+L)">
                 <Viewbox Width="22" Height="22"><Panel Width="16" Height="16"><Path Classes="icon" Data="{x:Static vm:Icons.Lock}" /></Panel></Viewbox>
               </Button>
+              <Button Classes="flat powerbtn switchuser" Command="{Binding SwitchUserCommand}" ToolTip.Tip="Drugi korisnik" IsVisible="{Binding HasSwitchUsers}">
+                <Viewbox Width="22" Height="22"><Panel Width="16" Height="16"><Path Classes="icon" Data="{x:Static vm:Icons.User}" /></Panel></Viewbox>
+              </Button>
               <Button Classes="flat powerbtn suspend" Command="{Binding SuspendCommand}" ToolTip.Tip="Mirovanje">
                 <Viewbox Width="22" Height="22"><Panel Width="16" Height="16"><Path Classes="icon" Data="{x:Static vm:Icons.Suspend}" /></Panel></Viewbox>
               </Button>

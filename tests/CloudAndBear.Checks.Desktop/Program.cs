@@ -6312,8 +6312,8 @@ if (wall is not null)
     var popupAt = popup.TranslatePoint(default, pwWindow)!.Value;
     Check(Math.Abs(popupAt.X + popup.Bounds.Width - (1280 - 16)) < 1 && popup.Bounds.Width == 82 && popupAt.Y >= 68 && popupAt.Y + popup.Bounds.Height <= 800 - 84,
         $"Napajanje: pilula uz desnu ivicu, između pilula ({popupAt}, {popup.Bounds.Size})");
-    Check(PwAll<Button>().Count(b => b.Classes.Contains("powerbtn") && b.IsEffectivelyVisible) == 5
-          && PwButton("lock").Bounds.Width == 50 && PwButton("shutdown").Bounds.Height == 50, "Napajanje: pet dugmadi od 50 px");
+    Check(PwAll<Button>().Count(b => b.Classes.Contains("powerbtn") && b.IsEffectivelyVisible) == 6
+          && PwButton("lock").Bounds.Width == 50 && PwButton("shutdown").Bounds.Height == 50, "Napajanje: šest dugmadi od 50 px (sa \"Drugi korisnik\")");
     pwWindow.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
     PwPump();
     Check(!pw.IsPowerMenuOpen, "Napajanje: Escape zatvara meni");
@@ -8556,6 +8556,73 @@ if (wall is not null)
     Check(dk2.Dock.Selected.Key == "network" && string.Join(", ", dk2.Dock.Apps.Select(a => a.Title)) == "Terminal, Kalkulator",
         $"Dok: posle ponovnog pokretanja ostaju okruženje i njegovi programi ({dk2.Dock.Selected.Key}: {string.Join(", ", dk2.Dock.Apps.Select(a => a.Title))})");
     dkAgainWindow.Close();
+}
+
+// ================= Više korisnika: prelazak na drugi nalog =================
+{
+    var swSwitch = new FakeUserSwitchService();
+    var swServices = DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero), Switch = swSwitch };
+    var swView = new DesktopView(swServices);
+    var swWindow = new Window { Width = 1280, Height = 800, Content = swView };
+    swWindow.Show();
+    var sw = (DesktopViewModel)swView.DataContext!;
+    void WPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    WPump();
+    T WOne<T>(string name) where T : Control => ((Visual)swWindow).GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+    Check(sw.HasSwitchUsers && sw.SwitchUsers.Select(u => u.Name).SequenceEqual(["devops"]) && !sw.Lock.IsLocked, "Korisnici: nudi se prelazak na ostale naloge");
+    sw.OpenApp("Uređivač teksta");
+    WPump();
+    ((EditorTabsViewModel)sw.ActiveWindow!.Content).Active.Buffer.Insert("nesačuvano");
+    sw.SwitchUserCommand.Execute(null);
+    WPump();
+    Check(sw.Lock.IsLocked && sw.IsSwitchOpen && WOne<StackPanel>("SwitchPanel").IsEffectivelyVisible && WOne<TextBlock>("SwitchWarning").Text!.StartsWith("Prelazak zatvara sve programe korisnika")
+          && WOne<TextBlock>("SwitchWarning").Text!.Contains("Nesačuvane izmene: Bez naslova"), $"Korisnici: meni napajanja zaključava i otvara spisak naloga uz upozorenje ({WOne<TextBlock>("SwitchWarning").Text})");
+    swWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "86-drugi-korisnik.png"), new PngBitmapEncoderOptions());
+    swSwitch.Problem = "nalog devops nema lozinku, pa ne može da se zaključa";
+    var swUser = ((Visual)swWindow).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("switchuser") && b.Content as string == "devops");
+    swUser.Command!.Execute(null);
+    WPump();
+    Check(swSwitch.Switched.Count == 0 && sw.SwitchMessage.StartsWith("Prelazak nije uspeo: nalog devops nema lozinku") && WOne<TextBlock>("SwitchMessage").IsEffectivelyVisible && sw.Lock.IsLocked,
+        $"Korisnici: neuspeo prelazak ostavlja zaključan ekran i kaže zašto ({sw.SwitchMessage})");
+    swSwitch.Problem = null;
+    swUser.Command!.Execute(null);
+    WPump();
+    Check(swSwitch.Switched.SequenceEqual(["devops"]) && sw.Lock.IsLocked, "Korisnici: izbor naloga pokreće prelazak, ekran ostaje zaključan");
+    WOne<Button>("SwitchToggle").Command!.Execute(null);
+    WPump();
+    Check(!sw.IsSwitchOpen && !WOne<StackPanel>("SwitchPanel").IsVisible && sw.SwitchMessage == "", "Korisnici: isto dugme zatvara spisak");
+    swWindow.Close();
+
+    // desktop pokrenut prelaskom kreće zaključan i kad podešavanje to ne traži
+    var swStart = new FakeUserSwitchService { MustStartLocked = true };
+    var swStartServices = DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero), Switch = swStart };
+    swStartServices.Settings.Update(s => s with { LockOnStart = false });
+    var swStartView = new DesktopView(swStartServices);
+    var swStartWindow = new Window { Width = 1280, Height = 800, Content = swStartView };
+    swStartWindow.Show();
+    WPump();
+    var swStarted = (DesktopViewModel)swStartView.DataContext!;
+    Check(swStarted.Lock.IsLocked && swStarted.IsCovered, "Korisnici: posle prelaska desktop kreće zaključan bez obzira na podešavanja");
+    swStartWindow.Close();
+}
+
+// ================= Sistem: računar bez baterije =================
+{
+    var nbSystem = new FakeSystemService { NoBattery = true };
+    var nbVm = new SystemViewModel(nbSystem, () => "");
+    var nbWindow = new Window { Width = 720, Height = 620, Content = new SystemView { DataContext = nbVm } };
+    nbWindow.Show();
+    for (var i = 0; i < 4; i++) Pump();
+    T NbOne<T>(string name) where T : Control => ((Visual)nbWindow).GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+    Check(!nbVm.HasBattery && NbOne<TextBlock>("SideTitle").Text == "Radi bez prekida" && NbOne<TextBlock>("SideUptime").IsEffectivelyVisible && NbOne<TextBlock>("SideUptime").Text == nbVm.UptimeText
+          && !((Visual)nbWindow).GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == "nema baterije"),
+        $"Sistem: bez baterije četvrta kartica pokazuje koliko računar radi ({NbOne<TextBlock>("SideTitle").Text}: {nbVm.UptimeText})");
+    nbWindow.Close();
+    var hbVm = new SystemViewModel(new FakeSystemService(), () => "");
+    Check(hbVm.HasBattery && hbVm.SideTitle == "Baterija" && hbVm.BatteryText.StartsWith("78 %"), "Sistem: sa baterijom kartica ostaje Baterija");
 }
 
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)

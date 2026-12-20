@@ -46,7 +46,10 @@ public sealed class FakeSystemService : ISystemService
     /// </summary>
     public bool Unplugged { get; set; } = Environment.GetEnvironmentVariable("CLOUDANDBEAR_ON_BATTERY") == "1";
 
-    public (int Percent, string Status)? Battery() => (78, Unplugged ? "prazni se" : "puni se");
+    /// <summary>Stoni računar: bez baterije.</summary>
+    public bool NoBattery { get; set; }
+
+    public (int Percent, string Status)? Battery() => NoBattery ? null : (78, Unplugged ? "prazni se" : "puni se");
 
     public bool OnBattery() => Unplugged;
 

@@ -1,0 +1,41 @@
+#!/bin/sh
+# switch-user: desktop prelazi na drugi nalog. Ide u /usr/lib/cloudandbear/switch-user; zove se preko pkexec
+# (org.cloudandbear.switchuser: bez lozinke za onoga ko sedi za računarom).
+#   switch-user IME
+# Bez lozinke je bezbedno zato što novi nalog uvek kreće ZAKLJUČAN: skripta ostavlja oznaku koju desktop čita pri
+# pokretanju, pa se bez lozinke tog naloga ne ulazi. Nalog bez lozinke se zato odbija (njega ekran ne može da zaključa).
+# Programi dosadašnjeg korisnika se zatvaraju (desktop je jedna sesija).
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C.UTF-8
+
+[ "$(id -u)" = 0 ] || { echo "mora da radi kao root (pkexec)" >&2; exit 2; }
+[ $# = 1 ] || { echo "upotreba: switch-user IME" >&2; exit 2; }
+name=$1
+case $name in '' | [!a-z_]* | *[!a-z0-9_-]*) echo "neispravno ime naloga" >&2; exit 2 ;; esac
+
+entry=$(getent passwd "$name" || true)
+[ -n "$entry" ] || { echo "nema takvog naloga: $name" >&2; exit 3; }
+uid=$(printf '%s' "$entry" | cut -d: -f3)
+shell=$(printf '%s' "$entry" | cut -d: -f7)
+{ [ "$uid" -ge 1000 ] && [ "$uid" -lt 60000 ]; } || { echo "nalog $name nije običan korisnik" >&2; exit 3; }
+case $shell in */nologin | */false) echo "nalog $name se ne prijavljuje" >&2; exit 3 ;; esac
+# "P" = nalog ima upotrebljivu lozinku (L = zaključan, NP = bez lozinke)
+state=$(passwd -S "$name" 2> /dev/null | awk '{ print $2 }')
+[ "$state" = P ] || { echo "nalog $name nema lozinku, pa ne može da se zaključa; postavi je (sudo passwd $name)" >&2; exit 4; }
+
+# oznaka: desktop ovog naloga kreće zaključan (do restarta računara, /run je u memoriji)
+mkdir -p /run/cloudandbear
+printf '%s\n' "$name" > /run/cloudandbear/locked-start.new
+chmod 644 /run/cloudandbear/locked-start.new
+mv /run/cloudandbear/locked-start.new /run/cloudandbear/locked-start
+
+mkdir -p /etc/cloudandbear
+printf '%s\n' "$name" > /etc/cloudandbear/desktop-user.new
+chmod 644 /etc/cloudandbear/desktop-user.new
+mv /etc/cloudandbear/desktop-user.new /etc/cloudandbear/desktop-user
+
+# generator iznova piše pod kojim nalogom servis radi; restart ide bez čekanja (gasi i ovu skriptu)
+systemctl daemon-reload
+systemctl --no-block restart cloudandbear-desktop.service
+echo "Prelazak na nalog $name."

@@ -201,8 +201,19 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   - Traka: prevlačenje dugmeta programa menja redosled zakačenih (pamti se); kratak pomeraj ostaje klik.
   - Okruženja: izabrano okruženje se pamti preko gašenja; programi u doku se kače i otkače po okruženju (desni klik u
     pokretaču i u doku), uz povratak na podrazumevane.
+- (27) Urađeno 2026-12-20 (provere prolaze na PC-u; **na uređaju još nije probano**): više korisnika.
+  - "Drugi korisnik" na zaključanom ekranu i u meniju napajanja: spisak ostalih naloga, uz upozorenje da se programi
+    dosadašnjeg korisnika zatvaraju (i koji mu je rad nesačuvan).
+  - `/usr/lib/cloudandbear/switch-user IME` (pkexec, `org.cloudandbear.switchuser`: bez lozinke samo za onoga ko sedi za
+    računarom): upisuje `/etc/cloudandbear/desktop-user`, ostavlja oznaku `/run/cloudandbear/locked-start` i ponovo
+    pokreće servis desktopa. Desktop pokrenut prelaskom kreće zaključan bez obzira na podešavanja (i ispred prvog
+    pokretanja), pa se bez lozinke novog naloga ne ulazi; nalog bez lozinke se odbija.
+  - Ograničenje: jedna sesija. Prelazak gasi programe prethodnog korisnika; dve sesije u isto vreme nisu podržane.
+  - Na uređaju proveriti: da polkit pušta radnju iz sesije desktopa, da se servis digne pod novim nalogom i da
+    posle restarta računara ostane poslednji izabrani nalog.
+  - Sitnica sa Markovog snimka: prozor Sistem na računaru bez baterije umesto "nema baterije" pokazuje koliko radi.
 - **I dalje ostaje:**
-  - Više korisnika; prevlačenje fajlova između programa i slika iz programa u naš međuspremnik; Orca i AT-SPI;
+  - Prevlačenje fajlova između programa i slika iz programa u naš međuspremnik; Orca i AT-SPI;
     vremenska prognoza u traci (spoljni servis); particionisanje diskova; SELinux i prelazak na `firewalld` (traže
     Marka uz uređaj i `sudo`); dok na drugom monitoru.
   - RDP server (VNC je urađen, stavka 22): ceo protokol sa TLS-om i NLA proverom je veliki zaseban posao.

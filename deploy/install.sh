@@ -16,7 +16,7 @@ app=${app:-$here/../cab-device}
 [ "$(id -u)" = 0 ] || { echo "pokreni sa sudo"; exit 1; }
 [ -f "$app/CloudAndBear.Device" ] || { echo "nema $app/CloudAndBear.Device (prvo scp -r publish ...:cab-device)"; exit 1; }
 for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam cloudandbear-desktop.rules \
-  cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules cloudandbear-apt-run cloudandbear-x11-run org.cloudandbear.apt.policy cloudandbear-offline-update org.cloudandbear.offlineupdate.policy cloudandbear-usb-lock cloudandbear-usb-lock.rules org.cloudandbear.usblock.policy cloudandbear-user-admin org.cloudandbear.users.policy cloudandbear-security-fix org.cloudandbear.security.policy cloudandbear-desktop-generator \
+  cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules cloudandbear-apt-run cloudandbear-x11-run cloudandbear-switch-user org.cloudandbear.switchuser.policy org.cloudandbear.apt.policy cloudandbear-offline-update org.cloudandbear.offlineupdate.policy cloudandbear-usb-lock cloudandbear-usb-lock.rules org.cloudandbear.usblock.policy cloudandbear-user-admin org.cloudandbear.users.policy cloudandbear-security-fix org.cloudandbear.security.policy cloudandbear-desktop-generator \
   cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list cloudandbear-portals.conf cloudandbear.portal; do
   [ -f "$here/$f" ] || { echo "nema $here/$f"; exit 1; }
 done
@@ -46,6 +46,8 @@ install -D -m 644 "$here/org.cloudandbear.setpassword.policy" /usr/share/polkit-
 # aplikacija Programi: instalacija i nadogradnja paketa (pkexec + lozinka administratora)
 install -D -m 755 -o root -g root "$here/cloudandbear-apt-run" /usr/lib/cloudandbear/apt-run
 install -D -m 755 -o root -g root "$here/cloudandbear-x11-run" /usr/lib/cloudandbear/x11-run
+install -D -m 755 -o root -g root "$here/cloudandbear-switch-user" /usr/lib/cloudandbear/switch-user
+install -D -m 644 -o root -g root "$here/org.cloudandbear.switchuser.policy" /usr/share/polkit-1/actions/org.cloudandbear.switchuser.policy
 install -D -m 644 "$here/org.cloudandbear.apt.policy" /usr/share/polkit-1/actions/org.cloudandbear.apt.policy
 # novi USB uredjaji dok je ekran zakljucan
 install -D -m 755 -o root -g root "$here/cloudandbear-usb-lock" /usr/lib/cloudandbear/usb-lock

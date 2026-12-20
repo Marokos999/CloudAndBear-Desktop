@@ -35,8 +35,10 @@
 
         <Border Grid.Row="1" Grid.Column="1" Classes="card">
           <StackPanel Spacing="8">
-            <TextBlock Classes="caption muted" Text="Baterija" />
-            <TextBlock Classes="title" Text="{Binding BatteryText}" />
+            <!-- stoni računar nema bateriju: na tom mestu stoji koliko dugo radi -->
+            <TextBlock x:Name="SideTitle" Classes="caption muted" Text="{Binding SideTitle}" />
+            <TextBlock Classes="title" Text="{Binding BatteryText}" IsVisible="{Binding HasBattery}" />
+            <TextBlock x:Name="SideUptime" Classes="title" Text="{Binding UptimeText}" IsVisible="{Binding !HasBattery}" />
           </StackPanel>
         </Border>
       </Grid>

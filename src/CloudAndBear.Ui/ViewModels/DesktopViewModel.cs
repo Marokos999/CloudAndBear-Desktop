@@ -54,6 +54,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
         Services = services;
         Lock = new LockViewModel(services.Auth);
         Lock.Unlocked += () => ActiveWindow?.RequestFocus();
+        Lock.Unlocked += () => IsSwitchOpen = false;
         LockCommand = new AsyncRelayCommand(LockAsync);
 
         FirstRun = new FirstRunViewModel(services.Account, services.Keyboard, services.Settings, () => OpenApp("Mreža"));
@@ -233,8 +234,11 @@ public sealed partial class DesktopViewModel : ViewModelBase
         };
         timer.Start();
 
+        // prelazak sa drugog naloga: uvek zaključan (ispred svega, i ispred prvog pokretanja)
+        if (services.Switch.MustStartLocked)
+            LockAfterSwitch();
         // prvo pokretanje ima prednost; inače "zaključan pri pokretanju" (ista provera kao pri ručnom zaključavanju)
-        if (services.Settings.IsFirstRun)
+        else if (services.Settings.IsFirstRun)
             _ = FirstRun.StartAsync();
         else if (services.Settings.Current.LockOnStart)
             _ = LockAtStartAsync();

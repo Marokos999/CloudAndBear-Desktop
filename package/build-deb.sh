@@ -18,7 +18,7 @@ deploy=$root/deploy
 [ -f "$publish/CloudAndBear.Device" ] || { echo "nema $publish/CloudAndBear.Device: prvo dotnet publish (vidi zaglavlje)"; exit 1; }
 for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam \
   cloudandbear-desktop.rules cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules \
-  cloudandbear-apt-run cloudandbear-x11-run org.cloudandbear.apt.policy cloudandbear-usb-lock cloudandbear-usb-lock.rules org.cloudandbear.usblock.policy cloudandbear-offline-update org.cloudandbear.offlineupdate.policy cloudandbear-user-admin org.cloudandbear.users.policy cloudandbear-desktop-generator \
+  cloudandbear-apt-run cloudandbear-x11-run cloudandbear-switch-user org.cloudandbear.switchuser.policy org.cloudandbear.apt.policy cloudandbear-usb-lock cloudandbear-usb-lock.rules org.cloudandbear.usblock.policy cloudandbear-offline-update org.cloudandbear.offlineupdate.policy cloudandbear-user-admin org.cloudandbear.users.policy cloudandbear-desktop-generator \
   cloudandbear-security-fix org.cloudandbear.security.policy cloudandbear-fastfetch.jsonc cloudandbear-fetch-logo.txt \
   cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list cloudandbear-portals.conf cloudandbear.portal; do
   [ -f "$deploy/$f" ] || { echo "nema $deploy/$f"; exit 1; }
@@ -55,6 +55,8 @@ put "$deploy/cloudandbear-set-password" usr/lib/cloudandbear/set-password 755
 put "$deploy/cloudandbear-backlight.rules" usr/lib/udev/rules.d/90-cloudandbear-backlight.rules
 put "$deploy/cloudandbear-apt-run" usr/lib/cloudandbear/apt-run 755
 put "$deploy/cloudandbear-x11-run" usr/lib/cloudandbear/x11-run 755
+put "$deploy/cloudandbear-switch-user" usr/lib/cloudandbear/switch-user 755
+put "$deploy/org.cloudandbear.switchuser.policy" usr/share/polkit-1/actions/org.cloudandbear.switchuser.policy
 put "$deploy/cloudandbear-desktop-generator" usr/lib/systemd/system-generators/cloudandbear-desktop-generator 755
 put "$deploy/org.cloudandbear.apt.policy" usr/share/polkit-1/actions/org.cloudandbear.apt.policy
 put "$deploy/cloudandbear-usb-lock" usr/lib/cloudandbear/usb-lock 755

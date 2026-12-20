@@ -52,6 +52,12 @@ public sealed class SystemViewModel : ViewModelBase, IDisposable
     public double DiskPercent { get => _diskPercent; private set => Set(ref _diskPercent, value); }
     public string DiskText { get => _diskText; private set => Set(ref _diskText, value); }
     public string BatteryText { get => _batteryText; private set => Set(ref _batteryText, value); }
+
+    /// <summary>Računar ima bateriju (laptop); stoni računar na tom mestu pokazuje koliko dugo radi.</summary>
+    public bool HasBattery { get; private set; } = true;
+
+    /// <summary>Naslov četvrte kartice: baterija, ili vreme rada kad baterije nema.</summary>
+    public string SideTitle => HasBattery ? "Baterija" : "Radi bez prekida";
     public string UptimeText { get => _uptimeText; private set => Set(ref _uptimeText, value); }
 
     // napajanje
@@ -111,7 +117,14 @@ public sealed class SystemViewModel : ViewModelBase, IDisposable
         }
         else DiskText = "nema podatka";
 
-        BatteryText = _system.Battery() is { } bat ? $"{bat.Percent} %  ·  {bat.Status}" : "nema baterije";
+        var battery = _system.Battery();
+        BatteryText = battery is { } bat ? $"{bat.Percent} %  ·  {bat.Status}" : "nema baterije";
+        if (HasBattery != (battery is not null))
+        {
+            HasBattery = battery is not null;
+            Raise(nameof(HasBattery));
+            Raise(nameof(SideTitle));
+        }
 
         var up = _system.Uptime();
         UptimeText = $"{(int)up.TotalHours} h {up.Minutes} min";

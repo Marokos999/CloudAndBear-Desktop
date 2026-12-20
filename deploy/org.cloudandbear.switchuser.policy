@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- CloudAndBear Desktop: prelazak na drugi nalog (pomoćna skripta switch-user).
+     Ide u /usr/share/polkit-1/actions/org.cloudandbear.switchuser.policy.
+     Ko sedi za računarom sme bez lozinke: novi nalog uvek kreće zaključan, pa se bez njegove lozinke ne ulazi.
+     Spolja (SSH) i dalje traži lozinku administratora. -->
+<policyconfig>
+  <action id="org.cloudandbear.switchuser">
+    <description>Prelazak na drugi nalog</description>
+    <message>Za prelazak na drugi nalog potrebna je lozinka administratora</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/cloudandbear/switch-user</annotate>
+  </action>
+</policyconfig>
