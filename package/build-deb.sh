@@ -108,7 +108,7 @@ Architecture: amd64
 Maintainer: Marokos999 <Marokos999@users.noreply.github.com>
 Installed-Size: $size
 Depends: cloudandbear-security, cloudandbear-tools, firefox-esr, libc6 (>= 2.34), libgcc-s1, libstdc++6, zlib1g, libgl1, libfontconfig1, libdrm2, libegl1, libgbm1, libinput10, libevdev2, libgl1-mesa-dri, libegl-mesa0, libpam0g, fonts-dejavu-core, systemd, libpam-systemd, polkitd, pkexec, kbd, alsa-utils, udisks2, ntfs-3g, bluez, rfkill, libxkbcommon0, xkb-data, libwayland-client0, dbus-user-session, libnotify4, pipewire-audio, rtkit, alsa-ucm-conf, libavcodec61, xdg-utils, file, shared-mime-info, desktop-file-utils, xz-utils, bzip2, zstd, squashfs-tools, fastfetch
-Recommends: sane-utils, ffmpeg, espeak-ng, gocryptfs, poppler-utils, flatpak, network-manager, docker.io | docker-ce, kubernetes-client | kubectl, firmware-sof-signed
+Recommends: sane-utils, ffmpeg, espeak-ng, gocryptfs, poppler-utils, flatpak, appstream, network-manager, docker.io | docker-ce, kubernetes-client | kubectl, firmware-sof-signed
 Section: admin
 Priority: optional
 Homepage: https://github.com/Marokos999/CloudAndBearLinux

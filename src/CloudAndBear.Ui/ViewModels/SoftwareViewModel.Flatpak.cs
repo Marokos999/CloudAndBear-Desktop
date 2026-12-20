@@ -111,7 +111,7 @@ public sealed partial class SoftwareViewModel
     ];
 
     /// <summary>Baner i preporuke stoje dok nema ni upita ni rezultata.</summary>
-    public bool ShowFeatured => _query.Trim().Length == 0 && Results.Count == 0;
+    public bool ShowFeatured => _query.Trim().Length == 0 && Results.Count == 0 && _category.IsHome;
 
     private FeaturedApp Feature(string title, string package, string description, string icon) =>
         new(title, package, description, icon, new RelayCommand(() =>
@@ -188,6 +188,7 @@ public sealed partial class SoftwareViewModel
 
     private void ShowQuery(string query)
     {
+        LeaveCatalog();
         Query = query;
         Ready = SearchAsync();
     }

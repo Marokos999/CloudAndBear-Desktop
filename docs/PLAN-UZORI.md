@@ -163,6 +163,17 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
     prevode po američkom rasporedu (slova sa kvačicama sa klijenta se ne prenose); međuspremnik se ne deli; nema
     sažimanja slike (na mreži sporije od `wayvnc`); promena rezolucije prekida vezu (klijent se povezuje iznova);
     zaključan ekran se vidi i može da se otključa sa klijenta.
+- (23) Urađeno 2026-12-20 (provere prolaze na PC-u; **na uređaju još nije probano**): centar programa po uzoru na
+  Discover (`snapshots/fedora45/21-prodavnica.png`). Kartica Istraži ima levu kolonu (Početna, Sve aplikacije, 11
+  kategorija sa brojem programa) i desno spisak programa sa ikonom, imenom, opisom i dugmetom Instaliraj/Ukloni;
+  sortiranje po imenu ili "instalirani prvo"; tekst u pretrazi sužava kategoriju dok se kuca, "Traži" pretražuje sve
+  pakete. Dugme u redu ide istim putem kao i ranije (proba, potvrda, lozinka u terminalu).
+  - Podaci: AppStream (DEP-11) koje `apt update` preuzima kad je instaliran paket `appstream` (dodat u Recommends);
+    čitamo ih sami (`Services/IAppCatalog.cs`), bez biblioteke. Bez podataka stoji uputstvo i dugme "Nađi appstream".
+  - Nije urađeno u odnosu na Discover: ocene i recenzije (traže spoljni servis), snimci ekrana programa, fontovi,
+    drajveri i dodaci kao kategorije, Flatpak programi u istom spisku (ostaju na kartici Flatpak).
+  - Na uređaju proveriti: gde `appstream` ostavlja ikone (tražimo u `/var/lib/swcatalog/icons` i srodnim folderima)
+    i koliko traje čitanje celog kataloga.
 - **I dalje ostaje:**
   - RDP server (VNC je urađen, stavka 22).
   - Pravo gašenje ekrana računara u načinu "Samo drugi ekran" (sada je crna slika); dozvole za kameru i mikrofon.

@@ -8016,6 +8016,182 @@ if (wall is not null)
     rdWindow.Close();
 }
 
+// ================= Softver: katalog programa po kategorijama (uzor: Discover) =================
+{
+    var ctYaml = """
+        ---
+        File: DEP-11
+        Version: '1.0'
+        Origin: debian-trixie-main
+        MediaBaseUrl: https://appstream.debian.org/media/pool
+        ---
+        Type: desktop-application
+        ID: org.gnome.Calculator
+        Package: gnome-calculator
+        Name:
+          C: Calculator
+          de: Rechner
+        Summary:
+          C: 'Perform arithmetic, scientific or financial calculations'
+          de: Rechnen
+        Description:
+          C: >-
+            <p>Calculator is an application that solves mathematical equations.</p>
+        Categories:
+        - Utility
+        - Calculator
+        Icon:
+          cached:
+          - name: gnome-calculator_org.gnome.Calculator.png
+            width: 48
+            height: 48
+          - name: gnome-calculator_org.gnome.Calculator.png
+            width: 64
+            height: 64
+          stock: org.gnome.Calculator
+          remote:
+          - url: o/or/org.gnome.Calculator/icons/128x128/x.png
+            width: 128
+            height: 128
+        Launchable:
+          desktop-id:
+          - org.gnome.Calculator.desktop
+        ---
+        Type: font
+        ID: org.example.font
+        Package: fonts-example
+        Name:
+          C: Example Font
+        ---
+        Type: desktop-application
+        ID: bad.package
+        Package: evil; rm -rf
+        Name:
+          C: Bad
+        ---
+        Type: desktop-application
+        ID: org.supertuxkart.SuperTuxKart
+        Package: supertuxkart
+        Name:
+          C: SuperTuxKart
+        Summary:
+          C: A 3D open-source kart racing game
+        Categories:
+        - Game
+        - ArcadeGame
+        """.Replace("\r\n", "\n");
+    var ctParsed = AppCatalogParser.Parse(new StringReader(ctYaml), (origin, name) => $"{origin}/{name}").ToList();
+    Check(ctParsed.Count == 2 && ctParsed[0] is { Id: "org.gnome.Calculator", Package: "gnome-calculator", Name: "Calculator", Summary: "Perform arithmetic, scientific or financial calculations" }
+          && ctParsed[0].Categories.SequenceEqual(["Utility", "Calculator"]) && ctParsed[0].IconPath == "debian-trixie-main/gnome-calculator_org.gnome.Calculator.png"
+          && ctParsed[1] is { Package: "supertuxkart", IconPath: null }, $"Katalog: iz AppStream podataka se čitaju samo programi, sa imenom, opisom, kategorijama i ikonom ({ctParsed.Count})");
+    var ctInstalled = AppCatalogParser.Installed(new StringReader("Package: vim\nStatus: install ok installed\nVersion: 9\n\nPackage: old\nStatus: deinstall ok config-files\n\nPackage: htop\nStatus: hold ok installed\n"));
+    Check(ctInstalled.SetEquals(["vim", "htop"]) && AppCatalogParser.IsPackageName("lib-x+1.2") && !AppCatalogParser.IsPackageName("-x") && !AppCatalogParser.IsPackageName("a b"),
+        "Katalog: instalirani paketi se čitaju iz dpkg stanja; ime paketa se proverava");
+
+    // sa diska: sažet fajl kataloga i folder ikona
+    var ctDir = Path.Combine(Path.GetTempPath(), "cab-catalog-" + Guid.NewGuid().ToString("N"));
+    var ctIcons = Path.Combine(ctDir, "icons", "debian-trixie-main", "64x64");
+    Directory.CreateDirectory(Path.Combine(ctDir, "yaml"));
+    Directory.CreateDirectory(ctIcons);
+    using (var ctFile = File.Create(Path.Combine(ctDir, "yaml", "main_Components-amd64.yml.gz")))
+    using (var ctGz = new System.IO.Compression.GZipStream(ctFile, System.IO.Compression.CompressionMode.Compress))
+        ctGz.Write(System.Text.Encoding.UTF8.GetBytes(ctYaml));
+    using (var ctBitmap = new RenderTargetBitmap(new PixelSize(8, 8)))
+        ctBitmap.Save(Path.Combine(ctIcons, "gnome-calculator_org.gnome.Calculator.png"));
+    File.WriteAllText(Path.Combine(ctDir, "status"), "Package: supertuxkart\nStatus: install ok installed\n");
+    var ctLinux = new LinuxAppCatalog([Path.Combine(ctDir, "yaml"), Path.Combine(ctDir, "nema")], [Path.Combine(ctDir, "icons")], Path.Combine(ctDir, "status"));
+    var ctLoad = ctLinux.AppsAsync();
+    WaitFor(() => ctLoad);
+    var ctState = ctLinux.InstalledAsync();
+    WaitFor(() => ctState);
+    var ctRow = new CatalogRow(ctLoad.Result[0], false, _ => { });
+    Check(ctLoad.Result.Select(a => a.Name).SequenceEqual(["Calculator", "SuperTuxKart"]) && ctLoad.Result[0].IconPath == Path.Combine(ctIcons, "gnome-calculator_org.gnome.Calculator.png")
+          && ctRow.HasIcon && ctRow.IconImage!.PixelSize.Width == 8 && ctState.Result.SetEquals(["supertuxkart"]), "Katalog: čita se sa diska (sažet fajl, ikone, stanje paketa)");
+    Directory.Delete(ctDir, true);
+
+    // u prozoru Programi
+    var ctFake = new FakeAppCatalog();
+    var ctSoftware = new FakeSoftwareService();
+    (PackageCommand Command, Action Done)? ctRan = null;
+    var ctVm = new SoftwareViewModel(ctSoftware, (c, done) => ctRan = (c, done)) { Catalog = ctFake };
+    WaitFor(() => ctVm.Ready);
+    var ctView = new SoftwareView { DataContext = ctVm };
+    var ctWindow = new Window { Width = 960, Height = 680, Content = ctView };
+    ctWindow.Show();
+    void TPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    TPump();
+    T TOne<T>(string name) where T : Control => ((Visual)ctWindow).GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+    Check(ctVm.CatalogCategories.Select(c => $"{c.Title} {c.CountText}".Trim()).SequenceEqual(["Početna", "Sve aplikacije 19", "Pristupačnost 1", "Razvoj 2", "Obrazovanje 1", "Igre 2", "Grafika 2",
+              "Internet 2", "Multimedija 2", "Kancelarija 2", "Nauka 1", "Sistem 2", "Alati 5"]) && TOne<ListBox>("CatalogCategoryList").ItemCount == 13
+          && ctVm.ShowFeatured && !ctVm.ShowCatalog && !TOne<Grid>("CatalogPanel").IsVisible && !TOne<Border>("CatalogHint").IsVisible,
+        $"Katalog: leva kolona ima kategorije sa brojem programa ({string.Join(", ", ctVm.CatalogCategories.Select(c => $"{c.Title} {c.CountText}".Trim()))})");
+
+    TOne<ListBox>("CatalogCategoryList").SelectedIndex = 12;
+    TPump();
+    Check(ctVm.ShowCatalog && !ctVm.ShowFeatured && !ctVm.ShowPackages && TOne<TextBlock>("CatalogTitle").Text == "Alati – 5 programa" && TOne<Grid>("CatalogPanel").IsEffectivelyVisible
+          && !TOne<StackPanel>("FeaturedPanel").IsVisible && ctVm.CatalogRows.Select(r => r.Name).SequenceEqual(["Diskovi", "Kalkulator", "KeePassXC", "Midnight Commander", "Orca"])
+          && ctVm.CatalogRows.Single(r => r.Installed).Name == "Kalkulator", $"Katalog: kategorija pokazuje svoje programe po imenu ({TOne<TextBlock>("CatalogTitle").Text})");
+    ctWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "82-katalog-programa.png"), new PngBitmapEncoderOptions());
+    var ctActions = ((Visual)ctWindow).GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("rowaction") && b.IsEffectivelyVisible).ToList();
+    Check(ctActions.Count == 5 && ctActions.Select(b => ToolTip.GetTip(b) as string).SequenceEqual(["Instaliraj", "Ukloni", "Instaliraj", "Instaliraj", "Instaliraj"]),
+        "Katalog: svaki red ima dugme Instaliraj ili Ukloni");
+
+    ctVm.CatalogSort = 1;
+    TPump();
+    Check(ctVm.CatalogRows[0].Name == "Kalkulator" && ctVm.CatalogRows[1].Name == "Diskovi", "Katalog: instalirani prvo");
+    ctVm.CatalogSort = 0;
+    TOne<TextBox>("PackageSearch").Text = "command";
+    TPump();
+    Check(ctVm.CatalogRows.Select(r => r.Name).SequenceEqual(["Midnight Commander"]) && TOne<TextBlock>("CatalogTitle").Text == "Alati – 1 program" && ctVm.ShowCatalog,
+        $"Katalog: tekst u pretrazi sužava spisak kategorije dok se kuca ({TOne<TextBlock>("CatalogTitle").Text})");
+
+    // dugme u redu bira program i priprema instalaciju (proba pre lozinke)
+    ctVm.CatalogRows[0].ActCommand.Execute(null);
+    WaitFor(() => ctVm.Ready);
+    TPump();
+    Check(ctVm.Selected is { Name: "mc", Package.Installed: false } && ctVm.HasPlan && ctVm.Plan.Contains("mc, mc-data") && TOne<Border>("SelectionCard").IsEffectivelyVisible && ctRan is null,
+        $"Katalog: dugme Instaliraj pokazuje šta će se instalirati i čeka potvrdu ({ctVm.Plan}; {ctVm.Status})");
+    ctVm.Confirm.Execute(null);
+    TPump();
+    Check(ctRan is { Command.Arguments: var ctArgs } && ctArgs.SequenceEqual(["/usr/lib/cloudandbear/apt-run", "install", "mc"]), "Katalog: potvrda pokreće instalaciju paketa programa");
+    ctFake.Installed.Add("mc");
+    ctRan?.Done();
+    WaitFor(() => ctVm.Ready);
+    TPump();
+    Check(ctVm.CatalogRows.Single().Installed && ctVm.SelectedCatalogRow is { Installed: true } && ctVm.Selected is { Package.Installed: true } && ctVm.ShowCatalog,
+        "Katalog: posle instalacije red pokazuje da je program instaliran, a kategorija ostaje otvorena");
+
+    // "Traži" pretražuje sve pakete i izlazi iz kategorije
+    TOne<TextBox>("PackageSearch").Text = "vim";
+    ctVm.Search.Execute(null);
+    WaitFor(() => ctVm.Ready);
+    TPump();
+    Check(!ctVm.ShowCatalog && ctVm.ShowPackages && ctVm.Results.Count > 0 && ctVm.SelectedCatalogCategory.IsHome && TOne<ListBox>("CatalogCategoryList").SelectedIndex == 0,
+        $"Katalog: Traži prelazi na pretragu svih paketa ({ctVm.Results.Count})");
+    TOne<ListBox>("CatalogCategoryList").SelectedIndex = 1;
+    TPump();
+    Check(ctVm.CatalogRows.Count == 19 && ctVm.Query == "" && TOne<TextBlock>("CatalogTitle").Text == "Sve aplikacije – 19 programa", "Katalog: Sve aplikacije");
+    TOne<ListBox>("CatalogCategoryList").SelectedIndex = 0;
+    TPump();
+    Check(ctVm.ShowFeatured && ctVm.Results.Count == 0 && !TOne<Grid>("CatalogPanel").IsVisible, "Katalog: Početna vraća naslovnu stranu");
+    ctWindow.Close();
+
+    // bez preuzetog kataloga: uputstvo i dugme koje nalazi paket
+    var ctNone = new SoftwareViewModel(new FakeSoftwareService(), (_, _) => { });
+    WaitFor(() => ctNone.Ready);
+    var ctNoneWindow = new Window { Width = 960, Height = 680, Content = new SoftwareView { DataContext = ctNone } };
+    ctNoneWindow.Show();
+    TPump();
+    var ctHint = ((Visual)ctNoneWindow).GetVisualDescendants().OfType<Border>().Single(b => b.Name == "CatalogHint");
+    Check(ctNone.ShowCatalogHint && ctHint.IsEffectivelyVisible && ctNone.CatalogCategories.Count == 1, "Katalog: bez podataka stoji uputstvo kako se katalog preuzima");
+    ctNone.FindCatalogPackage.Execute(null);
+    Check(ctNone.Query == "appstream", "Katalog: dugme u uputstvu traži paket appstream");
+    ctNoneWindow.Close();
+}
+
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)
 var leaked = bindingErrors.Messages.Where(m => m.Contains("WindowViewModel")).ToList();
 Check(leaked.Count == 0, $"Vezivanje: spiskovi u prozorima ne dobijaju stil prozora ({leaked.Count}: {leaked.FirstOrDefault()})");

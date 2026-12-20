@@ -44,6 +44,7 @@ public sealed partial class SoftwareViewModel
             // izbor pripada kartici na kojoj je napravljen
             Selected = null;
             SelectedInstalled = null;
+            SelectedCatalogRow = null;
         }
     }
 

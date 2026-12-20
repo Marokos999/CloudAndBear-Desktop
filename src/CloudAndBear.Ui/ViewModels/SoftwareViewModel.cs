@@ -43,7 +43,12 @@ public sealed partial class SoftwareViewModel : ViewModelBase
 
         CheckUpdates = new AsyncRelayCommand(() => Start(_software.Refresh()), () => !Busy);
         UpgradeAll = new AsyncRelayCommand(() => Start(_software.Upgrade()), () => !Busy && Updates.Count > 0);
-        Search = new AsyncRelayCommand(SearchAsync, () => !Busy && Query.Trim().Length > 0);
+        // "Traži" pretražuje sve pakete, pa izlazi iz kategorije (u kategoriji tekst samo sužava njen spisak)
+        Search = new AsyncRelayCommand(() =>
+        {
+            LeaveCatalog();
+            return SearchAsync();
+        }, () => !Busy && Query.Trim().Length > 0);
         Install = new AsyncRelayCommand(() => PrepareAsync(remove: false), () => !Busy && Selected is { Package.Installed: false });
         Remove = new AsyncRelayCommand(() => PrepareAsync(remove: true), () => !Busy && Selected is { Package.Installed: true } && !IsProtected);
         Confirm = new AsyncRelayCommand(async () =>
@@ -82,6 +87,8 @@ public sealed partial class SoftwareViewModel : ViewModelBase
 
             Search.RaiseCanExecuteChanged();
             Raise(nameof(ShowFeatured));
+            Raise(nameof(ShowPackages));
+            if (ShowCatalog) RaiseCatalog();   // u kategoriji tekst sužava spisak dok se kuca
         }
     }
 
@@ -90,7 +97,10 @@ public sealed partial class SoftwareViewModel : ViewModelBase
         get => _results;
         private set
         {
-            if (Set(ref _results, value)) Raise(nameof(ShowFeatured));
+            if (!Set(ref _results, value)) return;
+
+            Raise(nameof(ShowFeatured));
+            Raise(nameof(ShowPackages));
         }
     }
 
@@ -247,6 +257,7 @@ public sealed partial class SoftwareViewModel : ViewModelBase
     private async Task AfterAsync()
     {
         await RefreshAsync();
+        await LoadCatalogAsync();
         Status = "Radnja je završena; spisak je osvežen.";
     }
 

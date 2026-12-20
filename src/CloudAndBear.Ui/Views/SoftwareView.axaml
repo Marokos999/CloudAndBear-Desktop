@@ -43,7 +43,24 @@
 
     <!-- Istraži: pretraga paketa -->
     <Border Grid.Row="1" Classes="card" IsVisible="{Binding IsExplore}">
-      <Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
+     <Grid ColumnDefinitions="190,*" ColumnSpacing="16">
+      <!-- leva kolona kao u Discover-u: Početna, Sve aplikacije i kategorije sa brojem programa -->
+      <ListBox x:Name="CatalogCategoryList" ItemsSource="{Binding CatalogCategories}" SelectedItem="{Binding SelectedCatalogCategory}" Background="Transparent">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:CatalogCategory">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+              <Viewbox Width="16" Height="16">
+                <Panel Width="16" Height="16">
+                  <Path Classes="icon" Data="{Binding IconData}" />
+                </Panel>
+              </Viewbox>
+              <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Classes="caption muted" Text="{Binding CountText}" VerticalAlignment="Center" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*" RowSpacing="10">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
           <TextBox x:Name="PackageSearch" Text="{Binding Query}" PlaceholderText="ime ili opis programa">
             <TextBox.KeyBindings>
@@ -57,6 +74,14 @@
 
         <!-- naslovna strana: baner i tri preporučena programa, dok ništa nije traženo -->
         <StackPanel x:Name="FeaturedPanel" Grid.Row="2" Spacing="12" IsVisible="{Binding ShowFeatured}">
+          <!-- katalog još nije preuzet: kako se dobija -->
+          <Border x:Name="CatalogHint" Classes="card" IsVisible="{Binding ShowCatalogHint}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+              <TextBlock Classes="caption muted" TextWrapping="Wrap" VerticalAlignment="Center"
+                         Text="Katalog programa po kategorijama još nije preuzet. Instaliraj paket appstream, pa na kartici Ažuriranja pritisni Proveri." />
+              <Button x:Name="CatalogHintButton" Grid.Column="1" Classes="tool" Tag="{x:Static vm:Icons.Download}" Content="Nađi appstream" Command="{Binding FindCatalogPackage}" />
+            </Grid>
+          </Border>
           <!-- baner se sam smenjuje; strelice ga pomeraju rukom, klik traži preporučeno -->
           <Border x:Name="StoreBanner" CornerRadius="{DynamicResource RadiusS}" Background="{DynamicResource AccentBrush}">
             <Grid ColumnDefinitions="Auto,*,Auto">
@@ -131,8 +156,37 @@
           </ItemsControl>
         </StackPanel>
 
+        <!-- programi izabrane kategorije: ikona, ime, opis, dugme za instalaciju ili uklanjanje -->
+        <Grid x:Name="CatalogPanel" Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="8" IsVisible="{Binding ShowCatalog}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock x:Name="CatalogTitle" Text="{Binding CatalogTitle}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <ComboBox x:Name="CatalogSortBox" Grid.Column="1" ItemsSource="{Binding CatalogSorts}" SelectedIndex="{Binding CatalogSort}" MinWidth="160" />
+          </Grid>
+          <ListBox x:Name="CatalogList" Grid.Row="1" MinHeight="80" ItemsSource="{Binding CatalogRows}" SelectedItem="{Binding SelectedCatalogRow}" Background="Transparent">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:CatalogRow">
+                <Grid ColumnDefinitions="40,*,Auto,Auto" ColumnSpacing="12" Margin="0,4">
+                  <Image Width="40" Height="40" Source="{Binding IconImage}" IsVisible="{Binding HasIcon}" />
+                  <Viewbox Width="28" Height="28" IsVisible="{Binding !HasIcon}">
+                    <Panel Width="16" Height="16">
+                      <Path Classes="icon" Data="{x:Static vm:Icons.Program}" />
+                    </Panel>
+                  </Viewbox>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="caption muted" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Classes="caption" Text="{Binding StateText}" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
+                  <Button Grid.Column="3" Classes="tool rowaction" Tag="{Binding ActionIcon}" ToolTip.Tip="{Binding ActionTip}" Command="{Binding ActCommand}"
+                          VerticalAlignment="Center" Focusable="False" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+
         <ListBox Grid.Row="2" MinHeight="80" ItemsSource="{Binding Results}" SelectedItem="{Binding Selected}" Background="Transparent"
-                 IsVisible="{Binding !ShowFeatured}">
+                 IsVisible="{Binding ShowPackages}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:PackageRow">
               <Grid ColumnDefinitions="200,*,90" ColumnSpacing="8">
@@ -144,6 +198,7 @@
           </ListBox.ItemTemplate>
         </ListBox>
       </Grid>
+     </Grid>
     </Border>
 
     <!-- Flatpak: programi sa Flathub-a, za korisnika (bez administratora) -->
