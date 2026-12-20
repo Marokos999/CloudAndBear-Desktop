@@ -613,21 +613,36 @@ internal static class Listeners
 
         protected override void Destroy(WlDataSource.Server resource) => compositor.Clipboard.Destroyed(Source);
 
-        protected override void SetActions(WlDataSource.Server resource, WlDataDeviceManager.DndActionEnum dndActions)
-        {
-        }
+        protected override void SetActions(WlDataSource.Server resource, WlDataDeviceManager.DndActionEnum dndActions) => Source.Actions = dndActions;
     }
 
     private sealed class DataDeviceListener(Compositor compositor, ClientState client) : WlDataDevice.ServerListener
     {
-        // prevlačenje između programa još ne radi: programu se odmah javi da je prekinuto
+        // prevlačenje sadržaja (drag and drop): dok traje, miš ne ide programima nego odredištu stižu enter/motion/drop
         protected override void StartDrag(WlDataDevice.Server resource, WlDataSource.Server? source, WlSurface.Server? origin,
-            WlSurface.Server? icon, uint serial) => source?.Cancelled();
+            WlSurface.Server? icon, uint serial) => compositor.Seat.StartDrag(client, (source?.Listener as DataSourceListener)?.Source, source);
 
         protected override void SetSelection(WlDataDevice.Server resource, WlDataSource.Server? source, uint serial) =>
             compositor.Clipboard.SetClientSelection(client, (source?.Listener as DataSourceListener)?.Source);
 
         protected override void Release(WlDataDevice.Server resource) => client.DataDevices.Remove(resource);
+    }
+
+    /// <summary>Ponuda koju odredište dobija dok se preko njega prevlači.</summary>
+    public sealed class DragOfferListener(Seat seat, Drag drag) : WlDataOffer.ServerListener
+    {
+        protected override void Receive(WlDataOffer.Server resource, string mimeType, WaylandFd fd) => seat.DragReceive(drag, mimeType, fd.Consume());
+
+        protected override void Accept(WlDataOffer.Server resource, uint serial, string? mimeType) => seat.DragAccept(drag, mimeType);
+
+        protected override void Destroy(WlDataOffer.Server resource)
+        {
+        }
+
+        protected override void Finish(WlDataOffer.Server resource) => seat.DragFinish(drag);
+
+        protected override void SetActions(WlDataOffer.Server resource, WlDataDeviceManager.DndActionEnum dndActions,
+            WlDataDeviceManager.DndActionEnum preferredAction) => seat.DragActions(drag, resource, dndActions, preferredAction);
     }
 
     public sealed class DataOfferListener(Clipboard clipboard, int generation) : WlDataOffer.ServerListener

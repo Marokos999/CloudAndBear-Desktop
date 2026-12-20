@@ -8625,6 +8625,71 @@ if (wall is not null)
     Check(hbVm.HasBattery && hbVm.SideTitle == "Baterija" && hbVm.BatteryText.StartsWith("78 %"), "Sistem: sa baterijom kartica ostaje Baterija");
 }
 
+// ================= Spoljni programi: slika u istoriji međuspremnika i prevlačenje između prozora =================
+{
+    var ddApps = new FakeApps();
+    var ddView = new DesktopView(DesktopServices.Create() with { External = ddApps, Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var ddWindow = new Window { Width = 1280, Height = 800, Content = ddView };
+    ddWindow.Show();
+    var dd = (DesktopViewModel)ddView.DataContext!;
+    void GPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    GPump();
+
+    using (var ddPicture = new RenderTargetBitmap(new PixelSize(6, 6)))
+    using (var ddStream = new MemoryStream())
+    {
+        ddPicture.Save(ddStream);
+        ddApps.CopyImageFromProgram(ddStream.ToArray());
+        GPump();
+        Check(dd.ClipboardHistory.Count == 1 && dd.ClipboardHistory[0].Png is { Length: > 8 }, "Međuspremnik: slika kopirana u programu ulazi u istoriju");
+        ddApps.CopyImageFromProgram([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+        GPump();
+        Check(dd.ClipboardHistory.Count == 1, "Međuspremnik: ono što nije PNG slika se ne pamti");
+    }
+
+    var ddFirst = new FakeClient("Izvor", 300, 200, 0xFF3366CC) { AppId = "izvor" };
+    var ddSecond = new FakeClient("Odredište", 300, 200, 0xFFCC6633) { AppId = "odrediste" };
+    ddApps.Open(ddFirst);
+    GPump();
+    ddApps.Open(ddSecond);
+    GPump();
+    var ddWindows = dd.Windows.ToList();
+    ddWindows[0].MoveTo(150, 120);
+    ddWindows[1].MoveTo(700, 400);
+    GPump();
+    var ddSurfaces = ((Visual)ddWindow).GetVisualDescendants().OfType<ClientSurfaceControl>().ToList();
+    Point DdAt(ClientSurfaceControl surface, double x, double y) => surface.TranslatePoint(new Point(x, y), ddWindow)!.Value;
+    var ddSource = ddSurfaces.Single(s => ReferenceEquals(s.DataContext, ddWindows[0].Content));
+    var ddTarget = ddSurfaces.Single(s => ReferenceEquals(s.DataContext, ddWindows[1].Content));
+    ddWindow.MouseMove(DdAt(ddSource, 40, 50));
+    ddWindow.MouseDown(DdAt(ddSource, 40, 50), MouseButton.Left);
+    GPump();
+    ddFirst.Log.Clear();
+    ddSecond.Log.Clear();
+    ddApps.IsDragging = true;   // program je počeo prevlačenje sadržaja
+    ddWindow.MouseMove(DdAt(ddTarget, 60, 70));
+    GPump();
+    Check(ddSecond.Log.SequenceEqual(["move 60,70"]) && ddFirst.Log.Count == 0, $"Prevlačenje: miš ide prozoru ispod pokazivača, ne onom u kom je pritisnut ({string.Join("; ", ddSecond.Log)} | {string.Join("; ", ddFirst.Log)})");
+    ddWindow.MouseMove(new Point(1100, 150));   // prazan desktop
+    GPump();
+    Check(ddSecond.Log.SequenceEqual(["move 60,70", "leave"]), $"Prevlačenje: izlazak sa prozora javlja leave ({string.Join("; ", ddSecond.Log)})");
+    ddWindow.MouseMove(DdAt(ddTarget, 80, 90));
+    ddSecond.Log.Clear();
+    ddWindow.MouseUp(DdAt(ddTarget, 80, 90), MouseButton.Left);
+    ddApps.IsDragging = false;
+    GPump();
+    Check(ddFirst.Log.SequenceEqual(["button 272 False"]) && !ddSecond.Log.Any(l => l.StartsWith("button")),
+        $"Prevlačenje: puštanje dugmeta ide kao kraj prevlačenja, bez pomeranja izvora ({string.Join("; ", ddFirst.Log)} | {string.Join("; ", ddSecond.Log)})");
+    ddFirst.Log.Clear();
+    ddWindow.MouseMove(DdAt(ddSource, 10, 10));
+    GPump();
+    Check(ddFirst.Log.Contains("move 10,10"), $"Prevlačenje: posle njega miš opet ide običnim putem ({string.Join("; ", ddFirst.Log)})");
+    ddWindow.Close();
+}
+
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)
 var leaked = bindingErrors.Messages.Where(m => m.Contains("WindowViewModel")).ToList();
 Check(leaked.Count == 0, $"Vezivanje: spiskovi u prozorima ne dobijaju stil prozora ({leaked.Count}: {leaked.FirstOrDefault()})");

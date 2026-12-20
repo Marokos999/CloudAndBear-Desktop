@@ -30,6 +30,12 @@ public sealed class ClientPopupLayer : Control, ICustomHitTest
         if (_owners.All(o => o.Surface != surface)) _owners.Add(new Owner(surface));
     }
 
+    /// <summary>Sadržaj spoljnog prozora ispod tačke (u merama desktopa); od više njih onaj čiji je prozor najgornji.</summary>
+    internal ClientSurfaceControl? SurfaceAt(Point onDesktop, Visual desktop, Func<ClientSurfaceControl, int> order) =>
+        _owners.Select(o => o.Surface)
+            .Where(s => s.IsEffectivelyVisible && s.TranslatePoint(default, desktop) is { } corner && new Rect(corner, s.Bounds.Size).Contains(onDesktop))
+            .MaxBy(order);
+
     internal void Remove(ClientSurfaceControl surface)
     {
         foreach (var owner in _owners.Where(o => o.Surface == surface).ToList())

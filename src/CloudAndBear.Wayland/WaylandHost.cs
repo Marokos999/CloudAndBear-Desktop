@@ -29,6 +29,7 @@ public sealed class WaylandHost : IExternalApps, IDisposable
         _compositor = new Compositor(layouts: layouts.Layouts);
         _compositor.Opened += window => Opened?.Invoke(window);
         _compositor.Copied += text => Copied?.Invoke(text);
+        _compositor.CopiedImage += png => CopiedImage?.Invoke(png);
 
         File.Delete(_path);   // ostatak od prošlog pokretanja (radi samo jedan desktop po korisniku)
         _socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
@@ -148,6 +149,10 @@ public sealed class WaylandHost : IExternalApps, IDisposable
     public event Action<IClientWindow>? Opened;
 
     public event Action<string>? Copied;
+
+    public event Action<byte[]>? CopiedImage;
+
+    public bool IsDragging => _compositor.Seat.IsDragActive;
 
     public void SetClipboard(string text) => _compositor.Post(() => _compositor.Clipboard.SetDesktopText(text));
 

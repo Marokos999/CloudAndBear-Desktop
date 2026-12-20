@@ -112,6 +112,11 @@ internal sealed class Compositor : IDisposable
 
     internal void Copy(string text) => Copied?.Invoke(text);
 
+    /// <summary>Program je kopirao sliku (PNG).</summary>
+    public event Action<byte[]>? CopiedImage;
+
+    internal void CopyImage(byte[] png) => CopiedImage?.Invoke(png);
+
     private ScreenArea[] _screens = [new(0, 0, 1280, 800)];
 
     /// <summary>Ekrani, glavni prvi (najviše dva): radne površine u koordinatama desktopa.</summary>

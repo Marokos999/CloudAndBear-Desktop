@@ -783,6 +783,109 @@ using (var fast = new TestClient(socket))
     writer.Dispose();
 }
 
+// ---- slika iz programa u istoriju međuspremnika desktopa ----
+{
+    var images = new List<byte[]>();
+    host.CopiedImage += png =>
+    {
+        lock (images) images.Add(png);
+    };
+    var (painter, painterWindow) = Show("kopira sliku");
+    painterWindow.Focus(true);
+    Until(painter, () => painter.KeyboardOn == painter.Surface);
+    var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4, 5 };
+    var pngSource = painter.CopyBytes(png, "image/png");
+    Check(Until(painter, () =>
+    {
+        lock (images) return images.Count == 1;
+    }) && images[0].SequenceEqual(png) && pngSource.Sent.SequenceEqual(["image/png"]), "međuspremnik: slika kopirana u programu stiže desktopu");
+    painter.Dispose();
+}
+
+// ---- prevlačenje sadržaja između programa (drag and drop) ----
+{
+    var (giver, giverWindow) = Show("izvor");
+    var (taker, takerWindow) = Show("odredište");
+    const string Uri = "text/uri-list";
+    const string Dragged = "file:///home/marko/slika.png\r\n";
+
+    // bez pritisnutog dugmeta nema prevlačenja: izvor se odmah prekida
+    giverWindow.PointerMove(10, 10);
+    Until(giver, () => giver.Entered == giver.Surface);
+    var refused = giver.StartDrag(Dragged, Uri);
+    Check(Until(giver, () => refused.Cancelled) && !host.IsDragging, "prevlačenje: bez pritisnutog dugmeta se odbija");
+
+    giverWindow.PointerButton(0x110, true);
+    Until(giver, () => giver.Events.Any(e => e.StartsWith("button")));
+    giver.Events.Clear();
+    var drag = giver.StartDrag(Dragged, Uri, "text/plain");
+    Check(Until(giver, () => giver.Events.Contains("leave")) && Wait(() => host.IsDragging), $"prevlačenje: počinje, a izvor gubi pokazivač ({string.Join("; ", giver.Events)})");
+
+    // preko samog izvora: i on dobija ponudu (kartice u pregledaču se tako premeštaju)
+    giver.Events.Clear();
+    giverWindow.PointerMove(20, 30);
+    Check(Until(giver, () => giver.Events.Contains("drag enter 20 30")) && giver.DragTypes!.SequenceEqual([Uri, "text/plain"])
+          && giver.OfferedActions == (WlDataDeviceManager.DndActionEnum.Copy | WlDataDeviceManager.DndActionEnum.Move),
+        $"prevlačenje: prozor ispod pokazivača dobija ponudu sa vrstama i radnjama ({string.Join("; ", giver.Events)})");
+    giverWindow.PointerMove(22, 31);
+    Check(Until(giver, () => giver.Events.Contains("drag motion 22 31")) && !giver.Events.Any(e => e.StartsWith("motion") || e.StartsWith("enter")),
+        "prevlačenje: dok traje stiže drag motion, ne običan miš");
+
+    // prelazak na drugi prozor: prvi dobija leave, drugi enter
+    giver.Events.Clear();
+    taker.Events.Clear();
+    takerWindow.PointerMove(5, 6);
+    Check(Until(taker, () => taker.Events.Contains("drag enter 5 6")) && Until(giver, () => giver.Events.Contains("drag leave")) && taker.DragTypes!.Contains(Uri),
+        $"prevlačenje: prelazak na drugi prozor ({string.Join("; ", giver.Events)} | {string.Join("; ", taker.Events)})");
+    taker.AcceptDrag(Uri);
+    Check(Until(giver, () => drag.Targets.Contains(Uri) && drag.Action == WlDataDeviceManager.DndActionEnum.Copy)
+          && Until(taker, () => taker.ChosenAction == WlDataDeviceManager.DndActionEnum.Copy), $"prevlačenje: odredište prihvata, izvor saznaje vrstu i radnju ({string.Join(",", drag.Targets)}, {drag.Action})");
+
+    // spuštanje: odredište čita podatke, pa javlja kraj
+    takerWindow.PointerButton(0x110, false);
+    Check(Until(taker, () => taker.Events.Contains("drag drop")) && Until(giver, () => drag.Dropped) && !drag.Cancelled && Wait(() => !host.IsDragging),
+        "prevlačenje: puštanje dugmeta spušta sadržaj na odredište");
+    var dropped = taker.ReceiveDrag(Uri);
+    Check(Until(giver, () => dropped.IsCompleted) && dropped.Result == Dragged && drag.Sent.Contains(Uri), "prevlačenje: odredište čita podatke izvora");
+    taker.FinishDrag();
+    Check(Until(giver, () => drag.Finished), "prevlačenje: izvor saznaje da je odredište završilo");
+
+    // posle prevlačenja miš opet radi obično
+    giver.Events.Clear();
+    giverWindow.PointerMove(12, 13);
+    Check(Until(giver, () => giver.Events.Contains("enter 12 13")), $"prevlačenje: posle njega se pokazivač vraća programima ({string.Join("; ", giver.Events)})");
+
+    // odredište koje ne prihvata: puštanje prekida
+    giverWindow.PointerButton(0x110, true);
+    Until(giver, () => giver.Events.Any(e => e.StartsWith("button")));
+    var secondDrag = giver.StartDrag(Dragged, Uri);
+    Wait(() => host.IsDragging);
+    taker.Events.Clear();
+    takerWindow.PointerMove(8, 8);
+    Until(taker, () => taker.Events.Any(e => e.StartsWith("drag enter")));
+    takerWindow.PointerButton(0x110, false);
+    Check(Until(giver, () => secondDrag.Cancelled) && Until(taker, () => taker.Events.Contains("drag leave")) && !taker.Events.Contains("drag drop") && !secondDrag.Dropped
+          && Wait(() => !host.IsDragging), $"prevlačenje: bez prihvatanja puštanje prekida ({string.Join("; ", taker.Events)})");
+
+    // pokazivač napusti prozor: odredište dobija leave; izvor koji nestane usred prevlačenja ga završava
+    giverWindow.PointerMove(12, 13);
+    giverWindow.PointerButton(0x110, true);
+    Until(giver, () => giver.Events.Count(e => e.StartsWith("button")) >= 2);
+    var thirdDrag = giver.StartDrag(Dragged, Uri);
+    Wait(() => host.IsDragging);
+    taker.Events.Clear();
+    takerWindow.PointerMove(9, 9);
+    Until(taker, () => taker.Events.Any(e => e.StartsWith("drag enter")));
+    takerWindow.PointerLeave();
+    Check(Until(taker, () => taker.Events.Contains("drag leave")) && host.IsDragging, "prevlačenje: napuštanje prozora javlja leave, prevlačenje traje");
+    thirdDrag.Resource.Destroy();
+    giver.Display.Flush();
+    Check(Wait(() => !host.IsDragging), "prevlačenje: izvor koji nestane završava prevlačenje");
+    giverWindow.PointerButton(0x110, false);
+    giver.Dispose();
+    taker.Dispose();
+}
+
 // ---- greška u viewporteru ----
 using (var wrong = new TestClient(socket))
 {

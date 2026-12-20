@@ -525,6 +525,7 @@ public partial class DesktopView : UserControl
         AppClipboard.Copied += external.SetClipboard;
         _externalCopy = text => Dispatcher.UIThread.Post(() => AppClipboard.Remember(this, text));
         external.Copied += _externalCopy;
+        external.CopiedImage += png => Dispatcher.UIThread.Post(() => _desktop.RememberImage(png));
         // istorija međuspremnika (Super+V): pamti sve što se kopira, a izabrana stavka se vraća u međuspremnik
         _storedCopy = _desktop.RememberClipboard;
         AppClipboard.Stored += _storedCopy;

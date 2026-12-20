@@ -221,9 +221,47 @@ public sealed class ClientSurfaceControl : Control, IWindowFocusTarget
             return;
         }
 
+        // program prevlači sadržaj (drag and drop): miš ide prozoru ispod pokazivača, ne ovom u kom je pritisnut
+        if (_pointer.Pressed && IsClientDrag)
+        {
+            RouteDrag();
+            return;
+        }
+
         var at = e.GetPosition(this);
         vm.Window.PointerMove(at.X, at.Y);
         _desktop?.ShowCursor(this, vm.Window.Cursor);
+    }
+
+    private ClientSurfaceControl? _dragOver;   // prozor nad kojim je sadržaj koji se prevlači
+
+    private DesktopViewModel? DesktopModel => _desktop?.DataContext as DesktopViewModel;
+
+    private bool IsClientDrag => DesktopModel?.Services.External.IsDragging == true;
+
+    private void RouteDrag()
+    {
+        if (_desktop is null || DesktopModel is not { } desktop) return;
+
+        var target = _desktop.Popups.SurfaceAt(_lastOnDesktop, _desktop,
+            surface => desktop.Windows.FirstOrDefault(w => ReferenceEquals(w.Content, surface.Model))?.ZIndex ?? -1);
+        if (target != _dragOver)
+        {
+            _dragOver?._attached?.Window.PointerLeave();
+            _dragOver = target;
+        }
+
+        if (target?._attached is { } over && _desktop.TranslatePoint(_lastOnDesktop, target) is { } at) over.Window.PointerMove(at.X, at.Y);
+    }
+
+    // kraj prevlačenja sadržaja: puštanje dugmeta spušta sadržaj na prozor nad kojim je (ili prekida)
+    private bool EndClientDrag()
+    {
+        if (!IsClientDrag && _dragOver is null) return false;
+
+        _dragOver = null;
+        _pointer.ReleaseAll(_attached?.Window);
+        return true;
     }
 
     // program je počeo prevlačenje svog prozora (svoje trake): dalje ga pomera desktop
@@ -282,6 +320,13 @@ public sealed class ClientSurfaceControl : Control, IWindowFocusTarget
             return;
         }
 
+        if (EndClientDrag())
+        {
+            e.Pointer.Capture(null);
+            e.Handled = true;
+            return;
+        }
+
         if (ClientPointer.ButtonOf(e.GetCurrentPoint(this).Properties.PointerUpdateKind) is not { } button
             || !_pointer.Release(vm.Window, button, e.GetPosition(this))) return;
 
@@ -293,6 +338,7 @@ public sealed class ClientSurfaceControl : Control, IWindowFocusTarget
     {
         base.OnPointerCaptureLost(e);
         _moving = null;
+        _dragOver = null;
         _pointer.ReleaseAll(_attached?.Window);
     }
 

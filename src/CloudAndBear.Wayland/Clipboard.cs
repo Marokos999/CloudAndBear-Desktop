@@ -12,6 +12,9 @@ internal sealed class DataSource(ClientState client)
     public WlDataSource.Server Resource { get; set; } = null!;
 
     public List<string> Types { get; } = [];
+
+    /// <summary>Šta izvor dozvoljava pri prevlačenju (kopiranje, premeštanje, pitanje).</summary>
+    public WlDataDeviceManager.DndActionEnum Actions { get; set; }
 }
 
 /// <summary>
@@ -60,6 +63,7 @@ internal sealed class Clipboard(Compositor compositor)
 
     public void Destroyed(DataSource source)
     {
+        compositor.Seat.DragSourceGone(source);
         if (_source != source) return;
 
         _source = null;
@@ -69,6 +73,7 @@ internal sealed class Clipboard(Compositor compositor)
 
     public void Gone(ClientState client)
     {
+        compositor.Seat.DragClientGone(client);
         if (_source?.Client != client) return;
 
         _source = null;
@@ -115,9 +120,29 @@ internal sealed class Clipboard(Compositor compositor)
         Pipe.Close(fd);
     }
 
+    /// <summary>Najveća slika koja se prenosi desktopu.</summary>
+    private const int ImageLimit = 32_000_000;
+
     private void CopyToDesktop(DataSource source, int generation)
     {
         var type = TextTypes.FirstOrDefault(source.Types.Contains);
+        // bez teksta: slika (PNG) ide u istoriju međuspremnika desktopa
+        if (type is null && source.Types.Contains("image/png"))
+        {
+            if (!Pipe.TryCreate(out var imageRead, out var imageWrite)) return;
+
+            source.Resource.Send("image/png", imageWrite);
+            new Thread(() =>
+            {
+                if (Pipe.ReadAll(imageRead, ImageLimit, TimeSpan.FromSeconds(5)) is { Length: > 8 } png)
+                    compositor.Post(() =>
+                    {
+                        if (generation == _generation) compositor.CopyImage(png);
+                    });
+            }) { IsBackground = true, Name = "clipboard-image" }.Start();
+            return;
+        }
+
         if (type is null || !Pipe.TryCreate(out var read, out var write)) return;
 
         source.Resource.Send(type, write);   // server zatvara deskriptor posle slanja

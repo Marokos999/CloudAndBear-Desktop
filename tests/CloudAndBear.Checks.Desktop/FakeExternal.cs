@@ -134,6 +134,14 @@ public sealed class FakeApps : IExternalApps
 
     public void CopyFromProgram(string text) => Copied?.Invoke(text);
 
+    public event Action<byte[]>? CopiedImage;
+
+    /// <summary>Program je kopirao sliku.</summary>
+    public void CopyImageFromProgram(byte[] png) => CopiedImage?.Invoke(png);
+
+    /// <summary>Neki program upravo prevlači sadržaj.</summary>
+    public bool IsDragging { get; set; }
+
     public void SetClipboard(string text) => Clipboard.Add(text);
 
     public List<byte[]> ClipboardImages { get; } = [];

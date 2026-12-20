@@ -128,6 +128,15 @@ public sealed partial class DesktopViewModel
     public void CopyImage(byte[] png)
     {
         Services.External.SetClipboardImage(png);
+        RememberImage(png);
+    }
+
+    /// <summary>Slika kopirana u programu (PNG): ide samo u istoriju, međuspremnik programa se ne dira.</summary>
+    public void RememberImage(byte[] png)
+    {
+        // samo prava PNG slika razumne veličine (istorija je u memoriji)
+        if (png.Length is < 8 or > 32_000_000 || !png.AsSpan(0, 8).SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A })) return;
+
         for (var i = ClipboardHistory.Count - 1; i >= 0; i--)
             if (ClipboardHistory[i].Png is { } old && old.AsSpan().SequenceEqual(png)) ClipboardHistory.RemoveAt(i);
 

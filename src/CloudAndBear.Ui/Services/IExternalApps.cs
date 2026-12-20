@@ -180,6 +180,16 @@ public interface IExternalApps
     /// <summary>Program je kopirao tekst u međuspremnik (sa niti kompozitora).</summary>
     event Action<string>? Copied;
 
+    /// <summary>Program je kopirao sliku (PNG, sa niti kompozitora).</summary>
+    event Action<byte[]>? CopiedImage
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>Neki program upravo prevlači sadržaj (drag and drop): miš tada ide prozoru ispod pokazivača, ne onom u kom je pritisnut.</summary>
+    bool IsDragging => false;
+
     /// <summary>Desktop je kopirao tekst: programi ga mogu nalepiti.</summary>
     void SetClipboard(string text);
 

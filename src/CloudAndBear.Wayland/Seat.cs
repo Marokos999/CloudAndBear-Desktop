@@ -6,7 +6,7 @@ using NWayland.Protocols.Wayland;
 namespace CloudAndBear.Wayland;
 
 /// <summary>Tastatura, miš i kursor: koji prozor ih trenutno ima i šta se šalje njegovom programu.</summary>
-internal sealed class Seat(Compositor compositor, Keymap keymap)
+internal sealed partial class Seat(Compositor compositor, Keymap keymap)
 {
     /// <summary>Jedan podeok točkića u Wayland jedinicama (kao libinput).</summary>
     private const double ScrollStep = 15;
@@ -142,6 +142,12 @@ internal sealed class Seat(Compositor compositor, Keymap keymap)
     {
         if (window.IsClosed) return;
 
+        if (_drag is { Dropped: false })
+        {
+            DragMove(window, x, y);
+            return;
+        }
+
         var layers = window.Layers();
         // dok je dugme pritisnuto, miš ostaje na površini na kojoj je pritisnut
         if (_buttons > 0 && _pointerWindow == window && _pointer is { } held)
@@ -186,6 +192,12 @@ internal sealed class Seat(Compositor compositor, Keymap keymap)
 
     public void PointerLeave(ClientWindow window)
     {
+        if (_drag is { Dropped: false } drag)
+        {
+            if (drag.TargetWindow == window) DragLeave(drag);
+            return;
+        }
+
         if (_pointerWindow == window && _buttons == 0) LeavePointer();
     }
 
@@ -212,6 +224,12 @@ internal sealed class Seat(Compositor compositor, Keymap keymap)
 
     public void PointerButton(ClientWindow window, uint button, bool pressed)
     {
+        if (_drag is { Dropped: false })
+        {
+            if (!pressed) DragDrop();
+            return;
+        }
+
         if (_pointerWindow != window || _pointer is not { } surface || (!pressed && _buttons == 0)) return;
 
         _buttons += pressed ? 1 : -1;
@@ -296,6 +314,7 @@ internal sealed class Seat(Compositor compositor, Keymap keymap)
 
         if (_target == surface) _target = null;
         if (_pointer == surface) ResetPointer();
+        if (_drag is { Dropped: false } drag && drag.Target == surface) DragLeave(drag);
     }
 
     public void Forget(ClientWindow window)

@@ -184,6 +184,62 @@ public sealed class TestClient : IDisposable
         return source;
     }
 
+    // ---- prevlačenje sadržaja (drag and drop) ----
+
+    /// <summary>Ponuda koju je ovaj program dobio dok se preko njega prevlači, sa vrstama.</summary>
+    public WlDataOffer? DragOffer;
+    public List<string>? DragTypes => DragOffer is null ? null : _offers[DragOffer];
+    public uint DragSerial;
+    public WlDataDeviceManager.DndActionEnum OfferedActions, ChosenAction;
+
+    /// <summary>Počinje prevlačenje iz ovog prozora (dugme mora biti pritisnuto nad njim).</summary>
+    public ClipboardSource StartDrag(string text, params string[] types)
+    {
+        var source = new ClipboardSource(text);
+        source.Resource = _manager.CreateDataSource(new SourceEvents(source), null!);
+        foreach (var type in types) source.Resource.Offer(type);
+        source.Resource.SetActions(WlDataDeviceManager.DndActionEnum.Copy | WlDataDeviceManager.DndActionEnum.Move);
+        _device.StartDrag(source.Resource, Surface, null, EnterSerial);
+        Display.Flush();
+        return source;
+    }
+
+    /// <summary>Odredište prihvata vrstu i kaže koju radnju hoće.</summary>
+    public void AcceptDrag(string? type, WlDataDeviceManager.DndActionEnum action = WlDataDeviceManager.DndActionEnum.Copy)
+    {
+        DragOffer!.Accept(DragSerial, type);
+        DragOffer.SetActions(action, action);
+        Display.Flush();
+    }
+
+    public Task<string> ReceiveDrag(string type)
+    {
+        var (read, write) = Memory.Pipe();
+        DragOffer!.Receive(type, write);
+        Display.Flush();
+        Memory.Close(write);
+        return Task.Run(() => Memory.ReadToEnd(read));
+    }
+
+    public void FinishDrag()
+    {
+        DragOffer!.Finish();
+        DragOffer.Destroy();
+        DragOffer = null;
+        Display.Flush();
+    }
+
+    /// <summary>Kopira sirove bajtove (npr. sliku) pod zadatom vrstom.</summary>
+    public ClipboardSource CopyBytes(byte[] bytes, string type)
+    {
+        var source = new ClipboardSource("") { Bytes = bytes };
+        source.Resource = _manager.CreateDataSource(new SourceEvents(source), null!);
+        source.Resource.Offer(type);
+        _device.SetSelection(source.Resource, EnterSerial);
+        Display.Flush();
+        return source;
+    }
+
     /// <summary>Traži trenutni izbor kao tekst; čita u pozadini dok drugi programi pišu.</summary>
     public Task<string> Paste(string type = "text/plain;charset=utf-8")
     {
@@ -444,7 +500,7 @@ public sealed class TestClient : IDisposable
         protected override void DataOffer(WlDataDevice sender, NewId<WlDataOffer, WlDataOffer.Listener> id)
         {
             var types = new List<string>();
-            c._offers[id.GetAndConsume(new OfferEvents(types))] = types;
+            c._offers[id.GetAndConsume(new OfferEvents(types, c))] = types;
         }
 
         protected override void Selection(WlDataDevice sender, WlDataOffer? offer)
@@ -452,11 +508,32 @@ public sealed class TestClient : IDisposable
             c.Events.Add(offer is null ? "selection none" : "selection");
             c._selection = offer;
         }
+
+        protected override void Enter(WlDataDevice sender, uint serial, WlSurface surface, WlFixed x, WlFixed y, WlDataOffer? id)
+        {
+            c.DragOffer = id;
+            c.DragSerial = serial;
+            c.Events.Add($"drag enter {(double)x} {(double)y}");
+        }
+
+        protected override void Motion(WlDataDevice sender, uint time, WlFixed x, WlFixed y) => c.Events.Add($"drag motion {(double)x} {(double)y}");
+
+        protected override void Leave(WlDataDevice sender)
+        {
+            c.DragOffer = null;
+            c.Events.Add("drag leave");
+        }
+
+        protected override void Drop(WlDataDevice sender) => c.Events.Add("drag drop");
     }
 
-    private sealed class OfferEvents(List<string> types) : WlDataOffer.Listener
+    private sealed class OfferEvents(List<string> types, TestClient c) : WlDataOffer.Listener
     {
         protected override void Offer(WlDataOffer sender, string mimeType) => types.Add(mimeType);
+
+        protected override void SourceActions(WlDataOffer sender, WlDataDeviceManager.DndActionEnum sourceActions) => c.OfferedActions = sourceActions;
+
+        protected override void Action(WlDataOffer sender, WlDataDeviceManager.DndActionEnum dndAction) => c.ChosenAction = dndAction;
     }
 
     private sealed class SourceEvents(ClipboardSource source) : WlDataSource.Listener
@@ -465,11 +542,19 @@ public sealed class TestClient : IDisposable
         {
             source.Sent.Add(mimeType);
             var target = fd.Consume();
-            var bytes = System.Text.Encoding.UTF8.GetBytes(source.Text);
+            var bytes = source.Bytes ?? System.Text.Encoding.UTF8.GetBytes(source.Text);
             new Thread(() => Memory.WriteAndClose(target, bytes)) { IsBackground = true }.Start();
         }
 
         protected override void Cancelled(WlDataSource sender) => source.Cancelled = true;
+
+        protected override void Target(WlDataSource sender, string? mimeType) => source.Targets.Add(mimeType ?? "(ništa)");
+
+        protected override void Action(WlDataSource sender, WlDataDeviceManager.DndActionEnum dndAction) => source.Action = dndAction;
+
+        protected override void DndDropPerformed(WlDataSource sender) => source.Dropped = true;
+
+        protected override void DndFinished(WlDataSource sender) => source.Finished = true;
     }
 
     private static class NoEvents
@@ -541,6 +626,10 @@ public sealed class ClipboardSource(string text)
     public WlDataSource Resource { get; set; } = null!;
     public List<string> Sent { get; } = [];
     public bool Cancelled;
+    public byte[]? Bytes { get; init; }
+    public List<string> Targets { get; } = [];
+    public WlDataDeviceManager.DndActionEnum Action;
+    public bool Dropped, Finished;
 }
 
 /// <summary>Deljena memorija i cevi za probu.</summary>

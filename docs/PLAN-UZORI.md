@@ -212,8 +212,17 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   - Na uređaju proveriti: da polkit pušta radnju iz sesije desktopa, da se servis digne pod novim nalogom i da
     posle restarta računara ostane poslednji izabrani nalog.
   - Sitnica sa Markovog snimka: prozor Sistem na računaru bez baterije umesto "nema baterije" pokazuje koliko radi.
+- (28) Urađeno 2026-12-20: međuspremnik i prevlačenje za tuđe programe.
+  - Slika (PNG) kopirana u programu ulazi u istoriju međuspremnika desktopa (Super+V).
+  - Prevlačenje sadržaja između programa i unutar jednog (wl_data_device: start_drag, enter/motion/leave/drop, radnje
+    kopiraj/premesti, target/action/dnd_drop_performed/dnd_finished, prekid): `CloudAndBear.Wayland/Drag.cs`. Dok
+    prevlačenje traje, UI šalje miš prozoru ispod pokazivača, a ne onom u kom je dugme pritisnuto.
+  - **Provereno na uređaju** probnim programom (`tests/CloudAndBear.Probe.Wayland`, 190 provera, od toga 14 novih) i
+    na PC-u proverama desktopa. Sa pravim programima (Firefox, Chrome, LibreOffice) još nije probano.
+  - Ograničenja: ikona koja prati pokazivač tokom prevlačenja se ne crta; naš program Fajlovi još nije ni izvor ni
+    odredište prevlačenja za tuđe programe (fajl se u pregledač i dalje bira dijalogom).
 - **I dalje ostaje:**
-  - Prevlačenje fajlova između programa i slika iz programa u naš međuspremnik; Orca i AT-SPI;
+  - Prevlačenje iz naših Fajlova u tuđe programe i obrnuto i slika iz programa u naš međuspremnik; Orca i AT-SPI;
     vremenska prognoza u traci (spoljni servis); particionisanje diskova; SELinux i prelazak na `firewalld` (traže
     Marka uz uređaj i `sudo`); dok na drugom monitoru.
   - RDP server (VNC je urađen, stavka 22): ceo protokol sa TLS-om i NLA proverom je veliki zaseban posao.
