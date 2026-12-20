@@ -33,9 +33,11 @@ while [ "$attempt" -lt 5 ] && [ -z "$ready" ]; do
     while [ -e "/tmp/.X11-unix/X$n" ] || [ -e "/tmp/.X$n-lock" ]; do n=$((n + 1)); done
     cookie=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
     rm -f "$dir/auth"
+    : > "$dir/auth"   # fajl mora da postoji, inače xauth ispisuje upozorenje
     xauth -q -f "$dir/auth" add ":$n" MIT-MAGIC-COOKIE-1 "$cookie" || exit 70
 
-    Xwayland ":$n" -auth "$dir/auth" -geometry "${CAB_X11_SIZE:-1280x800}" -decorate -terminate -nolisten tcp &
+    # -shm: slika ide deljenom memorijom; preko grafičke kartice (nouveau) Xwayland javlja "Error getting buffer"
+    Xwayland ":$n" -auth "$dir/auth" -shm -geometry "${CAB_X11_SIZE:-1280x800}" -decorate -terminate -nolisten tcp &
     xpid=$!
     i=0
     while [ "$i" -lt 50 ]; do

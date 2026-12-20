@@ -166,7 +166,9 @@
         </StackPanel>
 
         <!-- programi izabrane kategorije: ikona, ime, opis, dugme za instalaciju ili uklanjanje -->
-        <Grid x:Name="CatalogPanel" Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="8" IsVisible="{Binding ShowCatalog}">
+        <Grid x:Name="CatalogPanel" Grid.Row="2" RowDefinitions="Auto,*,Auto" RowSpacing="8" IsVisible="{Binding ShowCatalog}">
+          <TextBlock x:Name="IconsHint" Grid.Row="2" Classes="caption muted" TextWrapping="Wrap" IsVisible="{Binding ShowIconsHint}"
+                     Text="Ikone programa još nisu preuzete. Otvori karticu Ažuriranja i pritisni Proveri, pa ponovo otvori Programe." />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBlock x:Name="CatalogTitle" Text="{Binding CatalogTitle}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
             <ComboBox x:Name="CatalogSortBox" Grid.Column="1" ItemsSource="{Binding CatalogSorts}" SelectedIndex="{Binding CatalogSort}" MinWidth="160" />

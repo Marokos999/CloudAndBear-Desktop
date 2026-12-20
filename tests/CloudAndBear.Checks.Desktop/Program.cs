@@ -8273,6 +8273,43 @@ if (wall is not null)
     }
 }
 
+// ================= Katalog: ikone iz arhive uz spiskove paketa =================
+{
+    var icDir = Path.Combine(Path.GetTempPath(), "cab-icons-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(Path.Combine(icDir, "lists"));
+    var icYaml = "---\nFile: DEP-11\nOrigin: debian-trixie-main\n---\nType: desktop-application\nID: org.gnome.Calculator\nPackage: gnome-calculator\nName:\n  C: Calculator\nSummary:\n  C: Računanje\nCategories:\n- Utility\nIcon:\n  cached:\n  - name: gnome-calculator_org.gnome.Calculator.png\n    width: 64\n    height: 64\n";
+    using (var icFile = File.Create(Path.Combine(icDir, "lists", "deb.debian.org_debian_dists_trixie_main_dep11_Components-amd64.yml.gz")))
+    using (var icGz = new System.IO.Compression.GZipStream(icFile, System.IO.Compression.CompressionMode.Compress))
+        icGz.Write(System.Text.Encoding.UTF8.GetBytes(icYaml));
+    var icSource = new LinuxAppCatalog([Path.Combine(icDir, "lists")], [], Path.Combine(icDir, "status"), Path.Combine(icDir, "cache"));
+    var icBefore = icSource.AppsAsync();
+    WaitFor(() => icBefore);
+    var icVm = new SoftwareViewModel(new FakeSoftwareService(), (_, _) => { }) { Catalog = icSource };
+    WaitFor(() => icVm.CatalogReady);
+    Check(icBefore.Result.Single().IconPath is null && icVm.ShowIconsHint, "Katalog: bez arhive ikona programi nemaju ikonu i stoji uputstvo");
+
+    var icPng = Path.Combine(icDir, "icon.png");
+    using (var icBitmap = new RenderTargetBitmap(new PixelSize(8, 8)))
+        icBitmap.Save(icPng);
+    using (var icArchive = File.Create(Path.Combine(icDir, "lists", "deb.debian.org_debian_dists_trixie_main_dep11_icons-64x64.tar.gz")))
+    using (var icGz2 = new System.IO.Compression.GZipStream(icArchive, System.IO.Compression.CompressionMode.Compress))
+    using (var icTar = new System.Formats.Tar.TarWriter(icGz2))
+    {
+        icTar.WriteEntry(icPng, "./gnome-calculator_org.gnome.Calculator.png");
+        icTar.WriteEntry(icPng, "../../bekstvo.png");
+        icTar.WriteEntry(icPng, "./nije-slika.sh");
+    }
+    var icAfter = icSource.AppsAsync();
+    WaitFor(() => icAfter);
+    var icExpected = Path.Combine(icDir, "cache", "deb.debian.org_debian_dists_trixie_main_dep11", "64x64");
+    var icReload = icVm.LoadCatalogAsync();
+    WaitFor(() => icReload);
+    Check(icAfter.Result.Single().IconPath == Path.Combine(icExpected, "gnome-calculator_org.gnome.Calculator.png") && File.Exists(icAfter.Result.Single().IconPath!)
+          && File.Exists(Path.Combine(icExpected, "bekstvo.png")) && !File.Exists(Path.Combine(icDir, "bekstvo.png")) && !File.Exists(Path.Combine(icExpected, "nije-slika.sh"))
+          && !icVm.ShowIconsHint && icVm.CatalogCategories.Count > 1, $"Katalog: ikone se raspakuju iz arhive u keš, samo slike i samo u svoj folder ({icAfter.Result.Single().IconPath})");
+    Directory.Delete(icDir, true);
+}
+
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)
 var leaked = bindingErrors.Messages.Where(m => m.Contains("WindowViewModel")).ToList();
 Check(leaked.Count == 0, $"Vezivanje: spiskovi u prozorima ne dobijaju stil prozora ({leaked.Count}: {leaked.FirstOrDefault()})");

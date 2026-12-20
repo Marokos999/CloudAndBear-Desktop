@@ -58,7 +58,8 @@ public sealed class FakeAppCatalog : IAppCatalog
 /// <c>Components-*.yml.gz</c> i ikone). Isti podaci koje koriste GNOME Software i Discover; ovde se čitaju direktno, bez
 /// njihove biblioteke.
 /// </summary>
-public sealed class LinuxAppCatalog(IReadOnlyList<string>? dataFolders = null, IReadOnlyList<string>? iconFolders = null, string status = "/var/lib/dpkg/status") : IAppCatalog
+public sealed class LinuxAppCatalog(IReadOnlyList<string>? dataFolders = null, IReadOnlyList<string>? iconFolders = null, string status = "/var/lib/dpkg/status",
+    string? iconCache = null) : IAppCatalog
 {
     private readonly IReadOnlyList<string> _dataFolders = dataFolders ??
         ["/var/lib/apt/lists", "/var/lib/swcatalog/yaml", "/var/cache/swcatalog/yaml", "/var/lib/app-info/yaml", "/var/cache/app-info/yaml",
@@ -90,12 +91,13 @@ public sealed class LinuxAppCatalog(IReadOnlyList<string>? dataFolders = null, I
     {
         var files = Files();
         // katalog se čita ponovo tek kad se fajlovi promene (posle "Proveri")
-        var stamp = string.Join("|", files.Select(f => $"{f}:{File.GetLastWriteTimeUtc(f).Ticks}"));
+        var stamp = string.Join("|", files.Concat(IconArchives()).Select(f => $"{f}:{File.GetLastWriteTimeUtc(f).Ticks}"));
         lock (_sync)
         {
             if (_cache is { } cache && cache.Stamp == stamp) return cache.Apps;
         }
 
+        UnpackIcons();
         var icons = IconSizeFolders();
         var apps = new Dictionary<string, CatalogApp>();
         foreach (var file in files)
@@ -140,6 +142,71 @@ public sealed class LinuxAppCatalog(IReadOnlyList<string>? dataFolders = null, I
         return [.. files.Select(Resolve).Distinct(StringComparer.Ordinal).OrderBy(f => f, StringComparer.Ordinal)];
     }
 
+    // Ikone stižu kao arhive uz spiskove paketa (…_dep11_icons-64x64.tar.gz). Ako ih sistem nije sam raspakovao,
+    // raspakuju se u korisnikov keš, jednom za svaku novu arhivu.
+    private readonly string _iconCache = iconCache ?? Path.Combine(
+        Environment.GetEnvironmentVariable("XDG_CACHE_HOME") is { Length: > 0 } cache ? cache : Path.Combine(Environment.GetEnvironmentVariable("HOME") ?? "/tmp", ".cache"),
+        "cloudandbear", "catalog-icons");
+
+    private List<string> IconArchives()
+    {
+        var archives = new List<string>();
+        foreach (var folder in _dataFolders)
+        {
+            try
+            {
+                if (Directory.Exists(folder)) archives.AddRange(Directory.EnumerateFiles(folder, "*_icons-64x64.tar.gz"));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+
+        archives.Sort(StringComparer.Ordinal);
+        return archives;
+    }
+
+    private void UnpackIcons()
+    {
+        foreach (var group in IconArchives().GroupBy(a => 0))
+        {
+            try
+            {
+                foreach (var archive in group)
+                {
+                    var name = Path.GetFileName(archive);
+                    var target = Path.Combine(_iconCache, name[..^"_icons-64x64.tar.gz".Length], "64x64");
+                    var stamp = Path.Combine(target, ".stamp");
+                    var version = $"{File.GetLastWriteTimeUtc(archive).Ticks}:{new FileInfo(archive).Length}";
+                    if (File.Exists(stamp) && File.ReadAllText(stamp) == version) continue;
+
+                    Directory.CreateDirectory(target);
+                    using (var stream = File.OpenRead(archive))
+                    using (var gz = new GZipStream(stream, CompressionMode.Decompress))
+                    using (var tar = new System.Formats.Tar.TarReader(gz))
+                    {
+                        while (tar.GetNextEntry() is { } entry)
+                        {
+                            // samo obične slike, pod svojim imenom (bez putanje iz arhive), razumne veličine
+                            var file = Path.GetFileName(entry.Name);
+                            if (entry.EntryType is not (System.Formats.Tar.TarEntryType.RegularFile or System.Formats.Tar.TarEntryType.V7RegularFile)
+                                || entry.DataStream is null || !file.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || entry.Length > 512 * 1024) continue;
+
+                            using var output = File.Create(Path.Combine(target, file));
+                            entry.DataStream.CopyTo(output);
+                        }
+                    }
+
+                    File.WriteAllText(stamp, version);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                // oštećena arhiva ili pun disk: katalog radi i bez ikona
+            }
+        }
+    }
+
     private static string Resolve(string file)
     {
         try
@@ -156,7 +223,7 @@ public sealed class LinuxAppCatalog(IReadOnlyList<string>? dataFolders = null, I
     private List<(string Origin, string Folder)> IconSizeFolders()
     {
         var found = new List<(string, string)>();
-        foreach (var root in _iconFolders)
+        foreach (var root in _iconFolders.Append(_iconCache))
         {
             try
             {
