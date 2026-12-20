@@ -927,6 +927,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
             Raise(nameof(HasLauncherResult));
             Raise(nameof(ShowLauncherFolders));
             Raise(nameof(LauncherResultText));
+            Raise(nameof(IsLauncherGrid));
             SelectFirst();
         }
     }
@@ -935,6 +936,14 @@ public sealed partial class DesktopViewModel : ViewModelBase
         string.IsNullOrWhiteSpace(_launcherQuery)
             ? _launcherFolder == AllFolder ? _entries : _entries.Where(e => FolderOf(e) == _launcherFolder)
             : _entries.Where(e => e.Title.Contains(_launcherQuery.Trim(), StringComparison.CurrentCultureIgnoreCase));
+
+    /// <summary>Omiljeni programi se u meniju vide kao mreža velikih ikona (kao u KDE meniju); ostalo je spisak.</summary>
+    public bool IsLauncherGrid => string.IsNullOrWhiteSpace(_launcherQuery) && _launcherFolder == FavoritesFolder;
+
+    /// <summary>Ime korisnika u zaglavlju menija.</summary>
+    public string LauncherUser => Services.Account.UserName;
+
+    public string LauncherUserInitial => LauncherUser.Length > 0 ? LauncherUser[..1].ToUpperInvariant() : "?";
 
     /// <summary>Najveća visina spiska u pokretaču (sa instaliranim programima se skroluje).</summary>
     public double LauncherListHeight => Math.Max(120, CurrentWork.Height - 150);
@@ -1040,7 +1049,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
     private readonly FileClipboard _fileClipboard = new();
 
     private AppInfo FilesApp(string? folder = null) =>
-        new("Fajlovi", Icons.Folder, () => new FilesViewModel(Services.Files, _fileClipboard, folder, OpenFile),
+        new("Fajlovi", Icons.Folder, () => new FilesViewModel(Services.Files, _fileClipboard, folder, OpenFile, Services.Settings),
             Width: 900, Height: 580, AllowMultiple: true);
 
     private AppInfo TextApp(string? path = null) =>

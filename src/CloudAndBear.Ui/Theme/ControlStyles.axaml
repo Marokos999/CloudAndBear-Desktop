@@ -133,6 +133,30 @@
   <Style Selector="ListBox.side ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
   </Style>
+  <!-- spisak fajlova kao mreža ikona (Fajlovi, prikaz "Ikone") -->
+  <Style Selector="ListBox.grid">
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <WrapPanel Orientation="Horizontal" />
+      </ItemsPanelTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ListBox.grid ListBoxItem">
+    <Setter Property="Padding" Value="6,10" />
+    <Setter Property="Margin" Value="2" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusS}" />
+  </Style>
+  <Style Selector="ListBox StackPanel.tileview">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="ListBox.grid StackPanel.tileview">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="ListBox.grid Grid.rowview">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+
   <!-- polje sa putanjom u traci alatki -->
   <Style Selector="Border.pathbar">
     <Setter Property="Background" Value="{DynamicResource SurfaceRaisedBrush}" />

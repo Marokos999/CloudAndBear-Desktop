@@ -6505,6 +6505,55 @@ if (wall is not null)
     Check(PlaceIconConverter.For(new Place("Moji fajlovi", "/home/x")) == Icons.Home && PlaceIconConverter.For(new Place("Korpa", "trash:")) == Icons.Trash
           && PlaceIconConverter.For(new Place("USB", "/media/x/USB")) == Icons.Usb && PlaceIconConverter.For(new Place("Nešto", "/srv")) == Icons.Folder, "Fajlovi: mesta imaju svoje ikone");
     pWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "60-fajlovi-novi.png"), new PngBitmapEncoderOptions());
+    // Fajlovi: prikaz ikona (mreža) umesto spiska, pamti se
+    {
+        var fileList = PAll<FileListBox>().Last();
+        var filesVm = (FilesViewModel)fileList.DataContext!;
+        var toggle = PAll<Button>().Last(b => b.Classes.Contains("viewmode"));
+        Check(!filesVm.IconView && toggle.Content as string == "Ikone" && !fileList.Classes.Contains("grid"), "Fajlovi: podrazumevano je spisak");
+        toggle.Command!.Execute(null);
+        PPump();
+        var items = fileList.GetVisualDescendants().OfType<ListBoxItem>().ToList();
+        Point At(Visual v) => v.TranslatePoint(default, pWindow)!.Value;
+        Check(filesVm.IconView && toggle.Content as string == "Spisak" && fileList.Classes.Contains("grid") && items.Count >= 3
+              && Math.Abs(At(items[1]).Y - At(items[0]).Y) < 1 && At(items[1]).X > At(items[0]).X + 60
+              && items[0].GetVisualDescendants().OfType<StackPanel>().Single(s => s.Classes.Contains("tileview")).IsEffectivelyVisible
+              && !items[0].GetVisualDescendants().OfType<Grid>().Single(g => g.Classes.Contains("rowview")).IsEffectivelyVisible,
+            $"Fajlovi: prikaz ikona ređa fajlove u mrežu ({items.Count})");
+        Check(pd.Services.Settings.Current.FilesIconView, "Fajlovi: izabrani prikaz se pamti");
+        pWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "63-fajlovi-ikone.png"), new PngBitmapEncoderOptions());
+        toggle.Command!.Execute(null);
+        PPump();
+        Check(!filesVm.IconView && !pd.Services.Settings.Current.FilesIconView
+              && fileList.GetVisualDescendants().OfType<Grid>().First(g => g.Classes.Contains("rowview")).IsEffectivelyVisible, "Fajlovi: povratak na spisak");
+    }
+    // meni: ime korisnika u zaglavlju i omiljeni programi kao mreža velikih ikona
+    {
+        var favs = pd.FilteredApps.Where(a => a.Title is "Terminal" or "Fajlovi" or "Podešavanja").ToList();
+        foreach (var fav in favs) pd.MoveToFolder(fav, DesktopViewModel.FavoritesFolder);
+        pd.IsLauncherOpen = true;
+        PPump();
+        var userName = PAll<TextBlock>().Single(t => t.Name == "LauncherUserName");
+        Check(userName.IsEffectivelyVisible && userName.Text == pd.Services.Account.UserName && userName.Text!.Length > 0, $"Pokretač: ime korisnika u zaglavlju ({userName.Text})");
+        List<Button> Entries() => PAll<Button>().Where(b => b.Classes.Contains("entry") && b.IsEffectivelyVisible).ToList();
+        Check(!pd.IsLauncherGrid && Entries().All(b => !b.Classes.Contains("tile")), "Pokretač: Sve je spisak");
+        pd.LauncherFolder = DesktopViewModel.FavoritesFolder;
+        PPump();
+        var tiles = Entries();
+        Point At(Visual v) => v.TranslatePoint(default, pWindow)!.Value;
+        Check(pd.IsLauncherGrid && tiles.Count == 3 && tiles.All(b => b.Classes.Contains("tile") && b.Bounds.Width == 100)
+              && Math.Abs(At(tiles[1]).Y - At(tiles[0]).Y) < 1 && At(tiles[1]).X >= At(tiles[0]).X + 100,
+            $"Pokretač: omiljeni su mreža velikih ikona ({tiles.Count})");
+        pWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "64-pokretac-omiljeni.png"), new PngBitmapEncoderOptions());
+        pd.LauncherQuery = "ter";
+        PPump();
+        Check(!pd.IsLauncherGrid && Entries().Count >= 1 && Entries().All(b => !b.Classes.Contains("tile")), "Pokretač: pretraga vraća spisak");
+        pd.LauncherQuery = "";
+        pd.LauncherFolder = DesktopViewModel.AllFolder;
+        foreach (var fav in favs) pd.MoveToFolder(fav, null);
+        pd.IsLauncherOpen = false;
+        PPump();
+    }
     pd.OpenApp("Uređivač teksta");
     PPump();
     pWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "61-uredjivac-novi.png"), new PngBitmapEncoderOptions());

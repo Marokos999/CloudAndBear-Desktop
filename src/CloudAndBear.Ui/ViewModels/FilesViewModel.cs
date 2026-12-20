@@ -57,8 +57,12 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
     private CancellationTokenSource? _transfer;
 
     /// <param name="openFile">Otvara fajl odgovarajućom aplikacijom; vraća poruku kad ne može.</param>
-    public FilesViewModel(IFileService files, FileClipboard clipboard, string? start = null, Func<string, string?>? openFile = null)
+    public FilesViewModel(IFileService files, FileClipboard clipboard, string? start = null, Func<string, string?>? openFile = null,
+        ISettingsService? settings = null)
     {
+        _settings = settings;
+        _iconView = settings?.Current.FilesIconView ?? false;
+        ToggleView = new RelayCommand(() => IconView = !IconView);
         _openFile = openFile;
         _files = files;
         _clipboard = clipboard;
@@ -109,6 +113,30 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
 
     /// <summary>Završeno prvo učitavanje; služi testu.</summary>
     public Task Ready { get; }
+
+    private readonly ISettingsService? _settings;
+    private bool _iconView;
+
+    /// <summary>Mreža ikona (kao u Dolphin-u) umesto spiska; pamti se u podešavanjima.</summary>
+    public bool IconView
+    {
+        get => _iconView;
+        set
+        {
+            if (!Set(ref _iconView, value)) return;
+
+            Raise(nameof(ViewLabel));
+            Raise(nameof(ViewIcon));
+            _settings?.Update(s => s with { FilesIconView = value });
+        }
+    }
+
+    /// <summary>Natpis dugmeta: prikaz na koji se prelazi.</summary>
+    public string ViewLabel => _iconView ? "Spisak" : "Ikone";
+
+    public string ViewIcon => _iconView ? Icons.Services : Icons.Apps;
+
+    public RelayCommand ToggleView { get; }
 
     public AsyncRelayCommand Up { get; }
     public AsyncRelayCommand Open { get; }

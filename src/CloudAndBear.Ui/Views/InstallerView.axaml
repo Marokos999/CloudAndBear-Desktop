@@ -10,7 +10,7 @@
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,2">
         <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         <Button Grid.Column="1" Classes="accent openprogram" Content="Otvori" Command="{Binding Open}" />
-        <Button Grid.Column="2" Classes="pinprogram" Content="Zakači na traku" Command="{Binding Pin}" />
+        <Button Grid.Column="2" Classes="tool pinprogram" Tag="{x:Static vm:Icons.Check}" Content="Zakači na traku" Command="{Binding Pin}" />
       </Grid>
     </DataTemplate>
   </UserControl.Resources>
@@ -61,7 +61,7 @@
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2">
                     <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                ToolTip.Tip="{Binding Folder}" />
-                    <Button Grid.Column="1" Classes="removearchive" Content="Ukloni" Command="{Binding Remove}" />
+                    <Button Grid.Column="1" Classes="tool removearchive" Tag="{x:Static vm:Icons.Trash}" Content="Ukloni" Command="{Binding Remove}" />
                   </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
@@ -78,8 +78,8 @@
       </StackPanel>
 
       <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto">
-        <Button Classes="refresh" Content="Osveži" Command="{Binding Refresh}" />
-        <Button Grid.Column="2" Classes="software" Content="Programi iz Debiana" Command="{Binding OpenSoftware}"
+        <Button Classes="tool refresh" Tag="{x:Static vm:Icons.Refresh}" Content="Osveži" Command="{Binding Refresh}" />
+        <Button Grid.Column="2" Classes="tool software" Tag="{x:Static vm:Icons.Software}" Content="Programi iz Debiana" Command="{Binding OpenSoftware}"
                 ToolTip.Tip="Hiljade programa iz Debiana instaliraj u aplikaciji Programi" />
       </Grid>
     </Grid>
@@ -127,7 +127,7 @@
       <StackPanel Grid.Row="1" Spacing="8">
         <TextBlock Classes="caption status" Text="{Binding Status}" TextWrapping="Wrap" />
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <Button Classes="back" Content="Nazad" Command="{Binding Back}" />
+          <Button Classes="tool back" Tag="{x:Static vm:Icons.ChevronLeft}" Content="Nazad" Command="{Binding Back}" />
           <Button Grid.Column="2" Classes="accent install" Content="{Binding InstallLabel}" Command="{Binding Install}"
                   IsVisible="{Binding CanOffer}" MinWidth="140" HorizontalContentAlignment="Center" />
         </Grid>
@@ -184,7 +184,7 @@
           </DataTemplate>
         </ContentControl.ContentTemplate>
       </ContentControl>
-      <Button Classes="back archiveback" Content="Nazad" Command="{Binding Back}" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+      <Button Classes="tool back archiveback" Tag="{x:Static vm:Icons.ChevronLeft}" Content="Nazad" Command="{Binding Back}" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
     </Grid>
 
   </Panel>

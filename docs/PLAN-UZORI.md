@@ -97,8 +97,9 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   `Button.tool` (ikona iz `Tag`), `ListBox.side`, `Border.sidebar`, `Border.toolbar`, `Border.pathbar`. Boje i staklo
   ostaju C&B. Iste ravne alatke sa ikonama imaju i Bluetooth, Kontejneri, Kubernetes, Mreža, Servisi, Sistem, Slike i
   Softver. Meni programa (pokretač) je po uzoru na KDE meni: grupe sa ikonama u levoj koloni, programi desno, širina 600.
-  Viđeno na snimcima provera, na uređaju ne. Nije urađeno: prikaz fajlova kao mreža ikona, omiljeni programi kao mreža
-  velikih ikona u meniju, ime korisnika u zaglavlju menija.
+  U zaglavlju menija je ime korisnika, a grupa Omiljeno se vidi kao mreža velikih ikona (`IsLauncherGrid`). Fajlovi
+  imaju dugme Ikone/Spisak: mreža velikih ikona, pamti se (`FilesIconView`). Instaler i Kamera imaju iste ravne alatke;
+  Kalkulator ostaje tastatura sa dugmadima (tako je i u uzoru). Viđeno na snimcima provera, na uređaju ne.
 - **I dalje ostaje:** instalacija ažuriranja pri gašenju, dodavanje štampača sa drajverom i
   skeniranje, snimak prozora i video snimak, razdvajanje prozora po okruženju,
   "Samo drugi ekran" i raspored monitora gore/dole.

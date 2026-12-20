@@ -160,8 +160,19 @@
 
         <Border x:Name="Launcher" Classes="launcher" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12">
           <StackPanel Spacing="8">
-            <TextBox x:Name="SearchBox" PlaceholderText="Pretraga" Text="{Binding LauncherQuery}"
-                     KeyDown="OnSearchKeyDown" />
+            <!-- zaglavlje kao u KDE meniju: korisnik levo, pretraga desno -->
+            <Grid ColumnDefinitions="178,*">
+              <StackPanel x:Name="LauncherUserRow" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="4,0">
+                <Border Width="28" Height="28" CornerRadius="14" Background="{DynamicResource AccentBrush}">
+                  <TextBlock Text="{Binding LauncherUserInitial}" FontWeight="SemiBold" Foreground="{DynamicResource SurfaceBrush}"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock x:Name="LauncherUserName" Text="{Binding LauncherUser}" FontWeight="SemiBold" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" MaxWidth="128" />
+              </StackPanel>
+              <TextBox x:Name="SearchBox" Grid.Column="1" PlaceholderText="Pretraga" Text="{Binding LauncherQuery}"
+                       KeyDown="OnSearchKeyDown" />
+            </Grid>
 
             <!-- račun u pretrazi ("12*7"): rezultat stoji iznad spiska, Enter ga kopira -->
             <Border x:Name="CalcRow" Classes="card" Padding="12,8" IsVisible="{Binding HasLauncherResult}">
@@ -188,19 +199,33 @@
             </Border>
 
             <ScrollViewer Grid.Column="1" MaxHeight="{Binding LauncherListHeight}" MinHeight="{Binding LauncherListMinHeight}" VerticalAlignment="Top" HorizontalScrollBarVisibility="Disabled">
-              <ItemsControl x:Name="LauncherList" ItemsSource="{Binding FilteredApps}">
+              <ItemsControl x:Name="LauncherList" Classes.grid="{Binding IsLauncherGrid}" ItemsSource="{Binding FilteredApps}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:AppEntryViewModel">
                     <!-- desni klik: kačenje na traku -->
                     <Button Classes="flat entry" Classes.selected="{Binding IsSelected}" Command="{Binding OpenCommand}"
+                            Classes.tile="{Binding $parent[ItemsControl].((vm:DesktopViewModel)DataContext).IsLauncherGrid}"
                             PointerReleased="OnEntryReleased">
-                      <StackPanel Orientation="Horizontal" Spacing="12" Margin="12,0" VerticalAlignment="Center">
+                      <Panel>
+                      <StackPanel Classes="rowview" Orientation="Horizontal" Spacing="12" Margin="12,0" VerticalAlignment="Center">
                         <Panel Width="16" Height="16">
                           <Path Classes="icon" Data="{Binding IconData}" IsVisible="{Binding !HasImage}" />
                           <Image Source="{Binding Image}" IsVisible="{Binding HasImage}" />
                         </Panel>
                         <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
                       </StackPanel>
+                      <!-- omiljeni: velika ikona i naziv ispod -->
+                      <StackPanel Classes="tileview" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Viewbox Width="36" Height="36">
+                          <Panel Width="16" Height="16">
+                            <Path Classes="icon" Data="{Binding IconData}" IsVisible="{Binding !HasImage}" />
+                            <Image Source="{Binding Image}" IsVisible="{Binding HasImage}" />
+                          </Panel>
+                        </Viewbox>
+                        <TextBlock Classes="caption" Text="{Binding Title}" TextAlignment="Center" TextWrapping="Wrap" MaxLines="2"
+                                   TextTrimming="CharacterEllipsis" MaxWidth="92" />
+                      </StackPanel>
+                      </Panel>
                     </Button>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>

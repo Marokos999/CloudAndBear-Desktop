@@ -17,7 +17,7 @@
       </Border>
       <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
         <TextBlock x:Name="MessageText" Classes="caption muted" Text="{Binding Message}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-        <Button x:Name="RefreshButton" Grid.Column="1" Classes="flat" Content="Osveži" Command="{Binding RefreshCommand}" />
+        <Button x:Name="RefreshButton" Grid.Column="1" Classes="tool" Tag="{x:Static vm:Icons.Refresh}" Content="Osveži" Command="{Binding RefreshCommand}" />
         <Button x:Name="PhotoButton" Grid.Column="2" Classes="accent" Content="Slikaj" Command="{Binding PhotoCommand}" IsEnabled="{Binding IsLive}"
                 ToolTip.Tip="Čuva sliku u Pictures/Kamera (razmak)" />
       </Grid>
@@ -69,7 +69,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <Button x:Name="ResetButton" Classes="flat" Content="Vrati podrazumevano" Command="{Binding ResetCommand}" IsVisible="{Binding HasControls}" />
+        <Button x:Name="ResetButton" Classes="tool" Tag="{x:Static vm:Icons.Undo}" Content="Vrati podrazumevano" Command="{Binding ResetCommand}" IsVisible="{Binding HasControls}" />
         <TextBlock Classes="caption muted" TextWrapping="Wrap"
                    Text="Izoštravanje, smanjenje šuma i veličina fotografije važe u ovom programu, ne u pregledaču. Kameru u jednom trenutku koristi jedan program: zatvori ovaj prozor pre poziva u pregledaču." />
       </StackPanel>

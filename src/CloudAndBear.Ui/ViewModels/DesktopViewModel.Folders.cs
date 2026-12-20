@@ -85,6 +85,7 @@ public sealed partial class DesktopViewModel
 
             foreach (var folder in _launcherFolders) folder.IsSelected = folder.Title == value;
             Raise(nameof(FilteredApps));
+            Raise(nameof(IsLauncherGrid));
             SelectFirst();
         }
     }

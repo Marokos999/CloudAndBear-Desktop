@@ -34,7 +34,11 @@
           <Border Grid.Column="1" Classes="pathbar">
             <TextBlock Classes="path mono" Text="{Binding Path}" VerticalAlignment="Center" TextTrimming="PrefixCharacterEllipsis" />
           </Border>
-          <CheckBox Grid.Column="2" Content="Skriveni" IsChecked="{Binding ShowHidden}" Margin="6,0" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
+            <Button Classes="tool viewmode" Tag="{Binding ViewIcon}" Content="{Binding ViewLabel}" Command="{Binding ToggleView}"
+                    ToolTip.Tip="Prikaz: spisak ili ikone" />
+            <CheckBox Content="Skriveni" IsChecked="{Binding ShowHidden}" Margin="6,0" />
+          </StackPanel>
         </Grid>
       </Border>
 
@@ -54,7 +58,7 @@
 
       <Border Grid.Row="2" Padding="6">
         <Panel>
-          <views:FileListBox x:Name="FileList" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Background="Transparent"
+          <views:FileListBox x:Name="FileList" Classes.grid="{Binding IconView}" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Background="Transparent"
                              DoubleTapped="OnDoubleTapped">
             <ListBox.KeyBindings>
               <KeyBinding Gesture="Enter" Command="{Binding Open}" />
@@ -68,12 +72,22 @@
             </ListBox.KeyBindings>
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:FileRow">
-                <Grid ColumnDefinitions="24,*,80,148" ColumnSpacing="8">
+                <Panel>
+                <Grid Classes="rowview" ColumnDefinitions="24,*,80,148" ColumnSpacing="8">
                   <Path Classes="icon" Data="{Binding IconData}" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="2" Classes="muted" Text="{Binding SizeText}" TextAlignment="Right" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="3" Classes="muted" Text="{Binding ModifiedText}" VerticalAlignment="Center" />
                 </Grid>
+                <!-- prikaz ikona: velika ikona i naziv ispod -->
+                <StackPanel Classes="tileview" Spacing="6" Width="96" ToolTip.Tip="{Binding Name}">
+                  <Viewbox Width="44" Height="44" HorizontalAlignment="Center">
+                    <Path Classes="icon" Data="{Binding IconData}" />
+                  </Viewbox>
+                  <TextBlock Classes="caption" Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" MaxLines="2"
+                             TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                </Panel>
               </DataTemplate>
             </ListBox.ItemTemplate>
           </views:FileListBox>

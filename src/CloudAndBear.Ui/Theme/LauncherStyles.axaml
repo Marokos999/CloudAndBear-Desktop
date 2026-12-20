@@ -56,6 +56,29 @@
     <Setter Property="CornerRadius" Value="{DynamicResource RadiusM}" />
   </Style>
 
+  <!-- omiljeni programi: mreža velikih ikona umesto spiska -->
+  <Style Selector="ItemsControl.grid">
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <WrapPanel Orientation="Horizontal" />
+      </ItemsPanelTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.entry StackPanel.tileview">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Button.entry.tile">
+    <Setter Property="Width" Value="100" />
+    <Setter Property="Height" Value="92" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.entry.tile StackPanel.tileview">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="Button.entry.tile StackPanel.rowview">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+
   <!-- izabrana stavka: plava pozadina i narandžasta linija sa leve strane -->
   <Style Selector="Button.entry.selected">
     <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
