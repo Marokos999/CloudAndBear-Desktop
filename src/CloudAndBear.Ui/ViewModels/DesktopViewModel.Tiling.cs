@@ -64,6 +64,36 @@ public sealed partial class DesktopViewModel
         };
     }
 
+    /// <summary>
+    /// Raspored za široki ekran (odnos strana bar 2:1) sa tri ili više prozora, po uzoru na pločice 25/50/25: prvi prozor
+    /// dobija srednju polovinu, ostali se redom dele na levu i desnu četvrtinu (više njih u koloni jedan ispod drugog).
+    /// Null kad ekran nije širok ili prozora ima manje od tri.
+    /// </summary>
+    public static IReadOnlyList<Rect>? CenteredPlaces(Rect area, int count)
+    {
+        if (count < 3 || area.Height <= 0 || area.Width / area.Height < 2) return null;
+
+        var side = Math.Floor((area.Width - 2 * TileGap) / 4);
+        var middle = area.Width - 2 * side - 2 * TileGap;
+        var places = new Rect[count];
+        places[0] = new Rect(area.X + side + TileGap, area.Y, middle, area.Height);
+        var left = (count - 1 + 1) / 2;    // drugi prozor ide levo, treći desno, četvrti opet levo…
+        var right = count - 1 - left;
+        for (var i = 1; i < count; i++)
+        {
+            var onLeft = i % 2 == 1;
+            var rows = onLeft ? left : right;
+            var row = (i - 1) / 2;
+            var height = Math.Floor((area.Height - (rows - 1) * TileGap) / rows);
+            var y = area.Y + row * (height + TileGap);
+            // poslednji u koloni uzima ostatak visine (zaokruživanje)
+            if (row == rows - 1) height = area.Bottom - y;
+            places[i] = new Rect(onLeft ? area.X : area.Right - side, y, side, height);
+        }
+
+        return places;
+    }
+
     /// <summary>Slaže prozore po ekranima; kad slaganje nije uključeno ne radi ništa.</summary>
     public void Tile()
     {
@@ -75,6 +105,12 @@ public sealed partial class DesktopViewModel
         {
             var windows = screen.ToList();
             var rest = screen.Key;
+            if (CenteredPlaces(rest, windows.Count) is { } places)
+            {
+                for (var i = 0; i < windows.Count; i++) windows[i].Place(places[i]);
+                continue;
+            }
+
             for (var i = 0; i < windows.Count; i++)
             {
                 var place = rest;

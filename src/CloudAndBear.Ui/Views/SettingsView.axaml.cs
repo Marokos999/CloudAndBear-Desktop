@@ -23,6 +23,23 @@ public partial class SettingsView : UserControl
         InitializeComponent();
         InitPages();
 
+        // strana tražena spolja (pretraga u meniju): odmah, ili čim je pogled dobio model
+        void ShowRequested()
+        {
+            if (DataContext is SettingsViewModel { RequestedPage: { } page }) OpenPage(page);
+        }
+
+        DataContextChanged += (_, _) =>
+        {
+            if (DataContext is not SettingsViewModel model) return;
+
+            model.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(SettingsViewModel.RequestedPage)) ShowRequested();
+            };
+            ShowRequested();
+        };
+
         // provera miša i tastature: sve što stigne se ispiše i tu ostaje
         InputArea.PointerPressed += (_, e) =>
         {

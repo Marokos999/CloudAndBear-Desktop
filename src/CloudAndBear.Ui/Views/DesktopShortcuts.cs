@@ -44,6 +44,7 @@ public static class DesktopShortcuts
         new(Key.Snapshot, KeyModifiers.None, d => d.SnipScreen()),
         new(Key.Snapshot, KeyModifiers.Shift, d => d.TakeScreenshot()),
         new(Key.Snapshot, Alt, d => d.TakeWindowScreenshot()),
+        new(Key.Snapshot, Super, d => d.ToggleCapturePanel()),
         new(Key.Snapshot, KeyModifiers.Control | KeyModifiers.Shift, d => d.ToggleRecording()),
 
         // zaključavanje ekrana
@@ -118,6 +119,7 @@ public static class DesktopShortcuts
         new(Key.Right, SuperShift, d => d.ResizeActive(1, 0)),
         new(Key.Up, SuperShift, d => d.ResizeActive(0, -1)),
         new(Key.Down, SuperShift, d => d.ResizeActive(0, 1)),
+        new(Key.O, Super, d => d.ToggleOverview()),
         new(Key.W, Super, d => d.ToggleCarouselCommand.Execute(null)),
         new(Key.W, SuperCtrl, d => d.ToggleWallpaperCommand.Execute(null)),
         new(Key.Enter, SuperCtrl, d => d.ToggleLauncherCommand.Execute(null)),

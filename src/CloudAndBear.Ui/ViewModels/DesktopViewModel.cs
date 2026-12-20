@@ -115,7 +115,8 @@ public sealed partial class DesktopViewModel : ViewModelBase
 
         AppInfo[] apps =
         [
-            new("Terminal", Icons.Terminal, () => new TerminalViewModel(services.Terminal, 90, 26), Width: 820, Height: 520, AllowMultiple: true),
+            new("Terminal", Icons.Terminal, () => new TerminalTabsViewModel(() => new TerminalViewModel(services.Terminal, 90, 26)), Width: 820, Height: 520,
+                AllowMultiple: true),
             new("Mreža", Icons.Network, () =>
             {
                 var network = new NetworkViewModel(services.Network);
@@ -133,7 +134,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
                 bluetooth.Changed += () => _ = RefreshBluetoothAsync();
                 return bluetooth;
             }, Width: 720, Height: 620),
-            new("Programi", Icons.Software, () => new SoftwareViewModel(services.Software, RunPackageCommand, services.Firmware), Width: 760, Height: 640),
+            new("Programi", Icons.Software, () => new SoftwareViewModel(services.Software, RunPackageCommand, services.Firmware) { Flatpak = services.Flatpak }, Width: 760, Height: 640),
             InstallerApp(),
             .. asAdmin,
             new("Kontejneri", Icons.Containers, () => new ContainersViewModel(services.Containers), Width: 860, Height: 540),
@@ -938,6 +939,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
             Raise(nameof(LauncherResultText));
             Raise(nameof(IsLauncherGrid));
             SelectFirst();
+            RefreshFinds();
         }
     }
 
@@ -1036,6 +1038,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
     {
         var entry = FilteredApps.FirstOrDefault(e => e.IsSelected) ?? FilteredApps.FirstOrDefault();
         if (entry is not null) Open(entry.App);
+        else LauncherFinds.FirstOrDefault()?.OpenCommand.Execute(null);   // nema takvog programa: prvi nalaz (podešavanje ili fajl)
     }
 
     private void SelectFirst() => Select(FilteredApps.FirstOrDefault());
@@ -1105,6 +1108,15 @@ public sealed partial class DesktopViewModel : ViewModelBase
             var installer = Windows.FirstOrDefault(w => (w.Content as InstallerViewModel)?.Path == path);
             if (installer is not null) Activate(installer);
             else Open(InstallerApp(path));
+            return null;
+        }
+
+        // PDF otvara naš čitač kad je poppler-utils instaliran; inače program koji je za to prijavljen (pregledač)
+        if (path.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) && Services.Pdf.IsAvailable)
+        {
+            var reader = Windows.FirstOrDefault(w => (w.Content as PdfViewModel)?.Path == path);
+            if (reader is not null) Activate(reader);
+            else Open(new AppInfo("Dokumenti", Icons.File, () => new PdfViewModel(Services.Pdf, path, OpenFolder), Width: 820, Height: 720, AllowMultiple: true));
             return null;
         }
 

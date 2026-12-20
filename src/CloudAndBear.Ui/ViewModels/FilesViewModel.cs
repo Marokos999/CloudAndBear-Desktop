@@ -173,7 +173,21 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
 
     public bool IsNotTrash => !IsTrash;
 
-    public IReadOnlyList<FileRow> Rows { get => _rows; private set => Set(ref _rows, value); }
+    public IReadOnlyList<FileRow> Rows
+    {
+        get => _rows;
+        private set
+        {
+            if (Set(ref _rows, value)) Raise(nameof(IsEmptyFolder));
+        }
+    }
+
+    /// <summary>Folder je pročitan i u njemu nema ničega (prazno stanje umesto praznog spiska).</summary>
+    public bool IsEmptyFolder => _rows.Count == 0 && Problem.Length == 0;
+
+    public string EmptyTitle => IsTrash ? "Korpa je prazna" : "Fascikla je prazna";
+
+    public string EmptyText => IsTrash ? "Obrisani fajlovi se pojavljuju ovde." : "Nova fascikla se pravi dugmetom gore ili desnim klikom.";
 
     public FileRow? Selected
     {
@@ -227,7 +241,10 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
         get => _problem;
         private set
         {
-            if (Set(ref _problem, value)) Raise(nameof(HasProblem));
+            if (!Set(ref _problem, value)) return;
+
+            Raise(nameof(HasProblem));
+            Raise(nameof(IsEmptyFolder));
         }
     }
 

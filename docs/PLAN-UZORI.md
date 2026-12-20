@@ -120,6 +120,23 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   - Čitač ekrana (Super+Alt+S ili Podešavanja): izgovara kontrolu pod tastaturom, aktivni prozor i obaveštenja
     (`espeak-ng`). Nije zamena za Orca/AT-SPI: programi drugih proizvođača se ne čitaju.
   - Sef: šifrovana fascikla `~/Sef` preko `gocryptfs` (Podešavanja, Bezbednost).
+- (20) Urađeno 2026-12-20 (provere prolaze na PC-u; **na uređaju još nije probano**):
+  - Pregled svih prozora (Super+O ili meni desktopa): kartice sa umanjenom slikom prozora, klik bira, × zatvara.
+  - Ploča za snimak ekrana (Super+Print Screen): Izbor / Ekran / Prozor, prekidač za video, veliko dugme.
+  - PDF čitač (`PdfViewModel`, `IPdfService`): strane crta `pdftoppm` iz `poppler-utils`, listanje, uvećanje (strana se pri
+    većem uvećanju crta u većoj rezoluciji). Bez `poppler-utils` PDF i dalje otvara pregledač.
+  - Prazno stanje (`Views/EmptyState`): ikona, naslov i objašnjenje u Fajlovima (prazna fascikla, prazna korpa), pregledu
+    prozora, obaveštenjima, Kameri i PDF čitaču.
+  - Grupe u meniju: desni klik na sopstvenu grupu nudi "Preimenuj grupu" i "Obriši grupu". Velika zaobljena ploča iz
+    uzora nije rađena jer meni grupe drži u levoj koloni (KDE izgled).
+  - Flatpak kao četvrta kartica u Programima (`IFlatpakService`): pretraga na Flathub-u, instalacija i uklanjanje za
+    korisnika (`--user`); Flathub se dodaje pri prvoj instalaciji. Paket `flatpak` je u Recommends.
+  - Programi: naslovna strana kartice Istraži (baner i tri preporuke: Firefox, LibreOffice, GIMP).
+  - Pretraga u meniju nalazi i strane Podešavanja (otvara ih pravo na strani) i fajlove iz ličnog foldera (do tri nivoa,
+    bez skrivenih, najviše šest).
+  - Slaganje prozora na širokom ekranu (bar 2:1) sa tri i više prozora: 25/50/25, prvi prozor u sredini.
+  - Terminal: kartice (Ctrl+Shift+T nova, Ctrl+Shift+W zatvori, Ctrl+Page Up/Down susedna; desni klik "Nova kartica").
+  - Provereno da već postoji: razmak među pločicama, boja naglaska, zatamnjenje pre gašenja ekrana, račun u pretrazi.
 - **Već je postojalo (plan je pogrešno navodio da fali):** slike u istoriji međuspremnika, obaveštenja drugih programa
   (`DBusNotificationServer`), tasteri za muziku, blokada USB uređaja dok je ekran zaključan, deljenje ekrana uživo.
 - **I dalje ostaje:**
@@ -128,8 +145,8 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   - Dozvole programa (strana po uzoru na Plasma), KDE Connect, udaljeni desktop (RDP/VNC server). Udaljeni desktop
     otvara mrežni pristup celom računaru, pa se ne isporučuje bez probe na uređaju.
   - Prevlačenje programa mišem u grupe pokretača; bojenje komentara preko više redova u Uređivaču.
-- Sledeće: proba stavke (19) na uređaju (pomoćnik za ažuriranja, `lpadmin`, `scanimage`, `ffmpeg`, `espeak-ng`,
-  `gocryptfs`, monitor iznad/ispod).
+- Sledeće: proba stavki (19) i (20) na uređaju (pomoćnik za ažuriranja, `lpadmin`, `scanimage`, `ffmpeg`, `espeak-ng`,
+  `gocryptfs`, monitor iznad/ispod, `pdftoppm`, `flatpak`, umanjene slike prozora spoljnih programa u pregledu).
 
 ## RHEL 10.3, pregled desktopa (2026-12-19)
 
@@ -140,11 +157,11 @@ VM `rhe10` u VirtualBox-u na Markovom drugom računaru, mreža Bridged, `192.168
 |---|---|---|---|
 | Zaključavanje | posle 5 min mirovanja, lozinka odmah (`idle-delay 300`, `lock-delay 0`) | **ima**: automatsko zaključavanje (nikad, 5, 10, 15, 30 min; podrazumevano 10) u Podešavanjima | ništa; u prvoj verziji plana je pogrešno pisalo "ručno" |
 | Napajanje | profili štednja/balans/performanse preko `tuned-ppd`; dugme za gašenje uspavljuje | `tuned` instaliran (profil `balanced`), bez prekidača u desktopu | prekidač profila u brzim podešavanjima |
-| Portali | `xdg-desktop-portal` + `-gnome`/`-gtk`: izbor fajla, snimak i deljenje ekrana za programe | nema | svoj portal; bez njega Chrome ne deli ekran |
-| Štampa | `cups` + `avahi`, štampači se sami nađu na mreži | nema | paket i panel "Štampači" |
+| Portali | `xdg-desktop-portal` + `-gnome`/`-gtk`: izbor fajla, snimak i deljenje ekrana za programe | **ima** svoj portal (izbor fajla, snimak, deljenje ekrana) | — |
+| Štampa | `cups` + `avahi`, štampači se sami nađu na mreži | **ima** strana "Štampači" (dodavanje, uklanjanje, skeniranje) | proba na uređaju |
 | Ažuriranja | GNOME Software: paketi, Flatpak i firmver (`fwupd`) uz obaveštenje | `apt` i `fwupdmgr` u terminalu | panel "Ažuriranja" |
 | USB | novi USB uređaji se blokiraju dok je ekran zaključan (`UsbProtection`) | `usbguard` instaliran, isključen | isto pravilo, vezano za naš zaključani ekran |
-| Osnovni programi | kalkulator, PDF čitač (Papers), slike (Loupe), pregled diska (Baobab), sistemski monitor, kamera, znakovi, satovi | PDF otvara Firefox; kalkulatora nema | kalkulator; ostalo po Markovom izboru |
+| Osnovni programi | kalkulator, PDF čitač (Papers), slike (Loupe), pregled diska (Baobab), sistemski monitor, kamera, znakovi, satovi | **ima** PDF čitač (uz `poppler-utils`), slike, kamera, sistemski monitor; račun u pretrazi menija | pregled diska, znakovi, satovi po želji |
 | Podešavanja | paneli: ekrani, zvuk, Bluetooth, Wi-Fi, štampači, region, korisnici, datum, miš, tastatura, privatnost, deljenje, nalozi, pretraga, obaveštenja, podrazumevani programi | deo postoji | proći spisak i označiti šta fali |
 | Snimanje ekrana spolja | GNOME ga odbija ako ga ne pokrene korisnik ("Screenshot is not allowed") | **urađeno**: kompozitor ne nudi čitanje ekrana, a portal za snimak celog ekrana pita korisnika | proveriti da naš kompozitor ne daje snimak drugim programima |
 | Pristupačnost | Orca, AT-SPI | **ima** sopstveni čitač ekrana za naše programe (`espeak-ng`); AT-SPI nema | Orca/AT-SPI kasnije |
@@ -163,12 +180,12 @@ Marko je poslao 18 snimaka GNOME-a "kako bi nešto moglo da izgleda" (`snapshots
 
 | Uzor (slika) | Šta ima | Stanje u C&B-u | Predlog |
 |---|---|---|---|
-| Prodavnica programa (03–07) | tri kartice gore: Istraži, Instalirano, Ažuriranja; pretraga; veliki baner koji se smenjuje; mreža kartica programa (ikona, naziv, opis u dva reda, kvačica ako je instaliran); "Ostale kategorije" na dnu | nema; programi se instaliraju `apt`-om | program "Programi" sa ta tri dela, nad `apt`-om (i Flatpak-om ako ga uvedemo) |
-| Instalirano (08–11) | spisak po grupama (Programi, Web programi, Sistemski, Dodaci): ikona, naziv, veličina, dugme "Ukloni"; sistemski bez dugmeta | nema | isti spisak, sistemske pakete C&B-a ne nuditi za uklanjanje |
+| Prodavnica programa (03–07) | tri kartice gore: Istraži, Instalirano, Ažuriranja; pretraga; veliki baner koji se smenjuje; mreža kartica programa (ikona, naziv, opis u dva reda, kvačica ako je instaliran); "Ostale kategorije" na dnu | **ima** program "Programi": tri kartice + Flatpak, baner i tri preporuke; baner se ne smenjuje, nema mreže kartica po kategorijama | kategorije po želji |
+| Instalirano (08–11) | spisak po grupama (Programi, Web programi, Sistemski, Dodaci): ikona, naziv, veličina, dugme "Ukloni"; sistemski bez dugmeta | **ima** (ručno instalirani paketi sa veličinom i "Ukloni"; zaštićeni bez dugmeta); bez podele na grupe | — |
 | Ažuriranja (12, 01) | strana "Ažurno, poslednja provera pre 12 min" sa dugmetom za osvežavanje; ažuriranja se instaliraju pri gašenju, na crnom ekranu sa trakom napretka i "Ne gasite računar" | `apt full-upgrade` u terminalu | strana Ažuriranja; instalacija pri gašenju kao kasniji korak (traži `systemd` offline-update) |
 | Pregled programa (13) | pretraga gore, sličice radnih površina, mreža programa sa **folderima** (Alati, Sistem), dok sa omiljenim i dugmetom mreže na dnu | pokretač postoji, bez foldera | folderi u pokretaču, sličice radnih površina iznad |
-| Folder programa (15, 16) | klik otvara veliku zaobljenu ploču sa nazivom i ikonama; olovka menja naziv | nema | uz foldere u pokretaču |
-| Prazno stanje (14) | velika siva ikona, naslov "Kamera nije pronađena", red objašnjenja | delimično | isti obrazac u svim našim programima kad nema sadržaja |
+| Folder programa (15, 16) | klik otvara veliku zaobljenu ploču sa nazivom i ikonama; olovka menja naziv | delimično: grupe su leva kolona menija; sopstvena grupa se preimenuje i briše desnim klikom; velike ploče nema | ploča samo ako se meni vrati na mrežu ikona |
+| Prazno stanje (14) | velika siva ikona, naslov "Kamera nije pronađena", red objašnjenja | **ima** (`EmptyState`: Fajlovi, pregled prozora, obaveštenja, Kamera, PDF) | ostali programi kad dobiju prazne spiskove |
 | Terminal (17) | zaobljen prozor, nova kartica levo, pregled kartica i meni desno, naslov na sredini, boje u izlazu | naš terminal postoji | uporediti zaglavlje i kartice |
 | Snimak ekrana (18) | ploča na dnu: Izbor / Ekran / Prozor, prekidač foto–video, veliko okruglo dugme za snimanje, prekidač "prikaži pokazivač"; izbor sa ručkama | vidi odeljak "Snimak ekrana kao u Fedori" | jednostavnija varijanta iste stvari; uzeti izbor Izbor/Ekran/Prozor i "prikaži pokazivač" |
 

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             xmlns:views="using:CloudAndBear.Ui.Views"
              x:Class="CloudAndBear.Ui.Views.CalendarFlyoutView"
              x:DataType="vm:DesktopViewModel">
 
@@ -18,8 +19,8 @@
             <Path Classes="icon" Data="{x:Static vm:Icons.BellOff}" />
           </Button>
         </Grid>
-        <TextBlock Classes="caption muted nonews" Text="Nema novih obaveštenja" HorizontalAlignment="Center" Margin="0,16"
-                   IsVisible="{Binding !Notifications.HasItems}" />
+        <views:EmptyState x:Name="NoNews" Icon="{x:Static vm:Icons.BellOff}" Title="Nema novih obaveštenja"
+                          IsVisible="{Binding !Notifications.HasItems}" />
         <ScrollViewer MaxHeight="{Binding NotificationListHeight}" IsVisible="{Binding Notifications.HasItems}">
           <ItemsControl ItemsSource="{Binding Notifications.Items}">
             <ItemsControl.ItemTemplate>

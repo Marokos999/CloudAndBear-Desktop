@@ -53,6 +53,7 @@ public sealed class ShortcutsViewModel : ViewModelBase
             new("Ctrl + Alt + N", "Obaveštenja i kalendar", Key.N, Ctrl | Alt),
             new("Ctrl + Alt + P", "Meni napajanja", Key.P, Ctrl | Alt),
             new("Ctrl + Alt + W", "Birač pozadine", Key.W, Ctrl | Alt),
+            new("Super + O", "Pregled svih prozora", Key.O, Super),
             new("Super + W", "Pozadine preko celog ekrana", Key.W, Super),
             new("Ctrl + Alt + B", "Sakrij ili prikaži traku i dok", Key.B, Ctrl | Alt),
             new("Ctrl + Alt + L", "Zaključaj ekran", Key.L, Ctrl | Alt),
@@ -63,6 +64,7 @@ public sealed class ShortcutsViewModel : ViewModelBase
             new("Print Screen", "Izaberi deo ekrana mišem", Key.Snapshot, KeyModifiers.None),
             new("Shift + Print Screen", "Ceo ekran odmah", Key.Snapshot, Shift),
             new("Alt + Print Screen", "Samo aktivni prozor", Key.Snapshot, Alt),
+            new("Super + Print Screen", "Ploča za snimak: izbor, ekran ili prozor, slika ili video", Key.Snapshot, Super),
             new("Ctrl + Shift + Print Screen", "Video snimak ekrana: početak i kraj", Key.Snapshot, Ctrl | Shift),
         ]),
     ];

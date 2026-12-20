@@ -91,6 +91,8 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </views:FileListBox>
+          <views:EmptyState x:Name="EmptyFolder" Icon="{x:Static vm:Icons.Folder}" Title="{Binding EmptyTitle}" Text="{Binding EmptyText}"
+                            IsVisible="{Binding IsEmptyFolder}" />
           <TextBlock Classes="problem" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" Foreground="{DynamicResource DangerBrush}"
                      HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" />
         </Panel>

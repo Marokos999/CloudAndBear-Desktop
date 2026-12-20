@@ -11,8 +11,15 @@
         <Grid>
           <!-- mala slika kamere (640×480) se uvećava na prozor: kvalitetno uvećanje je manje mutno -->
           <Image x:Name="Preview" Stretch="Uniform" RenderTransformOrigin="50%,50%" RenderOptions.BitmapInterpolationMode="HighQuality" />
-          <TextBlock x:Name="ProblemText" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" Foreground="White" TextWrapping="Wrap"
-                     TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Margin="16" />
+          <StackPanel IsVisible="{Binding HasProblem}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" MaxWidth="420" Margin="16">
+            <Viewbox Width="64" Height="64" Opacity="0.5">
+              <Panel Width="16" Height="16">
+                <Path Classes="icon" Stroke="White" Data="{x:Static vm:Icons.Camera}" />
+              </Panel>
+            </Viewbox>
+            <TextBlock Classes="title" Text="Nema slike sa kamere" Foreground="White" HorizontalAlignment="Center" />
+            <TextBlock x:Name="ProblemText" Text="{Binding Problem}" Foreground="White" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+          </StackPanel>
         </Grid>
       </Border>
       <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">

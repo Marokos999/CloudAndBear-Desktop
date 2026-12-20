@@ -32,7 +32,10 @@ public sealed partial class SoftwareViewModel
         get => _tab;
         set
         {
-            if (!Set(ref _tab, Math.Clamp(value, ExploreTab, UpdatesTab))) return;
+            if (!Set(ref _tab, Math.Clamp(value, ExploreTab, FlatpakTab))) return;
+
+            Raise(nameof(IsFlatpak));
+            if (_tab == FlatpakTab) _ = SearchFlatpakAsync();
 
             Raise(nameof(IsExplore));
             Raise(nameof(IsInstalled));

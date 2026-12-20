@@ -667,7 +667,7 @@ twin.Close();
 desktop.Open(App("Terminal"));
 Pump();
 var tw = desktop.Windows.Single(w => w.Title == "Terminal");
-var tterm = (TerminalViewModel)tw.Content;
+var tterm = ((TerminalTabsViewModel)tw.Content).Active;
 Check(window.FocusManager?.GetFocusedElement() is TerminalControl, "Terminal u desktopu: tastatura je odmah u terminalu");
 Check(tterm.Emulator.Screen.ScreenText().Contains("CloudAndBear") && tterm.Emulator.Screen.ScreenText().Contains("marko@cloudandbear:~$"), "Terminal u desktopu: izmišljena ljuska ispisuje prompt");
 window.KeyTextInput("echo cao");
@@ -3666,7 +3666,7 @@ if (wall is not null)
     Check(!md.IsFlyoutOpen, "Desni klik: levi klik po desktopu ne otvara meni");
     Right(new Point(300, 200));
     Check(md.IsMenuOpen && menu.IsEffectivelyVisible && Where(menu).Position == new Point(300, 200)
-          && Texts() == "Otvori Terminal, Fajlovi, Izaberi pozadinu, Sakrij ikone na desktopu, Podešavanja, Zaključaj",
+          && Texts() == "Otvori Terminal, Fajlovi, Pregled prozora, Izaberi pozadinu, Sakrij ikone na desktopu, Podešavanja, Zaključaj",
         $"Desni klik: meni na desktopu, na mestu miša ({Where(menu)}; {Texts()})");
     mWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "52-meni-desktopa.png"), new PngBitmapEncoderOptions());
     Right(new Point(600, 350));
@@ -5984,7 +5984,7 @@ if (wall is not null)
     }
 
     SuperKey(Key.Enter, PhysicalKey.Enter);
-    Check(sup.Windows.Count == 1 && sup.ActiveWindow?.Content is TerminalViewModel, "Super: Super+Enter otvara Terminal");
+    Check(sup.Windows.Count == 1 && sup.ActiveWindow?.Content is TerminalTabsViewModel, "Super: Super+Enter otvara Terminal");
     SuperKey(Key.E, PhysicalKey.E);
     Check(sup.Windows.Count == 2 && sup.ActiveWindow?.Content is FilesViewModel, "Super: Super+E otvara Fajlove");
     var supFirst = sup.Windows[0];
@@ -6786,7 +6786,7 @@ if (wall is not null)
     mg.OpenApp("Terminal");
     MPump();
     var termMenu = MAll<TerminalControl>().Last().ContextMenu();
-    Check(termMenu.Select(m => m.Text).SequenceEqual(["Kopiraj", "Nalepi"]) && !termMenu[0].Command.CanExecute(null), "Terminal: meni na desni klik");
+    Check(termMenu.Select(m => m.Text).SequenceEqual(["Kopiraj", "Nalepi", "Nova kartica"]) && !termMenu[0].Command.CanExecute(null), "Terminal: meni na desni klik");
 
     // ikone na desktopu
     var deskFolder = mg.DesktopFolder;
@@ -7072,6 +7072,417 @@ if (wall is not null)
     Check(LinuxVaultService.InitArguments("/c").SequenceEqual(["-init", "-q", "--", "/c"]) && LinuxVaultService.MountArguments("/c", "/m").SequenceEqual(["-q", "--", "/c", "/m"]),
         "Sef: lozinka nije među argumentima programa");
     vaWindow.Close();
+}
+
+// ================= Pregled svih prozora =================
+{
+    var ovView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var ovWindow = new Window { Width = 1280, Height = 800, Content = ovView };
+    ovWindow.Show();
+    var ov = (DesktopViewModel)ovView.DataContext!;
+    void OPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    IEnumerable<T> OAll<T>() where T : Visual => ((Visual)ovWindow).GetVisualDescendants().OfType<T>();
+    OPump();
+    ov.ToggleOverview();
+    OPump();
+    var ovPopup = OAll<Border>().Single(b => b.Name == "OverviewPopup");
+    Check(ov.IsOverviewOpen && ovPopup.IsEffectivelyVisible && !ov.HasOverviewWindows && OAll<EmptyState>().Single(t => t.Name == "OverviewEmpty").IsEffectivelyVisible,
+        "Pregled: bez prozora piše da ih nema");
+    ov.ToggleOverview();
+    ov.OpenApp("Terminal");
+    ov.OpenApp("Sistem");
+    ov.GoToEnvironment(2);
+    ov.OpenApp("Uređivač teksta");
+    OPump();
+    ov.ToggleOverview();
+    OPump();
+    var ovCards = OAll<Button>().Where(b => b.Classes.Contains("overcard")).ToList();
+    Check(ov.OverviewWindows.Select(w => w.Title).SequenceEqual(["Bez naslova", "Sistem", "Terminal"]) && ovCards.Count == 3 && ovCards.All(c => c.IsEffectivelyVisible)
+          && ov.OverviewWindows[0].Place == "" && ov.OverviewWindows[1].Place == ov.Dock.Environments[0].Title,
+        $"Pregled: kartica za svaki prozor, izabrano okruženje prvo ({string.Join(", ", ov.OverviewWindows.Select(w => w.Title + "/" + w.Place))})");
+    var ovShots = OAll<Avalonia.Controls.Shapes.Rectangle>().Where(r => r.Classes.Contains("overshot")).ToList();
+    Check(ovShots.Count == 3 && ovShots[0].Fill is VisualBrush && ovShots[1].Fill is null, "Pregled: vidljiv prozor ima umanjenu sliku, a onaj iz drugog okruženja ikonu");
+    ovWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "69-pregled-prozora.png"), new PngBitmapEncoderOptions());
+    ov.OverviewWindows[2].ChooseCommand.Execute(null);
+    OPump();
+    Check(!ov.IsOverviewOpen && ov.ActiveWindow!.Title == "Terminal" && ov.Dock.Selected == ov.Dock.Environments[0], "Pregled: izbor aktivira prozor i prelazi u njegovo okruženje");
+    ov.ToggleOverview();
+    OPump();
+    ov.OverviewWindows.Single(w => w.Title == "Sistem").CloseCommand.Execute(null);
+    OPump();
+    Check(ov.IsOverviewOpen && ov.Windows.Count == 2 && ov.OverviewWindows.Count == 2 && ov.OverviewWindows.All(w => w.Title != "Sistem"), "Pregled: dugme na kartici zatvara prozor, pregled ostaje");
+    ov.CloseFlyouts();
+    ov.LockCommand.Execute(null);
+    ov.ToggleOverview();
+    Check(!ov.IsOverviewOpen, "Pregled: ne otvara se dok je ekran zaključan");
+    ovWindow.Close();
+}
+
+// ================= Ploča za snimak ekrana =================
+{
+    var cpRecorder = new FakeScreenRecorder();
+    var cpView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero), Recorder = cpRecorder });
+    var cpWindow = new Window { Width = 1280, Height = 800, Content = cpView };
+    cpWindow.Show();
+    var cp = (DesktopViewModel)cpView.DataContext!;
+    cp.CaptureDelay = TimeSpan.Zero;
+    void CPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    T COne<T>(string name) where T : Control => ((Visual)cpWindow).GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+    int CShots() => Directory.Exists(cp.ScreenshotFolder) ? Directory.GetFiles(cp.ScreenshotFolder, "*.png").Length : 0;
+    CPump();
+    cp.OpenApp("Terminal");
+    CPump();
+    cp.ToggleCapturePanel();
+    CPump();
+    Check(cp.IsCapturePanelOpen && COne<Border>("CapturePanel").IsEffectivelyVisible && cp.IsCaptureRegion && COne<RadioButton>("CaptureRegionChoice").IsChecked == true
+          && cp.CaptureHint == "Prevuci mišem deo ekrana koji se snima.", "Ploča za snimak: Super+Print Screen je otvara, izabran je izbor mišem");
+    cpWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "70-ploca-za-snimak.png"), new PngBitmapEncoderOptions());
+    COne<RadioButton>("CaptureScreenChoice").IsChecked = true;
+    CPump();
+    var cpBefore = CShots();
+    Check(cp.CaptureMode == DesktopViewModel.CaptureScreen_ && cp.CaptureHint == "Snima se ceo ekran.", "Ploča za snimak: izbor Ekran");
+    COne<Button>("CaptureRun").Command!.Execute(null);
+    CPump();
+    Check(!cp.IsCapturePanelOpen && CShots() == cpBefore + 1, $"Ploča za snimak: dugme zatvara ploču i snima ceo ekran ({cpBefore} -> {CShots()})");
+    cp.ToggleCapturePanel();
+    cp.CaptureMode = DesktopViewModel.CaptureWindow;
+    cp.RunCapture();
+    CPump();
+    Check(CShots() == cpBefore + 2 && cp.Notice.StartsWith("Snimak"), $"Ploča za snimak: izbor Prozor snima aktivni prozor ({cp.Notice})");
+    cp.ToggleCapturePanel();
+    cp.CaptureVideo = true;
+    CPump();
+    Check(!cp.CanChooseCaptureMode && cp.CaptureHint.StartsWith("Video snima ceo ekran"), "Ploča za snimak: video uvek snima ceo ekran");
+    cp.RunCapture();
+    CPump();
+    Check(cp.IsRecording && !cp.IsCapturePanelOpen, "Ploča za snimak: sa prekidačem Video dugme počinje video snimak");
+    cp.ToggleRecording();
+    cp.CaptureVideo = false;
+    cp.LockCommand.Execute(null);
+    cp.ToggleCapturePanel();
+    Check(!cp.IsCapturePanelOpen, "Ploča za snimak: ne otvara se dok je ekran zaključan");
+    cpWindow.Close();
+}
+
+// ================= PDF čitač =================
+{
+    Check(PopplerPdfService.ParsePages("Title: x\nPages:          12\nEncrypted: no\n") == 12 && PopplerPdfService.ParsePages("greška") == 0, "PDF: broj strana iz ispisa pdfinfo");
+    Check(PopplerPdfService.RenderArguments("/d/a b.pdf", 3, 110, "/tmp/x").SequenceEqual(["-png", "-singlefile", "-r", "110", "-f", "3", "-l", "3", "--", "/d/a b.pdf", "/tmp/x"]),
+        "PDF: pdftoppm crta jednu stranu u zadatoj rezoluciji");
+    Check(PdfViewModel.DpiFor(null) == 110 && PdfViewModel.DpiFor(1.2) == 110 && PdfViewModel.DpiFor(2) == 220 && PdfViewModel.DpiFor(4) == 330, "PDF: veće uvećanje traži veću rezoluciju");
+
+    using var pdfPixels = new RenderTargetBitmap(new PixelSize(60, 80));
+    using var pdfStream = new MemoryStream();
+    pdfPixels.Save(pdfStream);
+    var pdfService = new FakePdfService { Pages = 3, Image = pdfStream.ToArray() };
+    var pdfView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero), Pdf = pdfService });
+    var pdfWindow = new Window { Width = 1280, Height = 800, Content = pdfView };
+    pdfWindow.Show();
+    var pdfDesk = (DesktopViewModel)pdfView.DataContext!;
+    for (var i = 0; i < 4; i++) Pump();
+    Check(pdfDesk.OpenFile("/home/korisnik/Uputstvo.pdf") is null && pdfDesk.ActiveWindow!.Content is PdfViewModel, "PDF: fajl se otvara u našem čitaču");
+    var pdfVm = (PdfViewModel)pdfDesk.ActiveWindow!.Content!;
+    for (var i = 0; i < 4; i++) Pump();
+    Check(pdfVm.PageCount == 3 && pdfVm.Page == 1 && pdfVm.PageText == "1 / 3" && pdfVm.Bitmap is not null && pdfDesk.ActiveWindow.Title == "Uputstvo.pdf"
+          && pdfService.Rendered.SequenceEqual([(1, 110)]) && !pdfVm.Previous.CanExecute(null) && pdfVm.Next.CanExecute(null),
+        $"PDF: prva strana i broj strana ({pdfVm.PageText}, {pdfVm.Problem})");
+    pdfVm.Next.Execute(null);
+    pdfVm.Last.Execute(null);
+    Check(pdfVm.Page == 3 && pdfVm.PageText == "3 / 3" && !pdfVm.Next.CanExecute(null) && pdfService.Rendered.Last() == (3, 110), "PDF: listanje do poslednje strane");
+    pdfVm.Page = 99;
+    Check(pdfVm.Page == 3, "PDF: strana van opsega se svodi na poslednju");
+    pdfVm.Zoom = 2;
+    Check(pdfService.Rendered.Last() == (3, 220), "PDF: uvećana strana se crta iznova u većoj rezoluciji");
+    pdfWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "71-pdf-citac.png"), new PngBitmapEncoderOptions());
+    var pdfCount = pdfDesk.Windows.Count;
+    pdfDesk.OpenFile("/home/korisnik/Uputstvo.pdf");
+    Check(pdfDesk.Windows.Count == pdfCount, "PDF: isti fajl ne otvara drugi prozor");
+    pdfService.Pages = 0;
+    pdfDesk.OpenFile("/home/korisnik/Pokvaren.pdf");
+    Check(pdfDesk.ActiveWindow!.Content is PdfViewModel { HasProblem: true, Problem: "Ovaj PDF ne može da se otvori." }, "PDF: fajl koji se ne čita daje poruku");
+    pdfWindow.Close();
+}
+
+// ================= Prazno stanje =================
+{
+    var emHome = Path.Combine(Path.GetTempPath(), "cab-prazno-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(Path.Combine(emHome, "Prazna"));
+    File.WriteAllText(Path.Combine(emHome, "fajl.txt"), "x");
+    var emView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero), Files = new FileService(emHome) });
+    var emWindow = new Window { Width = 1280, Height = 800, Content = emView };
+    emWindow.Show();
+    var em = (DesktopViewModel)emView.DataContext!;
+    for (var i = 0; i < 4; i++) Pump();
+    em.OpenFolder(emHome);
+    var emFiles = (FilesViewModel)em.ActiveWindow!.Content!;
+    var emFirst = emFiles.RefreshAsync();
+    WaitFor(() => emFirst);
+    for (var i = 0; i < 4; i++) Pump();
+    var emState = ((Visual)emWindow).GetVisualDescendants().OfType<EmptyState>().Single(s => s.Name == "EmptyFolder");
+    Check(!emFiles.IsEmptyFolder && !emState.IsVisible, "Prazno stanje: folder sa fajlovima ga nema");
+    var emGo = emFiles.GoAsync(Path.Combine(emHome, "Prazna"));
+    WaitFor(() => emGo);
+    for (var i = 0; i < 4; i++) Pump();
+    var emTexts = emState.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text).ToList();
+    Check(emFiles.IsEmptyFolder && emState.IsEffectivelyVisible && emTexts.SequenceEqual(["Fascikla je prazna", "Nova fascikla se pravi dugmetom gore ili desnim klikom."])
+          && emState.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Data is not null,
+        $"Prazno stanje: prazna fascikla ima ikonu, naslov i objašnjenje ({string.Join(" | ", emTexts)})");
+    emWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "72-prazno-stanje.png"), new PngBitmapEncoderOptions());
+    var emOnly = new EmptyState { Title = "Samo naslov" };
+    Check(Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(emOnly).OfType<TextBlock>().Count(t => t.IsVisible) == 1, "Prazno stanje: bez objašnjenja ostaje samo naslov");
+    emWindow.Close();
+    Directory.Delete(emHome, recursive: true);
+}
+
+// ================= Meni: preimenovanje i brisanje sopstvene grupe =================
+{
+    var rgView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var rgWindow = new Window { Width = 1280, Height = 800, Content = rgView };
+    rgWindow.Show();
+    var rg = (DesktopViewModel)rgView.DataContext!;
+    void RPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    RPump();
+    rg.IsLauncherOpen = true;
+    RPump();
+    var rgTerminal = rg.FilteredApps.Single(a => a.Title == "Terminal");
+    var rgSystem = rg.FilteredApps.First(a => a.Title == "Sistem");
+    rg.StartNewGroup(rgTerminal);
+    rg.NewGroupName = "Posao";
+    rg.ConfirmNewGroup();
+    rg.MoveToFolder(rgSystem, "Posao");
+    RPump();
+    Check(rg.IsOwnFolder("Posao") && !rg.IsOwnFolder("Razvoj") && !rg.IsOwnFolder(DesktopViewModel.AllFolder) && !rg.IsOwnFolder(DesktopViewModel.FavoritesFolder),
+        "Grupe: samo grupa koju je korisnik napravio može da se menja");
+    rg.StartRenameGroup("Razvoj");
+    Check(!rg.IsNamingGroup, "Grupe: stalna grupa se ne preimenuje");
+    rg.OpenFolderMenu("Posao", new Point(200, 200));
+    RPump();
+    Check(rg.IsMenuOpen && rg.TaskMenu!.Actions.Select(a => a.Text).SequenceEqual(["Preimenuj grupu", "Obriši grupu"]), "Grupe: desni klik na sopstvenu grupu nudi preimenovanje i brisanje");
+    rg.TaskMenu!.Actions[0].Command.Execute(null);
+    RPump();
+    Check(rg.IsNamingGroup && rg.IsLauncherOpen && rg.NewGroupName == "Posao" && rg.NamingGroupText == "Novo ime grupe Posao", "Grupe: preimenovanje otvara polje sa starim imenom");
+    rg.NewGroupName = "Firma";
+    rg.ConfirmNewGroup();
+    RPump();
+    var rgTitles = rg.LauncherFolders.Select(f => f.Title).ToList();
+    Check(!rg.IsNamingGroup && rgTitles.Contains("Firma") && !rgTitles.Contains("Posao") && rg.Services.Settings.Current.LauncherGroups!.Values.All(v => v == "Firma")
+          && rg.Services.Settings.Current.LauncherGroups.Count == 2 && rg.LauncherFolder == "Firma",
+        $"Grupe: novo ime dobijaju svi programi grupe ({string.Join(", ", rgTitles)})");
+    rg.RemoveGroup("Firma");
+    RPump();
+    Check(rg.Services.Settings.Current.LauncherGroups is null && rg.LauncherFolders.All(f => f.Title != "Firma") && rg.LauncherFolder == DesktopViewModel.AllFolder,
+        "Grupe: brisanje vraća programe u njihove grupe");
+    rgWindow.Close();
+}
+
+// ================= Softver: Flatpak =================
+{
+    var fpParsed = LinuxFlatpakService.Parse("org.mozilla.firefox\tFirefox\tPregledač\nNo matches found\norg.gimp.GIMP\tGIMP\n", false, new HashSet<string> { "org.gimp.GIMP" });
+    Check(fpParsed.Count == 2 && fpParsed[0] == new FlatpakApp("org.mozilla.firefox", "Firefox", "Pregledač", false) && fpParsed[1].Installed && fpParsed[1].Description == "",
+        "Flatpak: ispis pretrage se čita po kolonama, poruke se preskaču");
+    Check(LinuxFlatpakService.IsValidId("org.mozilla.firefox") && !LinuxFlatpakService.IsValidId("a; rm -rf ~") && !LinuxFlatpakService.IsValidId("firefox")
+          && !LinuxFlatpakService.IsValidId("org.x.$(id)"), "Flatpak: oznaka programa sme da ima samo bezbedne znake");
+    var fpLinux = new LinuxFlatpakService("/usr/bin/flatpak");
+    var fpInstall = fpLinux.Install("org.gimp.GIMP");
+    Check(fpInstall.Program == "/bin/sh" && fpInstall.Arguments[^1] == "org.gimp.GIMP" && fpInstall.Arguments[1].Contains("remote-add --user --if-not-exists flathub")
+          && fpInstall.Arguments[1].Contains("install --user -y flathub \"$1\"") && !fpInstall.Arguments[1].Contains("org.gimp"),
+        "Flatpak: instalacija je za korisnika, oznaka ide kao argument a ne u tekst naredbe");
+    Check(fpLinux.Install("x; reboot").Arguments[^1] == "" && fpLinux.Remove("org.gimp.GIMP").Arguments.SequenceEqual(["uninstall", "--user", "-y", "--", "org.gimp.GIMP"]),
+        "Flatpak: neispravna oznaka se ne prosleđuje; uklanjanje je za korisnika");
+
+    var fpFake = new FakeFlatpakService { IsAvailable = false };
+    fpFake.Catalog.Add(new FlatpakApp("org.gimp.GIMP", "GIMP", "Obrada slika", false));
+    fpFake.Catalog.Add(new FlatpakApp("org.mozilla.firefox", "Firefox", "Pregledač", false));
+    var fpRan = new List<PackageCommand>();
+    Action? fpDone = null;
+    var fpVm = new SoftwareViewModel(new FakeSoftwareService(), (c, done) =>
+    {
+        fpRan.Add(c);
+        fpDone = done;
+    }) { Flatpak = fpFake };
+    fpVm.Tab = SoftwareViewModel.FlatpakTab;
+    Pump();
+    Check(fpVm.IsFlatpak && !fpVm.HasFlatpak && fpVm.FlatpakStatus.StartsWith("Flatpak nije instaliran") && fpVm.FlatpakRows.Count == 0, "Flatpak: bez programa flatpak kartica kaže šta treba");
+    fpFake.IsAvailable = true;
+    var fpTask = fpVm.SearchFlatpakAsync();
+    WaitFor(() => fpTask);
+    Check(fpVm.FlatpakRows.Count == 0 && fpVm.FlatpakStatus.StartsWith("Nijedan Flatpak program nije instaliran"), "Flatpak: prazna pretraga pokazuje instalirano (ništa)");
+    fpVm.FlatpakQuery = "gimp";
+    fpTask = fpVm.SearchFlatpakAsync();
+    WaitFor(() => fpTask);
+    Check(fpVm.FlatpakRows.Select(r => r.Id).SequenceEqual(["org.gimp.GIMP"]) && fpVm.FlatpakStatus == "Nađeno: 1" && !fpVm.InstallFlatpak.CanExecute(null), "Flatpak: pretraga nalazi program");
+    fpVm.SelectedFlatpak = fpVm.FlatpakRows[0];
+    Check(fpVm.InstallFlatpak.CanExecute(null) && !fpVm.RemoveFlatpak.CanExecute(null), "Flatpak: neinstaliran program može samo da se instalira");
+    fpVm.InstallFlatpak.Execute(null);
+    Pump();
+    Check(fpRan.Count == 1 && fpRan[0].Arguments.SequenceEqual(["install", "org.gimp.GIMP"]) && fpVm.FlatpakStatus == "Radnja je otvorena u prozoru terminala.", "Flatpak: instalacija ide u prozor terminala");
+    fpFake.Apply(fpRan[0]);
+    fpDone!();
+    WaitFor(() => fpVm.Ready);
+    Check(fpVm.FlatpakRows.Single().StateText == "instaliran", "Flatpak: posle radnje spisak se osvežava");
+    fpVm.SelectedFlatpak = fpVm.FlatpakRows[0];
+    Check(!fpVm.InstallFlatpak.CanExecute(null) && fpVm.RemoveFlatpak.CanExecute(null), "Flatpak: instaliran program može da se ukloni");
+
+    var fpView = new SoftwareView { DataContext = fpVm };
+    var fpWindow = new Window { Width = 760, Height = 640, Content = fpView };
+    fpWindow.Show();
+    for (var i = 0; i < 4; i++) Pump();
+    Check(((Visual)fpWindow).GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "FlatpakList").IsEffectivelyVisible
+          && ((Visual)fpWindow).GetVisualDescendants().OfType<Button>().Count(b => b.Classes.Contains("softtab")) == 4, "Flatpak: četvrta kartica u prozoru Softvera");
+    fpWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "73-flatpak.png"), new PngBitmapEncoderOptions());
+    fpWindow.Close();
+}
+
+// ================= Meni: pretraga nalazi podešavanja i fajlove =================
+{
+    Check(DesktopViewModel.FindSettingsPages("zvu").SequenceEqual(["Zvuk"]) && DesktopViewModel.FindSettingsPages("lozinka").SequenceEqual(["Nalozi i SSH", "Zaključavanje ekrana"])
+          && DesktopViewModel.FindSettingsPages("z").Count == 0 && DesktopViewModel.FindSettingsPages("qqq").Count == 0, "Pretraga: strane Podešavanja po naslovu i ključnim rečima");
+    var fnHome = Path.Combine(Path.GetTempPath(), "cab-nalazi-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(Path.Combine(fnHome, "Dokumenti", "Posao", "Duboko", "Predaleko"));
+    Directory.CreateDirectory(Path.Combine(fnHome, ".skriveno"));
+    File.WriteAllText(Path.Combine(fnHome, "Dokumenti", "Izveštaj mart.txt"), "x");
+    File.WriteAllText(Path.Combine(fnHome, "Dokumenti", "Posao", "izveštaj april.txt"), "x");
+    File.WriteAllText(Path.Combine(fnHome, "Dokumenti", "Posao", "Duboko", "Predaleko", "izveštaj maj.txt"), "x");
+    File.WriteAllText(Path.Combine(fnHome, ".skriveno", "izveštaj tajni.txt"), "x");
+    var fnFound = DesktopViewModel.FindFiles(fnHome, "izveštaj").Select(Path.GetFileName).ToList();
+    Check(fnFound.SequenceEqual(["Izveštaj mart.txt", "izveštaj april.txt"]), $"Pretraga: fajlovi do tri nivoa, bez skrivenih ({string.Join(", ", fnFound)})");
+    Check(DesktopViewModel.FindFiles(fnHome, "i").Count == 0 && DesktopViewModel.FindFiles(fnHome, "izveštaj", 1).Count == 1, "Pretraga: bar dva slova i ograničen broj nalaza");
+
+    var fnView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero), Files = new FileService(fnHome) });
+    var fnWindow = new Window { Width = 1280, Height = 800, Content = fnView };
+    fnWindow.Show();
+    var fn = (DesktopViewModel)fnView.DataContext!;
+    void FPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    FPump();
+    fn.IsLauncherOpen = true;
+    fn.LauncherQuery = "posao";
+    WaitFor(() => fn.Finding);
+    FPump();
+    var fnList = ((Visual)fnWindow).GetVisualDescendants().OfType<ItemsControl>().Single(l => l.Name == "FindList");
+    Check(fn.LauncherFinds.Select(f => f.Title + "/" + f.Detail).SequenceEqual(["Posao/Dokumenti"]) && fnList.IsEffectivelyVisible, "Pretraga: folder iz ličnog foldera se vidi u meniju");
+    fn.LauncherQuery = "zvuk";
+    WaitFor(() => fn.Finding);
+    FPump();
+    Check(fn.LauncherFinds.Select(f => f.Title + "/" + f.Detail).SequenceEqual(["Zvuk/Podešavanja"]) && !fn.FilteredApps.Any(), "Pretraga: strana Podešavanja se vidi u meniju");
+    fnWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "74-pretraga-nalazi.png"), new PngBitmapEncoderOptions());
+    SettingsView.OnePage = true;
+    fn.OpenSelected();
+    FPump();
+    SettingsView.OnePage = false;
+    Check(!fn.IsLauncherOpen && fn.ActiveWindow?.Content is SettingsViewModel { RequestedPage: "Zvuk" }
+          && ((Visual)fnWindow).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PageTitle").Text == "Zvuk",
+        "Pretraga: Enter bez programa otvara Podešavanja na nađenoj strani");
+    fn.IsLauncherOpen = true;
+    fn.LauncherQuery = "12*3";
+    FPump();
+    Check(fn.LauncherFinds.Count == 0 && fn.HasLauncherResult, "Pretraga: račun ne traži fajlove");
+    fn.LauncherQuery = "";
+    Check(fn.LauncherFinds.Count == 0 && !fn.HasLauncherFinds, "Pretraga: prazan upit nema nalaza");
+    fnWindow.Close();
+    Directory.Delete(fnHome, recursive: true);
+}
+
+// ================= Slaganje: 25/50/25 na širokom ekranu =================
+{
+    var cpArea = new Rect(0, 0, 2560, 1040);
+    Check(DesktopViewModel.CenteredPlaces(cpArea, 2) is null && DesktopViewModel.CenteredPlaces(new Rect(0, 0, 1920, 1040), 3) is null,
+        "Slaganje: raspored sa sredinom važi samo za široki ekran i bar tri prozora");
+    var cp3 = DesktopViewModel.CenteredPlaces(cpArea, 3)!;
+    Check(cp3[0] == new Rect(645, 0, 1270, 1040) && cp3[1] == new Rect(0, 0, 635, 1040) && cp3[2] == new Rect(1925, 0, 635, 1040),
+        $"Slaganje: tri prozora su 25/50/25 sa razmakom ({cp3[0]}; {cp3[1]}; {cp3[2]})");
+    var cp5 = DesktopViewModel.CenteredPlaces(cpArea, 5)!;
+    Check(cp5[1] == new Rect(0, 0, 635, 515) && cp5[3] == new Rect(0, 525, 635, 515) && cp5[2] == new Rect(1925, 0, 635, 515) && cp5[4] == new Rect(1925, 525, 635, 515)
+          && cp5[0] == cp3[0], $"Slaganje: četvrti i peti prozor dele bočne kolone ({cp5[3]}; {cp5[4]})");
+    var cp4 = DesktopViewModel.CenteredPlaces(cpArea, 4)!;
+    Check(cp4[2] == new Rect(1925, 0, 635, 1040) && cp4[1].Height == 515 && cp4[3].Bottom == 1040, "Slaganje: sa četiri prozora desna kolona ostaje cela");
+    for (var n = 3; n <= 7; n++)
+    {
+        var cpAll = DesktopViewModel.CenteredPlaces(cpArea, n)!;
+        var cpOverlap = cpAll.SelectMany((a, i) => cpAll.Skip(i + 1).Select(b => a.Intersects(b))).Any(x => x);
+        Check(!cpOverlap && cpAll.All(r => cpArea.Contains(r) && r.Width > 0 && r.Height > 0), $"Slaganje: {n} prozora se ne preklapa i staje na ekran");
+    }
+}
+
+// ================= Softver: naslovna strana sa banerom i preporukama =================
+{
+    var ftVm = new SoftwareViewModel(new FakeSoftwareService(), (_, _) => { });
+    WaitFor(() => ftVm.Ready);
+    var ftView = new SoftwareView { DataContext = ftVm };
+    var ftWindow = new Window { Width = 760, Height = 640, Content = ftView };
+    ftWindow.Show();
+    for (var i = 0; i < 4; i++) Pump();
+    var ftPanel = ((Visual)ftWindow).GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "FeaturedPanel");
+    var ftCards = ((Visual)ftWindow).GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("featured")).ToList();
+    Check(ftVm.ShowFeatured && ftPanel.IsEffectivelyVisible && ftCards.Count == 3 && ftVm.Featured.Select(f => f.Package).SequenceEqual(["firefox-esr", "libreoffice", "gimp"])
+          && ftCards.Select(c => c.Bounds.Width).Distinct().Count() == 1, "Softver: baner i tri preporuke dok ništa nije traženo");
+    ftWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "75-softver-naslovna.png"), new PngBitmapEncoderOptions());
+    ftVm.Query = "nešto";
+    Check(!ftVm.ShowFeatured, "Softver: upit sklanja naslovnu stranu");
+    ftVm.Query = "";
+    ftVm.Featured[2].ShowCommand.Execute(null);
+    WaitFor(() => ftVm.Ready);
+    for (var i = 0; i < 4; i++) Pump();
+    Check(ftVm.Query == "gimp" && !ftVm.ShowFeatured && !ftPanel.IsVisible, "Softver: klik na preporuku traži taj program");
+    ftWindow.Close();
+}
+
+// ================= Terminal: kartice =================
+{
+    var ttView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var ttWindow = new Window { Width = 1280, Height = 800, Content = ttView };
+    ttWindow.Show();
+    var tt = (DesktopViewModel)ttView.DataContext!;
+    void TPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    T[] TAll<T>() where T : Visual => [.. ((Visual)ttWindow).GetVisualDescendants().OfType<T>()];
+    TPump();
+    tt.OpenApp("Terminal");
+    TPump();
+    var ttTabs = (TerminalTabsViewModel)tt.ActiveWindow!.Content!;
+    var ttStrip = TAll<Grid>().Single(g => g.Name == "TerminalTabStrip");
+    var ttControl = TAll<TerminalControl>().Single();
+    Check(ttTabs.Tabs.Count == 1 && !ttTabs.HasTabs && !ttStrip.IsVisible && ttControl.DataContext == ttTabs.Active && ttControl.Tabs == ttTabs
+          && ttWindow.FocusManager?.GetFocusedElement() == ttControl, "Kartice: jedan terminal nema traku i izgleda kao ranije");
+    Check(ttControl.ContextMenu().Select(m => m.Text).SequenceEqual(["Kopiraj", "Nalepi", "Nova kartica"]), "Kartice: desni klik nudi novu karticu");
+    var ttFirst = ttTabs.Active;
+    ttControl.Tabs!.NewTab();
+    TPump();
+    Check(ttTabs.Tabs.Count == 2 && ttTabs.HasTabs && ttStrip.IsEffectivelyVisible && ttTabs.Active != ttFirst && ttControl.DataContext == ttTabs.Active
+          && ttTabs.Tabs.Select(t => t.IsSelected).SequenceEqual([false, true]) && TAll<Border>().Count(b => b.Classes.Contains("termtab")) == 2
+          && ttWindow.FocusManager?.GetFocusedElement() == ttControl, "Kartice: nova kartica dobija svoju ljusku, traka se pojavljuje, tastatura ostaje u terminalu");
+    Check(ttControl.ContextMenu().Select(m => m.Text).SequenceEqual(["Kopiraj", "Nalepi", "Nova kartica", "Zatvori karticu"]), "Kartice: sa dve kartice meni nudi zatvaranje");
+    ttTabs.Active.SendText("x");
+    ttTabs.Move(1);
+    TPump();
+    Check(ttTabs.Active == ttFirst && ttControl.DataContext == ttFirst, "Kartice: prelazak na susednu karticu (ukrug)");
+    ttTabs.NewTab();
+    TPump();
+    ttWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "76-terminal-kartice.png"), new PngBitmapEncoderOptions());
+    Check(ttTabs.Tabs.Count == 3 && ttTabs.ActiveTab == ttTabs.Tabs[2] && ttTabs.Tabs.Select(t => t.Title).Distinct().Count() >= 1, "Kartice: treća kartica");
+    ttTabs.Tabs[1].CloseCommand.Execute(null);
+    TPump();
+    Check(ttTabs.Tabs.Count == 2 && ttTabs.ActiveTab == ttTabs.Tabs[1], "Kartice: zatvaranje kartice u pozadini ne menja izabranu");
+    ttTabs.CloseActive();
+    TPump();
+    Check(ttTabs.Tabs.Count == 1 && ttTabs.Active == ttFirst && !ttStrip.IsVisible && tt.Windows.Count == 1, "Kartice: zatvaranje izabrane prelazi na susednu; traka nestaje sa jednom");
+    ttTabs.CloseActive();
+    TPump();
+    Check(tt.Windows.Count == 0, "Kartice: zatvaranje poslednje kartice zatvara prozor");
+    ttWindow.Close();
 }
 
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)

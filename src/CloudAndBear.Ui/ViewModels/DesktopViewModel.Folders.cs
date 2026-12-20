@@ -137,7 +137,61 @@ public sealed partial class DesktopViewModel
     private string _newGroupName = "";
 
     /// <summary>U meniju je otvoreno polje za ime nove grupe.</summary>
-    public bool IsNamingGroup => _groupEntry is not null;
+    public bool IsNamingGroup => _groupEntry is not null || _renamedGroup is not null;
+
+    private string? _renamedGroup;
+
+    /// <summary>Grupa koju je korisnik sam napravio (može da se preimenuje i obriše); stalne grupe ne mogu.</summary>
+    public bool IsOwnFolder(string folder) => folder != AllFolder && !FolderOrder.Contains(folder);
+
+    /// <summary>Otvara polje za novo ime sopstvene grupe (olovka iz uzora).</summary>
+    public void StartRenameGroup(string folder)
+    {
+        if (!IsOwnFolder(folder)) return;
+
+        _groupEntry = null;
+        _renamedGroup = folder;
+        NewGroupName = folder;
+        IsLauncherOpen = true;
+        Raise(nameof(IsNamingGroup));
+        Raise(nameof(NamingGroupText));
+    }
+
+    /// <summary>Briše sopstvenu grupu: programi se vraćaju u grupe koje im daje sistem.</summary>
+    public void RemoveGroup(string folder) => ReplaceGroup(folder, null);
+
+    private void ReplaceGroup(string folder, string? name)
+    {
+        if (!IsOwnFolder(folder) || Services.Settings.Current.LauncherGroups is not { } current) return;
+
+        var groups = new Dictionary<string, string>();
+        foreach (var (program, group) in current)
+        {
+            if (group != folder) groups[program] = group;
+            else if (name is not null) groups[program] = name;
+        }
+
+        Services.Settings.Update(s => s with { LauncherGroups = groups.Count == 0 ? null : groups });
+        RefreshFolders();
+        if (name is not null) LauncherFolder = name;   // preimenovana grupa ostaje pred korisnikom
+        Raise(nameof(FilteredApps));
+    }
+
+    /// <summary>Desni klik na grupu u meniju: preimenovanje i brisanje (samo za sopstvene grupe).</summary>
+    public void OpenFolderMenu(string folder, Avalonia.Point at)
+    {
+        if (!IsOwnFolder(folder)) return;
+
+        OpenContextMenu(
+        [
+            new TaskMenuEntry("Preimenuj grupu", new RelayCommand(() => StartRenameGroup(folder))),
+            new TaskMenuEntry("Obriši grupu", new RelayCommand(() =>
+            {
+                RemoveGroup(folder);
+                IsLauncherOpen = true;
+            })),
+        ], at);
+    }
 
     public string NewGroupName
     {
@@ -145,12 +199,14 @@ public sealed partial class DesktopViewModel
         set => Set(ref _newGroupName, value);
     }
 
-    public string NamingGroupText => _groupEntry is null ? "" : $"Nova grupa za {_groupEntry.Title}";
+    public string NamingGroupText => _renamedGroup is not null ? $"Novo ime grupe {_renamedGroup}"
+        : _groupEntry is null ? "" : $"Nova grupa za {_groupEntry.Title}";
 
     /// <summary>Otvara polje za ime grupe u koju ide program.</summary>
     public void StartNewGroup(AppEntryViewModel entry)
     {
         _groupEntry = entry;
+        _renamedGroup = null;
         NewGroupName = "";
         IsLauncherOpen = true;
         Raise(nameof(IsNamingGroup));
@@ -159,9 +215,10 @@ public sealed partial class DesktopViewModel
 
     public void CancelNewGroup()
     {
-        if (_groupEntry is null) return;
+        if (_groupEntry is null && _renamedGroup is null) return;
 
         _groupEntry = null;
+        _renamedGroup = null;
         Raise(nameof(IsNamingGroup));
     }
 
@@ -169,8 +226,16 @@ public sealed partial class DesktopViewModel
     public void ConfirmNewGroup()
     {
         var entry = _groupEntry;
+        var renamed = _renamedGroup;
         var name = NewGroupName.Trim();
         CancelNewGroup();
+        if (renamed is not null)
+        {
+            if (name.Length > 24) name = name[..24];
+            if (name.Length > 0 && name != renamed && name != AllFolder) ReplaceGroup(renamed, name);
+            return;
+        }
+
         if (entry is null || name.Length == 0) return;
         if (name.Length > 24) name = name[..24];
         if (name == AllFolder) return;   // "Sve" nije grupa

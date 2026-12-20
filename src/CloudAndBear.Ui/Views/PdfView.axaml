@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             xmlns:views="using:CloudAndBear.Ui.Views"
+             x:Class="CloudAndBear.Ui.Views.PdfView"
+             x:DataType="vm:PdfViewModel"
+             Focusable="True">
+
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Left" Command="{Binding Previous}" />
+    <KeyBinding Gesture="PageUp" Command="{Binding Previous}" />
+    <KeyBinding Gesture="Back" Command="{Binding Previous}" />
+    <KeyBinding Gesture="Right" Command="{Binding Next}" />
+    <KeyBinding Gesture="PageDown" Command="{Binding Next}" />
+    <KeyBinding Gesture="Space" Command="{Binding Next}" />
+    <KeyBinding Gesture="Home" Command="{Binding First}" />
+    <KeyBinding Gesture="End" Command="{Binding Last}" />
+    <KeyBinding Gesture="OemPlus" Command="{Binding ZoomIn}" />
+    <KeyBinding Gesture="Add" Command="{Binding ZoomIn}" />
+    <KeyBinding Gesture="OemMinus" Command="{Binding ZoomOut}" />
+    <KeyBinding Gesture="Subtract" Command="{Binding ZoomOut}" />
+    <KeyBinding Gesture="D0" Command="{Binding Fit}" />
+  </UserControl.KeyBindings>
+
+  <Grid RowDefinitions="Auto,*" Margin="8" RowSpacing="8">
+    <WrapPanel ItemSpacing="6" LineSpacing="6">
+      <Button Classes="tool previous" Tag="{x:Static vm:Icons.ChevronLeft}" Content="Prethodna" Command="{Binding Previous}" Focusable="False" />
+      <Button Classes="tool next" Tag="{x:Static vm:Icons.ChevronRight}" Content="Sledeća" Command="{Binding Next}" Focusable="False" />
+      <TextBlock x:Name="PageText" Classes="muted" Text="{Binding PageText}" VerticalAlignment="Center" Margin="6,0" />
+      <Button Classes="tool zoomout" Content="−" Width="40" HorizontalContentAlignment="Center" Command="{Binding ZoomOut}" Focusable="False" />
+      <Button Classes="tool zoomin" Content="+" Width="40" HorizontalContentAlignment="Center" Command="{Binding ZoomIn}" Focusable="False" />
+      <Button Classes="tool fit" Tag="{x:Static vm:Icons.Maximize}" Content="Cela strana" Command="{Binding Fit}" Focusable="False" />
+      <Button Classes="tool folder" Tag="{x:Static vm:Icons.Folder}" Content="Fascikla" Command="{Binding ShowFolder}" Focusable="False" />
+    </WrapPanel>
+
+    <Border Grid.Row="1" Background="{DynamicResource TerminalBackgroundBrush}" CornerRadius="{DynamicResource RadiusS}" ClipToBounds="True">
+      <Panel>
+        <views:ImageCanvas x:Name="Canvas" Source="{Binding Bitmap}" Zoom="{Binding Zoom}" ShownZoom="{Binding ShownZoom}" />
+        <views:EmptyState x:Name="PdfProblem" Icon="{x:Static vm:Icons.File}" Title="Dokument nije otvoren" Text="{Binding Problem}"
+                          IsVisible="{Binding HasProblem}" />
+      </Panel>
+    </Border>
+  </Grid>
+</UserControl>

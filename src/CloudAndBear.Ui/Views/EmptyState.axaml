@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="CloudAndBear.Ui.Views.EmptyState"
+             IsHitTestVisible="False">
+  <!-- prazno stanje (uzor: GNOME programi): velika siva ikona, naslov i red objašnjenja, na sredini -->
+  <StackPanel Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Margin="24">
+    <Viewbox Width="64" Height="64" HorizontalAlignment="Center" Opacity="0.4">
+      <Panel Width="16" Height="16">
+        <Path x:Name="IconPath" Classes="icon" />
+      </Panel>
+    </Viewbox>
+    <TextBlock x:Name="TitleText" Classes="title" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center" />
+    <TextBlock x:Name="BodyText" Classes="muted" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center" />
+  </StackPanel>
+</UserControl>

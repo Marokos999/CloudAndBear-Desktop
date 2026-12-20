@@ -234,6 +234,10 @@ public partial class DesktopView : UserControl
             case PanelFlyout.Carousel:
                 CarouselPopup.Focus();
                 break;
+            case PanelFlyout.Overview:
+                if (_desktop.HasOverviewWindows) First(OverviewPopup);
+                else OverviewPopup.Focus();
+                break;
             case PanelFlyout.Wallpaper:
                 First(WallpaperPopup);
                 break;
@@ -303,6 +307,15 @@ public partial class DesktopView : UserControl
     internal void ShowContextMenu(IReadOnlyList<TaskMenuEntry> entries, Point at) =>
         _desktop.OpenContextMenu(entries, at - CurrentScreen.Position);
 
+    // pregled prozora: umanjena živa slika prozora (prozor koji se sada ne crta ostaje sa ikonom)
+    private void OnOverviewShotLoaded(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Avalonia.Controls.Shapes.Rectangle shot || shot.Tag is not WindowViewModel window) return;
+
+        var frame = WindowHost.ContainerFromItem(window)?.GetVisualDescendants().OfType<WindowFrame>().FirstOrDefault();
+        shot.Fill = frame is { IsEffectivelyVisible: true } ? new VisualBrush { Visual = frame, Stretch = Stretch.Uniform } : null;
+    }
+
     private void OnDesktopIconDoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e)
     {
         if ((sender as Control)?.DataContext is DesktopIconViewModel icon) icon.Open();
@@ -326,6 +339,16 @@ public partial class DesktopView : UserControl
         _desktop.OpenDesktopMenu(at - CurrentScreen.Position);
         e.Handled = true;
         return true;
+    }
+
+    // desni klik na grupu u meniju: preimenovanje i brisanje sopstvene grupe
+    private void OnFolderReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton != MouseButton.Right || sender is not Control { DataContext: LauncherFolderViewModel folder }
+            || !_desktop.IsOwnFolder(folder.Title)) return;
+
+        _desktop.OpenFolderMenu(folder.Title, e.GetPosition(this) - CurrentScreen.Position);
+        e.Handled = true;
     }
 
     private void OnEntryReleased(object? sender, PointerReleasedEventArgs e)

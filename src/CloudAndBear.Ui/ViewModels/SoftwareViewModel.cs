@@ -78,11 +78,21 @@ public sealed partial class SoftwareViewModel : ViewModelBase
         get => _query;
         set
         {
-            if (Set(ref _query, value ?? "")) Search.RaiseCanExecuteChanged();
+            if (!Set(ref _query, value ?? "")) return;
+
+            Search.RaiseCanExecuteChanged();
+            Raise(nameof(ShowFeatured));
         }
     }
 
-    public IReadOnlyList<PackageRow> Results { get => _results; private set => Set(ref _results, value); }
+    public IReadOnlyList<PackageRow> Results
+    {
+        get => _results;
+        private set
+        {
+            if (Set(ref _results, value)) Raise(nameof(ShowFeatured));
+        }
+    }
 
     public PackageRow? Selected
     {

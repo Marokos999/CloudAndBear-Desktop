@@ -18,6 +18,7 @@ public enum PanelFlyout
     Wallpaper,
     Carousel,
     Clipboard,
+    Overview,
 }
 
 /// <summary>Traka po uzoru na Windows: dugmad aplikacija, brza podešavanja, kalendar i obaveštenja.</summary>
@@ -170,7 +171,7 @@ public sealed partial class DesktopViewModel
         }
 
         foreach (var name in new[] { nameof(OpenFlyout), nameof(IsFlyoutOpen), nameof(IsQuickOpen), nameof(IsCalendarOpen),
-                     nameof(IsOverflowOpen), nameof(IsUsbOpen), nameof(IsMenuOpen), nameof(IsPowerMenuOpen), nameof(IsWallpaperOpen), nameof(IsCarouselOpen), nameof(IsClipboardOpen) })
+                     nameof(IsOverflowOpen), nameof(IsUsbOpen), nameof(IsMenuOpen), nameof(IsPowerMenuOpen), nameof(IsWallpaperOpen), nameof(IsCarouselOpen), nameof(IsClipboardOpen), nameof(IsOverviewOpen) })
             Raise(name);
 
         switch (next)
@@ -423,7 +424,8 @@ public sealed partial class DesktopViewModel
         [
             Item("Otvori Terminal", () => OpenApp("Terminal")),
             Item("Fajlovi", () => OpenApp("Fajlovi")),
-            Item("Izaberi pozadinu", () => ToggleCarouselCommand.Execute(null), group: true),
+            Item("Pregled prozora", ToggleOverview, group: true),
+            Item("Izaberi pozadinu", () => ToggleCarouselCommand.Execute(null)),
             Item(ShowDesktopIcons ? "Sakrij ikone na desktopu" : "Prikaži ikone na desktopu", ToggleDesktopIcons),
             Item("Podešavanja", () => OpenApp("Podešavanja")),
             Item("Zaključaj", () => LockCommand.Execute(null), group: true),

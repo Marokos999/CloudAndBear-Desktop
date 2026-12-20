@@ -84,6 +84,39 @@ public sealed class TerminalControl : Control, IWindowFocusTarget
 
     public double CellHeight => _cellH;
 
+    public static readonly StyledProperty<TerminalTabsViewModel?> TabsProperty = AvaloniaProperty.Register<TerminalControl, TerminalTabsViewModel?>(nameof(Tabs));
+
+    /// <summary>Kartice kojima terminal pripada (prečice i meni za kartice); null za terminal sa jednim programom.</summary>
+    public TerminalTabsViewModel? Tabs
+    {
+        get => GetValue(TabsProperty);
+        set => SetValue(TabsProperty, value);
+    }
+
+    // prečice za kartice; true kad je taster potrošen
+    private bool HandleTabKey(Key key, KeyModifiers mods)
+    {
+        if (Tabs is not { } tabs) return false;
+
+        switch (key)
+        {
+            case Key.T when mods == (KeyModifiers.Control | KeyModifiers.Shift):
+                tabs.NewTab();
+                return true;
+            case Key.W when mods == (KeyModifiers.Control | KeyModifiers.Shift):
+                tabs.CloseActive();
+                return true;
+            case Key.PageDown when mods == KeyModifiers.Control:
+                tabs.Move(1);
+                return true;
+            case Key.PageUp when mods == KeyModifiers.Control:
+                tabs.Move(-1);
+                return true;
+            default:
+                return false;
+        }
+    }
+
     // ---------- veza sa ViewModel-om ----------
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -397,6 +430,12 @@ public sealed class TerminalControl : Control, IWindowFocusTarget
 
         // Alt+Tab, Alt+F1... rešava desktop
         if (DesktopShortcuts.IsReserved(e.Key, mods)) return;
+
+        if (HandleTabKey(e.Key, mods))
+        {
+            e.Handled = true;
+            return;
+        }
 
         if (mods == (KeyModifiers.Control | KeyModifiers.Shift) && e.Key == Key.C)
         {
@@ -734,11 +773,21 @@ public sealed class TerminalControl : Control, IWindowFocusTarget
     }
 
     /// <summary>Meni na desni klik: Kopiraj (kad je nešto izabrano) i Nalepi.</summary>
-    public IReadOnlyList<TaskMenuEntry> ContextMenu() =>
-    [
-        new("Kopiraj", new RelayCommand(Copy, () => SelectedText().Length > 0)),
-        new("Nalepi", new RelayCommand(() => _ = PasteAsync())),
-    ];
+    public IReadOnlyList<TaskMenuEntry> ContextMenu()
+    {
+        var entries = new List<TaskMenuEntry>
+        {
+            new("Kopiraj", new RelayCommand(Copy, () => SelectedText().Length > 0)),
+            new("Nalepi", new RelayCommand(() => _ = PasteAsync())),
+        };
+        if (Tabs is { } tabs)
+        {
+            entries.Add(new TaskMenuEntry("Nova kartica", new RelayCommand(tabs.NewTab)));
+            if (tabs.HasTabs) entries.Add(new TaskMenuEntry("Zatvori karticu", new RelayCommand(tabs.CloseActive)));
+        }
+
+        return entries;
+    }
 
     public void Copy()
     {

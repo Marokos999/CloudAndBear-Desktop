@@ -47,6 +47,9 @@
     <DataTemplate DataType="vm:ImageViewModel">
       <views:ImageView />
     </DataTemplate>
+    <DataTemplate DataType="vm:PdfViewModel">
+      <views:PdfView />
+    </DataTemplate>
     <DataTemplate DataType="vm:ClientWindowViewModel">
       <views:ClientSurfaceControl />
     </DataTemplate>
@@ -67,6 +70,36 @@
     </DataTemplate>
     <DataTemplate DataType="vm:SettingsViewModel">
       <views:SettingsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:TerminalTabsViewModel">
+      <!-- Terminal sa karticama: traka se vidi tek kad ih ima više -->
+      <Grid RowDefinitions="Auto,*" Background="{DynamicResource TerminalBackgroundBrush}">
+        <Grid x:Name="TerminalTabStrip" ColumnDefinitions="*,Auto" IsVisible="{Binding HasTabs}" Margin="6,4,6,0">
+          <ItemsControl ItemsSource="{Binding Tabs}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="4" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:TerminalTabViewModel">
+                <Border Classes="termtab" Classes.selected="{Binding IsSelected}">
+                  <StackPanel Orientation="Horizontal" Spacing="2">
+                    <Button Classes="tool termtabtitle" Content="{Binding Title}" Command="{Binding SelectCommand}" Focusable="False" MaxWidth="180" />
+                    <Button Classes="tool termtabclose" Tag="{x:Static vm:Icons.Close}" Command="{Binding CloseCommand}" Focusable="False"
+                            ToolTip.Tip="Zatvori karticu (Ctrl+Shift+W)" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Grid.Column="1" Classes="tool termtabnew" Tag="{x:Static vm:Icons.Plus}" Command="{Binding NewTabCommand}" Focusable="False"
+                  ToolTip.Tip="Nova kartica (Ctrl+Shift+T)" />
+        </Grid>
+        <Border Grid.Row="1" Padding="8,6">
+          <views:TerminalControl DataContext="{Binding Active}" Tabs="{Binding $parent[Grid].DataContext}" />
+        </Border>
+      </Grid>
     </DataTemplate>
     <DataTemplate DataType="vm:TerminalViewModel">
       <!-- razmak oko terminala; broj kolona i redova se računa iz površine unutar njega -->
@@ -224,7 +257,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:LauncherFolderViewModel">
                   <Button Classes="tool folder" Classes.selected="{Binding IsSelected}" Tag="{Binding Icon}" Content="{Binding Title}"
-                          Command="{Binding SelectCommand}" Focusable="False" />
+                          Command="{Binding SelectCommand}" Focusable="False" PointerReleased="OnFolderReleased" />
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -264,6 +297,25 @@
               </ItemsControl>
             </ScrollViewer>
             </Grid>
+
+            <!-- pretraga nalazi i strane Podešavanja i fajlove iz ličnog foldera -->
+            <ItemsControl x:Name="FindList" ItemsSource="{Binding LauncherFinds}" IsVisible="{Binding HasLauncherFinds}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:LauncherFindViewModel">
+                  <Button Classes="tool find" Command="{Binding OpenCommand}" Focusable="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                      <Viewbox Width="16" Height="16">
+                        <Panel Width="16" Height="16">
+                          <Path Classes="icon" Data="{Binding IconData}" />
+                        </Panel>
+                      </Viewbox>
+                      <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="2" Classes="caption muted" Text="{Binding Detail}" VerticalAlignment="Center" MaxWidth="220" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
             <!-- napajanje: zaključaj i mirovanje odmah, restart i isključenje traže potvrdu -->
             <Border Classes="hline" />
@@ -312,6 +364,51 @@
 
         <views:CalendarFlyoutView x:Name="CalendarPopup" IsVisible="{Binding IsCalendarOpen}" HorizontalAlignment="Right"
                                   VerticalAlignment="Bottom" Margin="12,12,16,12" />
+
+        <!-- pregled svih prozora (Super+O): kartice sa umanjenom slikom prozora preko celog ekrana -->
+        <Border x:Name="OverviewPopup" Classes="overview" IsVisible="{Binding IsOverviewOpen}" Focusable="True">
+          <Grid RowDefinitions="Auto,*" Margin="48,32">
+            <TextBlock Classes="title" Text="Otvoreni prozori" HorizontalAlignment="Center" Margin="0,0,0,20" />
+            <views:EmptyState x:Name="OverviewEmpty" Grid.Row="1" Icon="{x:Static vm:Icons.Apps}" Title="Nema otvorenih prozora"
+                              Text="Program se otvara iz menija ili sa trake." IsVisible="{Binding !HasOverviewWindows}" />
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl x:Name="OverviewList" ItemsSource="{Binding OverviewWindows}" HorizontalAlignment="Center">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:OverviewItemViewModel">
+                    <Button Classes="overcard" Command="{Binding ChooseCommand}" Width="280" Height="214" Margin="10" Padding="10">
+                      <Grid RowDefinitions="*,Auto" RowSpacing="8">
+                        <Border Classes="overthumb" CornerRadius="{DynamicResource RadiusS}" ClipToBounds="True">
+                          <Panel>
+                            <Viewbox Width="48" Height="48">
+                              <Panel Width="16" Height="16">
+                                <Path Classes="icon" Data="{Binding IconData}" />
+                              </Panel>
+                            </Viewbox>
+                            <Rectangle Classes="overshot" Tag="{Binding Window}" Loaded="OnOverviewShotLoaded" />
+                          </Panel>
+                        </Border>
+                        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                          <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="caption muted" Text="{Binding Place}" IsVisible="{Binding HasPlace}" />
+                          </StackPanel>
+                          <Button Grid.Column="1" Classes="flat small overclose" Command="{Binding CloseCommand}" ToolTip.Tip="Zatvori prozor">
+                            <Path Classes="icon" Data="{x:Static vm:Icons.Close}" />
+                          </Button>
+                        </Grid>
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Grid>
+        </Border>
 
         <!-- birač pozadine (uzor ML4W): fioka sa leve strane, desno od doka okruženja, mreža sličica -->
         <!-- karusel pozadina (uzor ML4W): velike kartice preko celog ekrana -->
@@ -503,6 +600,33 @@
         <StackPanel Orientation="Horizontal" Spacing="10">
           <TextBlock Text="Ekran se deli" VerticalAlignment="Center" />
           <Button x:Name="ShareStop" Content="Prekini" Command="{Binding StopSharingCommand}" />
+        </StackPanel>
+      </Border>
+
+      <!-- ploča za snimak ekrana (Super+Print Screen): šta se snima, slika ili video, veliko dugme -->
+      <Border x:Name="CapturePanel" Grid.Row="1" Classes="toast capture" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12,0,12,24"
+              IsVisible="{Binding IsCapturePanelOpen}">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="14">
+            <StackPanel Orientation="Horizontal" Spacing="4" IsEnabled="{Binding CanChooseCaptureMode}" VerticalAlignment="Center">
+              <RadioButton x:Name="CaptureRegionChoice" Classes="segment" GroupName="CaptureMode" Content="Izbor" IsChecked="{Binding IsCaptureRegion}" />
+              <RadioButton x:Name="CaptureScreenChoice" Classes="segment" GroupName="CaptureMode" Content="Ekran" IsChecked="{Binding IsCaptureScreen}" />
+              <RadioButton x:Name="CaptureWindowChoice" Classes="segment" GroupName="CaptureMode" Content="Prozor" IsChecked="{Binding IsCaptureWindow}" />
+            </StackPanel>
+            <Button x:Name="CaptureRun" Grid.Column="1" Classes="accent capturebutton" Command="{Binding RunCaptureCommand}" ToolTip.Tip="Snimi (Enter)"
+                    Width="48" Height="48" CornerRadius="24" IsDefault="True">
+              <Ellipse Width="18" Height="18" Fill="White" />
+            </Button>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Text="Video" VerticalAlignment="Center" />
+              <ToggleSwitch x:Name="CaptureVideoSwitch" OnContent="" OffContent="" IsChecked="{Binding CaptureVideo}" />
+            </StackPanel>
+            <Button x:Name="CaptureClose" Grid.Column="3" Classes="flat small" Command="{Binding CloseCaptureCommand}" ToolTip.Tip="Zatvori (Escape)"
+                    VerticalAlignment="Center" IsCancel="True">
+              <Path Classes="icon" Data="{x:Static vm:Icons.Close}" />
+            </Button>
+          </Grid>
+          <TextBlock x:Name="CaptureHint" Classes="caption muted" Text="{Binding CaptureHint}" HorizontalAlignment="Center" />
         </StackPanel>
       </Border>
 

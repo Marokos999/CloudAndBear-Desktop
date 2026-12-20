@@ -112,3 +112,21 @@ public sealed partial class SettingsViewModel
             Raise(name);
     }
 }
+
+// Strana koju treba pokazati (pretraga u meniju otvara Podešavanja pravo na njoj); pogled je čita i briše.
+public sealed partial class SettingsViewModel
+{
+    private string? _requestedPage;
+
+    public string? RequestedPage
+    {
+        get => _requestedPage;
+        private set => Set(ref _requestedPage, value);
+    }
+
+    public void RequestPage(string title)
+    {
+        _requestedPage = null;
+        RequestedPage = title;
+    }
+}
