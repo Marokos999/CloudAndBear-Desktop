@@ -392,6 +392,7 @@ public sealed partial class DesktopViewModel
         [
             Action("Otvori", () => Open(entry.App)),
             Action(pinned ? "Otkači sa trake" : "Zakači na traku", () => SetPinned(key, !pinned)),
+            Action(IsInDock(key) ? $"Otkači iz okruženja {Dock.Selected.Title}" : $"Zakači u okruženje {Dock.Selected.Title}", () => SetDockApp(key, !IsInDock(key))),
             // grupe pokretača: program se premešta u grupu po izboru, a izbor se pamti
             .. FolderChoices(entry).Select(folder => Action($"U grupu {folder}", () => MoveToFolder(entry, folder))),
             Action("U novu grupu…", () => StartNewGroup(entry)),
@@ -404,6 +405,24 @@ public sealed partial class DesktopViewModel
     {
         var pins = PinnedApps.Where(p => p != key).ToList();
         if (pinned) pins.Add(key);
+        Services.Settings.Update(s => s with { PinnedApps = pins });
+        RefreshTaskbar();
+    }
+
+    /// <summary>
+    /// Prevlačenje dugmeta na traci: zakačen program staje na mesto dugmeta na koje je spušten (redosled se pamti).
+    /// Nezakačen otvoren program se ne pomera: njegovo mesto je iza zakačenih.
+    /// </summary>
+    public void ReorderTask(TaskbarItemViewModel item, TaskbarItemViewModel target)
+    {
+        var pins = PinnedApps.ToList();
+        var from = pins.IndexOf(item.Key);
+        if (from < 0 || item == target) return;
+
+        var to = pins.IndexOf(target.Key);
+        if (to < 0) to = pins.Count - 1;   // spušten na nezakačen program: ide na kraj zakačenih
+        pins.RemoveAt(from);
+        pins.Insert(to, item.Key);
         Services.Settings.Update(s => s with { PinnedApps = pins });
         RefreshTaskbar();
     }

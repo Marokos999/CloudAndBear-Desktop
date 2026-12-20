@@ -134,6 +134,9 @@ public sealed class TextEditorViewModel : ViewModelBase, IWindowTitle, ICloseGua
 
     public bool HasUnsavedChanges => Buffer.IsModified;
 
+    /// <summary>Dokument sme da se zatvori bez pitanja: nema izmena ili je korisnik rekao da se odbace.</summary>
+    public bool CanCloseSilently => !Buffer.IsModified || _discarded;
+
     public string PathText => _path ?? "Novi dokument";
 
     public string PositionText =>

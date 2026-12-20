@@ -194,7 +194,17 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   - Novi program "Zauzeće diska" (grupa Sistem): stavke foldera sa veličinama, najveće prve, klik ulazi u folder.
   - Provereno da već postoji (plan je bio zastareo): zatamnjenje pre gašenja ekrana, boja naglaska u Podešavanjima,
     isključivanje USB blokade, `linux-dmabuf` za programe.
+- (26) Urađeno 2026-12-20 (provere prolaze na PC-u; **na uređaju još nije probano**), iz starih planova (`DESKTOP.md`):
+  - Uređivač teksta sa karticama (`EditorTabsViewModel`): više dokumenata u jednom prozoru; fajl iz Fajlova ili sa
+    "Otvori" dolazi kao nova kartica u već otvoren Uređivač; Ctrl+N ili Ctrl+T nova, Ctrl+W zatvara, Ctrl+Page Up/Down
+    susedna; zatvaranje kartice ili prozora pita redom za svaki nesačuvan dokument.
+  - Traka: prevlačenje dugmeta programa menja redosled zakačenih (pamti se); kratak pomeraj ostaje klik.
+  - Okruženja: izabrano okruženje se pamti preko gašenja; programi u doku se kače i otkače po okruženju (desni klik u
+    pokretaču i u doku), uz povratak na podrazumevane.
 - **I dalje ostaje:**
+  - Više korisnika; prevlačenje fajlova između programa i slika iz programa u naš međuspremnik; Orca i AT-SPI;
+    vremenska prognoza u traci (spoljni servis); particionisanje diskova; SELinux i prelazak na `firewalld` (traže
+    Marka uz uređaj i `sudo`); dok na drugom monitoru.
   - RDP server (VNC je urađen, stavka 22): ceo protokol sa TLS-om i NLA proverom je veliki zaseban posao.
   - Pravo gašenje ekrana računara u načinu "Samo drugi ekran" (sada je crna slika): traži izmenu KMS-a na uređaju uz
     Marka pored ekrana (rizik crnog ekrana bez povratka).

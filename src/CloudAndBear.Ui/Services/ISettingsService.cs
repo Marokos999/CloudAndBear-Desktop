@@ -45,7 +45,8 @@ public sealed record DesktopSettings(int AutoLockMinutes = 10, bool LockOnStart 
     int Preset = DesktopSettings.CurrentPreset, IReadOnlyDictionary<string, string>? LauncherGroups = null, bool MonitorOff = false, bool UsbBlockWhenLocked = true, string? Accent = null, bool AppGpu = true, bool AudioBoost = false,
     int CameraSharpen = 40, int CameraPhotoWidth = 0, bool CameraDenoise = true, bool FilesIconView = false, bool UpdateOnShutdown = false, bool WindowsPerEnvironment = true, bool MonitorVertical = false, bool DesktopIcons = true, bool EditorWrap = false, string WeatherPlace = "", bool ScreenReader = false,
     IReadOnlyDictionary<string, string>? AppPermissions = null, bool PanelOff = false, bool RemoteDesktop = false,
-    bool RemoteDesktopLan = false, int CameraLiveWidth = 0)
+    bool RemoteDesktopLan = false, int CameraLiveWidth = 0, string? Environment = null,
+    IReadOnlyDictionary<string, IReadOnlyList<string>>? DockApps = null)
 {
     /// <summary>
     /// 1: postavke iz ML4W-a (automatsko zaključavanje posle 10 minuta, prirodno pomeranje na dodirnoj tabli).

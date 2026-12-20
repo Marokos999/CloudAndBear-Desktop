@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -18,6 +19,13 @@ public partial class PanelView : UserControl
 {
     private PanelMode _mode;
 
+    /// <summary>Od kog pomeraja (u tačkama) pritisak na dugme programa postaje prevlačenje.</summary>
+    public const double DragStart = 12;
+
+    private TaskbarItemViewModel? _dragged;
+    private Avalonia.Point _dragFrom;
+    private bool _dragging;
+
     public PanelView()
     {
         InitializeComponent();
@@ -29,6 +37,34 @@ public partial class PanelView : UserControl
         {
             Strip.Offset = Strip.Offset.WithX(Strip.Offset.X - (e.Delta.X + e.Delta.Y) * 48);
             e.Handled = true;
+        }, RoutingStrategies.Tunnel);
+
+        // prevlačenje dugmeta programa menja redosled zakačenih (kao u Windows-u); kratak pomeraj je i dalje klik
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            _dragged = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed ? TaskAt(e.Source) : null;
+            _dragFrom = e.GetPosition(this);
+            _dragging = false;
+        }, RoutingStrategies.Tunnel);
+        AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            if (_dragged is not null && Math.Abs(e.GetPosition(this).X - _dragFrom.X) >= DragStart) _dragging = true;
+        }, RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, (_, e) =>
+        {
+            var item = _dragged;
+            _dragged = null;
+            if (item is null || !_dragging || DataContext is not DesktopViewModel desktop) return;
+
+            _dragging = false;
+            e.Pointer.Capture(null);   // dugme se vraća iz pritisnutog izgleda i ne izvršava klik
+            e.Handled = true;
+            var at = e.GetPosition(this);
+            var target = this.GetVisualDescendants().OfType<Button>()
+                .Where(b => b.DataContext is TaskbarItemViewModel && b.IsEffectivelyVisible && b.TranslatePoint(default, this) is { } corner
+                            && at.X >= corner.X && at.X < corner.X + b.Bounds.Width)
+                .Select(b => (TaskbarItemViewModel)b.DataContext!).FirstOrDefault();
+            if (target is not null) desktop.ReorderTask(item, target);
         }, RoutingStrategies.Tunnel);
 
         // dugme izvršava samo levi klik: srednji otvara još jedan prozor, a desni meni

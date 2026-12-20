@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CloudAndBear.Ui.ViewModels"
+             x:Class="CloudAndBear.Ui.Views.EditorTabsView"
+             x:DataType="vm:EditorTabsViewModel">
+
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+T" Command="{Binding NewTabCommand}" />
+    <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseActiveCommand}" />
+    <KeyBinding Gesture="Ctrl+PageDown" Command="{Binding NextCommand}" />
+    <KeyBinding Gesture="Ctrl+PageUp" Command="{Binding PreviousCommand}" />
+  </UserControl.KeyBindings>
+
+  <Grid RowDefinitions="Auto,*">
+    <!-- traka sa karticama: vidi se tek kad ima više dokumenata -->
+    <Grid x:Name="EditorTabStrip" ColumnDefinitions="*,Auto" IsVisible="{Binding HasTabs}" Margin="6,4,6,0">
+      <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+        <ItemsControl x:Name="EditorTabList" ItemsSource="{Binding Tabs}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="4" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:EditorTabViewModel">
+              <Border Classes="termtab" Classes.selected="{Binding IsSelected}">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                  <Button Classes="tool edittabtitle" Content="{Binding Title}" Command="{Binding SelectCommand}" Focusable="False" MaxWidth="200" />
+                  <Button Classes="tool edittabclose" Tag="{x:Static vm:Icons.Close}" Command="{Binding CloseCommand}" Focusable="False"
+                          ToolTip.Tip="Zatvori karticu (Ctrl+W)" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <Button x:Name="EditorTabNew" Grid.Column="1" Classes="tool" Tag="{x:Static vm:Icons.Plus}" Command="{Binding NewTabCommand}" Focusable="False"
+              ToolTip.Tip="Nova kartica (Ctrl+T ili Ctrl+N)" />
+    </Grid>
+    <!-- dokument izabrane kartice: isti izgled kao Uređivač bez kartica -->
+    <ContentControl x:Name="EditorPage" Grid.Row="1" Content="{Binding Active}" />
+  </Grid>
+</UserControl>

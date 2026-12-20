@@ -26,7 +26,52 @@ public sealed partial class DesktopViewModel
 
     private void CreateDock()
     {
-        Dock = new DockViewModel(DockEntry, Open);
+        Dock = new DockViewModel(DockEntry, Open, key => Services.Settings.Current.DockApps?.GetValueOrDefault(key));
+        // okruženje izabrano pre gašenja ostaje izabrano
+        if (Dock.Environments.FirstOrDefault(e => e.Key == Services.Settings.Current.Environment) is { } saved) Dock.Select(saved);
+        Dock.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DockViewModel.Selected) && Services.Settings.Current.Environment != Dock.Selected.Key)
+                Services.Settings.Update(s => s with { Environment = Dock.Selected.Key });
+        };
+    }
+
+    /// <summary>Program je u doku izabranog okruženja.</summary>
+    public bool IsInDock(string key) => Dock.Apps.Any(a => a.App.Group == key);
+
+    /// <summary>Korisnik je menjao programe izabranog okruženja (pa postoji povratak na podrazumevane).</summary>
+    public bool IsDockCustom => Services.Settings.Current.DockApps?.ContainsKey(Dock.Selected.Key) == true;
+
+    /// <summary>Kači program u dok izabranog okruženja (na kraj) ili ga otkači; pamti se po okruženju.</summary>
+    public void SetDockApp(string key, bool pinned)
+    {
+        var apps = Dock.Apps.Select(a => a.App.Group).Where(g => g != key).ToList();
+        if (pinned) apps.Add(key);
+        SaveDockApps(apps);
+    }
+
+    /// <summary>Vraća podrazumevane programe izabranog okruženja.</summary>
+    public void ResetDockApps() => SaveDockApps(null);
+
+    private void SaveDockApps(IReadOnlyList<string>? apps)
+    {
+        var all = new Dictionary<string, IReadOnlyList<string>>(Services.Settings.Current.DockApps ?? new Dictionary<string, IReadOnlyList<string>>());
+        if (apps is null) all.Remove(Dock.Selected.Key);
+        else all[Dock.Selected.Key] = apps;
+        Services.Settings.Update(s => s with { DockApps = all.Count > 0 ? all : null });
+        Dock.Refresh();
+    }
+
+    /// <summary>Desni klik na program u doku: otvaranje, otkačivanje i povratak na podrazumevane programe okruženja.</summary>
+    public void OpenDockAppMenu(DockAppViewModel app, Avalonia.Point at)
+    {
+        var environment = Dock.Selected.Title;
+        ShowMenu(new TaskMenuViewModel(app.Title, [],
+        [
+            Action("Otvori", () => Open(app.App)),
+            Action($"Otkači iz okruženja {environment}", () => SetDockApp(app.App.Group, false)),
+            .. IsDockCustom ? new[] { Action("Vrati podrazumevane programe okruženja", ResetDockApps) } : [],
+        ], At: at));
     }
 
     // naša aplikacija ili instaliran program po ključu, ili alat za terminal (tool:ime) kad je instaliran

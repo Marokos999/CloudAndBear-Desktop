@@ -1082,7 +1082,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
 
     private AppInfo TextApp(string? path = null) =>
         new("Uređivač teksta", Icons.Edit,
-            () => new TextEditorViewModel(Services.Files.Home, () => Open(TextApp()), OpenFile, path, Services.Settings),
+            () => new EditorTabsViewModel((tabs, file) => new TextEditorViewModel(Services.Files.Home, () => tabs.OpenTab(null), OpenFile, file, Services.Settings), path),
             Width: 900, Height: 600, AllowMultiple: true);
 
     private AppInfo ImageApp(string? path = null) =>
@@ -1142,9 +1142,21 @@ public sealed partial class DesktopViewModel : ViewModelBase
             return null;
         }
 
-        var open = Windows.FirstOrDefault(w => (w.Content as TextEditorViewModel)?.Path == path || (w.Content as ImageViewModel)?.Path == path);
-        if (open is not null) Activate(open);
-        else Open(ImageFiles.IsImage(path) ? ImageApp(path) : TextApp(path));
+        var open = Windows.FirstOrDefault(w => (w.Content as EditorTabsViewModel)?.Find(path) is not null || (w.Content as ImageViewModel)?.Path == path);
+        if (open is not null)
+        {
+            (open.Content as EditorTabsViewModel)?.OpenTab(path);   // kartica sa tim fajlom dolazi napred
+            Activate(open);
+        }
+        else if (ImageFiles.IsImage(path)) Open(ImageApp(path));
+        // tekst ide kao nova kartica u Uređivač koji je već otvoren u ovom okruženju (poslednji korišćen)
+        else if (Windows.Where(w => w.Content is EditorTabsViewModel && w.IsOnDesktop).MaxBy(w => w.ZIndex) is { } editor)
+        {
+            ((EditorTabsViewModel)editor.Content).OpenTab(path);
+            Activate(editor);
+        }
+        else Open(TextApp(path));
+
         return null;
     }
 

@@ -44,6 +44,9 @@
     <DataTemplate DataType="vm:FilesViewModel">
       <views:FilesView />
     </DataTemplate>
+    <DataTemplate DataType="vm:EditorTabsViewModel">
+      <views:EditorTabsView />
+    </DataTemplate>
     <DataTemplate DataType="vm:TextEditorViewModel">
       <views:TextEditorView />
     </DataTemplate>

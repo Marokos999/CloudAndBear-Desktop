@@ -90,12 +90,15 @@ public sealed class DockViewModel : ViewModelBase
 
     private readonly Func<string, AppInfo?> _find;
     private readonly Action<AppInfo> _open;
+    private readonly Func<string, IReadOnlyList<string>?>? _custom;
     private DockEnvironmentViewModel _selected;
 
-    public DockViewModel(Func<string, AppInfo?> find, Action<AppInfo> open)
+    /// <param name="custom">Korisnikov spisak programa za okruženje (po ključu); null = podrazumevani iz koda.</param>
+    public DockViewModel(Func<string, AppInfo?> find, Action<AppInfo> open, Func<string, IReadOnlyList<string>?>? custom = null)
     {
         _find = find;
         _open = open;
+        _custom = custom;
         Environments =
         [
             new("devops", "DevOps", "DevOps", Icons.EnvDevOps,
@@ -145,7 +148,7 @@ public sealed class DockViewModel : ViewModelBase
     /// <summary>Spisak programa izabranog okruženja iznova (pri izboru i kad se promeni spisak instaliranih programa).</summary>
     public void Refresh()
     {
-        var apps = _selected.Apps.Select(slot => slot.Split('|').Select(_find).FirstOrDefault(a => a is not null))
+        var apps = (_custom?.Invoke(_selected.Key) ?? _selected.Apps).Select(slot => slot.Split('|').Select(_find).FirstOrDefault(a => a is not null))
             .OfType<AppInfo>().DistinctBy(a => a.Group).ToList();
         if (apps.Select(a => a.Group).SequenceEqual(Apps.Select(a => a.App.Group))) return;
 

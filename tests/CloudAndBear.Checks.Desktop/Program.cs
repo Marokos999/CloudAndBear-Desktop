@@ -1992,8 +1992,8 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     vm.Selected = vm.Rows.Single(r => r.Name == "objavi.sh");
     Wait(vm.Open.ExecuteAsync());
     Pump();
-    var script = fdv.Windows.Select(w => w.Content).OfType<TextEditorViewModel>().Single();
-    Check(script.Path == Path.Combine(service.Home, "objavi.sh") && fdv.ActiveWindow?.Content == script, "Fajlovi: fajl se otvara u uređivaču teksta");
+    var script = fdv.Windows.Select(w => w.Content).OfType<EditorTabsViewModel>().Single().Active;
+    Check(script.Path == Path.Combine(service.Home, "objavi.sh") && (fdv.ActiveWindow?.Content as EditorTabsViewModel)?.Active == script, "Fajlovi: fajl se otvara u uređivaču teksta");
     fdv.CloseActive();
     File.WriteAllText(Path.Combine(service.Home, "arhiva.rar"), "Rar");
     Wait(vm.RefreshAsync());
@@ -2158,7 +2158,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
         Settle();
     }
     void EShot(string name) => eWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, name + ".png"), new PngBitmapEncoderOptions());
-    TextEditorViewModel Editor() => (TextEditorViewModel)ed.ActiveWindow!.Content;
+    TextEditorViewModel Editor() => ((EditorTabsViewModel)ed.ActiveWindow!.Content).Active;
     TextEditorControl Surface() => Shown<TextEditorControl>().Single(c => c.DataContext == Editor());
 
     Check(ed.FilteredApps.Select(a => a.Title).Take(5).SequenceEqual(["Terminal", "Mreža", "Fajlovi", "Uređivač teksta", "Slike"]), "pokretač: uređivač i slike");
@@ -2272,7 +2272,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     sysVm.Shutdown.Execute(null);
     Check(sysVm.Question == "Nesačuvane izmene: beleške.txt. Isključiti računar?", "Sistem: upozorenje o izmenama");
     ed.CloseActive();
-    ed.Close(ed.Windows.Single(w => w.Content == editor));
+    ed.Close(ed.Windows.Single(w => (w.Content as EditorTabsViewModel)?.Active == editor));
     Settle();
     Check(ed.Windows.Count == 1 && editor.IsAskingUnsaved, "Uređivač: dugme za zatvaranje pita");
     Click(ButtonOf("discard"));
@@ -2356,14 +2356,15 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     opener.PathInput = "nacrt.txt";
     Wait(opener.Accept.ExecuteAsync());
     Wait(Editor().Ready);
-    Check(ed.Windows.Count == 2 && Editor().Buffer.Text == "nacrt", "Uređivač: drugi fajl u novom prozoru");
+    var edTabs = (EditorTabsViewModel)ed.ActiveWindow!.Content;
+    Check(ed.Windows.Count == 1 && edTabs.Tabs.Count == 2 && Editor().Buffer.Text == "nacrt", $"Uređivač: drugi fajl dolazi kao nova kartica ({ed.Windows.Count}, {edTabs.Tabs.Count})");
     opener.New.Execute(null);
-    Check(ed.Windows.Count == 3 && Editor().Path is null, "Uređivač: Novo otvara prazan prozor");
+    Check(ed.Windows.Count == 1 && edTabs.Tabs.Count == 3 && Editor().Path is null, "Uređivač: Novo otvara praznu karticu");
     var blank = Editor();
     blank.Open.Execute(null);
     blank.PathInput = "Pictures/medved.jpg";
     Wait(blank.Accept.ExecuteAsync());
-    Check(ed.Windows.Count == 4 && ed.ActiveWindow!.Content is ImageViewModel && blank.Path is null, "Uređivač: Otvori na slici otvara prikaz slika");
+    Check(ed.Windows.Count == 2 && ed.ActiveWindow!.Content is ImageViewModel && blank.Path is null, "Uređivač: Otvori na slici otvara prikaz slika");
     Wait(((ImageViewModel)ed.ActiveWindow!.Content).Ready);
     while (ed.Windows.Count > 0) ed.CloseActive();
 
@@ -2931,7 +2932,7 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     // ---- međuspremnik ----
     xd.OpenApp("Uređivač teksta");
     XPump();
-    var pad = (TextEditorViewModel)xd.ActiveWindow!.Content;
+    var pad = ((EditorTabsViewModel)xd.ActiveWindow!.Content).Active;
     xWindow.KeyTextInput("iz desktopa");
     xWindow.KeyPress(Key.A, RawInputModifiers.Control, PhysicalKey.A, null);
     xWindow.KeyPress(Key.C, RawInputModifiers.Control, PhysicalKey.C, null);
@@ -3001,13 +3002,13 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     foreach (var open in xd.Windows.ToList()) xd.Close(open);
     apps.AskToOpen(noteFile);
     XPump();
-    Check(xd.Windows is [{ Content: TextEditorViewModel asked }] && asked.Path == noteFile, "Otvaranje: tekst u uređivaču");
+    Check(xd.Windows is [{ Content: EditorTabsViewModel { Active: var asked } }] && asked.Path == noteFile, "Otvaranje: tekst u uređivaču");
     apps.AskToOpen(photo);
     XPump();
     Check(xd.ActiveWindow?.Content is ImageViewModel viewer && viewer.Path == photo, "Otvaranje: slika u prikazu slika");
     apps.AskToOpen(noteFile);
     XPump();
-    Check(xd.Windows.Count == 2 && xd.ActiveWindow?.Content is TextEditorViewModel, "Otvaranje: već otvoren fajl dolazi napred");
+    Check(xd.Windows.Count == 2 && xd.ActiveWindow?.Content is EditorTabsViewModel, "Otvaranje: već otvoren fajl dolazi napred");
     apps.AskToOpen(openDir);
     XPump();
     Check(xd.ActiveWindow?.Content is FilesViewModel folder && folder.Path == openDir && xd.Windows.Count == 3, "Otvaranje: folder u Fajlovima");
@@ -4774,10 +4775,26 @@ if (wall is not null)
     TPump();
     Click(All<Button>().Single(b => b.Classes.Contains("entry") && b.DataContext is AppEntryViewModel { Title: "Sistem" } && b.IsEffectivelyVisible),
         MouseButton.Right);
-    Check(td.IsMenuOpen && !td.IsLauncherOpen && Actions() == "Otvori, Zakači na traku, U grupu Omiljeno, U grupu Razvoj, U grupu Alati, U grupu Internet, U grupu Mediji, U grupu Kancelarija, U grupu Igre, U novu grupu…", $"Pokretač: desni klik nudi kačenje i grupe ({Actions()})");
+    Check(td.IsMenuOpen && !td.IsLauncherOpen && Actions() == "Otvori, Zakači na traku, Zakači u okruženje DevOps, U grupu Omiljeno, U grupu Razvoj, U grupu Alati, U grupu Internet, U grupu Mediji, U grupu Kancelarija, U grupu Igre, U novu grupu…", $"Pokretač: desni klik nudi kačenje i grupe ({Actions()})");
     Click(MenuButton("Zakači na traku"));
     Check(Keys().EndsWith("Podešavanja, Sistem") && TaskItem("Sistem") is { IsPinned: true, IsRunning: false } && td.Windows.Count == 0,
         $"Traka: zakačen iz pokretača ({Keys()})");
+
+    // prevlačenje dugmeta menja redosled zakačenih i pamti se; kratak pomeraj ostaje klik
+    var dragOrder = Keys();
+    var dragFrom = Middle(TaskButton("Sistem"));
+    var dragTo = Middle(TaskButton("Fajlovi"));
+    tWindow.MouseMove(dragFrom);
+    tWindow.MouseDown(dragFrom, MouseButton.Left);
+    tWindow.MouseMove(new Point(dragFrom.X - 40, dragFrom.Y));
+    tWindow.MouseMove(dragTo);
+    tWindow.MouseUp(dragTo, MouseButton.Left);
+    TPump();
+    Check(Keys().StartsWith("Sistem, Fajlovi") && td.Windows.Count == 0 && td.Services.Settings.Current.PinnedApps![0] == "Sistem",
+        $"Traka: prevučeno dugme staje na mesto na koje je spušteno, bez otvaranja programa ({dragOrder} -> {Keys()})");
+    td.ReorderTask(TaskItem("Sistem"), td.TaskbarItems.Last(t => t.IsPinned));
+    TPump();
+    Check(Keys() == dragOrder, $"Traka: vraćanje na kraj daje stari redosled ({Keys()})");
 
     // spoljni program: zakačen ga pokreće, a njegov prozor ide pod isto dugme
     Click(TaskButton("firefox-esr"));
@@ -6782,7 +6799,7 @@ if (wall is not null)
         $"Okruženja: u drugom okruženju se prozori prvog ne vide ({frames.Count(f => f.IsVisible)})");
     ev.OpenApp("Uređivač teksta");
     EPump();
-    var evEditor = ev.Windows.Single(w => w.Content is TextEditorViewModel);
+    var evEditor = ev.Windows.Single(w => w.Content is EditorTabsViewModel);
     Check(evEditor.Environment == ev.Dock.Environments[1].Key && evEditor.IsOnDesktop && evEditor.IsActive && ev.Dock.Environments[1].Count == 1, "Okruženja: nov prozor ide u izabrano okruženje");
     ev.ActivateNext(1);
     Check(ev.ActiveWindow == evEditor, "Okruženja: Alt+Tab ostaje među prozorima izabranog okruženja");
@@ -6854,7 +6871,7 @@ if (wall is not null)
     Check(editorMenu.Select(m => m.Text).SequenceEqual(["Iseci", "Kopiraj", "Nalepi", "Izaberi sve", "Poništi", "Ponovi"])
           && !editorMenu[0].Command.CanExecute(null) && !editorMenu[1].Command.CanExecute(null) && editorMenu[2].Command.CanExecute(null),
         "Uređivač: meni na desni klik (bez izbora su Iseci i Kopiraj sivi)");
-    var mgBuffer = ((TextEditorViewModel)mg.ActiveWindow!.Content!).Buffer;
+    var mgBuffer = ((EditorTabsViewModel)mg.ActiveWindow!.Content!).Active.Buffer;
     mgBuffer.Insert("jedan dva");
     editorMenu[3].Command.Execute(null);
     Check(mgBuffer.HasSelection && mgEditor.ContextMenu()[1].Command.CanExecute(null), "Uređivač: Izaberi sve iz menija bira ceo tekst");
@@ -6878,7 +6895,7 @@ if (wall is not null)
     var mgBefore = mg.Windows.Count;
     mg.DesktopIcons[1].Open();
     MPump();
-    Check(mg.Windows.Count == mgBefore + 1 && mg.ActiveWindow!.Content is TextEditorViewModel, "Desktop: dvoklik na fajl ga otvara");
+    Check(mg.Windows.Count >= mgBefore && mg.ActiveWindow!.Content is EditorTabsViewModel { Active.DocumentName: "spisak.txt" }, "Desktop: dvoklik na fajl ga otvara (u Uređivaču, kao kartica ako je već otvoren)");
     mg.DesktopIcons[0].Open();
     MPump();
     Check(mg.ActiveWindow!.Content is FilesViewModel { Path: var opened } && opened == Path.Combine(deskFolder, "Projekat"), "Desktop: dvoklik na fasciklu otvara Fajlove u njoj");
@@ -6920,7 +6937,7 @@ if (wall is not null)
     WPump();
     wr.OpenApp("Uređivač teksta");
     WPump();
-    var wrEditor = (TextEditorViewModel)wr.ActiveWindow!.Content!;
+    var wrEditor = ((EditorTabsViewModel)wr.ActiveWindow!.Content!).Active;
     var wrControl = ((Visual)wrWindow).GetVisualDescendants().OfType<TextEditorControl>().Single();
     wrEditor.Buffer.Insert(new string('a', 400) + "\nkraj");
     WPump();
@@ -8422,6 +8439,123 @@ if (wall is not null)
     Check(DiskUsage.Size(1_400_000_000) == "1.4 GB" && DiskUsage.Size(320_000_000) == "320 MB" && DiskUsage.Size(999) == "999 B", "Zauzeće diska: ispis veličine");
     duWindow.Close();
     Directory.Delete(duDir, true);
+}
+
+// ================= Uređivač: kartice =================
+{
+    var etDir = Path.Combine(Path.GetTempPath(), "cab-tabs-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(etDir);
+    File.WriteAllText(Path.Combine(etDir, "prvi.txt"), "jedan");
+    File.WriteAllText(Path.Combine(etDir, "drugi.txt"), "dva");
+    var etClosed = 0;
+    var et = new EditorTabsViewModel((tabs, file) => new TextEditorViewModel(etDir, () => tabs.OpenTab(null), p => { tabs.OpenTab(p); return null; }, file), Path.Combine(etDir, "prvi.txt"));
+    et.CloseRequested += () => etClosed++;
+    WaitFor(() => et.Active.Ready);
+    var etView = new EditorTabsView { DataContext = et };
+    var etWindow = new Window { Width = 900, Height = 600, Content = etView };
+    etWindow.DataTemplates.Add(new Avalonia.Controls.Templates.FuncDataTemplate<TextEditorViewModel>((_, _) => new TextEditorView()));
+    etWindow.Show();
+    void EPump2()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    EPump2();
+    var etStrip = ((Visual)etWindow).GetVisualDescendants().OfType<Grid>().Single(g => g.Name == "EditorTabStrip");
+    Check(et.Tabs.Count == 1 && !et.HasTabs && !etStrip.IsVisible && et.WindowTitle == "prvi.txt" && et.Active.Buffer.Text == "jedan", "Kartice uređivača: jedan dokument nema traku");
+    var etSecond = et.OpenTab(Path.Combine(etDir, "drugi.txt"));
+    WaitFor(() => etSecond.Ready);
+    EPump2();
+    var etTitles = ((Visual)etWindow).GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("edittabtitle")).Select(b => b.Content as string).ToList();
+    Check(et.Tabs.Count == 2 && etStrip.IsEffectivelyVisible && etTitles.SequenceEqual(["prvi.txt", "drugi.txt"]) && et.Active == etSecond && et.WindowTitle == "drugi.txt"
+          && et.Tabs[1].IsSelected && !et.Tabs[0].IsSelected, $"Kartice uređivača: drugi fajl je nova, izabrana kartica ({string.Join(", ", etTitles)})");
+    et.OpenTab(Path.Combine(etDir, "prvi.txt"));
+    Check(et.Tabs.Count == 2 && et.Active.DocumentName == "prvi.txt", "Kartice uređivača: već otvoren fajl samo dolazi napred");
+    et.NextCommand.Execute(null);
+    Check(et.Active == etSecond, "Kartice uređivača: Ctrl+Page Down prelazi na susednu");
+    et.NewTabCommand.Execute(null);
+    EPump2();
+    Check(et.Tabs.Count == 3 && et.Active.Path is null && et.WindowTitle == "Bez naslova", "Kartice uređivača: nova prazna kartica");
+    etWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "85-uredjivac-kartice.png"), new PngBitmapEncoderOptions());
+    et.OpenTab(Path.Combine(etDir, "prvi.txt"));
+    Check(et.Tabs.Count == 3, "Kartice uređivača: prazna kartica ostaje kad se pređe na već otvoren fajl");
+    et.Select(et.Tabs[2]);
+    et.CloseActiveCommand.Execute(null);
+    Check(et.Tabs.Count == 2 && etClosed == 0, "Kartice uređivača: Ctrl+W zatvara čistu karticu bez pitanja");
+
+    // nesačuvane izmene: kartica pita; zatvaranje prozora pita redom za svaku
+    etSecond.Buffer.Insert("x");
+    et.Select(et.Tabs[0]);
+    et.Close(et.Tabs[1]);
+    Check(et.Tabs.Count == 2 && et.Active == etSecond && etSecond.IsAskingUnsaved && et.Tabs[1].Title.StartsWith("● ") && et.HasUnsavedChanges && et.DocumentName == "drugi.txt",
+        $"Kartice uređivača: zatvaranje kartice sa izmenama pita i dovodi je napred ({et.Tabs[1].Title})");
+    etSecond.Cancel.Execute(null);
+    et.Tabs[0].Editor.Buffer.Insert("y");
+    Check(!et.TryClose() && et.Active == et.Tabs[0].Editor && et.Active.IsAskingUnsaved && etClosed == 0, "Kartice uređivača: zatvaranje prozora pita za prvi nesačuvan dokument");
+    et.Active.Discard.Execute(null);
+    Check(et.Tabs.Count == 1 && et.Active == etSecond && etSecond.IsAskingUnsaved && etClosed == 0, "Kartice uređivača: posle prvog odgovora pita za sledeći");
+    etSecond.Cancel.Execute(null);
+    Check(et.Tabs.Count == 1 && etClosed == 0 && !etSecond.HasPrompt, "Kartice uređivača: Odustani prekida zatvaranje prozora");
+    Check(!et.TryClose() && etSecond.IsAskingUnsaved, "Kartice uređivača: novo zatvaranje opet pita");
+    etSecond.Discard.Execute(null);
+    Check(etClosed == 1 && et.TryClose() && File.ReadAllText(Path.Combine(etDir, "drugi.txt")) == "dva", "Kartice uređivača: posle poslednjeg odgovora prozor se zatvara, bez upisa");
+    etWindow.Close();
+    Directory.Delete(etDir, true);
+}
+
+// ================= Dok: programi po okruženju i pamćenje okruženja =================
+{
+    var dkServices = DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) };
+    var dkView = new DesktopView(dkServices);
+    var dkWindow = new Window { Width = 1280, Height = 800, Content = dkView };
+    dkWindow.Show();
+    var dk = (DesktopViewModel)dkView.DataContext!;
+    void DPump2()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    DPump2();
+    string DockApps() => string.Join(", ", dk.Dock.Apps.Select(a => a.Title));
+    var dkDefault = DockApps();
+    Check(dk.Dock.Selected.Key == "devops" && !dk.IsInDock("Sistem") && !dk.IsDockCustom, $"Dok: podrazumevani programi okruženja ({dkDefault})");
+    dk.SetDockApp("Sistem", true);
+    DPump2();
+    Check(DockApps() == dkDefault + ", Sistem" && dk.IsInDock("Sistem") && dk.IsDockCustom && dkServices.Settings.Current.DockApps!["devops"].Last() == "Sistem",
+        $"Dok: program se kači u izabrano okruženje i pamti ({DockApps()})");
+    dk.Dock.Select(1);
+    DPump2();
+    Check(!dk.IsInDock("Sistem") || dk.Dock.Selected.Apps.Contains("Sistem"), "Dok: drugo okruženje ima svoj spisak");
+    var dkCloud = DockApps();
+    Check(dkServices.Settings.Current.Environment == "cloud" && !dk.IsDockCustom, "Dok: izabrano okruženje se pamti");
+    dk.Dock.Select(0);
+    DPump2();
+    var dkButton = ((Visual)dkWindow).GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("dockapp") && b.DataContext is DockAppViewModel { Title: "Sistem" });
+    var dkAt = dkButton.TranslatePoint(new Point(dkButton.Bounds.Width / 2, dkButton.Bounds.Height / 2), dkWindow)!.Value;
+    dkWindow.MouseMove(dkAt);
+    dkWindow.MouseDown(dkAt, MouseButton.Right);
+    dkWindow.MouseUp(dkAt, MouseButton.Right);
+    DPump2();
+    var dkActions = ((Visual)dkWindow).GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("action") && b.IsEffectivelyVisible).Select(b => b.Content as string).ToList();
+    Check(dk.IsMenuOpen && dkActions.SequenceEqual(["Otvori", "Otkači iz okruženja DevOps", "Vrati podrazumevane programe okruženja"]) && dk.Windows.Count == 0,
+        $"Dok: desni klik na program otvara meni ({string.Join(", ", dkActions)})");
+    dk.CloseFlyouts();
+    dk.SetDockApp("Terminal", false);
+    DPump2();
+    Check(!dk.IsInDock("Terminal") && DockApps().EndsWith("Sistem"), $"Dok: program se otkači iz okruženja ({DockApps()})");
+    dk.ResetDockApps();
+    DPump2();
+    Check(DockApps() == dkDefault && !dk.IsDockCustom && dkServices.Settings.Current.DockApps is null, "Dok: povratak na podrazumevane programe");
+    dkWindow.Close();
+
+    // novo pokretanje sa istim podešavanjima: okruženje i njegov dok ostaju
+    dkServices.Settings.Update(s => s with { Environment = "network", DockApps = new Dictionary<string, IReadOnlyList<string>> { ["network"] = ["Terminal", "Kalkulator"] } });
+    var dkAgain = new DesktopView(dkServices);
+    var dkAgainWindow = new Window { Width = 1280, Height = 800, Content = dkAgain };
+    dkAgainWindow.Show();
+    DPump2();
+    var dk2 = (DesktopViewModel)dkAgain.DataContext!;
+    Check(dk2.Dock.Selected.Key == "network" && string.Join(", ", dk2.Dock.Apps.Select(a => a.Title)) == "Terminal, Kalkulator",
+        $"Dok: posle ponovnog pokretanja ostaju okruženje i njegovi programi ({dk2.Dock.Selected.Key}: {string.Join(", ", dk2.Dock.Apps.Select(a => a.Title))})");
+    dkAgainWindow.Close();
 }
 
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)
