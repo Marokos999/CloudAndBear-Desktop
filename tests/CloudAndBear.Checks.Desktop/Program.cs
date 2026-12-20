@@ -8192,6 +8192,31 @@ if (wall is not null)
     ctNoneWindow.Close();
 }
 
+// ================= Softver: paket koji fali instaliranom programu (LibreOffice bez GTK dodatka) =================
+{
+    Check(SoftwareViewModel.MissingCompanion(new HashSet<string> { "libreoffice-core", "libreoffice-writer" }) == "libreoffice-gtk3"
+          && SoftwareViewModel.MissingCompanion(new HashSet<string> { "libreoffice-core", "libreoffice-gtk3" }) is null
+          && SoftwareViewModel.MissingCompanion(new HashSet<string> { "vim" }) is null, "Programi: LibreOffice bez dodatka za prikaz traži libreoffice-gtk3");
+    var cmCatalog = new FakeAppCatalog();
+    cmCatalog.Installed.Add("libreoffice-core");
+    var cmVm = new SoftwareViewModel(new FakeSoftwareService(), (_, _) => { }) { Catalog = cmCatalog };
+    WaitFor(() => cmVm.Ready);
+    var cmWindow = new Window { Width = 960, Height = 680, Content = new SoftwareView { DataContext = cmVm } };
+    cmWindow.Show();
+    for (var i = 0; i < 4; i++) Pump();
+    var cmHint = ((Visual)cmWindow).GetVisualDescendants().OfType<Border>().Single(b => b.Name == "CompanionHint");
+    Check(cmVm.HasCompanionHint && cmHint.IsEffectivelyVisible && cmVm.CompanionText.Contains("libreoffice-gtk3"), "Programi: upozorenje da LibreOffice-u fali paket");
+    var cmFind = cmVm.FindCompanion.ExecuteAsync();
+    WaitFor(() => cmFind);
+    Check(cmVm.Query == "libreoffice-gtk3" && cmVm.ShowPackages, "Programi: dugme traži paket koji fali");
+    cmCatalog.Installed.Add("libreoffice-gtk3");
+    var cmReload = cmVm.LoadCatalogAsync();
+    WaitFor(() => cmReload);
+    for (var i = 0; i < 4; i++) Pump();
+    Check(!cmVm.HasCompanionHint && !cmHint.IsVisible, "Programi: posle instalacije upozorenje nestaje");
+    cmWindow.Close();
+}
+
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)
 var leaked = bindingErrors.Messages.Where(m => m.Contains("WindowViewModel")).ToList();
 Check(leaked.Count == 0, $"Vezivanje: spiskovi u prozorima ne dobijaju stil prozora ({leaked.Count}: {leaked.FirstOrDefault()})");

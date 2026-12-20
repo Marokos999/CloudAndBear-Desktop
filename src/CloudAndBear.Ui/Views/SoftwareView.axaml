@@ -70,7 +70,16 @@
           <Button Grid.Column="1" Classes="tool search" Tag="{x:Static vm:Icons.Search}" Content="Traži" Command="{Binding Search}" />
         </Grid>
 
-        <TextBlock Grid.Row="1" Classes="caption muted" Text="{Binding Status}" TextWrapping="Wrap" />
+        <StackPanel Grid.Row="1" Spacing="8">
+          <!-- instaliranom programu fali paket bez kog se ne otvara -->
+          <Border x:Name="CompanionHint" Classes="card" IsVisible="{Binding HasCompanionHint}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+              <TextBlock x:Name="CompanionText" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding CompanionText}" />
+              <Button x:Name="CompanionButton" Grid.Column="1" Classes="accent" Content="Nađi paket" Command="{Binding FindCompanion}" />
+            </Grid>
+          </Border>
+          <TextBlock Classes="caption muted" Text="{Binding Status}" TextWrapping="Wrap" />
+        </StackPanel>
 
         <!-- naslovna strana: baner i tri preporučena programa, dok ništa nije traženo -->
         <StackPanel x:Name="FeaturedPanel" Grid.Row="2" Spacing="12" IsVisible="{Binding ShowFeatured}">

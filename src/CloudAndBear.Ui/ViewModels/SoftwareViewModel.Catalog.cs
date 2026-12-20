@@ -198,12 +198,41 @@ public sealed partial class SoftwareViewModel
         Raise(nameof(CatalogCategories));
         Raise(nameof(HasCatalog));
         Raise(nameof(ShowCatalogHint));
+        Raise(nameof(Companion));
+        Raise(nameof(HasCompanionHint));
+        Raise(nameof(CompanionText));
         RaiseCatalog();
 
         _selectedCatalogRow = chosen is null ? null : CatalogRows.FirstOrDefault(r => r.App.Id == chosen);
         Raise(nameof(SelectedCatalogRow));
         if (_selectedCatalogRow is { } row && ShowCatalog && IsExplore) Selected = new PackageRow(new PackageInfo(row.Package, row.Summary, row.Installed));
     }
+
+    /// <summary>
+    /// Paket bez kog instaliran program ne može da se otvori na ovom desktopu. LibreOffice bez dodatka za GTK ume samo X11,
+    /// kog ovde nema, pa se gasi čim se pokrene.
+    /// </summary>
+    public static string? MissingCompanion(IReadOnlySet<string> installed) =>
+        installed.Contains("libreoffice-core") && !new[] { "libreoffice-gtk3", "libreoffice-gtk4", "libreoffice-qt6", "libreoffice-kf6", "libreoffice-qt5", "libreoffice-kf5" }.Any(installed.Contains)
+            ? "libreoffice-gtk3" : null;
+
+    /// <summary>Paket koji fali nekom instaliranom programu; null kad ništa ne fali.</summary>
+    public string? Companion => MissingCompanion(_catalogInstalled);
+
+    public bool HasCompanionHint => Companion is not null;
+
+    public string CompanionText => Companion is { } package ? $"LibreOffice je instaliran, ali bez paketa {package} ne može da se otvori na ovom desktopu." : "";
+
+    /// <summary>Nalazi paket koji fali i bira ga, da ostane samo Instaliraj.</summary>
+    public AsyncRelayCommand FindCompanion => new(async () =>
+    {
+        if (Companion is not { } package) return;
+
+        LeaveCatalog();
+        Query = package;
+        await SearchAsync();
+        Selected = Results.FirstOrDefault(r => r.Name == package);
+    });
 
     private void LeaveCatalog()
     {
