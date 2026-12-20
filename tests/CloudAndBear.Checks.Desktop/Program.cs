@@ -8248,6 +8248,31 @@ if (wall is not null)
     plWindow.Close();
 }
 
+// ================= Pokretanje: greška prikaza u ispisu programa; katalog na pravim podacima (po želji) =================
+{
+    Check(ProgramLaunch.IsDisplayError("/usr/lib/libreoffice/program/soffice.bin X11 error: Can't open display:\n   Set DISPLAY environment variable, use -display option")
+          && ProgramLaunch.IsDisplayError("Failed to open display") && ProgramLaunch.IsDisplayError("qt.qpa.xcb: could not connect to display")
+          && ProgramLaunch.IsDisplayError("(app:1): Gtk-WARNING **: cannot open display: ") && ProgramLaunch.IsDisplayError("This application failed to start because no Qt platform plugin could be initialized.")
+          && !ProgramLaunch.IsDisplayError("Created TensorFlow Lite XNNPACK delegate for CPU.\nvaInitialize failed: unknown libva error"), "Pokretanje: greška prikaza se prepoznaje u ispisu programa");
+    Check(ProgramLaunch.AfterExit(0, TimeSpan.FromSeconds(1), false, true, displayError: true) == ProgramLaunch.Next.RetryX11
+          && ProgramLaunch.AfterExit(0, TimeSpan.FromSeconds(1), false, false, displayError: true) == ProgramLaunch.Next.Report
+          && ProgramLaunch.AfterExit(0, TimeSpan.FromSeconds(1), false, true) == ProgramLaunch.Next.Nothing, "Pokretanje: program koji vrati uspeh a nije otvorio ekran takođe ide u X11 prozor");
+
+    // pravi katalog sa uređaja, kad je zadat (CAB_DEP11 = folder sa Components-*.yml.gz)
+    if (Environment.GetEnvironmentVariable("CAB_DEP11") is { Length: > 0 } realFolder && Directory.Exists(realFolder))
+    {
+        var realWatch = System.Diagnostics.Stopwatch.StartNew();
+        var realLoad = new LinuxAppCatalog([realFolder], [], Path.Combine(realFolder, "nema-status")).AppsAsync();
+        realLoad.Wait();
+        var real = realLoad.Result;
+        Console.WriteLine($"KATALOG: {real.Count} programa za {realWatch.ElapsedMilliseconds} ms; bez opisa {real.Count(a => a.Summary.Length == 0)}; bez kategorija {real.Count(a => a.Categories.Count == 0)}");
+        Console.WriteLine("KATALOG: " + string.Join(" | ", real.Take(6).Select(a => $"{a.Name} [{a.Package}] {a.Summary}")));
+        Console.WriteLine("KATALOG: " + string.Join(", ", real.SelectMany(a => a.Categories).GroupBy(c => c).OrderByDescending(g => g.Count()).Take(14).Select(g => $"{g.Key} {g.Count()}")));
+        var realCalc = real.FirstOrDefault(a => a.Package == "gnome-calculator");
+        Check(real.Count > 1000 && realCalc is { Name: "Calculator" } && realCalc.Categories.Contains("Utility"), $"Katalog: pravi podaci se čitaju ({real.Count}; {realCalc})");
+    }
+}
+
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)
 var leaked = bindingErrors.Messages.Where(m => m.Contains("WindowViewModel")).ToList();
 Check(leaked.Count == 0, $"Vezivanje: spiskovi u prozorima ne dobijaju stil prozora ({leaked.Count}: {leaked.FirstOrDefault()})");

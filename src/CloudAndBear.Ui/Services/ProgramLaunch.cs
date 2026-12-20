@@ -9,7 +9,7 @@ public sealed record ProgramFailure(string Name, int ExitCode, bool TriedX11, bo
 /// Šta posle izlaska tek pokrenutog programa. Desktop nudi samo Wayland; program koji zna samo X11 (ili mu fali dodatak
 /// za Wayland) gasi se odmah, sa greškom. Tada se jednom proba u Xwayland prozoru, a ako ni to ne ide, javlja se korisniku.
 /// </summary>
-public static class ProgramLaunch
+public static partial class ProgramLaunch
 {
     public enum Next
     {
@@ -21,11 +21,23 @@ public static class ProgramLaunch
     /// <summary>Program koji radi duže od ovoga se pokrenuo; kasniji izlazak je običan kraj rada.</summary>
     public static TimeSpan QuickExit { get; } = TimeSpan.FromSeconds(8);
 
-    public static Next AfterExit(int exitCode, TimeSpan ran, bool inX11, bool x11Available) =>
+    /// <param name="displayError">U ispisu programa stoji da nije mogao da otvori ekran (neki programi, npr. LibreOffice,
+    /// tada ipak vrate "uspeh", pa sam izlazni kod nije dovoljan).</param>
+    public static Next AfterExit(int exitCode, TimeSpan ran, bool inX11, bool x11Available, bool displayError = false) =>
+        ran > QuickExit ? Next.Nothing
         // 129, 130, 143: neko ga je ugasio (HUP, INT, TERM), nije greška programa
-        exitCode is 0 or 129 or 130 or 143 || ran > QuickExit ? Next.Nothing
+        : exitCode is 129 or 130 or 143 ? Next.Nothing
+        : exitCode == 0 && !displayError ? Next.Nothing   // npr. drugi start pregledača koji posao preda već otvorenom
         : !inX11 && x11Available ? Next.RetryX11
         : Next.Report;
+
+    /// <summary>Ispis programa kaže da nema X11 ekrana ili dodatka za prikaz.</summary>
+    public static bool IsDisplayError(string output) => DisplayError().IsMatch(output);
+
+    [System.Text.RegularExpressions.GeneratedRegex(
+        @"(can(no|')t|could ?n(o|')t|failed to|unable to) (open|connect to) (the )?(X )?display|DISPLAY environment variable|no Qt platform plugin|could not load the Qt platform plugin|Authorization required, but no authorization protocol",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex DisplayError();
 
     /// <summary>Obaveštenje korisniku; <paramref name="missing"/> je paket koji instaliranom programu fali, ako se zna.</summary>
     public static string FailureText(ProgramFailure failure, string? missing) =>

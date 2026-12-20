@@ -136,8 +136,20 @@ public sealed class LinuxAppCatalog(IReadOnlyList<string>? dataFolders = null, I
             }
         }
 
-        files.Sort(StringComparer.Ordinal);
-        return files;
+        // /var/lib/swcatalog/yaml su prečice ka fajlovima iz apt spiskova: isti fajl se čita jednom
+        return [.. files.Select(Resolve).Distinct(StringComparer.Ordinal).OrderBy(f => f, StringComparer.Ordinal)];
+    }
+
+    private static string Resolve(string file)
+    {
+        try
+        {
+            return new FileInfo(file).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? file;
+        }
+        catch (IOException)
+        {
+            return file;
+        }
     }
 
     // folderi ikona: <koren>/<poreklo>/<veličina>; veće ikone imaju prednost

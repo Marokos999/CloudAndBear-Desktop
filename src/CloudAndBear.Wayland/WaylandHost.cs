@@ -219,19 +219,21 @@ public sealed class WaylandHost : IExternalApps, IDisposable
             var separate = File.Exists("/usr/bin/systemd-run") && Path.Exists(Path.Combine(_directory, "systemd", "private"));
             var first = x11 ? X11Helper : program.Command[0];
             var start = new ProcessStartInfo(separate ? "/usr/bin/systemd-run" : first) { UseShellExecute = false };
+            string? unit = null;
             if (separate)
             {
-                var unit = $"cab-app-{Slug(program.Command[0])}-{Environment.ProcessId}-{Interlocked.Increment(ref _launched)}";
+                unit = $"cab-app-{Slug(program.Command[0])}-{Environment.ProcessId}-{Interlocked.Increment(ref _launched)}";
                 foreach (var argument in new[] { "--user", "--scope", "--collect", "--quiet", "--unit=" + unit, "--" })
                     start.ArgumentList.Add(argument);
                 start.ArgumentList.Add(first);
+                unit += ".scope";
             }
 
             if (x11) start.ArgumentList.Add(program.Command[0]);
             foreach (var argument in program.Command.Skip(1)) start.ArgumentList.Add(argument);
             if (Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } home) start.WorkingDirectory = home;
             var process = Process.Start(start);
-            if (process is not null) Watch(process, program, x11);
+            if (process is not null) Watch(process, program, x11, unit);
             return null;
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
@@ -240,8 +242,9 @@ public sealed class WaylandHost : IExternalApps, IDisposable
         }
     }
 
-    // Program koji se odmah ugasi sa greškom najčešće ne ume Wayland: jednom se proba u Xwayland prozoru, inače se javlja.
-    private void Watch(Process process, ExternalProgram program, bool x11)
+    // Program koji se odmah ugasi najčešće ne ume Wayland: jednom se proba u Xwayland prozoru, inače se javlja. Neki
+    // pokretači (LibreOffice) izađu odmah sa "uspehom" a posao ostave detetu, pa se gleda cela jedinica i njen ispis.
+    private void Watch(Process process, ExternalProgram program, bool x11, string? unit)
     {
         var began = Stopwatch.StartNew();
         process.EnableRaisingEvents = true;
@@ -261,21 +264,49 @@ public sealed class WaylandHost : IExternalApps, IDisposable
                 process.Dispose();
             }
 
-            if (_disposed) return;
+            if (_disposed || began.Elapsed > ProgramLaunch.QuickExit) return;
 
-            switch (ProgramLaunch.AfterExit(code, began.Elapsed, x11, X11Available))
+            _ = Task.Run(async () =>
             {
-                case ProgramLaunch.Next.RetryX11:
-                    Console.Error.WriteLine($"Wayland: {program.Name} se odmah ugasio (kod {code}); probam kao X11 program.");
-                    _x11[program.Command[0]] = true;
-                    if (Start(program, x11: true) is { } problem) Console.Error.WriteLine($"Wayland: {problem}");
-                    break;
-                case ProgramLaunch.Next.Report:
-                    if (x11) _x11.TryRemove(program.Command[0], out _);   // ni X11 ne pomaže: sledeći put opet običan start
-                    Console.Error.WriteLine($"Wayland: {program.Name} se odmah ugasio (kod {code}).");
-                    LaunchFailed?.Invoke(new ProgramFailure(program.Name, code, x11, X11Available));
-                    break;
-            }
+                try
+                {
+                    var displayError = false;
+                    if (unit is not null)
+                    {
+                        // dok u jedinici ima procesa, program još radi (ili se tek diže)
+                        while ((await ProcessRunner.RunAsync("systemctl", ["--user", "is-active", "--quiet", unit], timeoutSeconds: 5)).Ok)
+                        {
+                            if (began.Elapsed > ProgramLaunch.QuickExit) return;
+
+                            await Task.Delay(400);
+                        }
+
+                        await Task.Delay(300);   // ispis stiže u dnevnik sa malim zakašnjenjem
+                        var log = await ProcessRunner.RunAsync("journalctl", ["--user", "--user-unit=" + unit, "-o", "cat", "--no-pager", "-n", "60"], timeoutSeconds: 10);
+                        displayError = ProgramLaunch.IsDisplayError(log.Output);
+                    }
+
+                    if (_disposed) return;
+
+                    switch (ProgramLaunch.AfterExit(code, began.Elapsed, x11, X11Available, displayError))
+                    {
+                        case ProgramLaunch.Next.RetryX11:
+                            Console.Error.WriteLine($"Wayland: {program.Name} se odmah ugasio (kod {code}); probam kao X11 program.");
+                            _x11[program.Command[0]] = true;
+                            if (Start(program, x11: true) is { } problem) Console.Error.WriteLine($"Wayland: {problem}");
+                            break;
+                        case ProgramLaunch.Next.Report:
+                            if (x11) _x11.TryRemove(program.Command[0], out _);   // ni X11 ne pomaže: sledeći put opet običan start
+                            Console.Error.WriteLine($"Wayland: {program.Name} se odmah ugasio (kod {code}).");
+                            LaunchFailed?.Invoke(new ProgramFailure(program.Name, code, x11, X11Available));
+                            break;
+                    }
+                }
+                catch (Exception e)
+                {
+                    Console.Error.WriteLine($"Wayland: praćenje programa {program.Name} nije uspelo: {e.Message}");
+                }
+            });
         };
     }
 
