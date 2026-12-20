@@ -465,6 +465,9 @@
       <views:LockView />
     </Grid>
 
+    <!-- ekran potamni desetak sekundi pre gašenja; ne prima klik, pa unos stiže do programa -->
+    <Border x:Name="ScreenDimCover" Background="Black" Opacity="0.6" IsHitTestVisible="False" IsVisible="{Binding IsScreenDimmed}" />
+
     <!-- ekran je "isključen" zbog mirovanja: crn je, a prvi unos ga vraća (i ne stiže do onoga ispod) -->
     <Border x:Name="ScreenOffCover" Background="Black" IsVisible="{Binding IsScreenOff}" />
 

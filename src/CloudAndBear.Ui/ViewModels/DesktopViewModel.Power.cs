@@ -21,8 +21,12 @@ public sealed partial class DesktopViewModel
     /// <summary>Posle koliko minuta bez unosa se gasi zaključan ekran (kad je gašenje ekrana uključeno).</summary>
     public const int LockedScreenOffMinutes = 1;
 
+    /// <summary>Koliko sekundi pre gašenja ekran potamni, kao najava da će se ugasiti.</summary>
+    public const int DimLeadSeconds = 10;
+
     private ScreenBlanker _blanker = null!;
     private bool _screenOff;
+    private bool _screenDimmed;
     private bool _suspending;
     private DateTime _lastLockTry;
     private (double Boot, long Monotonic)? _lastClocks;
@@ -34,6 +38,13 @@ public sealed partial class DesktopViewModel
     {
         get => _screenOff;
         private set => Set(ref _screenOff, value);
+    }
+
+    /// <summary>Ekran je potamneo jer će se uskoro ugasiti; svaki unos ga vraća i stiže do programa.</summary>
+    public bool IsScreenDimmed
+    {
+        get => _screenDimmed;
+        private set => Set(ref _screenDimmed, value);
     }
 
     private void InitPower()
@@ -54,6 +65,7 @@ public sealed partial class DesktopViewModel
     public void NotifyActivity()
     {
         _lastActivity = DateTime.UtcNow;
+        IsScreenDimmed = false;
         if (_screenOff) SetScreenOff(false);
     }
 
@@ -112,6 +124,7 @@ public sealed partial class DesktopViewModel
         // zaključan ekran nema šta da pokazuje: gasi se već posle minuta (kao u Plasmi), osim ako je gašenje isključeno
         var screenOffAfter = Lock.IsLocked ? Math.Min(power.ScreenOffMinutes, LockedScreenOffMinutes) : power.ScreenOffMinutes;
         if (!_screenOff && screenOffAfter > 0 && idle >= TimeSpan.FromMinutes(screenOffAfter)) SetScreenOff(true);
+        IsScreenDimmed = !_screenOff && screenOffAfter > 0 && idle >= TimeSpan.FromMinutes(screenOffAfter) - TimeSpan.FromSeconds(DimLeadSeconds);
 
         var suspendMinutes = _onBattery ? power.SuspendOnBatteryMinutes : power.SuspendOnPowerMinutes;
         if (suspendMinutes > 0 && !_suspending && idle >= TimeSpan.FromMinutes(suspendMinutes)) _ = SuspendAsync();
@@ -122,6 +135,7 @@ public sealed partial class DesktopViewModel
         if (_screenOff == off) return;
 
         IsScreenOff = off;
+        IsScreenDimmed = false;
         if (off) _blanker.Blank();
         else _blanker.Restore();
     }

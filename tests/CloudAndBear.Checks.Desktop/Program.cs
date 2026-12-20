@@ -3937,9 +3937,18 @@ if (wall is not null)
     var idleStart = DateTime.UtcNow;
     pd.CheckIdle(idleStart.AddMinutes(4));
     Check(!pd.IsScreenOff, "Napajanje: posle 4 minuta ekran je još upaljen");
+    Check(!pd.IsScreenDimmed, "Napajanje: posle 4 minuta ekran nije potamneo");
+    pd.CheckIdle(idleStart.AddMinutes(5).AddSeconds(-5));
+    Pump();
+    Check(pd.IsScreenDimmed && !pd.IsScreenOff && One<Border>("ScreenDimCover").IsVisible, "Napajanje: pet sekundi pre gašenja ekran potamni");
+    pd.NotifyActivity();
+    Pump();
+    Check(!pd.IsScreenDimmed && !One<Border>("ScreenDimCover").IsVisible, "Napajanje: unos vraća potamneli ekran");
+    idleStart = DateTime.UtcNow;
     pd.CheckIdle(idleStart.AddMinutes(6));
     Pump();
     Check(pd.IsScreenOff && One<Border>("ScreenOffCover").IsVisible, "Napajanje: posle 6 minuta ekran je crn");
+    Check(!pd.IsScreenDimmed, "Napajanje: crn ekran nije i potamneo");
     Check(pBright.Get().Percent == LinuxBrightnessService.MinimumPercent, $"Napajanje: pozadinsko svetlo je spušteno ({pBright.Get().Percent} %)");
     pd.NotifyActivity();
     Pump();
@@ -4461,6 +4470,18 @@ if (wall is not null)
     Pump();
     Check(Application.Current.Resources["FontSizeBody"] is 16.0 && One<Avalonia.Controls.Shapes.Path>("MouseCursor").RenderTransform is ScaleTransform { ScaleX: 1 },
         "Pristupačnost: povratak na uobičajeno");
+
+    // boja naglaska: izbor u Podešavanjima menja naglasak odmah, a podrazumevana vraća boju teme
+    Color UAccent() => One<Avalonia.Controls.Shapes.Path>("MouseCursor").FindResource("AccentBrush") is Avalonia.Media.ISolidColorBrush ua ? ua.Color : default;
+    Check(One<ComboBox>("AccentBox").SelectedIndex == 0 && One<ComboBox>("AccentBox").ItemCount == AccentCatalog.Choices.Count && UAccent() == Color.Parse("#FF7A1A"), $"Boja naglaska: podrazumevana je narandžasta iz teme ({UAccent()})");
+    One<ComboBox>("AccentBox").SelectedIndex = 1;
+    Pump();
+    Check(uSettings.Current.Accent == "#4C9AFF" && UAccent() == Color.Parse("#4C9AFF"), $"Boja naglaska: Plava važi odmah ({uSettings.Current.Accent}, {UAccent()})");
+    One<ComboBox>("AccentBox").SelectedIndex = 0;
+    Pump();
+    Check(uSettings.Current.Accent is null && UAccent() == Color.Parse("#FF7A1A"), $"Boja naglaska: povratak na boju teme ({UAccent()})");
+    Check(AccentCatalog.Valid("#12abEF") == "#12abEF" && AccentCatalog.Valid("crvena") is null && AccentCatalog.Valid("#12345G") is null && AccentCatalog.IndexOf("#a78bfa") == 6 && AccentCatalog.IndexOf("#000000") == 0,
+        "Boja naglaska: neispravna boja iz fajla se ne primenjuje");
 
     // nalozi
     Check(uvm.Accounts.Select(a => a.Name).SequenceEqual(["marko", "devops"]) && uvm.Accounts[0].Kind == "administrator (ti)" && uvm.Accounts[1].Kind == "običan nalog"
@@ -5182,6 +5203,17 @@ if (wall is not null)
     dd.Dock.Select(0);
     Pump();
     Check(AccentOf() == Color.Parse("#FF7A1A") && dd.CurrentWallpaper.Id == WallpaperCatalog.BearId, $"Okruženje: DevOps je kao dosad ({AccentOf()}, {dd.CurrentWallpaper.Id})");
+    // boja iz Podešavanja važi u okruženju bez svoje boje, a okruženje sa svojom je zadržava
+    dd.Services.Settings.Update(s => s with { Accent = "#3DDC97" });
+    Pump();
+    Check(AccentOf() == Color.Parse("#3DDC97"), $"Boja naglaska: DevOps uzima boju iz Podešavanja ({AccentOf()})");
+    dd.Dock.Select(1);
+    Pump();
+    Check(AccentOf() == Color.Parse("#38BDF8"), $"Boja naglaska: Cloud zadržava svoju ({AccentOf()})");
+    dd.Services.Settings.Update(s => s with { Accent = null });
+    dd.Dock.Select(0);
+    Pump();
+    Check(AccentOf() == Color.Parse("#FF7A1A"), $"Boja naglaska: bez izbora DevOps je opet narandžast ({AccentOf()})");
     dd.Dock.Select(3);
     Pump();
     var dockLine = DAll<Border>().Single(b => b.Classes.Contains("dockline"));

@@ -48,22 +48,27 @@ public partial class DesktopView : UserControl
     ];
 
     // boja se menja samo u ovom pogledu (resursi pogleda imaju prednost nad temom); null vraća boju teme
-    private void ApplyAccent(string? color)
+    // okruženje sa svojom bojom boji i površine; boja iz Podešavanja menja samo naglasak
+    private void ApplyAccent(string? color, bool surfaces = true)
     {
-        if (color is null)
-        {
-            foreach (var key in AccentKeys) Resources.Remove(key);
-            foreach (var surface in SurfaceKeys) Resources.Remove(surface.Key);
-            return;
-        }
+        foreach (var key in AccentKeys) Resources.Remove(key);
+        foreach (var surface in SurfaceKeys) Resources.Remove(surface.Key);
+        if (color is null) return;
 
         var accent = Color.Parse(color);
         var brush = new SolidColorBrush(accent);
         foreach (var key in AccentKeys) Resources[key] = brush;
+        if (!surfaces) return;
 
         byte Mix(byte dark, byte light, double weight) => (byte)Math.Round(dark + (light - dark) * weight);
         foreach (var (key, weight, alpha) in SurfaceKeys)
             Resources[key] = new SolidColorBrush(Color.FromArgb(alpha, Mix(0x0B, accent.R, weight), Mix(0x11, accent.G, weight), Mix(0x14, accent.B, weight)));
+    }
+
+    private void UpdateAccent()
+    {
+        if (_desktop.Dock.Selected.Accent is { } own) ApplyAccent(own);
+        else ApplyAccent(AccentCatalog.Valid(_desktop.Services.Settings.Current.Accent), surfaces: false);
     }
 
     public DesktopView(DesktopServices services)
@@ -83,8 +88,9 @@ public partial class DesktopView : UserControl
         // boja akcenta prati okruženje izabrano u doku
         _desktop.Dock.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(DockViewModel.Selected)) ApplyAccent(_desktop.Dock.Selected.Accent);
+            if (e.PropertyName == nameof(DockViewModel.Selected)) UpdateAccent();
         };
+        UpdateAccent();
 
         // veličina teksta i kursora iz Podešavanja (Pristupačnost) važi odmah
         AccessibilityTheme.Apply(Application.Current, services.Settings.Current.AccessibilityOrDefault().TextPercent);
@@ -92,6 +98,7 @@ public partial class DesktopView : UserControl
         {
             AccessibilityTheme.Apply(Application.Current, services.Settings.Current.AccessibilityOrDefault().TextPercent);
             UpdateCursor();
+            UpdateAccent();
         });
 
         // maksimizovan prozor popunjava radnu površinu (sve iznad trake)

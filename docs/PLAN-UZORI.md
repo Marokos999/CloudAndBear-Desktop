@@ -56,9 +56,15 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   **Provereno na uređaju samo dopola:** proba `CloudAndBear.Device --cast-probe` je napravila čvor i `pw-cli` mu je pročitao format;
   da li program (Chrome) stvarno dobija sliku i da li portal prolazi kroz xdg-desktop-portal **nije probano**. Deli se uvek ceo ekran
   računara (bez izbora prozora ili drugog monitora), bez zvuka.
+- (14) **Zatamnjenje pre gašenja ekrana i boja naglaska** (2026-12-20): ekran potamni 10 s pre gašenja zbog mirovanja
+  (`IsScreenDimmed`, sloj `ScreenDimCover`; unos ga vraća i stiže do programa). Boja naglaska se bira u Podešavanjima
+  (kartica "Izgled i pristupačnost", `AccentCatalog`, polje `Accent` u podešavanjima); okruženja Cloud, Network i
+  Security zadržavaju svoju boju. Deljenje ekrana je potvrđeno na uređaju u Chrome-u (verzija `…1904`).
 - **I dalje ostaje:** instalacija ažuriranja pri gašenju, dodavanje štampača sa drajverom i
-  skeniranje, snimak prozora i video snimak, zatamnjenje pre gašenja ekrana, boja naglaska, razdvajanje prozora po okruženju,
+  skeniranje, snimak prozora i video snimak, razdvajanje prozora po okruženju,
   "Samo drugi ekran" i raspored monitora gore/dole, GPU ubrzanje za programe (`linux-dmabuf`).
+  "Samo drugi ekran" traži gašenje ekrana računara dok Avalonia crta na njega, pa se radi tek uz probu na uređaju
+  (nouveau se već jednom ukočio pri promeni izlaza).
 - Sledeće: proba stavki (1)-(9) na uređaju; zatim deljenje ekrana uživo (ScreenCast preko PipeWire-a).
 
 ## RHEL 10.3, pregled desktopa (2026-12-19)

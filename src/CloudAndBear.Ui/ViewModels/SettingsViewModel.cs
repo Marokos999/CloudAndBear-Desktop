@@ -86,6 +86,21 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>Boje naglaska, redom kao u izboru.</summary>
+    public IReadOnlyList<string> AccentChoices { get; } = [.. AccentCatalog.Choices.Select(c => c.Title)];
+
+    public int Accent
+    {
+        get => AccentCatalog.IndexOf(_settings.Current.Accent);
+        set
+        {
+            if (value < 0 || value >= AccentCatalog.Choices.Count || value == Accent) return;
+
+            _settings.Update(s => s with { Accent = AccentCatalog.Choices[value].Color });
+            Raise();
+        }
+    }
+
     /// <summary>Načini upotrebe drugog monitora, redom kao u izboru (i na Super+P).</summary>
     public IReadOnlyList<string> MonitorUseChoices { get; } = DesktopViewModel.MonitorUseTitles;
 

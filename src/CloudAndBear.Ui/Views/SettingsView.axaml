@@ -64,7 +64,7 @@
       <!-- pristupačnost -->
       <Border Classes="card">
         <StackPanel Spacing="12">
-          <TextBlock Classes="caption muted" Text="Pristupačnost" />
+          <TextBlock Classes="caption muted" Text="Izgled i pristupačnost" />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <StackPanel Spacing="2" VerticalAlignment="Center">
               <TextBlock Text="Veličina teksta" />
@@ -92,6 +92,13 @@
                 </DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Boja naglaska" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Boja dugmadi, prekidača i izabranih stavki. Okruženja Cloud, Network i Security zadržavaju svoju." />
+            </StackPanel>
+            <ComboBox x:Name="AccentBox" Grid.Column="1" MinWidth="200" ItemsSource="{Binding AccentChoices}" SelectedIndex="{Binding Accent}" />
           </Grid>
         </StackPanel>
       </Border>
