@@ -28,8 +28,7 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   međuspremnika, najviše 5; crtanje po izboru snimka (olovka, strelica, okvir, Ctrl+Z) koje ulazi u sliku; sopstvene grupe u
   pokretaču (desni klik na program: "U grupu ...", grupa Omiljeno, pamti se u `LauncherGroups`); portal za snimak ekrana
   (`org.freedesktop.impl.portal.Screenshot`, `cloudandbear.portal`). Headless provereno, na uređaju ne.
-  **Ostaje deljenje ekrana uživo (ScreenCast):** traži da kompozitor šalje sliku u PipeWire tok (`libpipewire` iz .NET-a) i
-  portal sa sesijama; to se ne može ni napisati pouzdano ni proveriti bez uređaja, pa se radi uz probu na laptopu. Automatsko zaključavanje i strana Napajanje su već postojali (plan je to pogrešno
+  Deljenje ekrana uživo (ScreenCast) je u međuvremenu urađeno (stavka 13). Automatsko zaključavanje i strana Napajanje su već postojali (plan je to pogrešno
   naveo kao da fale); **pre svake sledeće stavke proveriti u kodu i `docs/DESKTOP.md` šta već postoji**.
 - **(11) Drugi monitor na istoj grafičkoj kartici (u radu, 2026-12-19).** Zahtev: desktop da vidi drugi monitor i da se, kao u
   Windows-u (Win+P), bira Proširi / Dupliraj / Samo glavni / Samo drugi. Nalaz na uređaju (PC: Ryzen 5 5500 bez
@@ -100,12 +99,37 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   U zaglavlju menija je ime korisnika, a grupa Omiljeno se vidi kao mreža velikih ikona (`IsLauncherGrid`). Fajlovi
   imaju dugme Ikone/Spisak: mreža velikih ikona, pamti se (`FilesIconView`). Instaler i Kamera imaju iste ravne alatke;
   Kalkulator ostaje tastatura sa dugmadima (tako je i u uzoru). Viđeno na snimcima provera, na uređaju ne.
-- **I dalje ostaje:** instalacija ažuriranja pri gašenju, dodavanje štampača sa drajverom i
-  skeniranje, snimak prozora i video snimak, razdvajanje prozora po okruženju,
-  "Samo drugi ekran" i raspored monitora gore/dole.
-  "Samo drugi ekran" traži gašenje ekrana računara dok Avalonia crta na njega, pa se radi tek uz probu na uređaju
-  (nouveau se već jednom ukočio pri promeni izlaza).
-- Sledeće: proba stavki (1)-(9) na uređaju; zatim deljenje ekrana uživo (ScreenCast preko PipeWire-a).
+- **(19) Ostatak plana (2026-12-20), headless provereno, na uređaju ne:**
+  - Ažuriranja pri gašenju: prekidač u Podešavanjima (Napajanje), pomoćnik `cloudandbear-offline-update` sa polkit
+    pravilom; pre gašenja ili restarta se instalira ono što čeka, uz ekran sa porukom.
+  - Štampači: dodavanje nađenog štampača sa izborom drajvera (`lpinfo`, `lpadmin`), uklanjanje, skeniranje (`scanimage`)
+    u `Pictures/Skenirano`.
+  - Snimak prozora (Alt+Print Screen) i video snimak ekrana (Ctrl+Shift+Print Screen, `ffmpeg`, `Videos/Snimci`).
+  - Prozori po okruženju: prozor se vidi samo u okruženju u kom je otvoren, Super+Shift+1…4 ga premešta, program otvoren
+    drugde vodi u svoje okruženje; isključuje se u Podešavanjima (`WindowsPerEnvironment`).
+  - Monitor iznad ili ispod ekrana računara (`MonitorVertical`, `ScreenArrangement.Stacked`).
+  - Pokretač: grupe koje korisnik sam pravi (desni klik, "U novu grupu…", ime). Prevlačenje mišem nije rađeno.
+  - Desni klik u Uređivaču (iseci, kopiraj, nalepi, izaberi sve, poništi, ponovi) i u Terminalu (kopiraj, nalepi).
+  - Ikone na desktopu: sadržaj foldera `Desktop`, dvoklik otvara; sakrivaju se iz menija desktopa.
+  - Uređivač: bojenje sintakse po nastavku fajla (`Editing/Syntax.cs`, red po red) i prelom dugih redova (dugme Prelom,
+    pamti se). Više dokumenata već postoji kao više prozora (dugme Novo).
+  - Brza podešavanja: šta se pušta i dugmad prethodno / pusti-pauziraj / sledeće (MPRIS).
+  - Vreme u kalendaru za mesto iz Podešavanja (Open-Meteo; isključeno dok se mesto ne upiše).
+  - Bezbednost: program koji preko portala traži snimak celog ekrana prvo čeka dozvolu korisnika; provera da kompozitor
+    ne nudi nijedan protokol za čitanje ekrana.
+  - Čitač ekrana (Super+Alt+S ili Podešavanja): izgovara kontrolu pod tastaturom, aktivni prozor i obaveštenja
+    (`espeak-ng`). Nije zamena za Orca/AT-SPI: programi drugih proizvođača se ne čitaju.
+  - Sef: šifrovana fascikla `~/Sef` preko `gocryptfs` (Podešavanja, Bezbednost).
+- **Već je postojalo (plan je pogrešno navodio da fali):** slike u istoriji međuspremnika, obaveštenja drugih programa
+  (`DBusNotificationServer`), tasteri za muziku, blokada USB uređaja dok je ekran zaključan, deljenje ekrana uživo.
+- **I dalje ostaje:**
+  - "Samo drugi ekran": traži gašenje ekrana računara dok Avalonia crta na njega, pa se radi tek uz probu na uređaju
+    (nouveau se već jednom ukočio pri promeni izlaza).
+  - Dozvole programa (strana po uzoru na Plasma), KDE Connect, udaljeni desktop (RDP/VNC server). Udaljeni desktop
+    otvara mrežni pristup celom računaru, pa se ne isporučuje bez probe na uređaju.
+  - Prevlačenje programa mišem u grupe pokretača; bojenje komentara preko više redova u Uređivaču.
+- Sledeće: proba stavke (19) na uređaju (pomoćnik za ažuriranja, `lpadmin`, `scanimage`, `ffmpeg`, `espeak-ng`,
+  `gocryptfs`, monitor iznad/ispod).
 
 ## RHEL 10.3, pregled desktopa (2026-12-19)
 
@@ -122,8 +146,8 @@ VM `rhe10` u VirtualBox-u na Markovom drugom računaru, mreža Bridged, `192.168
 | USB | novi USB uređaji se blokiraju dok je ekran zaključan (`UsbProtection`) | `usbguard` instaliran, isključen | isto pravilo, vezano za naš zaključani ekran |
 | Osnovni programi | kalkulator, PDF čitač (Papers), slike (Loupe), pregled diska (Baobab), sistemski monitor, kamera, znakovi, satovi | PDF otvara Firefox; kalkulatora nema | kalkulator; ostalo po Markovom izboru |
 | Podešavanja | paneli: ekrani, zvuk, Bluetooth, Wi-Fi, štampači, region, korisnici, datum, miš, tastatura, privatnost, deljenje, nalozi, pretraga, obaveštenja, podrazumevani programi | deo postoji | proći spisak i označiti šta fali |
-| Snimanje ekrana spolja | GNOME ga odbija ako ga ne pokrene korisnik ("Screenshot is not allowed") | nije provereno | proveriti da naš kompozitor ne daje snimak drugim programima |
-| Pristupačnost | Orca, AT-SPI | nema | kasnije |
+| Snimanje ekrana spolja | GNOME ga odbija ako ga ne pokrene korisnik ("Screenshot is not allowed") | **urađeno**: kompozitor ne nudi čitanje ekrana, a portal za snimak celog ekrana pita korisnika | proveriti da naš kompozitor ne daje snimak drugim programima |
+| Pristupačnost | Orca, AT-SPI | **ima** sopstveni čitač ekrana za naše programe (`espeak-ng`); AT-SPI nema | Orca/AT-SPI kasnije |
 | Izgled | font Red Hat Text/Mono, boja naglaska se bira, dugme samo za zatvaranje na prozoru | — | boja naglaska kao podešavanje (po želji) |
 
 Ne kopirati: dizanje traje 47 s (`kdump` sam 27 s); zid je u zoni `public` sa Cockpit-om otvorenim ka mreži.
@@ -169,8 +193,8 @@ spolja: `spectacle -b -n -f -o fajl.png` iz SSH-a sa `WAYLAND_DISPLAY` i `DBUS_S
 | Dozvole programa | strana "Application Permissions" (šta koji program sme: snimak ekrana, lokacija...) | nema | uz portal, kasnije |
 | Telefon | KDE Connect (obaveštenja, fajlovi, međuspremnik sa telefonom; port 1716) | nema | po želji |
 | Udaljeni desktop | `krdp` (RDP server) i `krfb` (VNC), strana u podešavanjima | nema | po želji |
-| Sef | Plasma Vault (šifrovan folder iz trake) | nema | po želji |
-| Međuspremnik | istorija međuspremnika u traci (Klipper) | jedan unos | istorija međuspremnika |
+| Sef | Plasma Vault (šifrovan folder iz trake) | **ima** (`gocryptfs`, Podešavanja → Bezbednost) | — |
+| Međuspremnik | istorija međuspremnika u traci (Klipper) | **ima** (tekst i slike) | — |
 | Raspored prozora | pločice 25/50/25 sa razmakom 4, pregled svih prozora | slaganje postoji | uporediti raspored pločica |
 | Programi | Dolphin, Konsole, Kate, Okular, Gwenview, Ark, KCalc, Filelight, Spectacle, Elisa, sistemski monitor, podaci o sistemu, upravnik particija, skener, LibreOffice | deo postoji | kalkulator, arhive, pregled zauzeća diska |
 | Sistem | `systemd-oomd`, `zram`, `tuned-ppd`, `firewalld` (zona FedoraWorkstation), SELinux enforcing, `fwupd`, `toolbox` | isto kroz `cloudandbear-tools` | ništa novo |

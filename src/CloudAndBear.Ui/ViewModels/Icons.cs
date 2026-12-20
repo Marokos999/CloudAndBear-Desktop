@@ -104,6 +104,12 @@ public static class Icons
 
     public const string Play = "M5,3.5 L12.5,8 L5,12.5 Z";
 
+    public const string Pause = "M4.5,3.5 H7 V12.5 H4.5 Z M9,3.5 H11.5 V12.5 H9 Z";
+
+    public const string SkipNext = "M3.5,3.5 L10,8 L3.5,12.5 Z M11,3.5 H12.5 V12.5 H11 Z";
+
+    public const string SkipPrevious = "M12.5,3.5 L6,8 L12.5,12.5 Z M3.5,3.5 H5 V12.5 H3.5 Z";
+
     public const string Stop = "M4.5,4.5 H11.5 V11.5 H4.5 Z";
 
     // kutija sa plusom: instaler

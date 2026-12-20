@@ -28,6 +28,7 @@
         <Button Classes="tool icononly" Tag="{x:Static vm:Icons.Undo}" Content="Poništi" Command="{Binding Undo}" ToolTip.Tip="Poništi (Ctrl+Z)" />
         <Button Classes="tool icononly" Tag="{x:Static vm:Icons.Redo}" Content="Ponovi" Command="{Binding Redo}" ToolTip.Tip="Ponovi (Ctrl+Y)" />
         <Button Classes="tool find" Tag="{x:Static vm:Icons.Search}" Content="Pronađi" Command="{Binding ShowFind}" />
+        <ToggleButton x:Name="WrapButton" Classes="wrap" Content="Prelom" IsChecked="{Binding Wrap}" ToolTip.Tip="Prelamaj duge redove" />
       </StackPanel>
       <TextBlock Grid.Column="1" Classes="caption muted path" Text="{Binding PathText}" VerticalAlignment="Center" HorizontalAlignment="Right"
                  TextTrimming="PrefixCharacterEllipsis" />

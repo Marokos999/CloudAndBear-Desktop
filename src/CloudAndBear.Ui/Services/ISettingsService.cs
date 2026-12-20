@@ -13,6 +13,13 @@ namespace CloudAndBear.Ui.Services;
 /// <param name="CameraPhotoWidth">Širina fotografije iz Kamere (uvećava se do 2K); 0 je veličina koju daje kamera.</param>
 /// <param name="CameraDenoise">Smanjenje šuma u programu Kamera (usrednjavanje mirnih delova slike kroz vreme).</param>
 /// <param name="FilesIconView">Fajlovi pokazuju fascikle i fajlove kao mrežu ikona umesto spiska.</param>
+/// <param name="UpdateOnShutdown">Pre gašenja i restarta se instaliraju nadogradnje koje čekaju.</param>
+/// <param name="WindowsPerEnvironment">Prozor se vidi samo u okruženju u kom je otvoren.</param>
+/// <param name="MonitorVertical">Pri proširenju monitor je iznad (uz MonitorOnLeft) ili ispod ekrana računara, a ne pored.</param>
+/// <param name="DesktopIcons">Fajlovi iz foldera Desktop se vide kao ikone na desktopu.</param>
+/// <param name="EditorWrap">Uređivač prelama duge redove na širinu prozora.</param>
+/// <param name="WeatherPlace">Mesto za vreme u kalendaru; prazno = vreme se ne traži.</param>
+/// <param name="ScreenReader">Čitač ekrana izgovara kontrolu pod tastaturom, aktivni prozor i obaveštenja.</param>
 /// <param name="MonitorOff">Spoljni monitor se ne koristi ("samo glavni ekran").</param>
 /// <param name="LauncherGroups">Programi koje je korisnik sam premestio u grupu pokretača (ključ programa → grupa).</param>
 /// <param name="PinnedApps">
@@ -36,7 +43,7 @@ public sealed record DesktopSettings(int AutoLockMinutes = 10, bool LockOnStart 
     DisplaySettings? Display = null, FormatSettings? Formats = null, AccessibilitySettings? Accessibility = null,
     string? Wallpaper = null, bool Tiling = false, bool Fetch = true, bool AutoHide = false, bool NightLight = false,
     int Preset = DesktopSettings.CurrentPreset, IReadOnlyDictionary<string, string>? LauncherGroups = null, bool MonitorOff = false, bool UsbBlockWhenLocked = true, string? Accent = null, bool AppGpu = true, bool AudioBoost = false,
-    int CameraSharpen = 40, int CameraPhotoWidth = 0, bool CameraDenoise = true, bool FilesIconView = false)
+    int CameraSharpen = 40, int CameraPhotoWidth = 0, bool CameraDenoise = true, bool FilesIconView = false, bool UpdateOnShutdown = false, bool WindowsPerEnvironment = true, bool MonitorVertical = false, bool DesktopIcons = true, bool EditorWrap = false, string WeatherPlace = "", bool ScreenReader = false)
 {
     /// <summary>
     /// 1: postavke iz ML4W-a (automatsko zaključavanje posle 10 minuta, prirodno pomeranje na dodirnoj tabli).

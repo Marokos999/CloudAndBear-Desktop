@@ -7,10 +7,10 @@ namespace CloudAndBear.Ui.Services;
 public interface IScreenshotPortal
 {
     /// <param name="capture">
-    /// Pravi snimak (tačno: korisnik bira deo ekrana) i vraća putanju do PNG-a, ili null kad je odustao ili nije uspelo.
+    /// Dobija ime programa koji traži snimak. Pravi snimak (tačno: korisnik bira deo ekrana) i vraća putanju do PNG-a, ili null kad je odustao ili nije uspelo.
     /// Zove se sa niti magistrale.
     /// </param>
-    void Start(Func<bool, Task<string?>> capture);
+    void Start(Func<string, bool, Task<string?>> capture);
 
     /// <summary>Deljenje ekrana preko iste veze; zove se pre <see cref="Start"/>.</summary>
     ScreenCastPortal? Cast { get; set; }
@@ -21,7 +21,7 @@ public sealed class NoScreenshotPortal : IScreenshotPortal
 {
     public ScreenCastPortal? Cast { get; set; }
 
-    public void Start(Func<bool, Task<string?>> capture)
+    public void Start(Func<string, bool, Task<string?>> capture)
     {
     }
 }
@@ -58,7 +58,7 @@ public sealed class DBusScreenshotPortal : IScreenshotPortal, IDisposable
 
     private readonly Action<string> _log;
     private DBusConnection? _connection;
-    private Func<bool, Task<string?>>? _capture;
+    private Func<string, bool, Task<string?>>? _capture;
     private int _started;
 
     public ScreenCastPortal? Cast { get; set; }
@@ -72,7 +72,7 @@ public sealed class DBusScreenshotPortal : IScreenshotPortal, IDisposable
     public static string FileUri(string path) =>
         "file://" + string.Join('/', path.Replace('\\', '/').Split('/').Select(Uri.EscapeDataString));
 
-    public void Start(Func<bool, Task<string?>> capture)
+    public void Start(Func<string, bool, Task<string?>> capture)
     {
         _capture = capture;
         _ = StartAsync();
@@ -186,25 +186,25 @@ public sealed class DBusScreenshotPortal : IScreenshotPortal, IDisposable
 
             var reader = request.GetBodyReader();
             reader.ReadObjectPathAsString();   // zahtev se ne prekida spolja: snimak je gotov odmah ili ga korisnik otkaže sam
-            reader.ReadString();               // program
+            var app = reader.ReadString();     // program
             reader.ReadString();               // njegov prozor
             var options = reader.ReadDictionaryOfStringToVariantValue();
             var interactive = options.TryGetValue("interactive", out var value) && value.Type == VariantValueType.Bool && value.GetBool();
 
             // snimak čeka nit prikaza (i možda korisnika): odgovor stiže kasnije
             context.DisposesAsynchronously = true;
-            _ = AnswerAsync(context, interactive);
+            _ = AnswerAsync(context, app, interactive);
             return default;
         }
 
-        private async Task AnswerAsync(MethodContext context, bool interactive)
+        private async Task AnswerAsync(MethodContext context, string app, bool interactive)
         {
             try
             {
                 string? path = null;
                 try
                 {
-                    if (owner._capture is { } capture) path = await capture(interactive).ConfigureAwait(false);
+                    if (owner._capture is { } capture) path = await capture(app, interactive).ConfigureAwait(false);
                 }
                 catch (Exception e)
                 {

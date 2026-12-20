@@ -69,7 +69,7 @@ public sealed partial class DesktopViewModel
     {
         if (!IsTiling) return;
 
-        var screens = Windows.Where(w => w is { IsMinimized: false, IsMaximized: false, IsFullscreen: false })
+        var screens = Windows.Where(w => w is { IsMinimized: false, IsElsewhere: false, IsMaximized: false, IsFullscreen: false })
             .GroupBy(w => WorkAreaAt(w.Center));
         foreach (var screen in screens)
         {

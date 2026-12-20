@@ -103,7 +103,7 @@ internal static class Program
             var input = new KeyboardInputBackend(layouts, preferences, locks);
             var settings = App.Services!.Settings;
             var monitor = new ExternalMonitor(card, panel.PixelSize,
-                () => (settings.Current.ExtendDesktop, settings.Current.MonitorOnLeft, settings.Current.DisplayOrDefault().MonitorMode, settings.Current.MonitorOff),
+                () => (settings.Current.ExtendDesktop, settings.Current.MonitorOnLeft, settings.Current.DisplayOrDefault().MonitorMode, settings.Current.MonitorOff, settings.Current.MonitorVertical),
                 arrangement => Arrange(output, input.Pointer, screens, arrangement), Redraw, Console.Error.WriteLine,
                 mode => display.MonitorCurrent = mode, device.Fd, panelConnector);
             output.Monitor = monitor;

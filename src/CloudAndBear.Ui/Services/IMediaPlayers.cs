@@ -11,18 +11,26 @@ public enum MediaAction
     Stop,
 }
 
+/// <summary>Šta se trenutno pušta: naslov, izvođač i da li svira.</summary>
+public sealed record MediaInfo(string Title, string Artist, bool IsPlaying);
+
 /// <summary>Programi koji puštaju muziku ili video (pregledač, plejer) i primaju tastere za muziku.</summary>
 public interface IMediaPlayers
 {
     /// <summary>Šalje radnju programu koji trenutno pušta (ako nijedan ne pušta, prvom prijavljenom).</summary>
     /// <returns>Da li postoji program koji je radnju primio.</returns>
     Task<bool> SendAsync(MediaAction action);
+
+    /// <summary>Šta pušta program kome bi radnja otišla; null kad nijedan nije prijavljen.</summary>
+    Task<MediaInfo?> CurrentAsync();
 }
 
 /// <summary>Bez plejera (pregled na PC-u).</summary>
 public sealed class NoMediaPlayers : IMediaPlayers
 {
     public Task<bool> SendAsync(MediaAction action) => Task.FromResult(false);
+
+    public Task<MediaInfo?> CurrentAsync() => Task.FromResult<MediaInfo?>(null);
 }
 
 /// <summary>
@@ -73,6 +81,67 @@ public sealed class MprisMediaPlayers : IMediaPlayers
         finally
         {
             _gate.Release();
+        }
+    }
+
+    public async Task<MediaInfo?> CurrentAsync()
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            var connection = await ConnectAsync().ConfigureAwait(false);
+            if (connection is null) return null;
+
+            var players = (await connection.ListServicesAsync().ConfigureAwait(false))
+                .Where(name => name.StartsWith(Prefix, StringComparison.Ordinal)).Order(StringComparer.Ordinal).ToList();
+            if (players.Count == 0) return null;
+
+            var target = players[0];
+            var playing = false;
+            foreach (var player in players)
+            {
+                if (await StatusAsync(connection, player).ConfigureAwait(false) != "Playing") continue;
+                target = player;
+                playing = true;
+                break;
+            }
+
+            var (title, artist) = await MetadataAsync(connection, target).ConfigureAwait(false);
+            // plejer bez naslova (tek otvoren): ime programa iz imena na magistrali
+            if (title.Length == 0) title = target[Prefix.Length..].Split('.')[0];
+            return new MediaInfo(title, artist, playing);
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine("Muzika: " + e.Message);
+            _connection?.Dispose();
+            _connection = null;
+            return null;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    // Metadata je a{sv} u varijanti: naslov je niska, a izvođači niz niski
+    private static async Task<(string Title, string Artist)> MetadataAsync(DBusConnection connection, string player)
+    {
+        try
+        {
+            return await connection.CallMethodAsync(Call(connection, player, "org.freedesktop.DBus.Properties", "Get", PlayerInterface, "Metadata"), static (message, _) =>
+            {
+                var reader = message.GetBodyReader();
+                reader.ReadSignature();   // potpis varijante (a{sv}); sledi sam rečnik
+                var data = reader.ReadDictionaryOfStringToVariantValue();
+                var title = data.TryGetValue("xesam:title", out var t) && t.Type == VariantValueType.String ? t.GetString() : "";
+                var artist = data.TryGetValue("xesam:artist", out var a) && a.Type == VariantValueType.Array ? string.Join(", ", a.GetArray<string>()) : "";
+                return (title, artist);
+            }).ConfigureAwait(false);
+        }
+        catch (DBusErrorReplyException)
+        {
+            return ("", "");
         }
     }
 

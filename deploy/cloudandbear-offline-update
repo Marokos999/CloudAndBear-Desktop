@@ -1,0 +1,28 @@
+#!/bin/sh
+# offline-update: nadogradnja paketa pa gasenje ili restart (uzor: "Install pending software updates" u RHEL-u).
+# Ide u /usr/lib/cloudandbear/offline-update; desktop ga zove preko pkexec kad korisnik potvrdi gasenje, a u Podesavanjima je
+# ukljuceno "Instaliraj azuriranja pri gasenju" (polkit pravilo pusta bez lozinke nalog pod kojim radi desktop).
+#   offline-update poweroff | reboot
+# Instalira se samo ono sto je vec u spiskovima paketa iz podesenih repozitorijuma (isto sto i "Nadogradi sve"); nista se ne
+# bira spolja. apt radi u zasebnoj systemd jedinici, pa se nastavlja i kad se desktop zaustavi; racunar se gasi i kad
+# nadogradnja ne uspe. Ispis je u /var/log/cloudandbear-apt.log.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C.UTF-8
+
+case "${1:-}" in
+poweroff | reboot) end=$1 ;;
+*) echo "upotreba: offline-update poweroff | reboot" >&2; exit 2 ;;
+esac
+
+if systemctl is-active --quiet cloudandbear-apt.service || systemctl is-active --quiet cloudandbear-offline-update.service; then
+    echo "druga radnja sa paketima je jos u toku" >&2
+    exit 3
+fi
+
+exec systemd-run --quiet --collect --unit=cloudandbear-offline-update \
+    --description="CloudAndBear: nadogradnja pre gasenja" \
+    --setenv=DEBIAN_FRONTEND=noninteractive --setenv=LC_ALL=C.UTF-8 \
+    sh -c 'echo "== nadogradnja pre gasenja: $(date)" >> /var/log/cloudandbear-apt.log;
+           apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade >> /var/log/cloudandbear-apt.log 2>&1;
+           systemctl '"$end"

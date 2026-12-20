@@ -598,6 +598,14 @@ public sealed class TerminalControl : Control, IWindowFocusTarget
             return;
         }
 
+        // desni klik: meni sa Kopiraj i Nalepi (programi koji sami prate miša dobijaju klik, gore)
+        if (e.InitialPressMouseButton == MouseButton.Right && Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<DesktopView>(this) is { } desktop)
+        {
+            desktop.ShowContextMenu(ContextMenu(), e.GetPosition(desktop));
+            e.Handled = true;
+            return;
+        }
+
         if (!_selecting) return;
 
         _selecting = false;
@@ -724,6 +732,13 @@ public sealed class TerminalControl : Control, IWindowFocusTarget
 
         return sb.ToString();
     }
+
+    /// <summary>Meni na desni klik: Kopiraj (kad je nešto izabrano) i Nalepi.</summary>
+    public IReadOnlyList<TaskMenuEntry> ContextMenu() =>
+    [
+        new("Kopiraj", new RelayCommand(Copy, () => SelectedText().Length > 0)),
+        new("Nalepi", new RelayCommand(() => _ = PasteAsync())),
+    ];
 
     public void Copy()
     {

@@ -419,6 +419,13 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
 // ---- proširena radna površina: raspored dva ekrana i miš na njima ----
 {
     var panel = new PixelSize(1920, 1080);
+    // monitor iznad ili ispod ekrana računara
+    var above = ScreenArrangement.Stacked(panel, new PixelSize(2560, 1440), monitorAbove: true);
+    var below = ScreenArrangement.Stacked(panel, new PixelSize(1280, 720), monitorAbove: false);
+    Check(above.Total == new PixelSize(2560, panel.Height + 1440) && above.Monitor == new PixelRect(0, 0, 2560, 1440) && above.Panel == new PixelRect(0, 1440, panel.Width, panel.Height),
+        "proširenje: monitor iznad, ekran računara ispod njega");
+    Check(below.Total == new PixelSize(Math.Max(panel.Width, 1280), panel.Height + 720) && below.Panel == new PixelRect(0, 0, panel.Width, panel.Height)
+          && below.Monitor == new PixelRect(0, panel.Height, 1280, 720), "proširenje: monitor ispod ekrana računara");
     var right = ScreenArrangement.SideBySide(panel, new PixelSize(2560, 1440), monitorOnLeft: false);
     Check(right.Total == new PixelSize(4480, 1440) && right.Panel == new PixelRect(0, 0, 1920, 1080)
           && right.Monitor == new PixelRect(1920, 0, 2560, 1440), $"proširenje: monitor desno ({right.Total}, {right.Monitor})");
@@ -628,6 +635,11 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
     Check(taps.GetDoubleTapTime(PointerType.Mouse) == TimeSpan.FromMilliseconds(350) && taps.GetDoubleTapTime(PointerType.Touch) == TimeSpan.FromMilliseconds(350),
         "dvoklik: promena važi odmah, za miš i dodir");
 }
+
+// kompozitor ne nudi programima čitanje ekrana ni tuđeg međuspremnika
+Check(!CloudAndBear.Wayland.Compositor.GlobalNames.Any(g => g.Contains("screencopy") || g.Contains("image_copy") || g.Contains("export_dmabuf") || g.Contains("data_control")
+                                                             || g.Contains("virtual_keyboard")),
+    $"kompozitor: nijedan protokol za čitanje ekrana ili ubacivanje tastera ({string.Join(", ", CloudAndBear.Wayland.Compositor.GlobalNames)})");
 
 Console.WriteLine(failures == 0 ? "SVE U REDU" : $"GRESAKA: {failures}");
 return failures;

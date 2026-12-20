@@ -79,6 +79,10 @@
     <Setter Property="IsVisible" Value="False" />
   </Style>
 
+  <Style Selector="Border.deskicon:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+  </Style>
+
   <!-- izabrana stavka: plava pozadina i narandžasta linija sa leve strane -->
   <Style Selector="Button.entry.selected">
     <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />

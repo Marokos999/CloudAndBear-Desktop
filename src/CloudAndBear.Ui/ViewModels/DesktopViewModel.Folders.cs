@@ -121,7 +121,63 @@ public sealed partial class DesktopViewModel
 
     /// <summary>Grupe u koje se program može premestiti iz menija (sve osim one u kojoj je).</summary>
     public IReadOnlyList<string> FolderChoices(AppEntryViewModel entry) =>
-        FolderOrder.Where(f => f != OtherFolder && f != FolderOf(entry)).ToList();
+        AllFolderNames().Where(f => f != OtherFolder && f != FolderOf(entry)).ToList();
+
+    // stalne grupe po redu, pa grupe koje je korisnik sam napravio (po abecedi), pa Ostalo
+    private IEnumerable<string> AllFolderNames()
+    {
+        var own = (Services.Settings.Current.LauncherGroups?.Values ?? []).Distinct().Where(f => !FolderOrder.Contains(f))
+            .OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase);
+        return FolderOrder.Where(f => f != OtherFolder).Concat(own).Append(OtherFolder);
+    }
+
+    // ---- sopstvene grupe: desni klik na program, "U novu grupu…", pa ime ----
+
+    private AppEntryViewModel? _groupEntry;
+    private string _newGroupName = "";
+
+    /// <summary>U meniju je otvoreno polje za ime nove grupe.</summary>
+    public bool IsNamingGroup => _groupEntry is not null;
+
+    public string NewGroupName
+    {
+        get => _newGroupName;
+        set => Set(ref _newGroupName, value);
+    }
+
+    public string NamingGroupText => _groupEntry is null ? "" : $"Nova grupa za {_groupEntry.Title}";
+
+    /// <summary>Otvara polje za ime grupe u koju ide program.</summary>
+    public void StartNewGroup(AppEntryViewModel entry)
+    {
+        _groupEntry = entry;
+        NewGroupName = "";
+        IsLauncherOpen = true;
+        Raise(nameof(IsNamingGroup));
+        Raise(nameof(NamingGroupText));
+    }
+
+    public void CancelNewGroup()
+    {
+        if (_groupEntry is null) return;
+
+        _groupEntry = null;
+        Raise(nameof(IsNamingGroup));
+    }
+
+    /// <summary>Potvrda imena: program ide u tu grupu (nova ili postojeća istog imena); prazno ime samo zatvara polje.</summary>
+    public void ConfirmNewGroup()
+    {
+        var entry = _groupEntry;
+        var name = NewGroupName.Trim();
+        CancelNewGroup();
+        if (entry is null || name.Length == 0) return;
+        if (name.Length > 24) name = name[..24];
+        if (name == AllFolder) return;   // "Sve" nije grupa
+
+        MoveToFolder(entry, name);
+        LauncherFolder = name;
+    }
 
     /// <summary>Program je premešten rukom (ne stoji u grupi koju mu daje sistem).</summary>
     public bool IsMovedByUser(AppEntryViewModel entry) => Services.Settings.Current.LauncherGroups?.ContainsKey(entry.App.Group) == true;
@@ -141,7 +197,7 @@ public sealed partial class DesktopViewModel
     private void RefreshFolders()
     {
         var used = _entries.Select(FolderOf).ToHashSet();
-        var titles = new[] { AllFolder }.Concat(FolderOrder.Where(used.Contains)).ToList();
+        var titles = new[] { AllFolder }.Concat(AllFolderNames().Where(used.Contains)).ToList();
         if (!titles.Contains(_launcherFolder)) _launcherFolder = AllFolder;
         if (!titles.SequenceEqual(_launcherFolders.Select(f => f.Title)))
             LauncherFolders = titles.Select(t => new LauncherFolderViewModel(t, f => LauncherFolder = f.Title) { IsSelected = t == _launcherFolder }).ToList();

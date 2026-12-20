@@ -3,6 +3,7 @@
              xmlns:vm="using:CloudAndBear.Ui.ViewModels"
              xmlns:inp="using:CloudAndBear.Ui.Input"
              xmlns:views="using:CloudAndBear.Ui.Views"
+             xmlns:svc="using:CloudAndBear.Ui.Services"
              x:Class="CloudAndBear.Ui.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
 
@@ -90,6 +91,22 @@
           <TextBlock Classes="caption muted" Text="Izgled i pristupačnost" />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Čitač ekrana" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                         Text="Izgovara dugme ili polje pod tastaturom, aktivni prozor i obaveštenja. Uključuje se i sa Super+Alt+S." />
+            </StackPanel>
+            <ToggleSwitch x:Name="ScreenReaderSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding ScreenReader}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Prozori po okruženju" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                         Text="Prozor se vidi samo u okruženju u kom je otvoren (DevOps, Cloud, Network, Security). Super+Shift+broj ga premešta." />
+            </StackPanel>
+            <ToggleSwitch x:Name="WindowsPerEnvironmentSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding WindowsPerEnvironment}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
               <TextBlock Text="Veličina teksta" />
               <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Samo slova; ceo ekran uvećava Razmera iznad." />
             </StackPanel>
@@ -162,7 +179,11 @@
                       SelectedIndex="{Binding MonitorUse}" />
           </Grid>
           <Grid ColumnDefinitions="*,Auto" IsEnabled="{Binding ExtendDesktop}">
-            <TextBlock Text="Monitor je levo od ekrana računara" VerticalAlignment="Center" />
+            <TextBlock Text="Monitor je iznad ili ispod, a ne pored" VerticalAlignment="Center" />
+            <ToggleSwitch x:Name="VerticalSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding MonitorVertical}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" IsEnabled="{Binding ExtendDesktop}">
+            <TextBlock x:Name="MonitorSideText" Text="{Binding MonitorSideText}" VerticalAlignment="Center" />
             <ToggleSwitch x:Name="LeftSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding MonitorOnLeft}" />
           </Grid>
         </StackPanel>
@@ -475,6 +496,15 @@
               </ComboBox.ItemTemplate>
             </ComboBox>
           </Grid>
+
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel>
+              <TextBlock Text="Instaliraj ažuriranja pri gašenju" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                         Text="Kad nešto čeka, računar pre gašenja ili restarta prvo instalira nadogradnje. Ne isključuj ga iz struje dok to traje." />
+            </StackPanel>
+            <ToggleSwitch x:Name="UpdateOnShutdownSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding UpdateOnShutdown}" />
+          </Grid>
         </StackPanel>
       </Border>
 
@@ -529,7 +559,7 @@
           <ItemsControl x:Name="PrinterList" ItemsSource="{Binding Printers}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:PrinterRowViewModel">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,8">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,8">
                   <StackPanel Spacing="2" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Classes="caption muted" Text="{Binding Status}" />
@@ -537,14 +567,56 @@
                   <Button Grid.Column="1" Classes="printer-default" Content="Podrazumevani" Command="{Binding MakeDefault}"
                           IsVisible="{Binding CanMakeDefault}" />
                   <Button Grid.Column="2" Classes="printer-test" Content="Probna strana" Command="{Binding TestPage}" />
+                  <Button Grid.Column="3" Classes="tool printer-remove" Tag="{x:Static vm:Icons.Trash}" Content="Ukloni" Command="{Binding Remove}" />
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <TextBlock x:Name="PrinterMessage" Classes="caption" TextWrapping="Wrap" Text="{Binding PrinterMessage}"
                      IsVisible="{Binding HasPrinterMessage}" />
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Button x:Name="AddPrinterButton" Classes="tool" Tag="{x:Static vm:Icons.Plus}" Content="Dodaj štampač" Command="{Binding AddPrinterCommand}" />
+            <Button x:Name="ScanButton" Classes="tool" Tag="{x:Static vm:Icons.Image}" Content="Skeniraj stranu" Command="{Binding ScanCommand}" />
+          </StackPanel>
+          <!-- dodavanje: nađeni uređaj, ime i drajver -->
+          <StackPanel x:Name="AddPrinterPanel" Spacing="8" IsVisible="{Binding IsAddingPrinter}">
+            <Grid ColumnDefinitions="140,*" ColumnSpacing="8">
+              <TextBlock Text="Uređaj" VerticalAlignment="Center" />
+              <ComboBox x:Name="FoundPrinterBox" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding FoundPrinters}"
+                        SelectedItem="{Binding SelectedFound}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="svc:FoundPrinter">
+                    <TextBlock Text="{Binding Title}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+            <Grid ColumnDefinitions="140,*" ColumnSpacing="8">
+              <TextBlock Text="Ime" VerticalAlignment="Center" />
+              <TextBox x:Name="NewPrinterName" Grid.Column="1" Text="{Binding NewPrinterName}" />
+            </Grid>
+            <Grid ColumnDefinitions="140,*" ColumnSpacing="8">
+              <TextBlock Text="Traži drajver" VerticalAlignment="Center" />
+              <TextBox x:Name="DriverQuery" Grid.Column="1" Text="{Binding DriverQuery}" PlaceholderText="model, npr. HL-L2350" />
+            </Grid>
+            <Grid ColumnDefinitions="140,*" ColumnSpacing="8">
+              <TextBlock Text="Drajver" VerticalAlignment="Center" />
+              <ComboBox x:Name="DriverBox" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Drivers}"
+                        SelectedItem="{Binding SelectedDriver}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="svc:PrinterDriver">
+                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button x:Name="CancelAddPrinter" Content="Odustani" Command="{Binding CancelAddPrinterCommand}" />
+              <Button x:Name="ConfirmAddPrinter" Classes="accent" Content="Dodaj" Command="{Binding ConfirmAddPrinterCommand}" />
+            </StackPanel>
+          </StackPanel>
           <TextBlock Classes="caption muted" TextWrapping="Wrap"
-                     Text="Štampač sa posebnim drajverom dodaje se u CUPS-u: otvori http://localhost:631 u pregledaču." />
+                     Text="Većina novijih štampača radi bez drajvera. Za starije upiši model i izaberi drajver sa spiska." />
         </StackPanel>
       </Border>
 
@@ -667,6 +739,22 @@
             <TextBlock Classes="caption muted" VerticalAlignment="Center"
                        Text="Ctrl+Alt+L. Radi kad nalog ima lozinku (passwd)." />
           </StackPanel>
+
+          <!-- sef: šifrovana fascikla (gocryptfs) -->
+          <TextBlock Text="Sef (šifrovana fascikla)" />
+          <TextBlock x:Name="VaultStatus" Classes="caption muted" TextWrapping="Wrap" Text="{Binding VaultStatus}" />
+          <StackPanel x:Name="VaultUnlockPanel" Spacing="8" IsVisible="{Binding IsVaultLocked}" IsEnabled="{Binding Vault.IsAvailable}">
+            <TextBox x:Name="VaultPassword" PasswordChar="•" PlaceholderText="Lozinka sefa" MaxWidth="320" HorizontalAlignment="Left" MinWidth="260"
+                     Text="{Binding VaultPassword}" />
+            <TextBox x:Name="VaultRepeat" PasswordChar="•" PlaceholderText="Ponovi lozinku" MaxWidth="320" HorizontalAlignment="Left" MinWidth="260"
+                     Text="{Binding VaultRepeat}" IsVisible="{Binding IsVaultNew}" />
+            <Button x:Name="VaultAction" Classes="accent" Content="{Binding VaultActionText}" Command="{Binding VaultActionCommand}" HorizontalAlignment="Left" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsVaultOpen}">
+            <Button x:Name="VaultShow" Content="Otvori u Fajlovima" Command="{Binding VaultShowCommand}" />
+            <Button x:Name="VaultLock" Content="Zaključaj sef" Command="{Binding VaultLockCommand}" />
+          </StackPanel>
+          <TextBlock x:Name="VaultMessage" Classes="caption" TextWrapping="Wrap" Text="{Binding VaultMessage}" />
         </StackPanel>
       </Border>
 
@@ -674,6 +762,15 @@
       <Border Classes="card">
         <StackPanel Spacing="12">
           <TextBlock Classes="caption muted" Text="Datum i vreme" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Vremenska prognoza" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                         Text="Mesto za koje kalendar pokazuje temperaturu (servis Open-Meteo dobija samo ime mesta). Prazno: isključeno." />
+            </StackPanel>
+            <TextBox x:Name="WeatherPlaceBox" Grid.Column="1" MinWidth="200" PlaceholderText="npr. Beograd" MaxLength="60"
+                     Text="{Binding WeatherPlace, UpdateSourceTrigger=LostFocus}" />
+          </Grid>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <StackPanel Spacing="2" VerticalAlignment="Center">
               <TextBlock Text="Sat" />

@@ -16,7 +16,7 @@ app=${app:-$here/../cab-device}
 [ "$(id -u)" = 0 ] || { echo "pokreni sa sudo"; exit 1; }
 [ -f "$app/CloudAndBear.Device" ] || { echo "nema $app/CloudAndBear.Device (prvo scp -r publish ...:cab-device)"; exit 1; }
 for f in cloudandbear-desktop.service cloudandbear.sysusers cloudandbear-desktop.pam cloudandbear-lock.pam cloudandbear-desktop.rules \
-  cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-usb-lock cloudandbear-usb-lock.rules org.cloudandbear.usblock.policy cloudandbear-user-admin org.cloudandbear.users.policy cloudandbear-security-fix org.cloudandbear.security.policy cloudandbear-desktop-generator \
+  cloudandbear-set-password org.cloudandbear.setpassword.policy cloudandbear-backlight.rules cloudandbear-apt-run org.cloudandbear.apt.policy cloudandbear-offline-update org.cloudandbear.offlineupdate.policy cloudandbear-usb-lock cloudandbear-usb-lock.rules org.cloudandbear.usblock.policy cloudandbear-user-admin org.cloudandbear.users.policy cloudandbear-security-fix org.cloudandbear.security.policy cloudandbear-desktop-generator \
   cloudandbear-editor.desktop cloudandbear-images.desktop cloudandbear-files.desktop cloudandbear-installer.desktop cloudandbear-mimeapps.list cloudandbear-portals.conf cloudandbear.portal; do
   [ -f "$here/$f" ] || { echo "nema $here/$f"; exit 1; }
 done
@@ -50,6 +50,8 @@ install -D -m 644 "$here/org.cloudandbear.apt.policy" /usr/share/polkit-1/action
 install -D -m 755 -o root -g root "$here/cloudandbear-usb-lock" /usr/lib/cloudandbear/usb-lock
 install -D -m 644 "$here/cloudandbear-usb-lock.rules" /usr/lib/udev/rules.d/91-cloudandbear-usb-lock.rules
 install -D -m 644 "$here/org.cloudandbear.usblock.policy" /usr/share/polkit-1/actions/org.cloudandbear.usblock.policy
+install -D -m 755 -o root -g root "$here/cloudandbear-offline-update" /usr/lib/cloudandbear/offline-update
+install -D -m 644 "$here/org.cloudandbear.offlineupdate.policy" /usr/share/polkit-1/actions/org.cloudandbear.offlineupdate.policy
 # Podešavanja: novi nalozi i SSH (pkexec + lozinka administratora)
 install -D -m 755 -o root -g root "$here/cloudandbear-user-admin" /usr/lib/cloudandbear/user-admin
 install -D -m 644 "$here/org.cloudandbear.users.policy" /usr/share/polkit-1/actions/org.cloudandbear.users.policy

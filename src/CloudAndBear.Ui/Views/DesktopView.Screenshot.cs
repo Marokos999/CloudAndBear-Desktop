@@ -88,6 +88,43 @@ public partial class DesktopView
         return bitmap is not null && SavePng(bitmap, path);
     }
 
+    // Alt+Print Screen: deo ekrana (aktivni prozor) isečen iz slike celog ekrana
+    private bool CaptureArea(string path, Rect area)
+    {
+        using var screen = RenderScreen();
+        if (screen is null) return false;
+
+        var bounds = new Rect(screen.Size).Intersect(area);
+        if (bounds.Width < 1 || bounds.Height < 1) return false;
+
+        var scaling = screen.Dpi.X / 96;
+        using var crop = new RenderTargetBitmap(new PixelSize(Math.Max(1, (int)Math.Round(bounds.Width * scaling)), Math.Max(1, (int)Math.Round(bounds.Height * scaling))), screen.Dpi);
+        using (var context = crop.CreateDrawingContext())
+            context.DrawImage(screen, bounds, new Rect(bounds.Size));
+        return SavePng(crop, path);
+    }
+
+    // slika celog ekrana za video snimak (BGRA)
+    private ScreenFrame? GrabFrame()
+    {
+        using var screen = RenderScreen();
+        if (screen is null) return null;
+
+        var size = screen.PixelSize;
+        var pixels = new byte[size.Width * size.Height * 4];
+        var handle = System.Runtime.InteropServices.GCHandle.Alloc(pixels, System.Runtime.InteropServices.GCHandleType.Pinned);
+        try
+        {
+            screen.CopyPixels(new PixelRect(size), handle.AddrOfPinnedObject(), pixels.Length, size.Width * 4);
+        }
+        finally
+        {
+            handle.Free();
+        }
+
+        return new ScreenFrame(pixels, size.Width, size.Height);
+    }
+
     // biranje dela ekrana: ekran se zamrzne (meniji ostaju otvoreni na slici), a tastatura ide biranju dok traje
     private bool BeginSnip()
     {

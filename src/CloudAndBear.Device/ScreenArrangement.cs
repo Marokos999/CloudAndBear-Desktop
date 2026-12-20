@@ -14,6 +14,12 @@ public sealed record ScreenArrangement(PixelSize Total, PixelRect Panel, PixelRe
         new PixelRect(monitorOnLeft ? monitor.Width : 0, 0, panel.Width, panel.Height),
         new PixelRect(monitorOnLeft ? 0 : panel.Width, 0, monitor.Width, monitor.Height));
 
+    /// <summary>Monitor iznad ili ispod ekrana računara, poravnati uz levu ivicu.</summary>
+    public static ScreenArrangement Stacked(PixelSize panel, PixelSize monitor, bool monitorAbove) => new(
+        new PixelSize(Math.Max(panel.Width, monitor.Width), panel.Height + monitor.Height),
+        new PixelRect(0, monitorAbove ? monitor.Height : 0, panel.Width, panel.Height),
+        new PixelRect(0, monitorAbove ? 0 : panel.Height, monitor.Width, monitor.Height));
+
     /// <summary>Isti raspored u merama pogleda (za ljusku).</summary>
     public ScreenLayout ToLayout(double scale) => new(Panel.ToRect(scale), Monitor.ToRect(scale));
 

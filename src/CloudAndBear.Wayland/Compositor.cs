@@ -66,6 +66,9 @@ internal sealed class Compositor : IDisposable
         ("xdg_activation_v1", 1), ("zwp_idle_inhibit_manager_v1", 1),
     ];
 
+    /// <summary>Protokoli koje kompozitor nudi programima (za proveru da među njima nema čitanja ekrana).</summary>
+    public static IReadOnlyList<string> GlobalNames => [.. Globals.Select(g => g.Interface), "zwp_linux_dmabuf_v1"];
+
     private readonly WaylandServer _server;
     private readonly Dictionary<WaylandClient, ClientState> _clients = [];
     private readonly Thread _thread;

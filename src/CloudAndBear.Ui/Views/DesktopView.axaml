@@ -86,6 +86,31 @@
     <!-- prazan desktop (pozadina ne hvata miša): desni klik otvara meni -->
     <Border x:Name="Backdrop" Background="Transparent" PointerReleased="OnDesktopReleased" />
 
+    <!-- ikone na desktopu: sadržaj foldera Desktop, u kolonama od gornjeg levog ugla radne površine; dvoklik otvara -->
+    <ItemsControl x:Name="DesktopIconList" ItemsSource="{Binding DesktopIcons}" HorizontalAlignment="Left" VerticalAlignment="Top"
+                  Margin="{Binding DesktopIconsMargin}" Height="{Binding DesktopIconsHeight}" Opacity="{Binding ShellOpacity}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel Orientation="Vertical" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:DesktopIconViewModel">
+          <Border Classes="deskicon" Width="92" Padding="4,8" Margin="2" Background="Transparent" CornerRadius="{DynamicResource RadiusS}"
+                  DoubleTapped="OnDesktopIconDoubleTapped" ToolTip.Tip="{Binding Name}">
+            <StackPanel Spacing="6">
+              <Viewbox Width="36" Height="36" HorizontalAlignment="Center">
+                <Panel Width="16" Height="16">
+                  <Path Classes="icon" Data="{Binding IconData}" />
+                </Panel>
+              </Viewbox>
+              <TextBlock Classes="caption" Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
     <!-- radne površine: prozori, preko svih ekrana (isečeni na delove iznad trake) -->
     <Grid x:Name="WindowArea">
       <ItemsControl x:Name="WindowHost" ItemsSource="{Binding Windows}" Opacity="{Binding ShellOpacity}">
@@ -184,6 +209,13 @@
             </Border>
 
             <!-- grupe programa (kao folderi u pregledu programa GNOME-a): sužavaju spisak; pretraga traži u svemu -->
+            <!-- ime nove grupe (desni klik na program, "U novu grupu…"): Enter potvrđuje, Escape odustaje -->
+            <Grid x:Name="NewGroupRow" ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding IsNamingGroup}">
+              <TextBlock Classes="caption muted" Text="{Binding NamingGroupText}" VerticalAlignment="Center" />
+              <TextBox x:Name="NewGroupBox" Grid.Column="1" PlaceholderText="Ime grupe" MaxLength="24" Text="{Binding NewGroupName}"
+                       KeyDown="OnNewGroupKeyDown" />
+            </Grid>
+
             <!-- po uzoru na KDE meni: grupe sa ikonama u levoj koloni, programi desno -->
             <Grid ColumnDefinitions="Auto,*">
             <Border x:Name="FolderColumn" Width="170" Padding="0,0,8,0" Margin="0,0,8,0" BorderBrush="{DynamicResource BorderBrush}"
@@ -474,6 +506,16 @@
         </StackPanel>
       </Border>
 
+      <!-- video snimak ekrana traje: oznaka sa vremenom i dugmetom za kraj -->
+      <Border x:Name="RecordBadge" Grid.Row="1" Classes="toast" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12,0,12,12"
+              IsVisible="{Binding IsRecording}">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Ellipse Width="10" Height="10" Fill="{DynamicResource DangerBrush}" VerticalAlignment="Center" />
+          <TextBlock x:Name="RecordText" Text="{Binding RecordingText}" VerticalAlignment="Center" />
+          <Button x:Name="RecordStop" Content="Zaustavi" Command="{Binding ToggleRecordingCommand}" />
+        </StackPanel>
+      </Border>
+
       <!-- obaveštenje: gore desno, ispod statusne pilule; nestaje samo ili na klik -->
       <Border Grid.Row="1" Classes="toast" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12,0,16,12"
               IsVisible="{Binding IsNoticeVisible}" PointerPressed="OnNoticePressed">
@@ -493,6 +535,15 @@
       <views:FirstRunView />
       <views:LockView />
     </Grid>
+
+    <!-- nadogradnja pre gašenja: preko svega, dok se računar sam ne ugasi -->
+    <Border x:Name="UpdateCover" Background="{DynamicResource SurfaceBrush}" IsVisible="{Binding IsUpdatingBeforePower}">
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+        <ProgressBar IsIndeterminate="True" Width="280" />
+        <TextBlock Classes="title" Text="Instaliraju se nadogradnje" HorizontalAlignment="Center" />
+        <TextBlock Classes="muted" Text="Računar će se zatim sam ugasiti. Ne isključuj ga iz struje." HorizontalAlignment="Center" />
+      </StackPanel>
+    </Border>
 
     <!-- ekran potamni desetak sekundi pre gašenja; ne prima klik, pa unos stiže do programa -->
     <Border x:Name="ScreenDimCover" Background="Black" Opacity="0.6" IsHitTestVisible="False" IsVisible="{Binding IsScreenDimmed}" />

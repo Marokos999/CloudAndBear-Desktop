@@ -34,6 +34,19 @@ public sealed partial class DesktopViewModel
     private TaskCompletionSource<string?>? _portalShot;
 
     /// <summary>
+    /// Zahtev programa preko portala. Snimak celog ekrana bez biranja bi program dobio a da korisnik ništa ne vidi, pa se
+    /// za njega prvo pita (kao za deljenje ekrana); biranje dela ekrana korisnik ionako sam potvrđuje.
+    /// </summary>
+    public async Task<string?> PortalScreenshotAsync(string app, bool interactive)
+    {
+        if (interactive) return await PortalScreenshotAsync(true);
+        if (!await AskShareAsync(app, "traži snimak celog ekrana.")) return null;
+
+        await Task.Delay(200);   // pitanje se sklanja sa ekrana pre snimka
+        return await PortalScreenshotAsync(false);
+    }
+
+    /// <summary>
     /// Snimak koji je preko portala tražio program: ceo ekran odmah, ili (<paramref name="interactive"/>) biranje dela
     /// ekrana, kad se čeka da korisnik sačuva izbor. Vraća putanju do slike; null kad je odustao ili snimak nije uspeo.
     /// </summary>
@@ -98,5 +111,109 @@ public sealed partial class DesktopViewModel
         Notify($"Snimak ekrana: Pictures/Snimci/{Path.GetFileName(path)}");
         _portalShot?.TrySetResult(path);
         return path;
+    }
+    // ---- snimak aktivnog prozora (Alt+Print Screen) ----
+
+    /// <summary>Crta zadati deo ekrana u PNG (daje ga pogled); false kad ne uspe.</summary>
+    public Func<string, Avalonia.Rect, bool>? CaptureArea { get; set; }
+
+    /// <summary>Alt+Print Screen: samo aktivni prozor, sa okvirom; bez prozora ceo ekran.</summary>
+    public string? TakeWindowScreenshot()
+    {
+        if (ActiveWindow is not { IsMinimized: false } window) return TakeScreenshot();
+
+        var area = new Avalonia.Rect(window.Left, window.Top, window.Width, window.Height);
+        return SaveScreenshot(path => CaptureArea?.Invoke(path, area) == true);
+    }
+
+    // ---- video snimak ekrana (Ctrl+Shift+Print Screen) ----
+
+    private DispatcherTimer? _recordTimer;
+    private string? _recordPath;
+    private DateTime _recordStart;
+    private bool _isRecording;
+    private ICommand? _toggleRecording;
+
+    /// <summary>Slika celog ekrana za video (daje je pogled); null kad ekran ne može da se nacrta.</summary>
+    public Func<Services.ScreenFrame?>? GrabScreenFrame { get; set; }
+
+    /// <summary>Slika u sekundi: dovoljno za uputstvo, a ne koči desktop.</summary>
+    public const int RecordFps = 10;
+
+    public string RecordingFolder => Path.Combine(Services.Files.Home, "Videos", "Snimci");
+
+    public bool IsRecording
+    {
+        get => _isRecording;
+        private set
+        {
+            if (Set(ref _isRecording, value)) Raise(nameof(RecordingText));
+        }
+    }
+
+    /// <summary>Tekst oznake dok se snima: proteklo vreme.</summary>
+    public string RecordingText => _isRecording ? $"Snima se {(DateTime.Now - _recordStart):m\\:ss}" : "";
+
+    public ICommand ToggleRecordingCommand => _toggleRecording ??= new RelayCommand(ToggleRecording);
+
+    /// <summary>Ctrl+Shift+Print Screen: počinje ili završava video snimak celog ekrana.</summary>
+    public void ToggleRecording()
+    {
+        if (IsRecording) StopRecording();
+        else StartRecording();
+    }
+
+    private void StartRecording()
+    {
+        if (IsCovered) return;   // zaključan ekran se ne snima
+        if (GrabScreenFrame?.Invoke() is not { } first)
+        {
+            Notify("Video snimak nije pokrenut: ekran ne može da se nacrta.");
+            return;
+        }
+
+        var name = $"Snimak {DateTime.Now:yyyy-MM-dd HH-mm-ss}";
+        var path = Path.Combine(RecordingFolder, name + ".mp4");
+        for (var n = 2; File.Exists(path); n++) path = Path.Combine(RecordingFolder, $"{name} ({n}).mp4");
+        if (Services.Recorder.Start(path, first.Width, first.Height, RecordFps) is { } problem)
+        {
+            Notify(problem);
+            return;
+        }
+
+        _recordPath = path;
+        _recordStart = DateTime.Now;
+        IsRecording = true;
+        Services.Recorder.Write(first.Pixels);
+        _recordTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1000.0 / RecordFps) };
+        _recordTimer.Tick += (_, _) => RecordFrame();
+        _recordTimer.Start();
+        Notify("Snimanje ekrana je počelo. Kraj: Ctrl+Shift+Print Screen ili dugme u oznaci gore.");
+    }
+
+    /// <summary>Jedna slika u video (zove je tajmer; provere je zovu same).</summary>
+    public void RecordFrame()
+    {
+        if (!IsRecording) return;
+        if (IsCovered)
+        {
+            StopRecording();
+            return;
+        }
+
+        if (GrabScreenFrame?.Invoke() is { } frame) Services.Recorder.Write(frame.Pixels);
+        Raise(nameof(RecordingText));
+    }
+
+    public void StopRecording()
+    {
+        if (!IsRecording) return;
+
+        _recordTimer?.Stop();
+        _recordTimer = null;
+        IsRecording = false;
+        var problem = Services.Recorder.Stop();
+        Notify(problem ?? $"Video snimak: Videos/Snimci/{Path.GetFileName(_recordPath)}");
+        _recordPath = null;
     }
 }

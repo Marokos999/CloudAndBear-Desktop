@@ -22,6 +22,43 @@ public sealed partial class DesktopViewModel
         private set => Set(ref _pendingUpdates, value);
     }
 
+    /// <summary>Dodatak pitanju pri gašenju kad će se prvo instalirati nadogradnje.</summary>
+    private string UpdateNote =>
+        PowerPending is "restart" or "shutdown" && Services.Settings.Current.UpdateOnShutdown && PendingUpdates > 0
+            ? $" Prvo se instaliraju nadogradnje ({PendingUpdates})."
+            : "";
+
+    /// <summary>Računar instalira nadogradnje pa se gasi: preko svega stoji poruka da se ne isključuje iz struje.</summary>
+    public bool IsUpdatingBeforePower
+    {
+        get => _updatingBeforePower;
+        private set => Set(ref _updatingBeforePower, value);
+    }
+
+    private bool _updatingBeforePower;
+
+    /// <summary>
+    /// Kad je u Podešavanjima uključeno i nešto čeka: nadogradnja pa gašenje. False kad se gasi odmah (isključeno, ništa ne
+    /// čeka, ili nadogradnja nije mogla da krene; tada se računar gasi kao i inače).
+    /// </summary>
+    private async Task<bool> UpdateThenPowerAsync(bool restart)
+    {
+        if (!Services.Settings.Current.UpdateOnShutdown) return false;
+
+        var (updates, _) = await Services.Software.UpdatesAsync();
+        PendingUpdates = updates.Count;
+        if (updates.Count == 0) return false;
+
+        if (await Services.OfflineUpdate.StartAsync(restart) is { } problem)
+        {
+            Notify(problem);
+            return false;
+        }
+
+        IsUpdatingBeforePower = true;
+        return true;
+    }
+
     /// <summary>Zove se jednom u sekundi; proveru pokreće kad joj dođe vreme.</summary>
     public void CheckSoftware(DateTime nowUtc)
     {

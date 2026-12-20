@@ -17,7 +17,7 @@ public sealed class FakeSystemService : ISystemService
     public string TimeZone => "Europe/Belgrade";
 
     /// <summary>Poslednja tražena radnja napajanja ("restart", "shutdown", "console") za proveru u testu.</summary>
-    public string? LastAction { get; private set; }
+    public string? LastAction { get; set; }
 
     public TimeSpan Uptime() => DateTime.Now - _started;
 

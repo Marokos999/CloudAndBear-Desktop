@@ -3666,7 +3666,7 @@ if (wall is not null)
     Check(!md.IsFlyoutOpen, "Desni klik: levi klik po desktopu ne otvara meni");
     Right(new Point(300, 200));
     Check(md.IsMenuOpen && menu.IsEffectivelyVisible && Where(menu).Position == new Point(300, 200)
-          && Texts() == "Otvori Terminal, Fajlovi, Izaberi pozadinu, Podešavanja, Zaključaj",
+          && Texts() == "Otvori Terminal, Fajlovi, Izaberi pozadinu, Sakrij ikone na desktopu, Podešavanja, Zaključaj",
         $"Desni klik: meni na desktopu, na mestu miša ({Where(menu)}; {Texts()})");
     mWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "52-meni-desktopa.png"), new PngBitmapEncoderOptions());
     Right(new Point(600, 350));
@@ -3913,6 +3913,37 @@ if (wall is not null)
     One<Button>("PrintersRefresh").Command!.Execute(null);
     Pump();
     Check(printSettings.Printers.Count == 0 && printSettings.PrintersText.StartsWith("Nema štampača."), $"Štampači: prazan spisak ({printSettings.PrintersText})");
+    // dodavanje štampača: nađeni uređaj, ime, drajver; uklanjanje; skeniranje
+    await printSettings.StartAddPrinterAsync();
+    Pump();
+    Check(printSettings.IsAddingPrinter && One<StackPanel>("AddPrinterPanel").IsVisible && printSettings.FoundPrinters.Count == 1
+          && printSettings.SelectedFound!.Title == "Brother HL-L2350DW (mreža)" && printSettings.NewPrinterName == "Brother_HL-L2350DW"
+          && printSettings.DriverQuery == "Brother HL-L2350DW", $"Štampači: dodavanje nudi nađeni uređaj i ime ({printSettings.NewPrinterName})");
+    Pump();
+    Check(printSettings.Drivers.Count == 2 && printSettings.SelectedDriver == PrinterDriver.Everywhere, $"Štampači: drajveri po modelu, podrazumevano bez drajvera ({printSettings.Drivers.Count})");
+    printSettings.SelectedDriver = printSettings.Drivers[1];
+    printSettings.NewPrinterName = "Brother u hodniku";
+    await printSettings.ConfirmAddPrinterAsync();
+    Pump();
+    Check(pPrinters.Added.SequenceEqual([("Brother_u_hodniku", "dnssd://Brother%20HL-L2350DW._ipp._tcp.local/", "drv:///brlaser.drv/brl2350.ppd")])
+          && !printSettings.IsAddingPrinter && printSettings.Printers.Single().Name == "Brother u hodniku" && printSettings.PrinterMessage == "Štampač Brother u hodniku je dodat.",
+        $"Štampači: dodat sa izabranim drajverom ({printSettings.PrinterMessage})");
+    pPrinters.Problem = "Štampač nije uklonjen: nalog nema pravo da menja štampače (treba da bude u grupi lpadmin).";
+    await printSettings.Printers[0].Remove.ExecuteAsync();
+    Check(printSettings.Printers.Count == 1 && printSettings.PrinterMessage == pPrinters.Problem, "Štampači: greška pri uklanjanju se ispisuje");
+    pPrinters.Problem = null;
+    await printSettings.Printers[0].Remove.ExecuteAsync();
+    Check(printSettings.Printers.Count == 0 && printSettings.PrinterMessage == "Štampač Brother u hodniku je uklonjen.", "Štampači: uklanjanje");
+    printSettings.ScanFolder = Path.Combine(Path.GetTempPath(), "cab-sken");
+    await printSettings.ScanAsync();
+    Check(pPrinters.Scans.Count == 1 && pPrinters.Scans[0].StartsWith(printSettings.ScanFolder) && pPrinters.Scans[0].EndsWith(".png")
+          && printSettings.PrinterMessage.StartsWith("Skenirano: Pictures/Skenirano/Sken "), $"Štampači: skeniranje strane ({printSettings.PrinterMessage})");
+    Check(LinuxPrinterService.ParseDevices("network ipp\nnetwork dnssd://Brother%20HL-L2350DW._ipp._tcp.local/?uuid=1\ndirect usb://HP/LaserJet%201020?serial=X\nfile cups-brf:/\nnetwork socket\n")
+              .Select(d => d.Title).SequenceEqual(["Brother HL-L2350DW (mreža)", "HP LaserJet 1020 (USB)"])
+          && LinuxPrinterService.ParseDrivers("everywhere IPP Everywhere\ndrv:///x.drv/a.ppd HP LaserJet 1020, hpcups 3.22\n").Select(d => d.Id).SequenceEqual(["everywhere", "drv:///x.drv/a.ppd"])
+          && LinuxPrinterService.QueueName("Štampač u sobi (2)") == "tampa_u_sobi_2"
+          && LinuxPrinterService.AddArguments("P", "usb://x", "everywhere").SequenceEqual(["-p", "P", "-E", "-v", "usb://x", "-m", "everywhere"]),
+        "Štampači: čitanje uređaja i drajvera iz lpinfo, ime reda i komanda lpadmin");
     pPrinters.Available = false;
     await printSettings.RefreshPrintersAsync();
     Check(printSettings.PrintersText == "Štampa nije instalirana (CUPS).", "Štampači: bez CUPS-a piše da štampa nije instalirana");
@@ -4734,7 +4765,7 @@ if (wall is not null)
     TPump();
     Click(All<Button>().Single(b => b.Classes.Contains("entry") && b.DataContext is AppEntryViewModel { Title: "Sistem" } && b.IsEffectivelyVisible),
         MouseButton.Right);
-    Check(td.IsMenuOpen && !td.IsLauncherOpen && Actions() == "Otvori, Zakači na traku, U grupu Omiljeno, U grupu Razvoj, U grupu Alati, U grupu Internet, U grupu Mediji, U grupu Kancelarija, U grupu Igre", $"Pokretač: desni klik nudi kačenje i grupe ({Actions()})");
+    Check(td.IsMenuOpen && !td.IsLauncherOpen && Actions() == "Otvori, Zakači na traku, U grupu Omiljeno, U grupu Razvoj, U grupu Alati, U grupu Internet, U grupu Mediji, U grupu Kancelarija, U grupu Igre, U novu grupu…", $"Pokretač: desni klik nudi kačenje i grupe ({Actions()})");
     Click(MenuButton("Zakači na traku"));
     Check(Keys().EndsWith("Podešavanja, Sistem") && TaskItem("Sistem") is { IsPinned: true, IsRunning: false } && td.Windows.Count == 0,
         $"Traka: zakačen iz pokretača ({Keys()})");
@@ -6562,8 +6593,485 @@ if (wall is not null)
     PPump();
     var startTool = PAll<Button>().First(b => b.Classes.Contains("tool") && b.Classes.Contains("start"));
     Check(double.IsNaN(startTool.Width), "Servisi: alatka Pokreni nema širinu dugmeta Start");
+    // snimak aktivnog prozora (Alt+Print Screen) i video snimak ekrana (Ctrl+Shift+Print Screen)
+    {
+        var recWindow = pd.ActiveWindow!;
+        var recShot = pd.TakeWindowScreenshot();
+        using (var recPicture = recShot is null ? null : new Bitmap(recShot))
+            Check(recPicture is not null && Math.Abs(recPicture.PixelSize.Width - recWindow.Width) <= 1 && Math.Abs(recPicture.PixelSize.Height - recWindow.Height) <= 1,
+                $"Snimak prozora: slika je veličine aktivnog prozora ({recPicture?.PixelSize} / {recWindow.Width}x{recWindow.Height})");
+        var recFake = (FakeScreenRecorder)pd.Services.Recorder;
+        pd.ToggleRecording();
+        PPump();
+        var recBadge = PAll<Border>().Single(b => b.Name == "RecordBadge");
+        Check(pd.IsRecording && recFake.IsRecording && recFake.Format == (1280, 800, DesktopViewModel.RecordFps) && recFake.Frames == 1
+              && recBadge.IsEffectivelyVisible && pd.RecordingText.StartsWith("Snima se 0:0"), $"Video snimak: počinje i pokazuje oznaku ({recFake.Format}, {pd.RecordingText})");
+        pd.RecordFrame();
+        pd.RecordFrame();
+        Check(recFake.Frames == 3, $"Video snimak: slike ekrana idu u snimak ({recFake.Frames})");
+        PAll<Button>().Single(b => b.Name == "RecordStop").Command!.Execute(null);
+        PPump();
+        var recVideos = Directory.Exists(pd.RecordingFolder) ? Directory.GetFiles(pd.RecordingFolder, "Snimak *.mp4") : [];
+        Check(!pd.IsRecording && !recFake.IsRecording && recVideos.Length >= 1 && !recBadge.IsEffectivelyVisible && pd.Notice.StartsWith("Video snimak: Videos/Snimci/Snimak "),
+            $"Video snimak: dugme u oznaci ga završava i čuva ({pd.Notice})");
+        recFake.Problem = "Video snimak nije pokrenut: program ffmpeg nije instaliran.";
+        pd.ToggleRecording();
+        Check(!pd.IsRecording && pd.Notice == recFake.Problem, "Video snimak: greška pri pokretanju se javlja");
+        recFake.Problem = null;
+        pd.ToggleRecording();
+        await pd.LockCommand.ExecuteAsync();
+        pd.RecordFrame();
+        Check(!pd.IsRecording, "Video snimak: zaključavanje ekrana ga prekida");
+        Check(FfmpegScreenRecorder.Arguments("/x/a.mp4", 1921, 1080, 10) is var recArgs && recArgs.Contains("1921x1080") && recArgs.Contains("pad=ceil(iw/2)*2:ceil(ih/2)*2") && recArgs[^1] == "/x/a.mp4",
+            "Video snimak: komanda za ffmpeg (neparne mere se dopunjuju)");
+    }
     SettingsView.OnePage = false;
     pWindow.Close();
+}
+
+// ================= Nadogradnja pre gašenja =================
+{
+    var ouSoftware = new FakeSoftwareService();
+    var ouSystem = new FakeSystemService();
+    var ouUpdate = new FakeOfflineUpdateService();
+    var ouView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero), Software = ouSoftware, System = ouSystem, OfflineUpdate = ouUpdate });
+    var ouWindow = new Window { Width = 1280, Height = 800, Content = ouView };
+    ouWindow.Show();
+    var ou = (DesktopViewModel)ouView.DataContext!;
+    void OPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    OPump();
+    await ouSoftware.RefreshQuietAsync();   // spisak je osvežen: dve nadogradnje čekaju
+    await ou.CheckUpdatesAsync();
+    Check(ou.PendingUpdates == 2 && !ou.Services.Settings.Current.UpdateOnShutdown, $"Nadogradnja pre gašenja: podrazumevano isključena ({ou.PendingUpdates})");
+
+    // isključeno: gasi se odmah, kao i do sada
+    ou.ShutdownCommand.Execute(null);
+    Check(!ou.PowerQuestion.Contains("nadogradnje"), "Nadogradnja pre gašenja: pitanje je ne pominje dok je isključena");
+    await ou.ConfirmPowerCommand.ExecuteAsync();
+    Check(ouSystem.LastAction == "shutdown" && ouUpdate.Started.Count == 0 && !ou.IsUpdatingBeforePower, "Nadogradnja pre gašenja: isključena ne dira gašenje");
+
+    ou.OpenApp("Podešavanja");
+    OPump();
+    var ouSwitch = ((Visual)ouWindow).GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "UpdateOnShutdownSwitch");
+    ouSwitch.IsChecked = true;
+    OPump();
+    Check(ou.Services.Settings.Current.UpdateOnShutdown, "Nadogradnja pre gašenja: prekidač u Podešavanjima je pamti");
+
+    // greška pri pokretanju: javlja se i računar se gasi kao i inače
+    ouSystem.LastAction = "";
+    ouUpdate.Problem = "nema mreže";
+    ou.RestartCommand.Execute(null);
+    Check(ou.PowerQuestion.Contains("Prvo se instaliraju nadogradnje (2)"), $"Nadogradnja pre gašenja: pitanje kaže šta sledi ({ou.PowerQuestion})");
+    await ou.ConfirmPowerCommand.ExecuteAsync();
+    Check(ouSystem.LastAction == "restart" && !ou.IsUpdatingBeforePower, "Nadogradnja pre gašenja: kad ne krene, računar se ipak restartuje");
+
+    ouSystem.LastAction = "";
+    ouUpdate.Problem = null;
+    ou.ShutdownCommand.Execute(null);
+    await ou.ConfirmPowerCommand.ExecuteAsync();
+    OPump();
+    var cover = ((Visual)ouWindow).GetVisualDescendants().OfType<Border>().Single(b => b.Name == "UpdateCover");
+    Check(ouUpdate.Started.SequenceEqual([false]) && ouSystem.LastAction == "" && ou.IsUpdatingBeforePower && cover.IsEffectivelyVisible,
+        "Nadogradnja pre gašenja: pokreće nadogradnju, gašenje prepušta njoj i pokazuje poruku");
+    ouWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "65-nadogradnja-pre-gasenja.png"), new PngBitmapEncoderOptions());
+    Check(LinuxOfflineUpdateService.Arguments("/usr/lib/cloudandbear/offline-update", true).SequenceEqual(["/usr/lib/cloudandbear/offline-update", "reboot"])
+          && LinuxOfflineUpdateService.Arguments("x", false)[1] == "poweroff", "Nadogradnja pre gašenja: komanda pomoćne skripte");
+    ouWindow.Close();
+}
+
+// ================= Prozori po okruženju =================
+{
+    var evView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var evWindow = new Window { Width = 1280, Height = 800, Content = evView };
+    evWindow.Show();
+    var ev = (DesktopViewModel)evView.DataContext!;
+    void EPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    EPump();
+    ev.OpenApp("Terminal");
+    ev.OpenApp("Sistem");
+    EPump();
+    var evTerminal = ev.Windows.Single(w => w.Title == "Terminal");
+    var evFiles = ev.Windows.Single(w => w.Title == "Sistem");
+    Check(ev.SeparateWindows && evFiles.Environment == ev.Dock.Environments[0].Key && ev.Dock.Environments[0].Count == 2 && ev.Dock.Environments[1].Count == 0,
+        "Okruženja: prozor pripada okruženju u kom je otvoren, i broji se uz njega");
+    ev.GoToEnvironment(2);
+    EPump();
+    var frames = ((Visual)evWindow).GetVisualDescendants().OfType<WindowFrame>().ToList();
+    Check(evTerminal.IsElsewhere && evFiles.IsElsewhere && !evFiles.IsOnDesktop && ev.ActiveWindow is null && frames.All(f => !f.IsVisible),
+        $"Okruženja: u drugom okruženju se prozori prvog ne vide ({frames.Count(f => f.IsVisible)})");
+    ev.OpenApp("Uređivač teksta");
+    EPump();
+    var evEditor = ev.Windows.Single(w => w.Content is TextEditorViewModel);
+    Check(evEditor.Environment == ev.Dock.Environments[1].Key && evEditor.IsOnDesktop && evEditor.IsActive && ev.Dock.Environments[1].Count == 1, "Okruženja: nov prozor ide u izabrano okruženje");
+    ev.ActivateNext(1);
+    Check(ev.ActiveWindow == evEditor, "Okruženja: Alt+Tab ostaje među prozorima izabranog okruženja");
+    ev.OpenApp("Sistem");   // već otvoren u prvom okruženju: prelazi se tamo
+    EPump();
+    Check(ev.Dock.Selected == ev.Dock.Environments[0] && evFiles.IsActive && evFiles.IsOnDesktop && evEditor.IsElsewhere, "Okruženja: program otvoren drugde vodi u svoje okruženje");
+    ev.MoveActiveToEnvironment(3);
+    EPump();
+    Check(evFiles.Environment == ev.Dock.Environments[2].Key && evFiles.IsElsewhere && ev.ActiveWindow == evTerminal && ev.Dock.Environments[2].Count == 1 && ev.Dock.Environments[0].Count == 1,
+        "Okruženja: Super+Shift+broj premešta aktivni prozor, a ostaje se u trenutnom");
+    ev.Close(evTerminal);
+    ev.GoToEnvironment(3);
+    EPump();
+    Check(evFiles.IsActive && ev.Windows.Count == 2, "Okruženja: zatvaranje ne dira prozore u drugim okruženjima");
+    ev.Services.Settings.Update(s => s with { WindowsPerEnvironment = false });
+    EPump();
+    Check(!ev.SeparateWindows && ev.Windows.All(w => w.IsOnDesktop) && ev.Dock.Environments.All(e => e.Count == 0), "Okruženja: isključeno podešavanje vraća zajedničke prozore");
+    ev.Services.Settings.Update(s => s with { WindowsPerEnvironment = true });
+    EPump();
+    Check(evEditor.IsElsewhere && evFiles.IsOnDesktop, "Okruženja: uključeno podešavanje ih opet razdvaja");
+    evWindow.Close();
+}
+
+// ================= Sopstvene grupe u meniju, desni klik u Uređivaču i Terminalu, ikone na desktopu =================
+{
+    var mgView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var mgWindow = new Window { Width = 1280, Height = 800, Content = mgView };
+    mgWindow.Show();
+    var mg = (DesktopViewModel)mgView.DataContext!;
+    void MPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    IEnumerable<T> MAll<T>() where T : Visual => ((Visual)mgWindow).GetVisualDescendants().OfType<T>();
+    MPump();
+
+    // grupa koju korisnik sam napravi
+    mg.IsLauncherOpen = true;
+    MPump();
+    var mgTerminal = mg.FilteredApps.Single(a => a.Title == "Terminal");
+    var mgFiles = mg.FilteredApps.First(a => a.Title == "Fajlovi");
+    mg.StartNewGroup(mgTerminal);
+    MPump();
+    var groupRow = MAll<Grid>().Single(g => g.Name == "NewGroupRow");
+    Check(mg.IsNamingGroup && groupRow.IsEffectivelyVisible && mg.NamingGroupText == "Nova grupa za Terminal", "Pokretač: \"U novu grupu\" otvara polje za ime");
+    mg.NewGroupName = "  Moj posao ";
+    mg.ConfirmNewGroup();
+    MPump();
+    Check(!mg.IsNamingGroup && !groupRow.IsVisible && mg.LauncherFolders.Any(f => f.Title == "Moj posao") && mg.LauncherFolder == "Moj posao"
+          && mg.FilteredApps.Select(a => a.Title).SequenceEqual(["Terminal"]) && mg.Services.Settings.Current.LauncherGroups!["Terminal"] == "Moj posao",
+        $"Pokretač: nova grupa se pravi, bira i pamti ({string.Join(", ", mg.LauncherFolders.Select(f => f.Title))})");
+    var mgTitles = mg.LauncherFolders.Select(f => f.Title).ToList();
+    Check(mgTitles.IndexOf("Moj posao") > mgTitles.IndexOf("Alati") && mg.FolderChoices(mgFiles).Contains("Moj posao"),
+        "Pokretač: sopstvena grupa stoji posle stalnih i nudi se drugim programima");
+    mg.StartNewGroup(mgTerminal);
+    mg.NewGroupName = "";
+    mg.ConfirmNewGroup();
+    Check(!mg.IsNamingGroup && mg.Services.Settings.Current.LauncherGroups!["Terminal"] == "Moj posao", "Pokretač: prazno ime ne menja ništa");
+    mg.MoveToFolder(mgTerminal, null);
+    MPump();
+    Check(mg.LauncherFolders.All(f => f.Title != "Moj posao") && mg.LauncherFolder == DesktopViewModel.AllFolder, "Pokretač: prazna sopstvena grupa nestaje");
+    mg.IsLauncherOpen = false;
+
+    // desni klik u Uređivaču i Terminalu
+    mg.OpenApp("Uređivač teksta");
+    MPump();
+    var mgEditor = MAll<TextEditorControl>().Single();
+    var editorMenu = mgEditor.ContextMenu();
+    Check(editorMenu.Select(m => m.Text).SequenceEqual(["Iseci", "Kopiraj", "Nalepi", "Izaberi sve", "Poništi", "Ponovi"])
+          && !editorMenu[0].Command.CanExecute(null) && !editorMenu[1].Command.CanExecute(null) && editorMenu[2].Command.CanExecute(null),
+        "Uređivač: meni na desni klik (bez izbora su Iseci i Kopiraj sivi)");
+    var mgBuffer = ((TextEditorViewModel)mg.ActiveWindow!.Content!).Buffer;
+    mgBuffer.Insert("jedan dva");
+    editorMenu[3].Command.Execute(null);
+    Check(mgBuffer.HasSelection && mgEditor.ContextMenu()[1].Command.CanExecute(null), "Uređivač: Izaberi sve iz menija bira ceo tekst");
+    mg.OpenApp("Terminal");
+    MPump();
+    var termMenu = MAll<TerminalControl>().Last().ContextMenu();
+    Check(termMenu.Select(m => m.Text).SequenceEqual(["Kopiraj", "Nalepi"]) && !termMenu[0].Command.CanExecute(null), "Terminal: meni na desni klik");
+
+    // ikone na desktopu
+    var deskFolder = mg.DesktopFolder;
+    Directory.CreateDirectory(Path.Combine(deskFolder, "Projekat"));
+    File.WriteAllText(Path.Combine(deskFolder, "spisak.txt"), "mleko");
+    File.WriteAllText(Path.Combine(deskFolder, ".skriveno"), "");
+    var iconsRead = mg.RefreshDesktopIconsAsync();
+    WaitFor(() => iconsRead);
+    MPump();
+    var iconList = MAll<ItemsControl>().Single(i => i.Name == "DesktopIconList");
+    Check(mg.DesktopIcons.Select(i => i.Name).SequenceEqual(["Projekat", "spisak.txt"]) && iconList.GetVisualDescendants().OfType<Border>().Count(b => b.Classes.Contains("deskicon")) == 2
+          && iconList.TranslatePoint(default, mgWindow)!.Value.X >= DockViewModel.Width, $"Desktop: fajlovi iz foldera Desktop su ikone ({string.Join(", ", mg.DesktopIcons.Select(i => i.Name))})");
+    mgWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "66-ikone-na-desktopu.png"), new PngBitmapEncoderOptions());
+    var mgBefore = mg.Windows.Count;
+    mg.DesktopIcons[1].Open();
+    MPump();
+    Check(mg.Windows.Count == mgBefore + 1 && mg.ActiveWindow!.Content is TextEditorViewModel, "Desktop: dvoklik na fajl ga otvara");
+    mg.DesktopIcons[0].Open();
+    MPump();
+    Check(mg.ActiveWindow!.Content is FilesViewModel { Path: var opened } && opened == Path.Combine(deskFolder, "Projekat"), "Desktop: dvoklik na fasciklu otvara Fajlove u njoj");
+    mg.ToggleDesktopIcons();
+    var iconsHidden = mg.RefreshDesktopIconsAsync();
+    WaitFor(() => iconsHidden);
+    Check(!mg.ShowDesktopIcons && mg.DesktopIcons.Count == 0, "Desktop: ikone se mogu sakriti");
+    mg.ToggleDesktopIcons();
+    Directory.Delete(Path.Combine(deskFolder, "Projekat"), recursive: true);
+    File.Delete(Path.Combine(deskFolder, "spisak.txt"));
+    File.Delete(Path.Combine(deskFolder, ".skriveno"));
+    mgWindow.Close();
+}
+
+// ================= Uređivač: bojenje sintakse =================
+{
+    string Kinds(string line, string? language) =>
+        Syntax.Kinds(line, language) is { } kinds ? string.Concat(kinds.Select(k => "-KSCN"[(int)k])) : "";
+    Check(Syntax.LanguageOf("/home/m/Program.cs") == ".cs" && Syntax.LanguageOf("Dockerfile") == ".sh" && Syntax.LanguageOf("beleske.txt") is null
+          && Syntax.LanguageOf(null) is null, "Sintaksa: jezik se bira po imenu fajla");
+    Check(Kinds("var x = 42; // broj", ".cs") == "KKK-----NN--CCCCCCC", $"Sintaksa: ključna reč, broj i komentar ({Kinds("var x = 42; // broj", ".cs")})");
+    Check(Kinds("s = \"a // b\" + 'c'", ".cs") == "----SSSSSSSS---SSS", $"Sintaksa: komentar u niski nije komentar ({Kinds("s = \"a // b\" + 'c'", ".cs")})");
+    Check(Kinds("name: web # ime", ".yaml") == "----------CCCCC" && Kinds("url: http://a#b", ".yaml") == "", "Sintaksa: # je komentar samo posle razmaka");
+    Check(Kinds("<Grid Name=\"a\"> <!-- x -->", ".axaml") == "-KKKK------SSS--CCCCCCCCCC", $"Sintaksa: oznake, niske i komentari u XML-u ({Kinds("<Grid Name=\"a\"> <!-- x -->", ".axaml")})");
+    Check(Kinds("obican tekst", null) == "" && Kinds("int a", ".txt") == "" && Kinds("x1 = y2", ".cs") == "", "Sintaksa: nepoznat fajl i red bez ičega ostaju neobojeni");
+    Check(Kinds("a /* b */ c", ".cs") == "--CCCCCCC--", "Sintaksa: komentar u okviru reda");
+}
+
+// ================= Uređivač: prelom dugih redova =================
+{
+    var wrView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var wrWindow = new Window { Width = 1280, Height = 800, Content = wrView };
+    wrWindow.Show();
+    var wr = (DesktopViewModel)wrView.DataContext!;
+    void WPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    WPump();
+    wr.OpenApp("Uređivač teksta");
+    WPump();
+    var wrEditor = (TextEditorViewModel)wr.ActiveWindow!.Content!;
+    var wrControl = ((Visual)wrWindow).GetVisualDescendants().OfType<TextEditorControl>().Single();
+    wrEditor.Buffer.Insert(new string('a', 400) + "\nkraj");
+    WPump();
+    var wrWide = wrControl.Extent.Width;
+    Check(!wrControl.Wrap && wrWide > wrControl.Bounds.Width && wrControl.PositionAt(new Point(wrControl.GutterWidth + 4, wrControl.CellHeight * 1.5)).Line == 1,
+        "Uređivač: bez preloma dug red ide van prozora (vodoravni klizač)");
+    wrEditor.ToggleWrap.Execute(null);
+    WPump();
+    var wrCols = (int)((wrControl.Bounds.Width - wrControl.GutterWidth - 8) / wrControl.CellWidth);
+    var wrRows = (400 + wrCols - 1) / wrCols;
+    var second = wrControl.PositionAt(new Point(wrControl.GutterWidth + 4 + wrControl.CellWidth * 2.2, wrControl.CellHeight * 1.5 - wrControl.Offset.Y));
+    Check(wrControl.Wrap && wrControl.Extent.Width <= wrControl.Bounds.Width && Math.Abs(wrControl.Extent.Height - ((wrRows + 1) * wrControl.CellHeight + 4)) < 0.01,
+        $"Uređivač: prelom slaže dug red u više redova, bez vodoravnog klizača ({wrRows} redova, {wrControl.Extent})");
+    Check(second == new TextPos(0, wrCols + 2), $"Uređivač: klik u drugi red preloma pogađa nastavak istog reda ({second})");
+    var wrLast = wrControl.PositionAt(new Point(wrControl.GutterWidth + 4 + wrControl.CellWidth * 1.2, wrControl.CellHeight * (wrRows + 0.5) - wrControl.Offset.Y));
+    Check(wrLast == new TextPos(1, 1), $"Uređivač: red posle prelomljenog je ispod njegovih delova ({wrLast})");
+    wrWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "67-uredjivac-prelom.png"), new PngBitmapEncoderOptions());
+    Check(wr.Services.Settings.Current.EditorWrap, "Uređivač: prelom se pamti u podešavanjima");
+    wrEditor.Wrap = false;
+    WPump();
+    Check(!wrControl.Wrap && wrControl.Extent.Width == wrWide && !wr.Services.Settings.Current.EditorWrap, "Uređivač: isključen prelom vraća dugačak red");
+    wrWindow.Close();
+}
+
+// ================= Muzika u brzim podešavanjima =================
+{
+    var muPlayers = new FakeMediaPlayers();
+    var muView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero), Media = muPlayers });
+    var muWindow = new Window { Width = 1280, Height = 800, Content = muView };
+    muWindow.Show();
+    var mu = (DesktopViewModel)muView.DataContext!;
+    void UPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    T UOne<T>(string name) where T : Control => ((Visual)muWindow).GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+    UPump();
+    mu.IsQuickOpen = true;
+    UPump();
+    Check(!mu.HasMedia && !UOne<Border>("MediaCard").IsVisible, "Muzika: bez plejera se deo ne vidi");
+    mu.IsQuickOpen = false;
+    muPlayers.Current = new MediaInfo("Pesma o moru", "Neko Nečiji", IsPlaying: true);
+    mu.IsQuickOpen = true;
+    UPump();
+    Check(mu.HasMedia && UOne<Border>("MediaCard").IsEffectivelyVisible && UOne<TextBlock>("MediaTitle").Text == "Pesma o moru" && mu.MediaArtist == "Neko Nečiji"
+          && mu.MediaPlayIcon == Icons.Pause, "Muzika: brza podešavanja pokazuju šta se pušta");
+    muWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "68-muzika-u-brzim-podesavanjima.png"), new PngBitmapEncoderOptions());
+    UOne<Button>("MediaPlay").Command!.Execute(null);
+    UPump();
+    Check(muPlayers.Sent.SequenceEqual([MediaAction.PlayPause]) && mu.MediaPlayIcon == Icons.Play && mu.MediaPlayTip == "Pusti", "Muzika: dugme pauzira i menja ikonu");
+    UOne<Button>("MediaNext").Command!.Execute(null);
+    UOne<Button>("MediaPrevious").Command!.Execute(null);
+    UPump();
+    Check(muPlayers.Sent.SequenceEqual([MediaAction.PlayPause, MediaAction.Next, MediaAction.Previous]), "Muzika: dugmad sledeće i prethodno");
+    muPlayers.HasPlayer = false;
+    WaitFor(() => mu.RefreshMediaAsync());
+    UPump();
+    Check(!mu.HasMedia && !UOne<Border>("MediaCard").IsVisible, "Muzika: kad se plejer zatvori, deo nestaje");
+    muWindow.Close();
+}
+
+// ================= Vreme u kalendaru =================
+{
+    Check(OpenMeteoWeatherService.ParsePlace("{\"results\":[{\"id\":1,\"name\":\"Beograd\",\"latitude\":44.80401,\"longitude\":20.46513}]}") is ("Beograd", 44.80401, 20.46513)
+          && OpenMeteoWeatherService.ParsePlace("{\"generationtime_ms\":0.1}") is null, "Vreme: mesto iz odgovora pretrage (i kad ga nema)");
+    Check(OpenMeteoWeatherService.ParseCurrent("{\"current\":{\"time\":\"2026-12-20T03:15\",\"temperature_2m\":9.1,\"weather_code\":3}}") is (9.1, 3)
+          && OpenMeteoWeatherService.ParseCurrent("{}") is null, "Vreme: temperatura i šifra iz odgovora prognoze");
+    Check(OpenMeteoWeatherService.Describe(0) == "vedro" && OpenMeteoWeatherService.Describe(63) == "kiša" && OpenMeteoWeatherService.Describe(73) == "sneg"
+          && new WeatherInfo("Beograd", 9.1, "oblačno").Summary == "Beograd: 9 °C, oblačno" && new WeatherInfo("Niš", -2.6, "sneg").Summary == "Niš: -3 °C, sneg",
+        "Vreme: opis po šifri i sažetak");
+
+    var weService = new FakeWeatherService { Answer = new WeatherInfo("", 12.4, "vedro") };
+    var weView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero), Weather = weService });
+    var weWindow = new Window { Width = 1280, Height = 800, Content = weView };
+    weWindow.Show();
+    var we = (DesktopViewModel)weView.DataContext!;
+    for (var i = 0; i < 4; i++) Pump();
+    var weNow = new DateTime(2026, 12, 20, 10, 0, 0, DateTimeKind.Utc);
+    we.CheckWeather(weNow);
+    Check(!we.HasWeather && weService.Asked.Count == 0, "Vreme: bez upisanog mesta se ništa ne traži");
+    we.Services.Settings.Update(s => s with { WeatherPlace = "Novi Sad" });
+    we.CheckWeather(weNow.AddSeconds(1));
+    we.IsCalendarOpen = true;
+    for (var i = 0; i < 4; i++) Pump();
+    var weLine = ((Visual)weWindow).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "WeatherLine");
+    Check(we.HasWeather && we.WeatherText == "Novi Sad: 12 °C, vedro" && weLine.IsEffectivelyVisible && weLine.Text == we.WeatherText && weService.Asked.SequenceEqual(["Novi Sad"]),
+        $"Vreme: kalendar pokazuje vreme za upisano mesto ({we.WeatherText})");
+    we.CheckWeather(weNow.AddMinutes(10));
+    Check(weService.Asked.Count == 1, "Vreme: ne traži se češće nego na pola sata");
+    we.CheckWeather(weNow.AddMinutes(31));
+    Check(weService.Asked.Count == 2, "Vreme: posle pola sata se čita iznova");
+    weService.Answer = null;
+    we.CheckWeather(weNow.AddMinutes(62));
+    for (var i = 0; i < 4; i++) Pump();
+    Check(!we.HasWeather && !weLine.IsVisible, "Vreme: bez odgovora (nema mreže ili mesta) red se ne vidi");
+    weWindow.Close();
+}
+
+// ================= Bezbednost: program ne dobija snimak celog ekrana bez pitanja =================
+{
+    var scView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var scWindow = new Window { Width = 1280, Height = 800, Content = scView };
+    scWindow.Show();
+    var sc = (DesktopViewModel)scView.DataContext!;
+    for (var i = 0; i < 4; i++) Pump();
+    var scBefore = Directory.Exists(sc.ScreenshotFolder) ? Directory.GetFiles(sc.ScreenshotFolder).Length : 0;
+    var scDenied = sc.PortalScreenshotAsync("org.example.Spy", interactive: false);
+    for (var i = 0; i < 4; i++) Pump();
+    var scPrompt = ((Visual)scWindow).GetVisualDescendants().OfType<Border>().Single(b => b.Name == "SharePrompt");
+    Check(!scDenied.IsCompleted && sc.IsShareRequested && scPrompt.IsEffectivelyVisible && sc.ShareRequestText == "Spy traži snimak celog ekrana.",
+        $"Portal: snimak celog ekrana prvo pita korisnika ({sc.ShareRequestText})");
+    sc.DenyShareCommand.Execute(null);
+    WaitFor(() => scDenied);
+    var scAfter = Directory.Exists(sc.ScreenshotFolder) ? Directory.GetFiles(sc.ScreenshotFolder).Length : 0;
+    Check(scDenied.Result is null && scAfter == scBefore && !sc.IsShareRequested, "Portal: odbijen zahtev ne pravi snimak");
+    var scAllowed = sc.PortalScreenshotAsync("org.example.Spy", interactive: false);
+    sc.AllowShareCommand.Execute(null);
+    WaitFor(() => scAllowed);
+    Check(scAllowed.Result is { } scPath && File.Exists(scPath), "Portal: dozvoljen zahtev dobija snimak");
+    sc.LockCommand.Execute(null);
+    var scLocked = sc.PortalScreenshotAsync("org.example.Spy", interactive: false);
+    WaitFor(() => scLocked);
+    Check(scLocked.Result is null && !sc.IsShareRequested, "Portal: dok je ekran zaključan nema ni pitanja ni snimka");
+    scWindow.Close();
+}
+
+// ================= Čitač ekrana =================
+{
+    var srSpeech = new FakeSpeechService();
+    var srView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero), Speech = srSpeech });
+    var srWindow = new Window { Width = 1280, Height = 800, Content = srView };
+    srWindow.Show();
+    var sr = (DesktopViewModel)srView.DataContext!;
+    void SPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    SPump();
+    sr.OpenApp("Podešavanja");
+    SPump();
+    var srSettings = ((Visual)srWindow).GetVisualDescendants().OfType<SettingsView>().Single();
+    srSettings.OpenPage("Izgled");
+    SPump();
+    var srSwitch = ((Visual)srWindow).GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "ScreenReaderSwitch");
+    srSwitch.Focus();
+    Check(srSpeech.Spoken.Count == 0 && !sr.IsScreenReaderOn, "Čitač: isključen ne govori ništa");
+    sr.ToggleScreenReader();
+    SPump();
+    Check(sr.IsScreenReaderOn && sr.Services.Settings.Current.ScreenReader && srSpeech.Spoken.Contains("Čitač ekrana je uključen."), "Čitač: Super+Alt+S ga uključuje i to kaže");
+    Check(ScreenReaderText.Describe(srSwitch) == "Čitač ekrana, prekidač, uključeno", $"Čitač: prekidač se čita sa natpisom i stanjem ({ScreenReaderText.Describe(srSwitch)})");
+    var srSearch = ((Visual)srWindow).GetVisualDescendants().OfType<ComboBox>().Single(t => t.Name == "TextSizeBox");
+    srSpeech.Spoken.Clear();
+    srSearch.Focus();
+    SPump();
+    Check(srSpeech.Spoken.Count == 1 && srSpeech.Spoken[0].StartsWith("Veličina teksta, izbor"), $"Čitač: polje koje dobije tastaturu se izgovara ({string.Join(" | ", srSpeech.Spoken)}; fokus {srSearch.IsFocused}, {srSearch.IsEffectivelyVisible}, {srSearch.IsEffectivelyEnabled})");
+    srSwitch.Focus();
+    SPump();
+    Check(srSpeech.Spoken.LastOrDefault() == "Čitač ekrana, prekidač, uključeno", $"Čitač: prelazak na prekidač ({srSpeech.Spoken.LastOrDefault()}; fokus {srSwitch.IsFocused})");
+    var srButton = new Button { Content = "Sačuvaj" };
+    var srIcon = new Button { Content = new Avalonia.Controls.Shapes.Path() };
+    ToolTip.SetTip(srIcon, "Zatvori");
+    var srPass = new TextBox { PasswordChar = '•', Text = "tajna", PlaceholderText = "Lozinka" };
+    Check(ScreenReaderText.Describe(srButton) == "Sačuvaj, dugme" && ScreenReaderText.Describe(srIcon) == "Zatvori, dugme"
+          && ScreenReaderText.Describe(srPass) == "Lozinka, polje za unos", $"Čitač: dugme, dugme sa ikonom i lozinka bez sadržaja ({ScreenReaderText.Describe(srPass)})");
+    sr.Notify("Baterija je pri kraju.");
+    Check(srSpeech.Spoken.LastOrDefault() == "Baterija je pri kraju.", "Čitač: obaveštenja se izgovaraju");
+    sr.LockCommand.Execute(null);
+    var srCount = srSpeech.Spoken.Count;
+    sr.Say("ne sme da se čuje");
+    Check(srSpeech.Spoken.Count == srCount, "Čitač: zaključan ekran ne govori");
+    sr.Services.Settings.Update(s => s with { ScreenReader = false });
+    Check(LinuxSpeechService.Arguments("zdravo svete").SequenceEqual(["-v", "sr", "-s", "165", "--", "zdravo svete"]), "Čitač: espeak-ng dobija tekst kao poseban argument");
+    srWindow.Close();
+}
+
+// ================= Sef (šifrovana fascikla) =================
+{
+    var vaService = new FakeVaultService();
+    var vaView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero), Vault = vaService });
+    var vaWindow = new Window { Width = 1280, Height = 800, Content = vaView };
+    vaWindow.Show();
+    var va = (DesktopViewModel)vaView.DataContext!;
+    void VPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    T VOne<T>(string name) where T : Control => ((Visual)vaWindow).GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+    VPump();
+    va.OpenApp("Podešavanja");
+    VPump();
+    var vaSettings = (SettingsViewModel)va.ActiveWindow!.Content!;
+    Check(vaSettings.IsVaultNew && !vaSettings.VaultExists && vaSettings.VaultActionText == "Napravi sef" && vaSettings.VaultStatus.StartsWith("Sef još nije napravljen"),
+        "Sef: dok ne postoji, nudi se pravljenje");
+    vaSettings.VaultPassword = "kratka";
+    _ = vaSettings.VaultActionAsync();
+    VPump();
+    Check(!vaService.Exists && vaSettings.VaultMessage == "Lozinka mora imati bar 8 znakova.", "Sef: prekratka lozinka se odbija");
+    vaSettings.VaultPassword = "duga-lozinka-1";
+    vaSettings.VaultRepeat = "duga-lozinka-2";
+    _ = vaSettings.VaultActionAsync();
+    VPump();
+    Check(!vaService.Exists && vaSettings.VaultMessage == "Lozinke se ne poklapaju.", "Sef: različite lozinke se odbijaju");
+    vaSettings.VaultRepeat = "duga-lozinka-1";
+    _ = vaSettings.VaultActionAsync();
+    VPump();
+    VPump();
+    Check(vaService.Exists && vaService.IsOpen && vaSettings.IsVaultOpen && vaSettings.VaultPassword == "" && vaSettings.VaultStatus == "Sef je otključan: fajlovi su u fascikli Sef.",
+        $"Sef: pravi se i odmah otključava, a lozinka se briše iz polja ({vaSettings.VaultStatus})");
+    _ = vaSettings.VaultLockAsync();
+    VPump();
+    Check(!vaService.IsOpen && vaSettings.IsVaultLocked && vaSettings.VaultStatus == "Sef je zaključan." && vaSettings.VaultActionText == "Otključaj" && !vaSettings.IsVaultNew,
+        "Sef: zaključavanje");
+    vaSettings.VaultPassword = "pogresna-lozinka";
+    _ = vaSettings.VaultActionAsync();
+    VPump();
+    Check(!vaService.IsOpen && vaSettings.VaultMessage == "Lozinka nije tačna.", "Sef: pogrešna lozinka ne otključava");
+    vaSettings.VaultPassword = "duga-lozinka-1";
+    _ = vaSettings.VaultActionAsync();
+    VPump();
+    Check(vaService.IsOpen && vaSettings.VaultMessage == "", $"Sef: tačna lozinka otključava ({vaService.IsOpen}, \"{vaSettings.VaultMessage}\", \"{vaSettings.VaultPassword}\")");
+    Check(LinuxVaultService.IsMounted("/home/m/Sef", "proc /proc proc rw 0 0\n/home/m/.local/share/cloudandbear/sef /home/m/Sef fuse.gocryptfs rw,nosuid 0 0\n")
+          && !LinuxVaultService.IsMounted("/home/m/Sef", "proc /proc proc rw 0 0\n/dev/sda1 /home/m/Sef2 ext4 rw 0 0\n")
+          && LinuxVaultService.IsMounted("/home/m/Moj sef", "x /home/m/Moj\\040sef fuse rw 0 0\n"), "Sef: otključan je kad je fascikla montirana");
+    Check(LinuxVaultService.InitArguments("/c").SequenceEqual(["-init", "-q", "--", "/c"]) && LinuxVaultService.MountArguments("/c", "/m").SequenceEqual(["-q", "--", "/c", "/m"]),
+        "Sef: lozinka nije među argumentima programa");
+    vaWindow.Close();
 }
 
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)

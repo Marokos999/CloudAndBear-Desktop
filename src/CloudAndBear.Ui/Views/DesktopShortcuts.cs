@@ -43,6 +43,8 @@ public static class DesktopShortcuts
         // snimak ekrana u Pictures/Snimci: biranje dela ekrana mišem, sa Shift ceo ekran odmah
         new(Key.Snapshot, KeyModifiers.None, d => d.SnipScreen()),
         new(Key.Snapshot, KeyModifiers.Shift, d => d.TakeScreenshot()),
+        new(Key.Snapshot, Alt, d => d.TakeWindowScreenshot()),
+        new(Key.Snapshot, KeyModifiers.Control | KeyModifiers.Shift, d => d.ToggleRecording()),
 
         // zaključavanje ekrana
         new(Key.L, KeyModifiers.Control | Alt, d => d.LockCommand.Execute(null)),
@@ -99,6 +101,7 @@ public static class DesktopShortcuts
         new(Key.B, Super, d => d.OpenBrowser()),
         // drugi monitor: proširi, dupliraj, samo glavni ekran (u Windows-u Win+P)
         new(Key.P, Super, d => d.CycleMonitorUse()),
+        new(Key.S, KeyModifiers.Meta | KeyModifiers.Alt, d => d.ToggleScreenReader()),
         // istorija međuspremnika (kao Klipper u Plasmi i Win+V)
         new(Key.V, Super, d => d.ToggleClipboardCommand.Execute(null)),
         new(Key.E, Super, d => d.OpenApp("Fajlovi")),
@@ -123,6 +126,10 @@ public static class DesktopShortcuts
         new(Key.P, SuperCtrl, d => d.TogglePowerMenuCommand.Execute(null)),
         new(Key.L, SuperCtrl, d => d.LockCommand.Execute(null)),
         new(Key.K, SuperCtrl, d => d.OpenShortcuts()),
+        new(Key.D1, SuperShift, d => d.MoveActiveToEnvironment(1)),
+        new(Key.D2, SuperShift, d => d.MoveActiveToEnvironment(2)),
+        new(Key.D3, SuperShift, d => d.MoveActiveToEnvironment(3)),
+        new(Key.D4, SuperShift, d => d.MoveActiveToEnvironment(4)),
         new(Key.D1, Super, d => d.GoToEnvironment(1)),
         new(Key.D2, Super, d => d.GoToEnvironment(2)),
         new(Key.D3, Super, d => d.GoToEnvironment(3)),

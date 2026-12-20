@@ -101,6 +101,27 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
+        <!-- Muzika: šta se pušta i dugmad (vidi se samo dok neki program pušta) -->
+        <Border x:Name="MediaCard" Classes="card" Padding="12,10" IsVisible="{Binding HasMedia}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock x:Name="MediaTitle" Text="{Binding MediaTitle}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="caption muted" Text="{Binding MediaArtist}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasMediaArtist}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
+              <Button x:Name="MediaPrevious" Classes="flat tray" Command="{Binding MediaPreviousCommand}" ToolTip.Tip="Prethodno">
+                <Path Classes="icon" Data="{x:Static vm:Icons.SkipPrevious}" />
+              </Button>
+              <Button x:Name="MediaPlay" Classes="flat tray" Command="{Binding MediaPlayPauseCommand}" ToolTip.Tip="{Binding MediaPlayTip}">
+                <Path Classes="icon" Data="{Binding MediaPlayIcon}" />
+              </Button>
+              <Button x:Name="MediaNext" Classes="flat tray" Command="{Binding MediaNextCommand}" ToolTip.Tip="Sledeće">
+                <Path Classes="icon" Data="{x:Static vm:Icons.SkipNext}" />
+              </Button>
+            </StackPanel>
+          </Grid>
+        </Border>
+
         <!-- Zvuk -->
         <ToggleButton x:Name="SoundToggle" Classes="sectionhead" IsChecked="True">
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">

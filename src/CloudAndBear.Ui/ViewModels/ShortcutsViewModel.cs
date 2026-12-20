@@ -27,6 +27,7 @@ public sealed class ShortcutsViewModel : ViewModelBase
             new("Super + Ctrl + Enter", "Pokretač programa", Key.Enter, Super | Ctrl),
             new("Super + V", "Istorija međuspremnika", Key.V, Super),
             new("Super + P", "Drugi monitor: proširi, dupliraj, samo glavni", Key.P, Super),
+            new("Super + Alt + S", "Čitač ekrana", Key.S, Super | KeyModifiers.Alt),
             new("Super + Ctrl + K", "Ovaj spisak prečica", Key.K, Super | Ctrl),
         ]),
         new("Prozori",
@@ -44,6 +45,7 @@ public sealed class ShortcutsViewModel : ViewModelBase
             new("Super + strelice", "Pređi na susedni prozor", Key.Left, Super),
             new("Super + T", "Slaganje prozora", Key.T, Super),
             new("Super + 1 … 6", "Okruženje 1 do 6", Key.D1, Super),
+            new("Super + Shift + 1 … 4", "Premesti prozor u okruženje", Key.D1, Super | Shift),
         ]),
         new("Desktop",
         [
@@ -60,6 +62,8 @@ public sealed class ShortcutsViewModel : ViewModelBase
         [
             new("Print Screen", "Izaberi deo ekrana mišem", Key.Snapshot, KeyModifiers.None),
             new("Shift + Print Screen", "Ceo ekran odmah", Key.Snapshot, Shift),
+            new("Alt + Print Screen", "Samo aktivni prozor", Key.Snapshot, Alt),
+            new("Ctrl + Shift + Print Screen", "Video snimak ekrana: početak i kraj", Key.Snapshot, Ctrl | Shift),
         ]),
     ];
 }

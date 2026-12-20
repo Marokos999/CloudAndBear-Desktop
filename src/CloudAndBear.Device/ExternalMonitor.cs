@@ -11,7 +11,7 @@ namespace CloudAndBear.Device;
 /// slike iz grafike (<see cref="Capture"/>), a sve ostalo radi ova nit, pa spor ili neispravan monitor ne zaustavlja
 /// desktop: greška ga samo isključi i ode u dnevnik.
 /// </summary>
-internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Func<(bool Extend, bool OnLeft, string? Mode, bool Off)> settings,
+internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Func<(bool Extend, bool OnLeft, string? Mode, bool Off, bool Vertical)> settings,
     Action<ScreenArrangement?> arranged, Action redraw, Action<string> log, Action<string?>? currentMode = null,
     int primaryCard = -1, string? panelConnector = null)
 {
@@ -108,7 +108,7 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Fu
     {
         ExternalScreen? screen = null;
         MonitorTracker.Port? port = null;
-        (bool Extend, bool OnLeft, string? Mode, bool Off) applied = default;
+        (bool Extend, bool OnLeft, string? Mode, bool Off, bool Vertical) applied = default;
         var canExtend = true;
         var sinceCheck = Stopwatch.StartNew();
         var sinceReport = Stopwatch.StartNew();
@@ -124,9 +124,10 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Fu
             currentMode?.Invoke(null);
         }
 
-        void Arrange(PixelSize monitor, bool onLeft) => arranged(ScreenArrangement.SideBySide(panel, monitor, onLeft));
+        void Arrange(PixelSize monitor, bool onLeft, bool vertical = false) =>
+            arranged(vertical ? ScreenArrangement.Stacked(panel, monitor, monitorAbove: onLeft) : ScreenArrangement.SideBySide(panel, monitor, onLeft));
 
-        void TurnOn(MonitorTracker.Port wanted, (bool Extend, bool OnLeft, string? Mode, bool Off) how)
+        void TurnOn(MonitorTracker.Port wanted, (bool Extend, bool OnLeft, string? Mode, bool Off, bool Vertical) how)
         {
             port = wanted;
             // proširen monitor radi u izabranom načinu (inače preporučenom), a za istu sliku bira se rezolucija kao na računaru
@@ -136,9 +137,9 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Fu
             currentMode?.Invoke(screen.Mode.Key);
             var size = $"{screen.Size.Width}x{screen.Size.Height}@{screen.Mode.Hz}";
             log(how.Extend
-                ? $"Spoljni monitor {port}: proširena radna površina, {size}, {(how.OnLeft ? "levo" : "desno")}."
+                ? $"Spoljni monitor {port}: proširena radna površina, {size}, {(how.Vertical ? how.OnLeft ? "iznad" : "ispod" : how.OnLeft ? "levo" : "desno")}."
                 : $"Spoljni monitor {port}: preslikavanje u {size}.");
-            if (how.Extend) Arrange(screen.Size, how.OnLeft);
+            if (how.Extend) Arrange(screen.Size, how.OnLeft, how.Vertical);
 
             lock (_frames) _fresh = false;
             _wanted = true;
@@ -191,10 +192,10 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Fu
                         TurnOff();   // druga rezolucija, pa se monitor uključuje iznova
                         TurnOn(same, how);
                     }
-                    else if (screen is not null && how.Extend && how.OnLeft != applied.OnLeft)
+                    else if (screen is not null && how.Extend && (how.OnLeft != applied.OnLeft || how.Vertical != applied.Vertical))
                     {
                         applied = how;
-                        Arrange(screen.Size, how.OnLeft);
+                        Arrange(screen.Size, how.OnLeft, how.Vertical);
                         redraw();
                     }
                 }

@@ -78,6 +78,19 @@ public partial class DesktopView : UserControl
         DataContext = _desktop;
         _desktop.CaptureScreen = CaptureScreen;
         _desktop.BeginRegionCapture = BeginSnip;
+        _desktop.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DesktopViewModel.IsNamingGroup) && _desktop.IsNamingGroup)
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => NewGroupBox.Focus());
+            else if (e.PropertyName == nameof(DesktopViewModel.IsLauncherOpen) && !_desktop.IsLauncherOpen) _desktop.CancelNewGroup();
+        };
+        // čitač ekrana: kontrola koja dobije tastaturu se izgovara
+        AddHandler(GotFocusEvent, (_, e) =>
+        {
+            if (_desktop.IsScreenReaderOn && e.Source is Control focused) _desktop.Say(ScreenReaderText.Describe(focused));
+        }, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        _desktop.CaptureArea = CaptureArea;
+        _desktop.GrabScreenFrame = GrabFrame;
         Snip.Selected += SaveSnip;
         Snip.Copied += CopySnip;
         Snip.Cancelled += EndSnip;
@@ -289,6 +302,12 @@ public partial class DesktopView : UserControl
     /// <summary>Meni na desni klik iz neke aplikacije; tačka je u merama pogleda desktopa.</summary>
     internal void ShowContextMenu(IReadOnlyList<TaskMenuEntry> entries, Point at) =>
         _desktop.OpenContextMenu(entries, at - CurrentScreen.Position);
+
+    private void OnDesktopIconDoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is DesktopIconViewModel icon) icon.Open();
+        e.Handled = true;
+    }
 
     private void OnDesktopReleased(object? sender, PointerReleasedEventArgs e)
     {
@@ -542,6 +561,17 @@ public partial class DesktopView : UserControl
     // izabrana stavka dugačkog spiska ostaje vidljiva
     private void ShowSelected() => Dispatcher.UIThread.Post(() => LauncherList.GetVisualDescendants().OfType<Button>()
         .FirstOrDefault(b => b.DataContext is AppEntryViewModel { IsSelected: true })?.BringIntoView());
+
+    // ime nove grupe u meniju: Enter potvrđuje, Escape odustaje (meni ostaje otvoren)
+    private void OnNewGroupKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) _desktop.ConfirmNewGroup();
+        else if (e.Key == Key.Escape) _desktop.CancelNewGroup();
+        else return;
+
+        e.Handled = true;
+        SearchBox.Focus();
+    }
 
     private void OnSearchKeyDown(object? sender, KeyEventArgs e)
     {

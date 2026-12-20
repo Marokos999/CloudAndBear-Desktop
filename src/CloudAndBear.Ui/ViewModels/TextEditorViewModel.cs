@@ -21,8 +21,11 @@ public sealed class TextEditorViewModel : ViewModelBase, IWindowTitle, ICloseGua
 
     /// <param name="newWindow">Otvara nov prazan uređivač.</param>
     /// <param name="openFile">Otvara fajl u drugom prozoru; vraća poruku kad ne može.</param>
-    public TextEditorViewModel(string home, Action newWindow, Func<string, string?> openFile, string? path = null)
+    public TextEditorViewModel(string home, Action newWindow, Func<string, string?> openFile, string? path = null, ISettingsService? settings = null)
     {
+        _settings = settings;
+        _wrap = settings?.Current.EditorWrap ?? false;
+        ToggleWrap = new RelayCommand(() => Wrap = !Wrap);
         _home = home;
         _newWindow = newWindow;
         _openFile = openFile;
@@ -104,6 +107,26 @@ public sealed class TextEditorViewModel : ViewModelBase, IWindowTitle, ICloseGua
 
     /// <summary>Puna putanja fajla; null dok novi dokument nije sačuvan.</summary>
     public string? Path => _path;
+
+    private readonly ISettingsService? _settings;
+    private bool _wrap;
+
+    public RelayCommand ToggleWrap { get; }
+
+    /// <summary>Dugi redovi se prelamaju na širinu prozora; izbor se pamti.</summary>
+    public bool Wrap
+    {
+        get => _wrap;
+        set
+        {
+            if (!Set(ref _wrap, value)) return;
+
+            _settings?.Update(s => s with { EditorWrap = value });
+        }
+    }
+
+    /// <summary>Jezik za bojenje sintakse (po nastavku imena fajla); null kad se fajl ne boji.</summary>
+    public string? Language => Syntax.LanguageOf(_path);
 
     public string DocumentName => _path is null ? "Bez naslova" : System.IO.Path.GetFileName(_path);
 

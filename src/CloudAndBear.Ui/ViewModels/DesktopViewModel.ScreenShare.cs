@@ -32,7 +32,11 @@ public sealed partial class DesktopViewModel
 
     public bool IsShareRequested => _shareApp is not null;
 
-    public string ShareRequestText => $"{_shareApp} traži da deli ceo ekran.";
+    public string ShareRequestText => $"{_shareApp} {_shareWhat}";
+
+    private string _shareWhat = ShareWhole;
+
+    private const string ShareWhole = "traži da deli ceo ekran.";
 
     /// <summary>Ekran se sada deli.</summary>
     public bool IsScreenShared
@@ -75,11 +79,12 @@ public sealed partial class DesktopViewModel
     }
 
     /// <summary>Pita korisnika; nov zahtev odbija prethodni koji još čeka.</summary>
-    public Task<bool> AskShareAsync(string app)
+    public Task<bool> AskShareAsync(string app, string what = ShareWhole)
     {
         AnswerShare(false);
         if (IsCovered) return Task.FromResult(false);
 
+        _shareWhat = what;
         _shareAnswer = new TaskCompletionSource<bool>();
         ShareRequestApp = ShareAppName(app);
         return _shareAnswer.Task;

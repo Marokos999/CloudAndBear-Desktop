@@ -45,6 +45,12 @@ public sealed record DesktopServices(
     /// <summary>Programi koji puštaju muziku (tasteri za muziku); na Linuxu MPRIS, drugde ništa.</summary>
     public IMediaPlayers Media { get; init; } = new NoMediaPlayers();
 
+    public IWeatherService Weather { get; init; } = new FakeWeatherService();
+
+    public ISpeechService Speech { get; init; } = new FakeSpeechService();
+
+    public IVaultService Vault { get; init; } = new FakeVaultService();
+
     /// <summary>Obaveštenja spoljnih programa; na Linuxu D-Bus servis, drugde ništa.</summary>
     public IAppNotifications AppNotifications { get; init; } = new NoAppNotifications();
 
@@ -53,6 +59,12 @@ public sealed record DesktopServices(
 
     /// <summary>Profil napajanja (štednja, ravnoteža, puna snaga); na Linuxu tuned, drugde izmišljen.</summary>
     public IPowerProfileService Profiles { get; init; } = new FakePowerProfileService();
+
+    /// <summary>Nadogradnja paketa pre gašenja; na Linuxu pomoćna skripta, drugde izmišljena.</summary>
+    public IOfflineUpdateService OfflineUpdate { get; init; } = new FakeOfflineUpdateService();
+
+    /// <summary>Video snimak ekrana; na Linuxu ffmpeg, drugde izmišljen.</summary>
+    public IScreenRecorder Recorder { get; init; } = new FakeScreenRecorder();
 
     /// <summary>Blokada novih USB uređaja dok je ekran zaključan.</summary>
     public IUsbLockService UsbLock { get; init; } = new FakeUsbLockService();
@@ -90,7 +102,7 @@ public sealed record DesktopServices(
                 new LinuxAccountService(), new PipeWireAudioService(new AlsaAudioService()), new LinuxBrightnessService(), new LinuxUsbService(),
                 new LinuxBluetoothService(), new LinuxSoftwareService(),
                 new FileService(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "/media/" + Environment.UserName),
-                new LinuxUnitService(), new LinuxTimeService(), external) { Users = new LinuxUserAdminService(), Wallpapers = WallpaperCatalog.ForLinux(), Security = new LinuxSecurityService(), Profiles = new LinuxPowerProfileService(), UsbLock = new LinuxUsbLockService(), Printers = new LinuxPrinterService(), Camera = new LinuxCameraService(), Firmware = new LinuxFirmwareService(), ScreenshotPortal = new DBusScreenshotPortal(), AppNotifications = new DBusNotificationServer(), Media = new MprisMediaPlayers() };
+                new LinuxUnitService(), new LinuxTimeService(), external) { Users = new LinuxUserAdminService(), Wallpapers = WallpaperCatalog.ForLinux(), Security = new LinuxSecurityService(), Profiles = new LinuxPowerProfileService(), UsbLock = new LinuxUsbLockService(), OfflineUpdate = new LinuxOfflineUpdateService(), Recorder = new FfmpegScreenRecorder(), Printers = new LinuxPrinterService(), Camera = new LinuxCameraService(), Firmware = new LinuxFirmwareService(), ScreenshotPortal = new DBusScreenshotPortal(), AppNotifications = new DBusNotificationServer(), Media = new MprisMediaPlayers(), Weather = new OpenMeteoWeatherService(), Speech = new LinuxSpeechService(), Vault = new LinuxVaultService(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) };
 
         // pregled na PC-u: isti izmišljeni nalog proverava lozinku i postavlja je; pri prvom pokretanju je nalog bez lozinke
         var account = new FakeAuthService { HasPassword = !settings.IsFirstRun };

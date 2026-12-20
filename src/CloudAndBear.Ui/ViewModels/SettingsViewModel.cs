@@ -26,7 +26,11 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         InitSound(audio);
         _settings = settings;
         // način upotrebe monitora menja i Super+P
-        settings.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(() => Raise(nameof(MonitorUse)));
+        settings.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            Raise(nameof(MonitorUse));
+            Raise(nameof(ScreenReader));   // menja ga i prečica Super+Alt+S
+        });
         _profiles = profiles ?? _profiles;
         _ = RefreshProfileAsync();
         _settings = settings;
@@ -130,6 +134,48 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>Monitor je iznad ili ispod ekrana računara (ne pored); "pre" (levo) tada znači iznad.</summary>
+    public bool MonitorVertical
+    {
+        get => _settings.Current.MonitorVertical;
+        set
+        {
+            _settings.Update(s => s with { MonitorVertical = value });
+            Raise();
+            Raise(nameof(MonitorSideText));
+        }
+    }
+
+    public string MonitorSideText => MonitorVertical ? "Monitor je iznad ekrana računara (isključeno: ispod)" : "Monitor je levo od ekrana računara (isključeno: desno)";
+
+    /// <summary>Mesto za vreme u kalendaru; prazno isključuje (tada se ništa ne šalje na internet).</summary>
+    public string WeatherPlace
+    {
+        get => _settings.Current.WeatherPlace;
+        set
+        {
+            var place = (value ?? "").Trim();
+            if (place.Length > 60) place = place[..60];
+            if (place == _settings.Current.WeatherPlace) return;
+
+            _settings.Update(s => s with { WeatherPlace = place });
+            Raise();
+        }
+    }
+
+    /// <summary>Čitač ekrana: izgovara ono što dobije tastaturu, aktivni prozor i obaveštenja (traži paket espeak-ng).</summary>
+    public bool ScreenReader
+    {
+        get => _settings.Current.ScreenReader;
+        set
+        {
+            if (value == _settings.Current.ScreenReader) return;
+
+            _settings.Update(s => s with { ScreenReader = value });
+            Raise();
+        }
+    }
+
     public bool MonitorOnLeft
     {
         get => _settings.Current.MonitorOnLeft;
@@ -141,6 +187,32 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>Novi USB uređaji (osim tastature i miša) čekaju otključavanje dok je ekran zaključan.</summary>
+    /// <summary>Pre gašenja i restarta se instaliraju nadogradnje koje čekaju (kao u RHEL-u i Windowsu).</summary>
+    public bool UpdateOnShutdown
+    {
+        get => _settings.Current.UpdateOnShutdown;
+        set
+        {
+            if (value == _settings.Current.UpdateOnShutdown) return;
+
+            _settings.Update(s => s with { UpdateOnShutdown = value });
+            Raise();
+        }
+    }
+
+    /// <summary>Prozor se vidi samo u okruženju u kom je otvoren (kao radni prostori).</summary>
+    public bool WindowsPerEnvironment
+    {
+        get => _settings.Current.WindowsPerEnvironment;
+        set
+        {
+            if (value == _settings.Current.WindowsPerEnvironment) return;
+
+            _settings.Update(s => s with { WindowsPerEnvironment = value });
+            Raise();
+        }
+    }
+
     public bool UsbBlockWhenLocked
     {
         get => _settings.Current.UsbBlockWhenLocked;

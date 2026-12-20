@@ -20,7 +20,13 @@ public sealed class TextEditorControl : Control, ILogicalScrollable, IWindowFocu
     private const double FontSize = 15;
 
     private readonly Typeface _face = new(new FontFamily("Cascadia Mono, DejaVu Sans Mono, Consolas, Liberation Mono, monospace"));
-    private readonly Dictionary<(string Text, bool Muted), FormattedText> _texts = new();
+    private readonly Dictionary<(string Text, int Tone), FormattedText> _texts = new();
+    // boje sintakse (na tamnoj podlozi uređivača): ključna reč, niska, komentar, broj
+    private static readonly IBrush[] SyntaxBrushes =
+    [
+        new SolidColorBrush(Color.Parse("#6CB6FF")).ToImmutable(), new SolidColorBrush(Color.Parse("#E0A458")).ToImmutable(),
+        new SolidColorBrush(Color.Parse("#7F8C98")).ToImmutable(), new SolidColorBrush(Color.Parse("#C5A5F5")).ToImmutable(),
+    ];
     private readonly DispatcherTimer _blink = new() { Interval = TimeSpan.FromMilliseconds(530) };
     private readonly StringBuilder _run = new();
     private readonly double _cellW;
@@ -66,6 +72,68 @@ public sealed class TextEditorControl : Control, ILogicalScrollable, IWindowFocu
 
     private TextBuffer? Buffer => _vm?.Buffer;
 
+    // ---------- prelom dugih redova ----------
+
+    private int[] _rowStart = [];   // prvi red prikaza svakog reda teksta
+    private int _rows;
+    private int _mapVersion = -1;
+    private int _mapCols = -1;
+
+    /// <summary>Dugi redovi se prelamaju na širinu prozora (nema vodoravnog klizača).</summary>
+    public bool Wrap => _vm is { Wrap: true };
+
+    private int WrapColumns => Math.Max(8, (int)((Bounds.Width - GutterWidth - 8) / _cellW));
+
+    // koliko redova prikaza zauzima svaki red teksta; računa se iznova samo kad se promeni tekst ili širina
+    private void Remap(TextBuffer buffer)
+    {
+        if (!Wrap)
+        {
+            _rows = buffer.LineCount;
+            _mapVersion = -1;
+            return;
+        }
+
+        var cols = WrapColumns;
+        if (_mapVersion == buffer.Version && _mapCols == cols && _rowStart.Length == buffer.LineCount) return;
+
+        _mapVersion = buffer.Version;
+        _mapCols = cols;
+        if (_rowStart.Length != buffer.LineCount) _rowStart = new int[buffer.LineCount];
+        var row = 0;
+        for (var i = 0; i < _rowStart.Length; i++)
+        {
+            _rowStart[i] = row;
+            var line = buffer.Line(i);
+            var width = TextBuffer.VisualColumn(line, line.Length);
+            row += Math.Max(1, (width + cols - 1) / cols);
+        }
+
+        _rows = row;
+    }
+
+    private int RowOf(int line) => Wrap && line < _rowStart.Length ? _rowStart[line] : line;
+
+    private int RowsOf(int line) => Wrap && line < _rowStart.Length ? (line + 1 < _rowStart.Length ? _rowStart[line + 1] : _rows) - _rowStart[line] : 1;
+
+    private int LineAtRow(int row)
+    {
+        if (!Wrap || _rowStart.Length == 0) return row;
+
+        var index = Array.BinarySearch(_rowStart, row);
+        return Math.Clamp(index >= 0 ? index : ~index - 1, 0, _rowStart.Length - 1);
+    }
+
+    // red prikaza i ćelija u njemu za mesto u tekstu (kraj punog reda ostaje na njegovoj desnoj ivici)
+    private (int Row, int Column) CellOf(TextBuffer buffer, TextPos position)
+    {
+        var column = TextBuffer.VisualColumn(buffer.Line(position.Line), position.Column);
+        if (!Wrap) return (position.Line, column);
+
+        var part = Math.Min(column / _mapCols, RowsOf(position.Line) - 1);
+        return (RowOf(position.Line) + part, column - part * _mapCols);
+    }
+
     private bool CanEdit => _vm is { CanEdit: true };
 
     // ---------- veza sa ViewModel-om ----------
@@ -74,9 +142,19 @@ public sealed class TextEditorControl : Control, ILogicalScrollable, IWindowFocu
     {
         base.OnDataContextChanged(e);
 
-        if (_vm is not null) _vm.Buffer.Changed -= OnChanged;
+        if (_vm is not null)
+        {
+            _vm.Buffer.Changed -= OnChanged;
+            _vm.PropertyChanged -= OnEditorChanged;
+        }
+
         _vm = DataContext as TextEditorViewModel;
-        if (_vm is not null) _vm.Buffer.Changed += OnChanged;
+        if (_vm is not null)
+        {
+            _vm.Buffer.Changed += OnChanged;
+            _vm.PropertyChanged += OnEditorChanged;
+        }
+
         _measuredVersion = -1;
         OnChanged();
     }
@@ -94,6 +172,16 @@ public sealed class TextEditorControl : Control, ILogicalScrollable, IWindowFocu
         _caret = Find("TerminalCursorColor", _caret);
         _selection = Find("TerminalSelectionColor", _selection);
         _texts.Clear();
+        InvalidateVisual();
+    }
+
+    // prelom uključen ili isključen, ili drugi fajl (druga boja sintakse)
+    private void OnEditorChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not (nameof(TextEditorViewModel.Wrap) or nameof(TextEditorViewModel.Path))) return;
+
+        _followCaret = true;
+        UpdateScroll();
         InvalidateVisual();
     }
 
@@ -172,8 +260,12 @@ public sealed class TextEditorControl : Control, ILogicalScrollable, IWindowFocu
     {
         if (Buffer is not { } buffer) return;
 
+        Remap(buffer);
+        var wrap = Wrap;
         var caretColumn = TextBuffer.VisualColumn(buffer.Line(buffer.Caret.Line), buffer.Caret.Column);
-        _extent = new Size(GutterWidth + (Math.Max(_widest, caretColumn) + 4) * _cellW, buffer.LineCount * _cellH + 4);
+        _extent = wrap
+            ? new Size(Bounds.Width, _rows * _cellH + 4)
+            : new Size(GutterWidth + (Math.Max(_widest, caretColumn) + 4) * _cellW, buffer.LineCount * _cellH + 4);
 
         var offset = _offset;
         if (_followCaret && Bounds.Width > 0 && Bounds.Height > 0)
@@ -181,10 +273,11 @@ public sealed class TextEditorControl : Control, ILogicalScrollable, IWindowFocu
             _followCaret = false;
             var x = caretColumn * _cellW;
             var width = Bounds.Width - GutterWidth;
-            if (x < offset.X + 2 * _cellW) offset = offset.WithX(x - 6 * _cellW);
+            if (wrap) offset = offset.WithX(0);
+            else if (x < offset.X + 2 * _cellW) offset = offset.WithX(x - 6 * _cellW);
             else if (x > offset.X + width - 2 * _cellW) offset = offset.WithX(x - width + 6 * _cellW);
 
-            var y = buffer.Caret.Line * _cellH;
+            var y = CellOf(buffer, buffer.Caret).Row * _cellH;
             if (y < offset.Y) offset = offset.WithY(y);
             else if (y + _cellH > offset.Y + Bounds.Height) offset = offset.WithY(y + _cellH - Bounds.Height);
         }
@@ -212,52 +305,70 @@ public sealed class TextEditorControl : Control, ILogicalScrollable, IWindowFocu
 
         if (_texts.Count > 3000) _texts.Clear();
 
+        Remap(buffer);
+        var wrap = Wrap;
+        var cols = wrap ? _mapCols : 0;
         var gutter = GutterWidth;
-        var first = Math.Max(0, (int)(_offset.Y / _cellH));
-        var last = Math.Min(buffer.LineCount - 1, (int)((_offset.Y + Bounds.Height) / _cellH));
+        var first = Math.Max(0, LineAtRow(Math.Max(0, (int)(_offset.Y / _cellH))));
+        var last = Math.Min(buffer.LineCount - 1, LineAtRow((int)((_offset.Y + Bounds.Height) / _cellH)));
         var left = gutter + 4 - _offset.X;
         var (start, end) = buffer.Selection;
 
         if (!buffer.HasSelection && IsFocused)
-            context.DrawRectangle(_currentLine, null, new Rect(0, buffer.Caret.Line * _cellH - _offset.Y, Bounds.Width, _cellH));
+            context.DrawRectangle(_currentLine, null,
+                new Rect(0, RowOf(buffer.Caret.Line) * _cellH - _offset.Y, Bounds.Width, RowsOf(buffer.Caret.Line) * _cellH));
 
         using (context.PushClip(new Rect(gutter, 0, Math.Max(0, Bounds.Width - gutter), Bounds.Height)))
         {
             for (var i = first; i <= last; i++)
             {
-                var y = i * _cellH - _offset.Y;
                 var line = buffer.Line(i);
+                var selected = buffer.HasSelection && i >= start.Line && i <= end.Line;
+                var from = selected && i == start.Line ? TextBuffer.VisualColumn(line, start.Column) : 0;
+                // izabran prelaz u sledeći red vidi se kao jedna ćelija više
+                var to = !selected ? 0 : i == end.Line ? TextBuffer.VisualColumn(line, end.Column) : TextBuffer.VisualColumn(line, line.Length) + 1;
 
-                if (buffer.HasSelection && i >= start.Line && i <= end.Line)
+                // uz prelom red teksta ide u više redova prikaza: svaki crta svoj deo, isečen na širinu
+                var parts = RowsOf(i);
+                for (var part = 0; part < parts; part++)
                 {
-                    var from = i == start.Line ? TextBuffer.VisualColumn(line, start.Column) : 0;
-                    // izabran prelaz u sledeći red vidi se kao jedna ćelija više
-                    var to = i == end.Line ? TextBuffer.VisualColumn(line, end.Column) : TextBuffer.VisualColumn(line, line.Length) + 1;
-                    if (to > from) context.DrawRectangle(_selection, null, new Rect(left + from * _cellW, y, (to - from) * _cellW, _cellH));
-                }
+                    var y = (RowOf(i) + part) * _cellH - _offset.Y;
+                    var shift = part * cols;
+                    var partFrom = wrap ? Math.Max(from, shift) : from;
+                    var partTo = wrap && part < parts - 1 ? Math.Min(to, shift + cols) : to;
+                    if (partTo > partFrom)
+                        context.DrawRectangle(_selection, null, new Rect(left + (partFrom - shift) * _cellW, y, (partTo - partFrom) * _cellW, _cellH));
 
-                DrawLine(context, line, left, y);
+                    if (!wrap) DrawLine(context, line, left, y);
+                    else
+                    {
+                        using (context.PushClip(new Rect(gutter + (part == 0 ? 0 : 4), y, (part == 0 ? 4 : 0) + cols * _cellW, _cellH)))
+                            DrawLine(context, line, left - shift * _cellW, y, shift - 2, shift + cols + 2);
+                    }
+                }
             }
 
             if (IsFocused && _caretOn)
             {
-                var x = left + TextBuffer.VisualColumn(buffer.Line(buffer.Caret.Line), buffer.Caret.Column) * _cellW;
-                context.DrawRectangle(_caret, null, new Rect(x - 1, buffer.Caret.Line * _cellH - _offset.Y, 2, _cellH));
+                var cell = CellOf(buffer, buffer.Caret);
+                context.DrawRectangle(_caret, null, new Rect(left + cell.Column * _cellW - 1, cell.Row * _cellH - _offset.Y, 2, _cellH));
             }
         }
 
         for (var i = first; i <= last; i++)
         {
             var number = (i + 1).ToString(CultureInfo.InvariantCulture);
-            Draw(context, number, i != buffer.Caret.Line, gutter - (number.Length + 1) * _cellW, i * _cellH - _offset.Y);
+            Draw(context, number, i != buffer.Caret.Line ? 1 : 0, gutter - (number.Length + 1) * _cellW, RowOf(i) * _cellH - _offset.Y);
         }
     }
 
     // obični znaci jedne ćelije crtaju se u nizu, a tabulatori, široki i neobični znaci tačno na svojoj ćeliji
-    private void DrawLine(DrawingContext context, string line, double left, double y)
+    private void DrawLine(DrawingContext context, string line, double left, double y, int? fromCell = null, int? toCell = null)
     {
-        var from = (int)(_offset.X / _cellW) - 2;
-        var to = from + (int)(Bounds.Width / _cellW) + 4;
+        var kinds = Syntax.Kinds(line, _vm?.Language);
+        var tone = 0;
+        var from = fromCell ?? (int)(_offset.X / _cellW) - 2;
+        var to = toCell ?? from + (int)(Bounds.Width / _cellW) + 4;
         var visual = 0;
         var runStart = 0;
         _run.Clear();
@@ -266,7 +377,7 @@ public sealed class TextEditorControl : Control, ILogicalScrollable, IWindowFocu
         {
             if (_run.Length == 0) return;
             var text = _run.ToString();
-            if (!string.IsNullOrWhiteSpace(text)) Draw(context, text, false, left + runStart * _cellW, y);
+            if (!string.IsNullOrWhiteSpace(text)) Draw(context, text, tone, left + runStart * _cellW, y);
             _run.Clear();
         }
 
@@ -276,6 +387,13 @@ public sealed class TextEditorControl : Control, ILogicalScrollable, IWindowFocu
             var c = line[at];
             if (visual + cells >= from)
             {
+                var kind = kinds is null ? 0 : kinds[at] == SyntaxKind.Plain ? 0 : (int)kinds[at] + 1;   // 1 je prigušen ton (brojevi redova)
+                if (kind != tone)
+                {
+                    Flush();
+                    tone = kind;
+                }
+
                 if (length == 1 && cells == 1 && c is >= ' ' and < ' ' && c != '\u007f')
                 {
                     if (_run.Length == 0) runStart = visual;
@@ -285,7 +403,7 @@ public sealed class TextEditorControl : Control, ILogicalScrollable, IWindowFocu
                 else
                 {
                     Flush();
-                    if (cells > 0 && c != '\t' && !char.IsControl(c)) Draw(context, line.Substring(at, length), false, left + visual * _cellW, y);
+                    if (cells > 0 && c != '\t' && !char.IsControl(c)) Draw(context, line.Substring(at, length), tone, left + visual * _cellW, y);
                 }
             }
 
@@ -296,11 +414,12 @@ public sealed class TextEditorControl : Control, ILogicalScrollable, IWindowFocu
         Flush();
     }
 
-    private void Draw(DrawingContext context, string text, bool muted, double x, double y)
+    // ton: 0 običan tekst, 1 prigušen, 2 i dalje boje sintakse
+    private void Draw(DrawingContext context, string text, int tone, double x, double y)
     {
-        if (!_texts.TryGetValue((text, muted), out var formatted))
-            _texts[(text, muted)] = formatted = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, _face,
-                FontSize, muted ? _muted : _foreground);
+        if (!_texts.TryGetValue((text, tone), out var formatted))
+            _texts[(text, tone)] = formatted = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, _face,
+                FontSize, tone == 0 ? _foreground : tone == 1 ? _muted : SyntaxBrushes[tone - 2]);
 
         context.DrawText(formatted, new Point(x, y));
     }
@@ -405,6 +524,25 @@ public sealed class TextEditorControl : Control, ILogicalScrollable, IWindowFocu
         e.Handled = true;
     }
 
+    /// <summary>Meni na desni klik: iseci, kopiraj, nalepi, izaberi sve, poništi i ponovi.</summary>
+    public IReadOnlyList<TaskMenuEntry> ContextMenu()
+    {
+        var editor = DataContext as TextEditorViewModel;
+        bool Selected() => Buffer is { HasSelection: true };
+        return
+        [
+            new("Iseci", new RelayCommand(Cut, () => Selected() && CanEdit)),
+            new("Kopiraj", new RelayCommand(Copy, Selected)),
+            new("Nalepi", new RelayCommand(() => _ = PasteAsync(), () => CanEdit)),
+            new("Izaberi sve", new RelayCommand(() => Buffer?.SelectAll()), StartsGroup: true),
+            .. editor is null ? Array.Empty<TaskMenuEntry>() :
+            [
+                new TaskMenuEntry("Poništi", editor.Undo, StartsGroup: true),
+                new TaskMenuEntry("Ponovi", editor.Redo),
+            ],
+        ];
+    }
+
     public void Copy()
     {
         if (Buffer is { HasSelection: true } buffer) AppClipboard.Set(this, buffer.SelectedText);
@@ -432,6 +570,17 @@ public sealed class TextEditorControl : Control, ILogicalScrollable, IWindowFocu
     public TextPos PositionAt(Point point)
     {
         if (Buffer is not { } buffer) return default;
+
+        if (Wrap)
+        {
+            Remap(buffer);
+            var row = (int)Math.Floor((point.Y + _offset.Y) / _cellH);
+            if (row >= _rows) return buffer.End;
+
+            var wrapped = LineAtRow(Math.Max(0, row));
+            var cell = (Math.Max(0, row) - _rowStart[wrapped]) * _mapCols + Math.Clamp((point.X - GutterWidth - 4) / _cellW, 0, _mapCols);
+            return new TextPos(wrapped, TextBuffer.ColumnAt(buffer.Line(wrapped), cell));
+        }
 
         var line = (int)Math.Floor((point.Y + _offset.Y) / _cellH);
         if (line >= buffer.LineCount) return buffer.End;
@@ -470,6 +619,15 @@ public sealed class TextEditorControl : Control, ILogicalScrollable, IWindowFocu
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        // desni klik: meni sa radnjama nad tekstom
+        if (e.InitialPressMouseButton == MouseButton.Right && Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<DesktopView>(this) is { } desktop)
+        {
+            Focus();
+            desktop.ShowContextMenu(ContextMenu(), e.GetPosition(desktop));
+            e.Handled = true;
+            return;
+        }
+
         if (!_dragging) return;
 
         _dragging = false;

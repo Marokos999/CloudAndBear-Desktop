@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- CloudAndBear Desktop: nadogradnja paketa pre gašenja (pomoćna skripta offline-update).
+     Ide u /usr/share/polkit-1/actions/org.cloudandbear.offlineupdate.policy.
+     Traži lozinku administratora; pravilo iz cloudandbear-desktop.rules pušta bez nje nalog pod kojim radi desktop. -->
+<policyconfig>
+  <action id="org.cloudandbear.offlineupdate">
+    <description>Nadogradnja paketa pre gašenja računara</description>
+    <message>Za nadogradnju pre gašenja potrebna je lozinka administratora</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/cloudandbear/offline-update</annotate>
+  </action>
+</policyconfig>

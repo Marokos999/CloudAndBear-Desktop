@@ -393,6 +393,7 @@ public sealed partial class DesktopViewModel
             Action(pinned ? "Otkači sa trake" : "Zakači na traku", () => SetPinned(key, !pinned)),
             // grupe pokretača: program se premešta u grupu po izboru, a izbor se pamti
             .. FolderChoices(entry).Select(folder => Action($"U grupu {folder}", () => MoveToFolder(entry, folder))),
+            Action("U novu grupu…", () => StartNewGroup(entry)),
             .. IsMovedByUser(entry) ? new[] { Action("Vrati u podrazumevanu grupu", () => MoveToFolder(entry, null)) } : [],
         ], At: at));
     }
@@ -423,6 +424,7 @@ public sealed partial class DesktopViewModel
             Item("Otvori Terminal", () => OpenApp("Terminal")),
             Item("Fajlovi", () => OpenApp("Fajlovi")),
             Item("Izaberi pozadinu", () => ToggleCarouselCommand.Execute(null), group: true),
+            Item(ShowDesktopIcons ? "Sakrij ikone na desktopu" : "Prikaži ikone na desktopu", ToggleDesktopIcons),
             Item("Podešavanja", () => OpenApp("Podešavanja")),
             Item("Zaključaj", () => LockCommand.Execute(null), group: true),
         ], at);

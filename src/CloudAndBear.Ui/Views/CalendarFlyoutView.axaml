@@ -46,6 +46,8 @@
     <!-- kalendar i fokus -->
     <Border Classes="flyout">
       <StackPanel Spacing="8">
+        <!-- vreme u mestu iz Podešavanja (ne vidi se dok mesto nije upisano) -->
+        <TextBlock x:Name="WeatherLine" Classes="caption muted" Text="{Binding WeatherText}" IsVisible="{Binding HasWeather}" HorizontalAlignment="Center" />
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="today" Text="{Binding Calendar.Header}" FontWeight="SemiBold" VerticalAlignment="Center" />
           <Button Grid.Column="1" Classes="flat small expand" Command="{Binding Calendar.ToggleExpanded}" ToolTip.Tip="Prikaži ili sakrij mesec">

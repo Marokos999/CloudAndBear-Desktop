@@ -85,7 +85,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
         services.AppNotifications.Start();
         StartScreenShare(services);   // pre portala: deljenje ide preko iste veze
         // programi traže snimak ekrana preko portala; pravi ga nit prikaza
-        services.ScreenshotPortal.Start(interactive => Dispatcher.UIThread.InvokeAsync(() => PortalScreenshotAsync(interactive)));
+        services.ScreenshotPortal.Start((app, interactive) => Dispatcher.UIThread.InvokeAsync(() => PortalScreenshotAsync(app, interactive)));
         RestartCommand = new RelayCommand(() => PowerPending = "restart");
         ShutdownCommand = new RelayCommand(() => PowerPending = "shutdown");
         ConsoleCommand = new RelayCommand(() => PowerPending = "console");
@@ -142,7 +142,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
             new("Servisi", Icons.Services, () => new ServicesViewModel(services.Units, RunPackageCommand), Width: 980, Height: 620),
             new("Podešavanja", Icons.Settings, () => new SettingsViewModel(services.Settings, services.Keyboard, () => _ = LockAsync(), services.Time, services.Power,
                 services.Display, services.System.RestartDesktop, () => UnsavedWarning, services.LayoutCatalog, services.Users,
-                RunPackageCommand, services.System.Hostname, services.Security, services.Profiles, services.Printers, services.Audio),
+                RunPackageCommand, services.System.Hostname, services.Security, services.Profiles, services.Printers, services.Audio) { Vault = services.Vault, OpenFolder = OpenFolder },
                 Width: 920, Height: 640),
             new("Stil",Icons.Style, () => new StyleGuideViewModel(), Width: 760, Height: 520),
         ];
@@ -150,6 +150,8 @@ public sealed partial class DesktopViewModel : ViewModelBase
         _builtIn = apps.Select(a => new AppEntryViewModel(a, Open)).ToList();
         RefreshPrograms();
         CreateDock();
+        StartEnvironments();
+        CreateMediaCommands();
         CreateWallpaperPicker();
         CreateTiling();
         CreateAutoHide();
@@ -212,7 +214,11 @@ public sealed partial class DesktopViewModel : ViewModelBase
             CheckResume();
             CheckIdle(DateTime.UtcNow);
             CheckSoftware(DateTime.UtcNow);
+            CheckWeather(DateTime.UtcNow);
+            SayActiveWindow();
             _tick++;
+            if (IsQuickOpen && _tick % 2 == 0) _ = RefreshMediaAsync();   // naslov pesme dok su brza podešavanja otvorena
+            if (_tick % 5 == 0) _ = RefreshDesktopIconsAsync();   // folder Desktop se menja i van desktopa
             if (_tick % 5 == 0) RefreshBattery();             // baterija se čita ređe od sata
             if (_tick % 5 == 0) RefreshBrightness();          // svetlina promenjena van desktopa
             if (_tick % 2 == 0) _ = Usb.RefreshAsync();       // priključen ili izvučen disk (jeftino dok nema promene)
@@ -283,6 +289,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
     /// <param name="background">Niko ga nije tražio: uz "Ne uznemiravaj" ide samo u spisak.</param>
     public void Notify(string text, bool record = true, bool background = false)
     {
+        Say(text, repeat: true);
         if (record)
         {
             Notifications.Add(text);
@@ -333,7 +340,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
     public bool IsPowerPending => PowerPending is not null;
 
     public string PowerQuestion =>
-        $"{UnsavedWarning} {PowerPending switch { "restart" => "Restartovati računar?", "console" => "Izaći u konzolu? Otvoreni programi se zatvaraju.", _ => "Isključiti računar?" }}".TrimStart();
+        $"{UnsavedWarning} {PowerPending switch { "restart" => "Restartovati računar?", "console" => "Izaći u konzolu? Otvoreni programi se zatvaraju.", _ => "Isključiti računar?" }}{UpdateNote}".TrimStart();
 
     /// <summary>Koji prozori imaju nesačuvane izmene; prazno kad nijedan.</summary>
     public string UnsavedWarning
@@ -358,9 +365,11 @@ public sealed partial class DesktopViewModel : ViewModelBase
             return;
         }
 
-        var error = await (restart ? Services.System.RestartAsync() : Services.System.ShutdownAsync());
         CloseLauncher(restoreFocus: false);
         CloseFlyouts(restoreFocus: false);
+        if (await UpdateThenPowerAsync(restart)) return;
+
+        var error = await (restart ? Services.System.RestartAsync() : Services.System.ShutdownAsync());
         if (!string.IsNullOrEmpty(error)) Notify(error);
     }
 
@@ -1054,7 +1063,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
 
     private AppInfo TextApp(string? path = null) =>
         new("Uređivač teksta", Icons.Edit,
-            () => new TextEditorViewModel(Services.Files.Home, () => Open(TextApp()), OpenFile, path),
+            () => new TextEditorViewModel(Services.Files.Home, () => Open(TextApp()), OpenFile, path, Services.Settings),
             Width: 900, Height: 600, AllowMultiple: true);
 
     private AppInfo ImageApp(string? path = null) =>
@@ -1193,6 +1202,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
         var screen = CurrentWork;   // novi prozori se otvaraju na ekranu na kom se radi, gde je i pokretač
         var window = new WindowViewModel(this, app, screen.X + Math.Min(60 + offset, Math.Max(0, screen.Width - app.Width)),
             screen.Y + Math.Min(40 + offset, Math.Max(0, screen.Height - app.Height)));
+        window.Environment = Dock.Selected.Key;
         Windows.Add(window);
         Activate(window);
     }
@@ -1201,6 +1211,8 @@ public sealed partial class DesktopViewModel : ViewModelBase
     {
         CloseLauncher(restoreFocus: false);
         CloseFlyouts(restoreFocus: false);
+        // prozor iz drugog okruženja: prelazi se u njegovo
+        if (window.IsElsewhere && Dock.Environments.FirstOrDefault(e => e.Key == window.Environment) is { } home) Dock.Select(home);
         if (window.IsActive && !window.IsMinimized) return;
 
         foreach (var w in Windows) w.IsActive = w == window;
@@ -1244,9 +1256,13 @@ public sealed partial class DesktopViewModel : ViewModelBase
     {
         if (Windows.Count == 0) return;
 
-        var index = Windows.IndexOf(ActiveWindow!);
-        var next = ((index < 0 ? 0 : index + step) % Windows.Count + Windows.Count) % Windows.Count;
-        Activate(Windows[next]);
+        // samo prozori izabranog okruženja
+        var here = Windows.Where(w => !w.IsElsewhere).ToList();
+        if (here.Count == 0) return;
+
+        var index = here.IndexOf(ActiveWindow!);
+        var next = ((index < 0 ? 0 : index + step) % here.Count + here.Count) % here.Count;
+        Activate(here[next]);
     }
 
     public void CloseActive()
@@ -1275,7 +1291,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
 
     private void ActivateTopmost()
     {
-        var top = Windows.Where(w => !w.IsMinimized).OrderByDescending(w => w.ZIndex).FirstOrDefault();
+        var top = Windows.Where(w => w.IsOnDesktop).OrderByDescending(w => w.ZIndex).FirstOrDefault();
         if (top is not null) Activate(top);
     }
 

@@ -175,7 +175,22 @@ public sealed class WindowViewModel : ViewModelBase
         internal set => Set(ref _zIndex, value);
     }
 
-    public bool IsOnDesktop => !IsMinimized;
+    public bool IsOnDesktop => !IsMinimized && !IsElsewhere;
+
+    /// <summary>Okruženje (ključ iz doka) u kom je prozor otvoren.</summary>
+    public string Environment { get; internal set; } = "";
+
+    /// <summary>Prozor je u drugom okruženju od izabranog: ne vidi se dok se ne pređe u njegovo.</summary>
+    public bool IsElsewhere
+    {
+        get => _isElsewhere;
+        internal set
+        {
+            if (Set(ref _isElsewhere, value)) Raise(nameof(IsOnDesktop));
+        }
+    }
+
+    private bool _isElsewhere;
 
     public string MaximizeIconData => IsMaximized ? Icons.Restore : Icons.Maximize;
 
