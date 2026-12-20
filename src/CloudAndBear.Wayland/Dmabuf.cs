@@ -24,7 +24,11 @@ public static class DmabufFormats
         (Abgr8888, GpuBuffer.NoModifier), (Abgr8888, Linear), (Xbgr8888, GpuBuffer.NoModifier), (Xbgr8888, Linear),
     ];
 
-    public static bool Supports(uint format, ulong modifier) => Pairs.Contains((format, modifier));
+    /// <summary>
+    /// Format koji umemo da crtamo. Raspored memorije (modifier) se ne proverava: program koji pravi bafer bez izbora
+    /// rasporeda (Chrome) javlja onaj koji mu je dao drajver, a uvoz u EGL ga prihvata.
+    /// </summary>
+    public static bool Supports(uint format, ulong modifier) => Pairs.Any(p => p.Format == format);
 
     public static bool IsOpaque(uint format) => format is Xrgb8888 or Xbgr8888;
 
@@ -170,7 +174,11 @@ internal static class DmabufListeners
 
             _fatal = false;
             // nepodržan format ili okrenuta slika: program dobija "nije uspelo" i prelazi na deljenu memoriju
-            if (flags != 0 || !DmabufFormats.Supports(format, plane.Modifier) || GpuFrames.Failed) return null;
+            if (flags != 0 || !DmabufFormats.Supports(format, plane.Modifier) || GpuFrames.Failed)
+            {
+                Console.Error.WriteLine($"GPU ubrzanje programa: bafer odbijen (format {format:x8}, raspored {plane.Modifier:x}, zastavice {(uint)flags}, {width}x{height}{(GpuFrames.Failed ? ", ubrzanje je isključeno" : "")}).");
+                return null;
+            }
 
             _plane = null;   // fajl sada pripada baferu
             var buffer = new DmabufBuffer(new GpuBuffer(width, height, format, plane.Modifier, plane.Fd, plane.Offset, plane.Stride,

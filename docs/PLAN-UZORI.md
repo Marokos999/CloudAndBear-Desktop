@@ -74,6 +74,9 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   kraj klizača i tastera za jačinu na 150 % (`wpctl set-volume -l 1.5`); isključivanje vraća jačinu na 100 %. Kartica
   "Zvuk" u Podešavanjima: izbor izlaza, izbor mikrofona, jačina i isključivanje mikrofona (`@DEFAULT_AUDIO_SOURCE@`).
   Na uređaju nije probano.
+- (15a) **Ispravka GPU ubrzanja** (2026-12-20): Chrome se na uređaju rušio pri pokretanju ("bafer se ne može napraviti")
+  jer pravi bafer bez izbora rasporeda memorije i javlja raspored drajvera (nouveau `0x300000000606014`), a mi smo
+  primali samo "bez rasporeda" i linearni. Sada se prima svaki raspored za podržane formate, a odbijen bafer se upisuje u dnevnik.
 - (17) **Kamera** (2026-12-20): program "Kamera" (grupa Alati) – živa slika preko V4L2 (`LinuxCameraService`: mmap, YUYV i
   MJPEG), "Slikaj" (i razmak) čuva PNG u `Pictures/Kamera`, podešavanja: izbor kamere i veličine slike, ogledalo, i sve
   što drajver nudi (svetlina, kontrast, zasićenje, ekspozicija, pojačanje, okretanje...), "Vrati podrazumevano".
