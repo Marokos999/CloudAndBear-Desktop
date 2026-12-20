@@ -11,6 +11,7 @@ using CloudAndBear.Ui.Editing;
 using CloudAndBear.Ui.Hosting;
 using CloudAndBear.Ui.Input;
 using CloudAndBear.Ui.Services;
+using CloudAndBear.Ui.Services.Remote;
 using CloudAndBear.Ui.Terminal;
 using Avalonia.Controls;
 using CloudAndBear.Ui.ViewModels;
@@ -3355,7 +3356,7 @@ if (wall is not null)
     Pump();
     var monitorUse = ((Visual)xWindow).GetVisualDescendants().OfType<ComboBox>().Single(t => t.Name == "MonitorUseBox");
     var left = ((Visual)xWindow).GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "LeftSwitch");
-    Check(monitorUse.SelectedIndex == 0 && monitorUse.ItemCount == 3 && left.IsChecked == false && left.IsEffectivelyEnabled, "Dva ekrana: podrazumevano proširenje, monitor desno");
+    Check(monitorUse.SelectedIndex == 0 && monitorUse.ItemCount == 4 && left.IsChecked == false && left.IsEffectivelyEnabled, "Dva ekrana: podrazumevano proširenje, monitor desno");
     left.IsChecked = true;
     monitorUse.SelectedIndex = 1;
     Pump();
@@ -6500,9 +6501,9 @@ if (wall is not null)
     var pageList = PAll<ListBox>().Single(l => l.Name == "PageList");
     var cards = settingsView.GetVisualDescendants().OfType<StackPanel>().Single(s => s.Name == "Pages").Children.OfType<Border>().ToList();
     string Title() => PAll<TextBlock>().Single(t => t.Name == "PageTitle").Text ?? "";
-    Check(pageList.ItemCount == 14 && cards.Count == 14 && pageList.SelectedIndex == 0 && Title() == "Ekran" && cards.Count(c => c.IsVisible) == 1 && cards[0].IsVisible,
+    Check(pageList.ItemCount == 17 && cards.Count == 17 && pageList.SelectedIndex == 0 && Title() == "Ekran" && cards.Count(c => c.IsVisible) == 1 && cards[0].IsVisible,
         $"Podešavanja: bočna traka sa svim stranama, vidi se samo prva ({pageList.ItemCount}, {Title()}, {cards.Count(c => c.IsVisible)})");
-    Check(pageList.Items.OfType<SettingsPage>().Select(p => p.Title).Distinct().Count() == 14 && pageList.Items.OfType<SettingsPage>().All(p => p.Icon is not null),
+    Check(pageList.Items.OfType<SettingsPage>().Select(p => p.Title).Distinct().Count() == 17 && pageList.Items.OfType<SettingsPage>().All(p => p.Icon is not null),
         "Podešavanja: svaka strana ima naziv i ikonu");
     pageList.SelectedItem = pageList.Items.OfType<SettingsPage>().Single(p => p.Title == "Zvuk");
     PPump();
@@ -6523,7 +6524,7 @@ if (wall is not null)
     Check(pageList.ItemCount == 0 && PAll<TextBlock>().Single(t => t.Name == "NoPages").IsEffectivelyVisible && cards.All(c => !c.IsVisible), "Podešavanja: pretraga bez rezultata to i kaže");
     search.Text = "";
     PPump();
-    Check(pageList.ItemCount == 14 && cards.Count(c => c.IsVisible) == 1 && settingsView.OpenPage("Napajanje") && !settingsView.OpenPage("Nema"), "Podešavanja: prazna pretraga vraća sve strane");
+    Check(pageList.ItemCount == 17 && cards.Count(c => c.IsVisible) == 1 && settingsView.OpenPage("Napajanje") && !settingsView.OpenPage("Nema"), "Podešavanja: prazna pretraga vraća sve strane");
     PPump();
     Check(Title() == "Napajanje" && PAll<ComboBox>().Single(c => c.Name == "PowerButtonBox").IsEffectivelyVisible, "Podešavanja: strana se otvara i po nazivu");
 
@@ -7485,8 +7486,560 @@ if (wall is not null)
     ttWindow.Close();
 }
 
+// ================= Uređivač: komentar preko više redova =================
+{
+    string[] mlLines = ["int a; /* počinje", "  i dalje komentar", "kraj */ int b;", "int c; // obično", "/* u redu */ x"];
+    var mlStarts = Syntax.CommentStarts(i => mlLines[i], mlLines.Length, ".cs");
+    Check(mlStarts.SequenceEqual([false, true, true, false, false]), $"Sintaksa: koji redovi počinju u komentaru ({string.Join(",", mlStarts)})");
+    var mlMiddle = Syntax.Kinds(mlLines[1], ".cs", true, out var mlStill)!;
+    Check(mlStill && mlMiddle.All(k => k == SyntaxKind.Comment), "Sintaksa: red usred komentara je ceo komentar");
+    var mlEnd = Syntax.Kinds(mlLines[2], ".cs", true, out var mlAfter)!;
+    Check(!mlAfter && mlEnd.Take(7).All(k => k == SyntaxKind.Comment) && mlEnd[8] == SyntaxKind.Keyword, "Sintaksa: posle */ red se opet boji kao kod");
+    Syntax.Kinds(mlLines[0], ".cs", false, out var mlOpens);
+    Syntax.Kinds("", ".cs", true, out var mlEmpty);
+    Syntax.Kinds("# /* nije", ".sh", false, out var mlScript);
+    Check(mlOpens && mlEmpty && !mlScript, "Sintaksa: prazan red ostaje u komentaru; jezik bez takvih komentara ih nema");
+    string[] mlHtml = ["<p>a</p> <!-- prvi", "drugi --> <b>"];
+    Check(Syntax.CommentStarts(i => mlHtml[i], 2, ".html").SequenceEqual([false, true]) && Syntax.Kinds(mlHtml[1], ".html", true, out var mlHtmlAfter)![5] == SyntaxKind.Comment && !mlHtmlAfter,
+        "Sintaksa: komentar preko više redova u HTML-u");
+}
+
+// ================= Meni: prevlačenje programa na grupu =================
+{
+    var dgView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var dgWindow = new Window { Width = 1280, Height = 800, Content = dgView };
+    dgWindow.Show();
+    var dg = (DesktopViewModel)dgView.DataContext!;
+    void DPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    Point DCenter(Control c) => c.TranslatePoint(new Point(c.Bounds.Width / 2, c.Bounds.Height / 2), dgWindow)!.Value;
+    Button DFolder(string title) => ((Visual)dgWindow).GetVisualDescendants().OfType<Button>().Single(b => b.DataContext is LauncherFolderViewModel f && f.Title == title);
+    Button DEntry(string title) => ((Visual)dgWindow).GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("entry") && b.DataContext is AppEntryViewModel a && a.Title == title);
+    DPump();
+    dg.IsLauncherOpen = true;
+    DPump();
+    var dgTerminal = dg.FilteredApps.Single(a => a.Title == "Terminal");
+    var dgBefore = dg.FolderOf(dgTerminal);
+    var dgTarget = dg.LauncherFolders.Select(f => f.Title).First(t => t != DesktopViewModel.AllFolder && t != dgBefore);
+    var dgWindows = dg.Windows.Count;
+    var dgFrom = DCenter(DEntry("Terminal"));
+    var dgTo = DCenter(DFolder(dgTarget));
+    dgWindow.MouseDown(dgFrom, MouseButton.Left);
+    dgWindow.MouseMove(new Point(dgFrom.X - 30, dgFrom.Y));
+    dgWindow.MouseMove(dgTo);
+    DPump();
+    Check(dg.LauncherFolders.Single(f => f.IsDropTarget).Title == dgTarget && DFolder(dgTarget).Classes.Contains("drop"), "Prevlačenje: grupa pod mišem se ističe");
+    dgWindow.MouseUp(dgTo, MouseButton.Left);
+    DPump();
+    Check(dg.FolderOf(dgTerminal) == dgTarget && dg.IsMovedByUser(dgTerminal) && dg.LauncherFolders.All(f => !f.IsDropTarget) && dg.Windows.Count == dgWindows && dg.IsLauncherOpen,
+        $"Prevlačenje: program prelazi u grupu {dgTarget}, ne otvara se i meni ostaje");
+    dg.DropOnFolder(dgTerminal, DesktopViewModel.AllFolder);
+    Check(dg.FolderOf(dgTerminal) == dgBefore && !dg.IsMovedByUser(dgTerminal), "Prevlačenje: na \"Sve\" program se vraća u svoju grupu");
+    var dgAt = DCenter(DEntry("Terminal"));
+    dgWindow.MouseDown(dgAt, MouseButton.Left);
+    dgWindow.MouseUp(dgAt, MouseButton.Left);
+    DPump();
+    Check(dg.Windows.Count == dgWindows + 1 && !dg.IsLauncherOpen, "Prevlačenje: običan klik i dalje otvara program");
+    dgWindow.Close();
+}
+
+// ================= Meni: grupa kao ploča =================
+{
+    var fpnView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var fpnWindow = new Window { Width = 1280, Height = 800, Content = fpnView };
+    fpnWindow.Show();
+    var fpn = (DesktopViewModel)fpnView.DataContext!;
+    void NPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    T NOne<T>(string name) where T : Control => ((Visual)fpnWindow).GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+    NPump();
+    fpn.IsLauncherOpen = true;
+    NPump();
+    Check(!fpn.IsFolderPanel && !NOne<Grid>("FolderPanelHeader").IsVisible && !NOne<Border>("FolderPanel").Classes.Contains("folderpanel"), "Ploča grupe: \"Sve\" je običan spisak");
+    fpn.LauncherFolder = "Sistem";
+    NPump();
+    var fpnTiles = ((Visual)fpnWindow).GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("entry")).ToList();
+    Check(fpn.IsFolderPanel && NOne<Border>("FolderPanel").Classes.Contains("folderpanel") && NOne<TextBlock>("FolderPanelTitle").Text == "Sistem"
+          && NOne<TextBlock>("FolderPanelTitle").IsEffectivelyVisible && fpnTiles.Count > 0 && fpnTiles.All(b => b.Classes.Contains("tile")) && !fpn.CanRenameFolder
+          && !NOne<Button>("FolderPanelRename").IsVisible, "Ploča grupe: izabrana grupa je ploča sa nazivom i ikonama; stalna grupa nema olovku");
+    fpn.StartNewGroup(fpn.FilteredApps.First());
+    fpn.NewGroupName = "Moje";
+    fpn.ConfirmNewGroup();
+    NPump();
+    fpnWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "77-ploca-grupe.png"), new PngBitmapEncoderOptions());
+    Check(fpn.LauncherFolder == "Moje" && fpn.CanRenameFolder && NOne<Button>("FolderPanelRename").IsEffectivelyVisible, "Ploča grupe: sopstvena grupa ima olovku");
+    NOne<Button>("FolderPanelRename").Command!.Execute(null);
+    NPump();
+    Check(fpn.IsNamingGroup && fpn.NewGroupName == "Moje", "Ploča grupe: olovka otvara polje za novi naziv");
+    fpn.NewGroupName = "Omiljeni alati";
+    fpn.ConfirmNewGroup();
+    NPump();
+    Check(NOne<TextBlock>("FolderPanelTitle").Text == "Omiljeni alati", "Ploča grupe: novi naziv stoji na ploči");
+    fpn.LauncherQuery = "ter";
+    NPump();
+    Check(!fpn.IsFolderPanel && !NOne<Grid>("FolderPanelHeader").IsVisible, "Ploča grupe: pretraga vraća spisak");
+    fpnWindow.Close();
+}
+
+// ================= Softver: baner koji se smenjuje i kategorije =================
+{
+    var bnVm = new SoftwareViewModel(new FakeSoftwareService(), (_, _) => { });
+    WaitFor(() => bnVm.Ready);
+    var bnView = new SoftwareView { DataContext = bnVm };
+    var bnWindow = new Window { Width = 760, Height = 640, Content = bnView };
+    bnWindow.Show();
+    for (var i = 0; i < 4; i++) Pump();
+    T BOne<T>(string name) where T : Control => ((Visual)bnWindow).GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+    Check(bnVm.BannerIndex == 0 && BOne<TextBlock>("BannerTitle").Text == "Programi za tvoj računar" && bnVm.BannerDots.SequenceEqual([true, false, false, false])
+          && ((Visual)bnWindow).GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>().Count(d => d.Classes.Contains("dot")) == 4, "Baner: prvi baner i četiri tačkice");
+    BOne<Button>("BannerNext").Command!.Execute(null);
+    for (var i = 0; i < 4; i++) Pump();
+    Check(bnVm.BannerIndex == 1 && BOne<TextBlock>("BannerTitle").Text == "Kancelarija bez pretplate" && bnVm.BannerDots[1], "Baner: strelica prelazi na sledeći");
+    BOne<Button>("BannerPrevious").Command!.Execute(null);
+    BOne<Button>("BannerPrevious").Command!.Execute(null);
+    Check(bnVm.BannerIndex == 3, "Baner: unazad ide ukrug");
+    bnVm.MoveBanner(1);
+    bnVm.OpenBannerCommand.Execute(null);
+    Check(bnVm.Query == "" && bnVm.ShowFeatured, "Baner: prvi baner ništa ne traži");
+    var bnCategories = ((Visual)bnWindow).GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("category")).ToList();
+    Check(bnCategories.Count == 6 && bnVm.Categories.Select(c => c.Title).SequenceEqual(["Internet", "Kancelarija", "Slike", "Zvuk i video", "Razvoj", "Igre"])
+          && bnCategories.All(b => b.IsEffectivelyVisible), "Kategorije: šest kategorija na naslovnoj strani");
+    bnWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "78-softver-baner-kategorije.png"), new PngBitmapEncoderOptions());
+    bnVm.MoveBanner(2);
+    bnVm.OpenBannerCommand.Execute(null);
+    WaitFor(() => bnVm.Ready);
+    Check(bnVm.Query == "gimp" && !bnVm.ShowFeatured, "Baner: klik traži preporučeni program");
+    bnVm.Query = "";
+    bnVm.Categories[3].ShowCommand.Execute(null);
+    WaitFor(() => bnVm.Ready);
+    Check(bnVm.Query == "media player", "Kategorije: klik traži programe te vrste");
+    bnWindow.Close();
+}
+
+// ================= Dozvole programa =================
+{
+    var pmNone = AppPermissions.With(null, "", AppPermissions.Share, AppPermissions.Deny);
+    var pmOne = AppPermissions.With(null, "com.google.Chrome", AppPermissions.Share, AppPermissions.Deny);
+    Check(pmNone is null && AppPermissions.IsDenied(pmOne, "com.google.Chrome", AppPermissions.Share) && !AppPermissions.IsDenied(pmOne, "com.google.Chrome", AppPermissions.Shot)
+          && !AppPermissions.IsDenied(pmOne, "", AppPermissions.Share) && AppPermissions.With(pmOne, "com.google.Chrome", AppPermissions.Share, null) is null
+          && AppPermissions.With(null, "a|b", AppPermissions.Share, AppPermissions.Deny) is null, "Dozvole: zabrana po programu i vrsti; program bez oznake se ne pamti");
+
+    var pmView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var pmWindow = new Window { Width = 1280, Height = 800, Content = pmView };
+    pmWindow.Show();
+    var pm = (DesktopViewModel)pmView.DataContext!;
+    void PPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    PPump();
+    var pmAsk = pm.AskShareAsync("com.google.Chrome");
+    PPump();
+    Check(!pmAsk.IsCompleted && pm.ShareRequestApp == "Chrome" && pm.Services.Settings.Current.AppPermissions!["com.google.Chrome|share"] == AppPermissions.Ask,
+        "Dozvole: program koji pita se upisuje i pitanje se postavlja kao i ranije");
+    pm.AllowShareCommand.Execute(null);
+    Check(pmAsk.IsCompleted && pmAsk.Result && pm.Services.Settings.Current.AppPermissions!["com.google.Chrome|share"] == AppPermissions.Ask, "Dozvole: dozvola se ne pamti");
+    var pmAgain = pm.AskShareAsync("com.google.Chrome");
+    Check(!pmAgain.IsCompleted, "Dozvole: sledeći put program opet pita");
+    pm.DenyShareCommand.Execute(null);
+    var pmNoId = pm.AskShareAsync("");
+    pm.DenyShareCommand.Execute(null);
+    Check(pm.Services.Settings.Current.AppPermissions!.Count == 1, "Dozvole: program bez oznake se ne upisuje");
+
+    SettingsView.OnePage = true;
+    pm.OpenSettingsPage("Dozvole programa");
+    PPump();
+    SettingsView.OnePage = false;
+    var pmSettings = (SettingsViewModel)pm.ActiveWindow!.Content!;
+    var pmList = ((Visual)pmWindow).GetVisualDescendants().OfType<ItemsControl>().Single(l => l.Name == "PermissionList");
+    Check(pmSettings.Permissions.Count == 1 && pmSettings.Permissions[0] is { Name: "Chrome", KindText: "Deljenje ekrana", IsDenied: false } && pmList.IsEffectivelyVisible
+          && ((Visual)pmWindow).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PageTitle").Text == "Dozvole programa",
+        "Dozvole: strana u Podešavanjima nabraja programe koji su pitali");
+    pmWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "79-dozvole-programa.png"), new PngBitmapEncoderOptions());
+    pmSettings.Permissions[0].IsDenied = true;
+    var pmNotices = pm.Notifications.Items.Count;
+    var pmDenied = pm.AskShareAsync("com.google.Chrome");
+    Check(pmDenied.IsCompleted && !pmDenied.Result && pm.ShareRequestApp is null && pm.Notifications.Items.Count == pmNotices + 1, "Dozvole: zabranjen program se odbija bez pitanja, uz obaveštenje");
+    var pmShot = pm.AskShareAsync("com.google.Chrome", "traži snimak celog ekrana.");
+    PPump();
+    Check(!pmShot.IsCompleted, "Dozvole: zabrana deljenja ne važi za snimak");
+    pm.DenyShareCommand.Execute(null);
+    PPump();
+    Check(pmSettings.Permissions.Count == 2 && pmSettings.Permissions[1].KindText == "Snimak ekrana", "Dozvole: nova vrsta zahteva se pojavljuje na strani");
+    pmSettings.Permissions[0].Forget.Execute(null);
+    PPump();
+    Check(pmSettings.Permissions.Count == 1 && !AppPermissions.IsDenied(pm.Services.Settings.Current.AppPermissions, "com.google.Chrome", AppPermissions.Share), "Dozvole: Zaboravi briše stavku i zabranu");
+    pmWindow.Close();
+}
+
+// ================= Samo drugi ekran =================
+{
+    var soBase = new DesktopSettings();
+    var soOnly = DesktopViewModel.WithMonitorUse(soBase, DesktopViewModel.MonitorOnly);
+    Check(soOnly is { PanelOff: true, ExtendDesktop: false, MonitorOff: false } && DesktopViewModel.MonitorUseOf(soOnly) == DesktopViewModel.MonitorOnly
+          && DesktopViewModel.MonitorUseTitles[DesktopViewModel.MonitorOnly] == "Samo drugi ekran", "Samo drugi ekran: ista slika na monitoru, ekran računara crn");
+    foreach (var use in new[] { DesktopViewModel.MonitorExtend, DesktopViewModel.MonitorDuplicate, DesktopViewModel.MonitorOff })
+    {
+        var soBack = DesktopViewModel.WithMonitorUse(soOnly, use);
+        Check(!soBack.PanelOff && DesktopViewModel.MonitorUseOf(soBack) == use, $"Samo drugi ekran: prelazak na \"{DesktopViewModel.MonitorUseTitles[use]}\" vraća ekran računara");
+    }
+    var soView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) });
+    var soWindow = new Window { Width = 1280, Height = 800, Content = soView };
+    soWindow.Show();
+    var so = (DesktopViewModel)soView.DataContext!;
+    for (var i = 0; i < 4; i++) Pump();
+    so.Services.Settings.Update(s => DesktopViewModel.WithMonitorUse(s, DesktopViewModel.MonitorOnly));
+    so.CycleMonitorUse();
+    Check(DesktopViewModel.MonitorUseOf(so.Services.Settings.Current) == DesktopViewModel.MonitorExtend && !so.Services.Settings.Current.PanelOff, "Samo drugi ekran: Super+P iz njega vraća na Proširi");
+    so.CycleMonitorUse();
+    so.CycleMonitorUse();
+    so.CycleMonitorUse();
+    Check(DesktopViewModel.MonitorUseOf(so.Services.Settings.Current) == DesktopViewModel.MonitorExtend, "Samo drugi ekran: prečica ide samo kroz prva tri načina");
+    soWindow.Close();
+}
+
+// ================= Telefon (KDE Connect) =================
+{
+    var phParsed = KdeConnectPhoneService.Parse("- Pixel 7: a1b2_c3 (paired and reachable)\n- Tablet: Kuhinja: ff00-11 (reachable)\n- Stari: 9z (paired)\n- Loš: x;rm (reachable)\n3 devices found\n");
+    Check(phParsed.SequenceEqual([new PhoneDevice("a1b2_c3", "Pixel 7", true, true), new PhoneDevice("ff00-11", "Tablet: Kuhinja", false, true), new PhoneDevice("9z", "Stari", true, false)]),
+        $"Telefon: ispis kdeconnect-cli se čita, neispravna oznaka se preskače ({phParsed.Count})");
+    Check(KdeConnectPhoneService.IsValidId("a1b2_c3-x") && !KdeConnectPhoneService.IsValidId("a b") && !KdeConnectPhoneService.IsValidId("") && !KdeConnectPhoneService.IsValidId("$(id)"),
+        "Telefon: oznaka uređaja sme da ima samo bezbedne znake");
+
+    var phFake = new FakePhoneService();
+    var phView = new DesktopView(DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero), Phone = phFake });
+    var phWindow = new Window { Width = 1280, Height = 800, Content = phView };
+    phWindow.Show();
+    var ph = (DesktopViewModel)phView.DataContext!;
+    void HPump()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    HPump();
+    SettingsView.OnePage = true;
+    ph.OpenSettingsPage("Telefon");
+    HPump();
+    SettingsView.OnePage = false;
+    var phVm = (SettingsViewModel)ph.ActiveWindow!.Content!;
+    Check(!phVm.HasPhoneService && phVm.PhoneStatus.Contains("kdeconnect") && phVm.NoPhones
+          && ((Visual)phWindow).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PageTitle").Text == "Telefon", "Telefon: bez KDE Connect-a strana kaže šta treba");
+    phFake.IsAvailable = true;
+    phFake.Devices.Add(new PhoneDevice("abc", "Pixel 7", false, true));
+    var phTask = phVm.RefreshPhonesAsync();
+    WaitFor(() => phTask);
+    HPump();
+    Check(phVm.Phones.Count == 1 && phVm.Phones[0] is { Name: "Pixel 7", StateText: "nije uparen", CanPair: true, CanUse: false } && phVm.PhoneMessage == "Nađeno uređaja: 1."
+          && ((Visual)phWindow).GetVisualDescendants().OfType<ItemsControl>().Single(l => l.Name == "PhoneList").IsEffectivelyVisible, "Telefon: uređaj na mreži se vidi i može da se upari");
+    phVm.Phones[0].Pair.Execute(null);
+    HPump();
+    Check(phFake.Calls.SequenceEqual(["pair abc"]) && phVm.Phones[0] is { StateText: "uparen, na mreži", CanUse: true, CanPair: false } && phVm.PhoneMessage.StartsWith("Zahtev za uparivanje"),
+        "Telefon: uparivanje");
+    phWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "80-telefon.png"), new PngBitmapEncoderOptions());
+    phVm.Phones[0].Ring.Execute(null);
+    HPump();
+    phVm.Phones[0].Send.Execute(null);
+    HPump();
+    Check(phFake.Calls.SequenceEqual(["pair abc", "ring abc"]) && phVm.PhoneMessage == "Upiši putanju fajla koji se šalje.", "Telefon: zvono radi; slanje bez putanje traži putanju");
+    phVm.PhoneFile = "/home/ja/slika.png";
+    phVm.Phones[0].Send.Execute(null);
+    HPump();
+    Check(phFake.Calls[^1] == "share /home/ja/slika.png abc" && phVm.PhoneMessage == "Fajl je poslat na Pixel 7.", "Telefon: slanje fajla");
+    phVm.Phones[0].Unpair.Execute(null);
+    HPump();
+    Check(!phVm.Phones[0].IsPaired && phVm.PhoneMessage == "Pixel 7 više nije uparen.", "Telefon: raskidanje uparivanja");
+    phWindow.Close();
+}
+
+// ================= Udaljeni desktop (VNC) =================
+{
+    // DES: poznat primer, pa poređenje sa sistemskim za nasumične ključeve
+    Check(Convert.ToHexString(VncDes.EncryptBlock(Convert.FromHexString("0123456789ABCDEF"), Convert.FromHexString("4E6F772069732074"))) == "3FA40E8A984D4815", "VNC: DES daje poznat rezultat");
+    var vncSame = true;
+    using (var vncSystem = System.Security.Cryptography.DES.Create())
+    {
+        vncSystem.Mode = System.Security.Cryptography.CipherMode.ECB;
+        vncSystem.Padding = System.Security.Cryptography.PaddingMode.None;
+        for (var i = 0; i < 40 && vncSame; i++)
+        {
+            var vncKey = System.Security.Cryptography.RandomNumberGenerator.GetBytes(8);
+            var vncBlock = System.Security.Cryptography.RandomNumberGenerator.GetBytes(8);
+            if (System.Security.Cryptography.DES.IsWeakKey(vncKey) || System.Security.Cryptography.DES.IsSemiWeakKey(vncKey)) continue;
+            vncSystem.Key = vncKey;
+            vncSame = vncSystem.EncryptEcb(vncBlock, System.Security.Cryptography.PaddingMode.None).SequenceEqual(VncDes.EncryptBlock(vncKey, vncBlock));
+        }
+    }
+    Check(vncSame, "VNC: naš DES se slaže sa sistemskim");
+    Check(VncKeys.ToEvdev('a') == 30 && VncKeys.ToEvdev('A') == 30 && VncKeys.ToEvdev('z') == 44 && VncKeys.ToEvdev('1') == 2 && VncKeys.ToEvdev('!') == 2 && VncKeys.ToEvdev(0xff0d) == 28
+          && VncKeys.ToEvdev(0xffe1) == 42 && VncKeys.ToEvdev(0xffbe) == 59 && VncKeys.ToEvdev(0xffc9) == 88 && VncKeys.ToEvdev(0xff51) == 105 && VncKeys.ToEvdev(0x1234567) is null,
+        "VNC: tasteri klijenta se prevode u tastere tastature");
+    Check(RemotePassword.Problem("kratk") is not null && RemotePassword.Problem("predugacka") is not null && RemotePassword.Problem("šifra12") is not null && RemotePassword.Problem("tajna12") is null,
+        "VNC: lozinka mora imati 6–8 običnih znakova");
+    var vncBgra = new byte[] { 0x10, 0x80, 0xFF, 0xFF };   // plava 0x10, zelena 0x80, crvena 0xFF
+    var vnc16 = new VncPixelFormat(16, false, true, 31, 63, 31, 11, 5, 0).Convert(vncBgra, 4, 0, 0, 1, 1);
+    Check(vnc16.Length == 2 && (vnc16[0] | (vnc16[1] << 8)) == ((31 << 11) | (31 << 5) | 1) && VncPixelFormat.Native.Convert(vncBgra, 4, 0, 0, 1, 1).SequenceEqual(vncBgra)
+          && VncPixelFormat.Parse(VncPixelFormat.Native.ToBytes()) == VncPixelFormat.Native && !new VncPixelFormat(8, false, false, 0, 0, 0, 0, 0, 0).IsSupported,
+        "VNC: boje se prevode u oblik koji klijent traži");
+    var vncA = new byte[200 * 130 * 4];
+    var vncB = (byte[])vncA.Clone();
+    vncB[(70 * 200 + 130) * 4] = 9;
+    vncB[(70 * 200 + 199) * 4] = 9;
+    var vncParts = VncServer.ChangedParts(vncA, vncB, 200, 130);
+    Check(vncParts.SequenceEqual([(128, 64, 72, 64)]) && VncServer.ChangedParts(vncA, vncA, 200, 130).Count == 0, $"VNC: šalju se samo promenjene pločice, susedne spojene ({vncParts.Count})");
+
+    // ceo tok sa pravim klijentom preko mreže (samo ovaj računar)
+    var vncFrame = new ScreenFrame(new byte[130 * 70 * 4], 130, 70);
+    for (var i = 0; i < vncFrame.Pixels.Length; i++) vncFrame.Pixels[i] = (byte)(i * 7);
+    var vncInput = new RecordingRemoteInput();
+    var vncNotes = new List<string>();
+    var vncPassword = "tajna12";
+    using var vncServer = new VncServer(() => Task.FromResult<ScreenFrame?>(vncFrame), vncInput, () => vncPassword, t => { lock (vncNotes) vncNotes.Add(t); })
+    {
+        FrameInterval = TimeSpan.FromMilliseconds(15), FailureDelay = TimeSpan.Zero, LockTime = TimeSpan.FromMilliseconds(400),
+    };
+    vncServer.Start(lan: false, port: 0);
+    Check(vncServer.IsRunning && vncServer.Port > 0, "VNC: server sluša samo na ovom računaru");
+
+    (System.Net.Sockets.TcpClient Client, System.Net.Sockets.NetworkStream Stream, uint Result, string Reason) VncConnect(string password)
+    {
+        var client = new System.Net.Sockets.TcpClient { ReceiveTimeout = 5000, SendTimeout = 5000 };
+        client.Connect(System.Net.IPAddress.Loopback, vncServer.Port);
+        var stream = client.GetStream();
+        var hello = new byte[12];
+        stream.ReadExactly(hello);
+        stream.Write("RFB 003.008\n"u8);
+        var count = stream.ReadByte();
+        if (count == 0)
+        {
+            var refusedLength = new byte[4];
+            stream.ReadExactly(refusedLength);
+            var refused = new byte[System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(refusedLength)];
+            stream.ReadExactly(refused);
+            return (client, stream, 99, System.Text.Encoding.UTF8.GetString(refused));
+        }
+
+        var types = new byte[count];
+        stream.ReadExactly(types);
+        stream.WriteByte(2);
+        var challenge = new byte[16];
+        stream.ReadExactly(challenge);
+        stream.Write(VncDes.Response(password, challenge));
+        var result = new byte[4];
+        stream.ReadExactly(result);
+        var code = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(result);
+        var reason = "";
+        if (code != 0)
+        {
+            stream.ReadExactly(result);
+            var text = new byte[System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(result)];
+            stream.ReadExactly(text);
+            reason = System.Text.Encoding.UTF8.GetString(text);
+        }
+
+        return (client, stream, code, System.Text.Encoding.ASCII.GetString(hello) + string.Join(",", types) + reason);
+    }
+
+    List<(int X, int Y, int W, int H, byte[] Pixels)> VncUpdate(System.Net.Sockets.NetworkStream stream, bool incremental, int bytesPerPixel = 4)
+    {
+        stream.Write([3, (byte)(incremental ? 1 : 0), 0, 0, 0, 0, 0, 130, 0, 70]);
+        var head = new byte[4];
+        stream.ReadExactly(head);
+        var rects = new List<(int, int, int, int, byte[])>();
+        for (var i = 0; i < ((head[2] << 8) | head[3]); i++)
+        {
+            var r = new byte[12];
+            stream.ReadExactly(r);
+            var (x, y, w, h) = ((r[0] << 8) | r[1], (r[2] << 8) | r[3], (r[4] << 8) | r[5], (r[6] << 8) | r[7]);
+            var pixels = new byte[w * h * bytesPerPixel];
+            stream.ReadExactly(pixels);
+            rects.Add((x, y, w, h, pixels));
+        }
+
+        return rects;
+    }
+
+    var vncWrong = VncConnect("pogresna");
+    Check(vncWrong.Result == 1 && vncWrong.Reason.StartsWith("RFB 003.008\n2") && vncWrong.Reason.EndsWith("Pogrešna lozinka."), $"VNC: pogrešna lozinka se odbija ({vncWrong.Result})");
+    vncWrong.Client.Close();
+
+    var vnc = VncConnect("tajna12");
+    Check(vnc.Result == 0, "VNC: tačna lozinka prolazi");
+    vnc.Stream.WriteByte(1);
+    var vncInit = new byte[24];
+    vnc.Stream.ReadExactly(vncInit);
+    var vncName = new byte[(vncInit[22] << 8) | vncInit[23]];
+    vnc.Stream.ReadExactly(vncName);
+    Check(((vncInit[0] << 8) | vncInit[1]) == 130 && ((vncInit[2] << 8) | vncInit[3]) == 70 && VncPixelFormat.Parse(vncInit.AsSpan(4)) == VncPixelFormat.Native
+          && System.Text.Encoding.UTF8.GetString(vncName) == "CloudAndBear", "VNC: server javlja veličinu ekrana, oblik boja i ime");
+    var vncFull = VncUpdate(vnc.Stream, incremental: false);
+    Check(vncFull.Count == 1 && vncFull[0] is { X: 0, Y: 0, W: 130, H: 70 } && vncFull[0].Pixels.SequenceEqual(vncFrame.Pixels), "VNC: prva slika je ceo ekran, tačka po tačka");
+    Check(vncServer.ClientAddress == "127.0.0.1" && vncNotes.Any(n => n == "Udaljeni desktop: povezan je 127.0.0.1."), "VNC: povezivanje se javlja korisniku");
+
+    var vncSecond = VncConnect("tajna12");
+    vncSecond.Stream.WriteByte(1);
+    var vncSecondGot = -2;
+    try
+    {
+        vncSecondGot = vncSecond.Stream.ReadByte();
+    }
+    catch (IOException)
+    {
+        vncSecondGot = -1;
+    }
+    Check(vncSecondGot == -1, "VNC: drugi klijent ne može dok je prvi povezan");
+    vncSecond.Client.Close();
+
+    var vncNext = (byte[])vncFrame.Pixels.Clone();
+    vncNext[(10 * 130 + 100) * 4] ^= 0xFF;
+    vncFrame = new ScreenFrame(vncNext, 130, 70);
+    var vncDiff = VncUpdate(vnc.Stream, incremental: true);
+    Check(vncDiff.Count == 1 && vncDiff[0] is { X: 64, Y: 0, W: 64, H: 64 } && vncDiff[0].Pixels[(10 * 64 + 36) * 4] == vncNext[(10 * 130 + 100) * 4], "VNC: posle izmene stiže samo promenjena pločica");
+
+    vnc.Stream.Write([0, 0, 0, 0, .. new VncPixelFormat(16, false, true, 31, 63, 31, 11, 5, 0).ToBytes()]);
+    var vncSmall = VncUpdate(vnc.Stream, incremental: true, bytesPerPixel: 2);
+    Check(vncSmall.Count == 1 && vncSmall[0] is { W: 130, H: 70 } && vncSmall[0].Pixels.Length == 130 * 70 * 2, "VNC: promena oblika boja šalje ceo ekran u novom obliku");
+
+    vnc.Stream.Write([5, 1, 0, 65, 0, 35]);    // miš na sredini, levo dugme pritisnuto
+    vnc.Stream.Write([5, 0, 0, 65, 0, 35]);    // pušteno
+    vnc.Stream.Write([5, 8, 0, 65, 0, 35]);    // točkić nagore
+    vnc.Stream.Write([4, 1, 0, 0, 0, 0, 0, 0x61]);
+    vnc.Stream.Write([4, 0, 0, 0, 0, 0, 0, 0x61]);
+    vnc.Stream.Write([6, 0, 0, 0, 0, 0, 0, 2, 0x68, 0x69]);
+    for (var i = 0; i < 200 && vncInput.Count < 8; i++) Thread.Sleep(10);
+    var vncEvents = vncInput.Snapshot();
+    Check(vncEvents.SequenceEqual(["move 0.50 0.51", "button 0 down", "move 0.50 0.51", "button 0 up", "move 0.50 0.51", "scroll 1", "key 61 down", "key 61 up"]),
+        $"VNC: miš, točkić i tasteri stižu do ulaza ({string.Join("; ", vncEvents)})");
+    vnc.Client.Close();
+    for (var i = 0; i < 200 && vncServer.ClientAddress is not null; i++) Thread.Sleep(10);
+    Check(vncServer.ClientAddress is null && vncNotes.Any(n => n.EndsWith("više nije povezan.")), "VNC: odlazak klijenta se javlja");
+
+    for (var i = 0; i < VncServer.MaxFailures; i++) VncConnect("losa" + i).Client.Close();
+    var vncLocked = VncConnect("tajna12");
+    Check(vncLocked.Result == 99 && vncLocked.Reason.StartsWith("Previše pogrešnih lozinki") && vncNotes.Any(n => n.Contains("prijem je zaključan")), $"VNC: posle pet pogrešnih lozinki prijem se zaključava ({vncLocked.Result})");
+    vncLocked.Client.Close();
+    Thread.Sleep(500);
+    var vncAfter = VncConnect("tajna12");
+    Check(vncAfter.Result == 0, "VNC: posle isteka zaključavanja tačna lozinka opet prolazi");
+    vncAfter.Client.Close();
+    vncPassword = "";
+    var vncNoPassword = VncConnect("tajna12");
+    Check(vncNoPassword.Result == 99 && vncNoPassword.Reason == "Lozinka nije podešena.", "VNC: bez lozinke niko ne ulazi");
+    vncNoPassword.Client.Close();
+    vncServer.Stop();
+    Check(!vncServer.IsRunning, "VNC: server se gasi");
+
+    // u desktopu: podešavanja, oznaka dok je neko povezan, prekid
+    var rdServices = DesktopServices.Create() with { Auth = new FakeAuthService(delay: TimeSpan.Zero) };
+    var rdView = new DesktopView(rdServices);
+    var rdWindow = new Window { Width = 640, Height = 400, Content = rdView };
+    rdWindow.Show();
+    var rd = (DesktopViewModel)rdView.DataContext!;
+    void RPump2()
+    {
+        for (var i = 0; i < 4; i++) Pump();
+    }
+    RPump2();
+    rd.RemotePort = 0;
+    SettingsView.OnePage = true;
+    rd.OpenSettingsPage("Udaljeni desktop");
+    RPump2();
+    SettingsView.OnePage = false;
+    var rdSettings = (SettingsViewModel)rd.ActiveWindow!.Content!;
+    rdSettings.RemoteDesktop = true;
+    RPump2();
+    Check(!rdSettings.RemoteDesktop && rdSettings.RemoteMessage == "Prvo postavi lozinku." && rd.Remote is null && !rd.Services.Settings.Current.RemoteDesktop, "Udaljeni desktop: bez lozinke ne može da se uključi");
+    rdSettings.RemotePasswordText = "abc";
+    rdSettings.SaveRemotePassword.Execute(null);
+    Check(rdSettings.RemoteMessage.StartsWith("Lozinka mora imati") && !rdSettings.HasRemotePassword, "Udaljeni desktop: prekratka lozinka se odbija");
+    rdSettings.RemotePasswordText = "daljin1";
+    rdSettings.SaveRemotePassword.Execute(null);
+    rdSettings.RemoteDesktop = true;
+    RPump2();
+    Check(rd.Remote is { IsRunning: true, Port: > 0 } && rdSettings.RemoteDesktop && rdSettings.RemoteStatus.StartsWith("Uključeno samo kroz SSH tunel") && !rd.IsRemoteConnected,
+        "Udaljeni desktop: sa lozinkom se uključuje, samo za ovaj računar");
+    var rdPort = rd.Remote!.Port;
+    Check(!System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(l => l.Port == rdPort && !System.Net.IPAddress.IsLoopback(l.Address)),
+        "Udaljeni desktop: port nije otvoren ka mreži");
+    vncPassword = "daljin1";
+    var rdClientTask = Task.Run(() =>
+    {
+        var client = new System.Net.Sockets.TcpClient { ReceiveTimeout = 8000 };
+        client.Connect(System.Net.IPAddress.Loopback, rdPort);
+        var stream = client.GetStream();
+        var buffer = new byte[16];
+        stream.ReadExactly(buffer.AsSpan(0, 12));
+        stream.Write("RFB 003.008\n"u8);
+        stream.ReadExactly(buffer.AsSpan(0, 2));
+        stream.WriteByte(2);
+        stream.ReadExactly(buffer);
+        stream.Write(VncDes.Response("daljin1", buffer));
+        stream.ReadExactly(buffer.AsSpan(0, 4));
+        stream.WriteByte(1);
+        var init = new byte[24];
+        stream.ReadExactly(init);
+        return (client, Width: (init[0] << 8) | init[1], Height: (init[2] << 8) | init[3]);
+    });
+    for (var i = 0; i < 400 && !rdClientTask.IsCompleted; i++)
+    {
+        Pump();
+        Thread.Sleep(10);
+    }
+    RPump2();
+    var rdBadge = ((Visual)rdWindow).GetVisualDescendants().OfType<Border>().Single(b => b.Name == "RemoteBadge");
+    Check(rdClientTask.IsCompletedSuccessfully && rdClientTask.Result.Width == 640 && rdClientTask.Result.Height == 400 && rd.IsRemoteConnected && rdBadge.IsEffectivelyVisible
+          && rd.RemoteClientText == "Udaljeni desktop: povezan je 127.0.0.1", $"Udaljeni desktop: klijent dobija veličinu ekrana, a na ekranu stoji oznaka ({rdClientTask.Status})");
+    rdWindow.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "81-udaljeni-desktop.png"), new PngBitmapEncoderOptions());
+    rd.DisconnectRemoteCommand.Execute(null);
+    for (var i = 0; i < 200 && rd.IsRemoteConnected; i++)
+    {
+        Pump();
+        Thread.Sleep(10);
+    }
+    Check(!rd.IsRemoteConnected && rd.Remote is { IsRunning: true } && !rdBadge.IsVisible, "Udaljeni desktop: Prekini izbacuje klijenta, server ostaje");
+    rdSettings.RemoteDesktop = false;
+    RPump2();
+    Check(rd.Remote is null, "Udaljeni desktop: isključivanje gasi server");
+    if (rdClientTask.IsCompletedSuccessfully) rdClientTask.Result.client.Close();
+    rdWindow.Close();
+}
+
 // stil spiska prozora ne sme da prelazi na spiskove u prozorima (Sistem, Bluetooth)
 var leaked = bindingErrors.Messages.Where(m => m.Contains("WindowViewModel")).ToList();
 Check(leaked.Count == 0, $"Vezivanje: spiskovi u prozorima ne dobijaju stil prozora ({leaked.Count}: {leaked.FirstOrDefault()})");
 Console.WriteLine(failures == 0 ? "SVE U REDU" : $"GRESAKA: {failures}");
 return failures;
+
+/// <summary>Beleži unos koji stigne sa udaljenog klijenta.</summary>
+internal sealed class RecordingRemoteInput : CloudAndBear.Ui.Services.Remote.IRemoteInput
+{
+    private readonly List<string> _events = [];
+
+    public int Count
+    {
+        get
+        {
+            lock (_events) return _events.Count;
+        }
+    }
+
+    public List<string> Snapshot()
+    {
+        lock (_events) return [.. _events];
+    }
+
+    public void Move(double x, double y) => Add(FormattableString.Invariant($"move {x:0.00} {y:0.00}"));
+
+    public void Button(int button, bool down) => Add($"button {button} {(down ? "down" : "up")}");
+
+    public void Scroll(int steps) => Add($"scroll {steps}");
+
+    public void Key(uint keysym, bool down) => Add($"key {keysym:x} {(down ? "down" : "up")}");
+
+    private void Add(string text)
+    {
+        lock (_events) _events.Add(text);
+    }
+}

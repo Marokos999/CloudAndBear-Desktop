@@ -80,6 +80,19 @@ internal sealed class OffscreenSurface
         _bindFramebuffer(Framebuffer, 0);
     }
 
+    /// <summary>
+    /// Boji ekran računara u crno ("Samo drugi ekran"): slika je već pročitana za monitor, pa on ostaje kakav jeste. Ne dira
+    /// izlaze grafičke kartice, samo ono što se crta.
+    /// </summary>
+    public void Black(IGlContext context)
+    {
+        Load(context.GlInterface);
+        _disable(ScissorTest);
+        _bindFramebuffer(Framebuffer, 0);
+        context.GlInterface.ClearColor(0, 0, 0, 1);
+        context.GlInterface.Clear(ColorBuffer);
+    }
+
     private int CreateRenderbuffer(int format, PixelSize size)
     {
         _genRenderbuffers(1, out var id);

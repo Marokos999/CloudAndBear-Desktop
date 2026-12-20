@@ -137,16 +137,38 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   - Slaganje prozora na širokom ekranu (bar 2:1) sa tri i više prozora: 25/50/25, prvi prozor u sredini.
   - Terminal: kartice (Ctrl+Shift+T nova, Ctrl+Shift+W zatvori, Ctrl+Page Up/Down susedna; desni klik "Nova kartica").
   - Provereno da već postoji: razmak među pločicama, boja naglaska, zatamnjenje pre gašenja ekrana, račun u pretrazi.
+- (21) Urađeno 2026-12-20 (provere prolaze na PC-u; **na uređaju još nije probano**):
+  - Uređivač: komentari preko više redova (`/* … */`, `<!-- … -->`); stanje po redovima se računa jednom po izmeni.
+  - Meni: program se mišem prevlači na grupu u levoj koloni (na "Sve" se vraća u svoju grupu).
+  - Meni: izabrana grupa je zaobljena ploča sa nazivom i ikonama; sopstvena grupa ima olovku za naziv.
+  - Programi: baner se smenjuje (četiri strane, strelice, tačkice, klik traži preporučeno) i šest kategorija.
+  - Dozvole programa (strana u Podešavanjima): ko je tražio deljenje ili snimak ekrana, sa zabranom po programu.
+    Pamti se samo zabrana; dozvola se namerno ne pamti (program van peska se predstavlja sam).
+  - "Samo drugi ekran": ista slika ide na monitor, a ekran računara se boji u crno tek kad monitor zaista prikazuje sliku
+    (`ScreenOutput.PanelBlack`, `ExternalMonitor.IsPresenting`). Izlazi grafičke kartice se ne diraju, pa ekran računara
+    ostaje uključen sa crnom slikom (ne gasi se). Bira se samo u Podešavanjima; Super+P ga preskače.
+  - Telefon (strana u Podešavanjima): KDE Connect preko `kdeconnect-cli` – uređaji, uparivanje, ping, zvono, slanje
+    fajla. Paket `kdeconnect` se instalira ručno (povlači mnogo Qt/KDE paketa); zaštitni zid mora da pusti 1714–1764.
 - **Već je postojalo (plan je pogrešno navodio da fali):** slike u istoriji međuspremnika, obaveštenja drugih programa
   (`DBusNotificationServer`), tasteri za muziku, blokada USB uređaja dok je ekran zaključan, deljenje ekrana uživo.
+- (22) Urađeno 2026-12-20 (provere prolaze na PC-u, sa pravim klijentom preko lokalne veze; **na uređaju još nije
+  probano**): udaljeni desktop – naš VNC server (`Services/Remote/VncServer.cs`, RFB 3.3–3.8, sirova slika, samo
+  promenjene pločice od 64 tačke, miš, točkić i tastatura kroz isti ulaz kao uređaji računara).
+  - Bezbednost: podrazumevano isključen; ne može da se uključi bez lozinke (6–8 znakova, fajl `vnc-password` sa pravima
+    samo za vlasnika, nije u podešavanjima); sluša samo na `127.0.0.1` (pristup kroz SSH tunel
+    `ssh -L 5900:localhost:5900 …`), a na mreži tek uz "Dozvoli sa cele mreže"; jedan klijent; pet pogrešnih lozinki
+    zaključava prijem na minut; povezivanje, odlazak i pogrešna lozinka se javljaju obaveštenjem, a dok veza traje na
+    ekranu stoji oznaka sa dugmetom "Prekini".
+  - Poznata ograničenja: VNC saobraćaj i provera lozinke (DES) nisu jaki – zato je tunel podrazumevan; tasteri se
+    prevode po američkom rasporedu (slova sa kvačicama sa klijenta se ne prenose); međuspremnik se ne deli; nema
+    sažimanja slike (na mreži sporije od `wayvnc`); promena rezolucije prekida vezu (klijent se povezuje iznova);
+    zaključan ekran se vidi i može da se otključa sa klijenta.
 - **I dalje ostaje:**
-  - "Samo drugi ekran": traži gašenje ekrana računara dok Avalonia crta na njega, pa se radi tek uz probu na uređaju
-    (nouveau se već jednom ukočio pri promeni izlaza).
-  - Dozvole programa (strana po uzoru na Plasma), KDE Connect, udaljeni desktop (RDP/VNC server). Udaljeni desktop
-    otvara mrežni pristup celom računaru, pa se ne isporučuje bez probe na uređaju.
-  - Prevlačenje programa mišem u grupe pokretača; bojenje komentara preko više redova u Uređivaču.
+  - RDP server (VNC je urađen, stavka 22).
+  - Pravo gašenje ekrana računara u načinu "Samo drugi ekran" (sada je crna slika); dozvole za kameru i mikrofon.
 - Sledeće: proba stavki (19) i (20) na uređaju (pomoćnik za ažuriranja, `lpadmin`, `scanimage`, `ffmpeg`, `espeak-ng`,
-  `gocryptfs`, monitor iznad/ispod, `pdftoppm`, `flatpak`, umanjene slike prozora spoljnih programa u pregledu).
+  `gocryptfs`, monitor iznad/ispod, `pdftoppm`, `flatpak`, umanjene slike prozora spoljnih programa u pregledu,
+  "Samo drugi ekran", `kdeconnect-cli`) i (22): VNC klijent kroz SSH tunel (slika, miš, tastatura, brzina).
 
 ## RHEL 10.3, pregled desktopa (2026-12-19)
 
@@ -180,11 +202,11 @@ Marko je poslao 18 snimaka GNOME-a "kako bi nešto moglo da izgleda" (`snapshots
 
 | Uzor (slika) | Šta ima | Stanje u C&B-u | Predlog |
 |---|---|---|---|
-| Prodavnica programa (03–07) | tri kartice gore: Istraži, Instalirano, Ažuriranja; pretraga; veliki baner koji se smenjuje; mreža kartica programa (ikona, naziv, opis u dva reda, kvačica ako je instaliran); "Ostale kategorije" na dnu | **ima** program "Programi": tri kartice + Flatpak, baner i tri preporuke; baner se ne smenjuje, nema mreže kartica po kategorijama | kategorije po želji |
+| Prodavnica programa (03–07) | tri kartice gore: Istraži, Instalirano, Ažuriranja; pretraga; veliki baner koji se smenjuje; mreža kartica programa (ikona, naziv, opis u dva reda, kvačica ako je instaliran); "Ostale kategorije" na dnu | **ima** program "Programi": tri kartice + Flatpak, baner koji se smenjuje, tri preporuke i šest kategorija | — |
 | Instalirano (08–11) | spisak po grupama (Programi, Web programi, Sistemski, Dodaci): ikona, naziv, veličina, dugme "Ukloni"; sistemski bez dugmeta | **ima** (ručno instalirani paketi sa veličinom i "Ukloni"; zaštićeni bez dugmeta); bez podele na grupe | — |
 | Ažuriranja (12, 01) | strana "Ažurno, poslednja provera pre 12 min" sa dugmetom za osvežavanje; ažuriranja se instaliraju pri gašenju, na crnom ekranu sa trakom napretka i "Ne gasite računar" | `apt full-upgrade` u terminalu | strana Ažuriranja; instalacija pri gašenju kao kasniji korak (traži `systemd` offline-update) |
 | Pregled programa (13) | pretraga gore, sličice radnih površina, mreža programa sa **folderima** (Alati, Sistem), dok sa omiljenim i dugmetom mreže na dnu | pokretač postoji, bez foldera | folderi u pokretaču, sličice radnih površina iznad |
-| Folder programa (15, 16) | klik otvara veliku zaobljenu ploču sa nazivom i ikonama; olovka menja naziv | delimično: grupe su leva kolona menija; sopstvena grupa se preimenuje i briše desnim klikom; velike ploče nema | ploča samo ako se meni vrati na mrežu ikona |
+| Folder programa (15, 16) | klik otvara veliku zaobljenu ploču sa nazivom i ikonama; olovka menja naziv | **ima**: izabrana grupa je zaobljena ploča sa nazivom i ikonama, olovka menja naziv sopstvene grupe | — |
 | Prazno stanje (14) | velika siva ikona, naslov "Kamera nije pronađena", red objašnjenja | **ima** (`EmptyState`: Fajlovi, pregled prozora, obaveštenja, Kamera, PDF) | ostali programi kad dobiju prazne spiskove |
 | Terminal (17) | zaobljen prozor, nova kartica levo, pregled kartica i meni desno, naslov na sredini, boje u izlazu | naš terminal postoji | uporediti zaglavlje i kartice |
 | Snimak ekrana (18) | ploča na dnu: Izbor / Ekran / Prozor, prekidač foto–video, veliko okruglo dugme za snimanje, prekidač "prikaži pokazivač"; izbor sa ručkama | vidi odeljak "Snimak ekrana kao u Fedori" | jednostavnija varijanta iste stvari; uzeti izbor Izbor/Ekran/Prozor i "prikaži pokazivač" |
@@ -207,9 +229,9 @@ spolja: `spectacle -b -n -f -o fajl.png` iz SSH-a sa `WAYLAND_DISPLAY` i `DBUS_S
 | Brzo pokretanje | KRunner: pretraga programa, fajlova, podešavanja, računanje, komande | pretraga programa | računanje i podešavanja u pretrazi |
 | Napajanje | posebno za mirovanje, zatamnjenje (5 min), gašenje ekrana (10 min; 1 min kad je zaključano), dugme za gašenje, profil | **ima** stranu Napajanje (crn ekran, mirovanje na bateriji i struji, poklopac, taster); zaključan ekran se od 2026-12-19 gasi posle 1 min | ostaje: zatamnjenje pre gašenja i profil napajanja |
 | Ažuriranja | Discover: broj ažuriranja u bočnoj traci (677), ikonica u traci, strana "Updates" u podešavanjima; izvori: paketi, Flatpak (Fedora + Flathub), firmver | `apt` u terminalu | panel "Ažuriranja" sa brojem u traci |
-| Dozvole programa | strana "Application Permissions" (šta koji program sme: snimak ekrana, lokacija...) | nema | uz portal, kasnije |
-| Telefon | KDE Connect (obaveštenja, fajlovi, međuspremnik sa telefonom; port 1716) | nema | po želji |
-| Udaljeni desktop | `krdp` (RDP server) i `krfb` (VNC), strana u podešavanjima | nema | po želji |
+| Dozvole programa | strana "Application Permissions" (šta koji program sme: snimak ekrana, lokacija...) | **ima** (deljenje i snimak ekrana; pamti se samo zabrana) | kamera i mikrofon kasnije |
+| Telefon | KDE Connect (obaveštenja, fajlovi, međuspremnik sa telefonom; port 1716) | **ima** strana "Telefon" preko `kdeconnect-cli` (paket se instalira ručno) | proba na uređaju |
+| Udaljeni desktop | `krdp` (RDP server) i `krfb` (VNC), strana u podešavanjima | naš VNC server, strana "Udaljeni desktop" (22); RDP nema | proba na uređaju |
 | Sef | Plasma Vault (šifrovan folder iz trake) | **ima** (`gocryptfs`, Podešavanja → Bezbednost) | — |
 | Međuspremnik | istorija međuspremnika u traci (Klipper) | **ima** (tekst i slike) | — |
 | Raspored prozora | pločice 25/50/25 sa razmakom 4, pregled svih prozora | slaganje postoji | uporediti raspored pločica |

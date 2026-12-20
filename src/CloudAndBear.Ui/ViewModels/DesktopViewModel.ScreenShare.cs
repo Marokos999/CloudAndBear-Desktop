@@ -84,6 +84,18 @@ public sealed partial class DesktopViewModel
         AnswerShare(false);
         if (IsCovered) return Task.FromResult(false);
 
+        // dozvole programa: zabranjen program se odbija bez pitanja; svaki koji pita ostaje upisan u Podešavanjima
+        var kind = what == ShareWhole ? AppPermissions.Share : AppPermissions.Shot;
+        var id = app.Trim();
+        if (AppPermissions.IsDenied(Services.Settings.Current.AppPermissions, id, kind))
+        {
+            Notify($"{ShareAppName(id)}: {AppPermissions.KindText(kind).ToLowerInvariant()} je zabranjeno u Podešavanjima.");
+            return Task.FromResult(false);
+        }
+
+        if (id.Length > 0 && Services.Settings.Current.AppPermissions?.ContainsKey(AppPermissions.Key(id, kind)) != true)
+            Services.Settings.Update(s => s with { AppPermissions = AppPermissions.With(s.AppPermissions, id, kind, AppPermissions.Ask) });
+
         _shareWhat = what;
         _shareAnswer = new TaskCompletionSource<bool>();
         ShareRequestApp = ShareAppName(app);

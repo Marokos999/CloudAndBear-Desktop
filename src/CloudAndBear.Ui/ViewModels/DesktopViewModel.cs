@@ -143,7 +143,8 @@ public sealed partial class DesktopViewModel : ViewModelBase
             new("Servisi", Icons.Services, () => new ServicesViewModel(services.Units, RunPackageCommand), Width: 980, Height: 620),
             new("Podešavanja", Icons.Settings, () => new SettingsViewModel(services.Settings, services.Keyboard, () => _ = LockAsync(), services.Time, services.Power,
                 services.Display, services.System.RestartDesktop, () => UnsavedWarning, services.LayoutCatalog, services.Users,
-                RunPackageCommand, services.System.Hostname, services.Security, services.Profiles, services.Printers, services.Audio) { Vault = services.Vault, OpenFolder = OpenFolder },
+                RunPackageCommand, services.System.Hostname, services.Security, services.Profiles, services.Printers, services.Audio) { Vault = services.Vault, OpenFolder = OpenFolder, Phone = services.Phone,
+                    RemoteSecret = services.RemotePassword, RemoteChanged = () => ApplyRemote(restart: true) },
                 Width: 920, Height: 640),
             new("Stil",Icons.Style, () => new StyleGuideViewModel(), Width: 760, Height: 520),
         ];
@@ -152,6 +153,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
         RefreshPrograms();
         CreateDock();
         StartEnvironments();
+        StartRemote();
         CreateMediaCommands();
         CreateWallpaperPicker();
         CreateTiling();
@@ -938,6 +940,8 @@ public sealed partial class DesktopViewModel : ViewModelBase
             Raise(nameof(ShowLauncherFolders));
             Raise(nameof(LauncherResultText));
             Raise(nameof(IsLauncherGrid));
+            Raise(nameof(IsFolderPanel));
+            Raise(nameof(CanRenameFolder));
             SelectFirst();
             RefreshFinds();
         }
@@ -949,7 +953,17 @@ public sealed partial class DesktopViewModel : ViewModelBase
             : _entries.Where(e => e.Title.Contains(_launcherQuery.Trim(), StringComparison.CurrentCultureIgnoreCase));
 
     /// <summary>Omiljeni programi se u meniju vide kao mreža velikih ikona (kao u KDE meniju); ostalo je spisak.</summary>
-    public bool IsLauncherGrid => string.IsNullOrWhiteSpace(_launcherQuery) && _launcherFolder == FavoritesFolder;
+    public bool IsLauncherGrid => string.IsNullOrWhiteSpace(_launcherQuery) && _launcherFolder != AllFolder;
+
+    /// <summary>Izabrana grupa se vidi kao ploča (uzor: folder programa u GNOME-u): naziv, olovka i ikone.</summary>
+    public bool IsFolderPanel => IsLauncherGrid;
+
+    public string FolderPanelTitle => _launcherFolder;
+
+    /// <summary>Olovka uz naziv: samo grupa koju je korisnik napravio može da se preimenuje.</summary>
+    public bool CanRenameFolder => IsFolderPanel && IsOwnFolder(_launcherFolder);
+
+    public System.Windows.Input.ICommand RenameFolderCommand => new RelayCommand(() => StartRenameGroup(_launcherFolder));
 
     /// <summary>Ime korisnika u zaglavlju menija.</summary>
     public string LauncherUser => Services.Account.UserName;

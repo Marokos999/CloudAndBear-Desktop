@@ -339,6 +339,7 @@ public sealed class TextEditorControl : Control, ILogicalScrollable, IWindowFocu
                     if (partTo > partFrom)
                         context.DrawRectangle(_selection, null, new Rect(left + (partFrom - shift) * _cellW, y, (partTo - partFrom) * _cellW, _cellH));
 
+                    _drawnLine = i;
                     if (!wrap) DrawLine(context, line, left, y);
                     else
                     {
@@ -363,9 +364,29 @@ public sealed class TextEditorControl : Control, ILogicalScrollable, IWindowFocu
     }
 
     // obični znaci jedne ćelije crtaju se u nizu, a tabulatori, široki i neobični znaci tačno na svojoj ćeliji
+    private int _drawnLine;
+    private bool[] _commentStarts = [];
+    private int _commentVersion = -1;
+    private string? _commentLanguage;
+
+    // da li red počinje u komentaru otvorenom ranije; računa se jednom po izmeni teksta (do 20.000 redova)
+    private bool StartsInComment(int index)
+    {
+        if (Buffer is not { } buffer || _vm?.Language is not { } language || buffer.LineCount > 20000) return false;
+
+        if (_commentVersion != buffer.Version || _commentLanguage != language)
+        {
+            _commentStarts = Syntax.CommentStarts(buffer.Line, buffer.LineCount, language);
+            _commentVersion = buffer.Version;
+            _commentLanguage = language;
+        }
+
+        return index < _commentStarts.Length && _commentStarts[index];
+    }
+
     private void DrawLine(DrawingContext context, string line, double left, double y, int? fromCell = null, int? toCell = null)
     {
-        var kinds = Syntax.Kinds(line, _vm?.Language);
+        var kinds = Syntax.Kinds(line, _vm?.Language, StartsInComment(_drawnLine), out _);
         var tone = 0;
         var from = fromCell ?? (int)(_offset.X / _cellW) - 2;
         var to = toCell ?? from + (int)(Bounds.Width / _cellW) + 4;

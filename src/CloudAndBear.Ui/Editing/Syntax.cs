@@ -68,12 +68,45 @@ public static class Syntax
     }
 
     /// <summary>Vrsta svakog znaka u redu; null kad u redu nema šta da se oboji.</summary>
-    public static SyntaxKind[]? Kinds(string line, string? language)
+    public static SyntaxKind[]? Kinds(string line, string? language) => Kinds(line, language, false, out _);
+
+    /// <summary>
+    /// Za svaki red da li počinje unutar komentara koji je otvoren u nekom ranijem redu (/* … */ ili &lt;!-- … --&gt;).
+    /// Računa se do reda <paramref name="count"/> (isključivo).
+    /// </summary>
+    public static bool[] CommentStarts(Func<int, string> line, int count, string? language)
     {
-        if (language is null || line.Length == 0 || line.Length > 2000 || !ByExtension.TryGetValue(language, out var rules)) return null;
+        var starts = new bool[count];
+        var open = false;
+        for (var i = 0; i < count; i++)
+        {
+            starts[i] = open;
+            Kinds(line(i), language, open, out open);
+        }
+
+        return starts;
+    }
+
+    /// <summary>Kao <see cref="Kinds(string, string?)"/>, uz komentar preko više redova: red može da počne i da se završi u njemu.</summary>
+    public static SyntaxKind[]? Kinds(string line, string? language, bool startsInComment, out bool endsInComment)
+    {
+        endsInComment = startsInComment;
+        if (language is null || !ByExtension.TryGetValue(language, out var rules)) return null;
+        if (!rules.BlockComment && !rules.Tags) endsInComment = startsInComment = false;
+        if (line.Length == 0 || line.Length > 2000) return null;
 
         var kinds = new SyntaxKind[line.Length];
         var any = false;
+        var start = 0;
+        if (startsInComment)
+        {
+            var closing = rules.Tags ? "-->" : "*/";
+            var close = line.IndexOf(closing, StringComparison.Ordinal);
+            start = close < 0 ? line.Length : close + closing.Length;
+            for (var k = 0; k < start; k++) kinds[k] = SyntaxKind.Comment;
+            any = true;
+            endsInComment = close < 0;
+        }
 
         void Mark(int from, int to, SyntaxKind kind)
         {
@@ -81,7 +114,7 @@ public static class Syntax
             any = true;
         }
 
-        for (var i = 0; i < line.Length;)
+        for (var i = start; i < line.Length;)
         {
             var c = line[i];
 
@@ -98,6 +131,7 @@ public static class Syntax
             {
                 var close = line.IndexOf("*/", i + 2, StringComparison.Ordinal);
                 var to = close < 0 ? line.Length : close + 2;
+                endsInComment = close < 0;
                 Mark(i, to, SyntaxKind.Comment);
                 i = to;
                 continue;
@@ -107,6 +141,7 @@ public static class Syntax
             {
                 var close = line.IndexOf("-->", i + 4, StringComparison.Ordinal);
                 var to = close < 0 ? line.Length : close + 3;
+                endsInComment = close < 0;
                 Mark(i, to, SyntaxKind.Comment);
                 i = to;
                 continue;

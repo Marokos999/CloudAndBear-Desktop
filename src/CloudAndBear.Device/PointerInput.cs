@@ -275,6 +275,30 @@ public sealed class PointerInput
         Send(type);
     }
 
+    /// <summary>Udaljeni desktop: pokazivač na mesto zadato kao deo cele radne površine (0–1 po širini i visini).</summary>
+    public void RemoteMove(double x, double y)
+    {
+        if (_info is null) return;
+
+        var size = _info.ScaledSize;
+        var area = new Rect(0, 0, size.Width, size.Height);
+        if (_screens is { Length: > 0 } screens) area = screens.Aggregate((a, b) => a.Union(b));
+        Move(area.X + x * area.Width, area.Y + y * area.Height);
+    }
+
+    /// <summary>Udaljeni desktop: točkić miša (pozitivno je nagore).</summary>
+    public void RemoteScroll(int steps)
+    {
+        var root = _root;
+        var onInput = _onInput;
+        if (root is null || onInput is null) return;
+
+        var time = (ulong)Environment.TickCount64;
+        var pos = _pos;
+        var buttons = _buttons;
+        Dispatcher.UIThread.Post(() => onInput(new RawMouseWheelEventArgs(_mouse, time, root, pos, new Vector(0, steps), buttons)));
+    }
+
     private void Scroll(IntPtr p, int type, double factor)
     {
         double Value(int axis) =>

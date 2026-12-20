@@ -259,6 +259,9 @@ public sealed class KeyboardInputBackend : IInputBackend
         }
     }
 
+    /// <summary>Udaljeni desktop: taster ide istim putem kao sa tastature računara (raspored, prečice, zaključan ekran).</summary>
+    public void InjectKey(int code, bool down) => OnKey(code, down ? 1 : 0);
+
     private void OnKey(int code, int value)
     {
         var root = _root;

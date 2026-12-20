@@ -26,6 +26,9 @@ internal sealed class ScreenOutput(DrmOutput inner) : IGlOutputBackend, IGlPlatf
     /// <summary>Snimak ekrana: čita gotovu sliku cele radne površine kad je zatražena.</summary>
     public FrameGrabber? Grabber { get; set; }
 
+    /// <summary>"Samo drugi ekran" je izabran: ekran računara je crn dok monitor zaista prikazuje sliku.</summary>
+    public Func<bool>? PanelBlack { get; set; }
+
     /// <summary>Raspored proširene radne površine; null = crta se samo ekran računara.</summary>
     public ScreenArrangement? Arrangement
     {
@@ -104,6 +107,8 @@ internal sealed class ScreenOutput(DrmOutput inner) : IGlOutputBackend, IGlPlatf
                     _output.Monitor?.Capture(Context, 0, new PixelRect(_inner.Size), _inner.Size.Height);
                     _output.Cast?.Capture(Context, 0, new PixelRect(_inner.Size), _inner.Size.Height);
                     _output.Grabber?.Capture(Context, 0, _inner.Size);
+                    // tek pošto su monitor, deljenje i snimak dobili sliku; bez monitora koji prikazuje ekran ostaje upaljen
+                    if (_output.PanelBlack?.Invoke() == true && _output.Monitor?.IsPresenting == true) _output._surface.Black(Context);
                 }
             }
             finally

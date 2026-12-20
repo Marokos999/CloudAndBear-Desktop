@@ -173,7 +173,7 @@
             <StackPanel Spacing="2" VerticalAlignment="Center">
               <TextBlock Text="Drugi monitor" />
               <TextBlock Classes="caption muted" TextWrapping="Wrap"
-                         Text="Proširi: monitor je nastavak radne površine. Dupliraj: prikazuje istu sliku. Menja se i sa Super+P." />
+                         Text="Proširi: monitor je nastavak radne površine. Dupliraj: prikazuje istu sliku. Samo drugi ekran: slika je na monitoru, a ekran računara je crn dok monitor radi. Menja se i sa Super+P." />
             </StackPanel>
             <ComboBox x:Name="MonitorUseBox" Grid.Column="1" MinWidth="200" ItemsSource="{Binding MonitorUseChoices}"
                       SelectedIndex="{Binding MonitorUse}" />
@@ -699,6 +699,31 @@
         </StackPanel>
       </Border>
 
+      <!-- dozvole programa: ko je tražio deljenje ili snimak ekrana; zabrana po programu -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="caption muted" Text="Dozvole programa" />
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="Programi koji su tražili deljenje ili snimak ekrana. Zabranjen program se odbija bez pitanja; ostali pitaju svaki put." />
+          <views:EmptyState x:Name="NoPermissions" Icon="{x:Static vm:Icons.EnvSecurity}" Title="Nijedan program još nije pitao"
+                            Text="Kad program zatraži deljenje ili snimak ekrana, pojaviće se ovde." IsVisible="{Binding !HasPermissions}" />
+          <ItemsControl x:Name="PermissionList" ItemsSource="{Binding Permissions}" IsVisible="{Binding HasPermissions}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PermissionRow">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="0,4">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" />
+                    <TextBlock Classes="caption muted" Text="{Binding KindText}" />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" Classes="permissiondeny" IsChecked="{Binding IsDenied}" OnContent="Zabranjeno" OffContent="Pita" />
+                  <Button Grid.Column="2" Classes="tool permissionforget" Tag="{x:Static vm:Icons.Trash}" Content="Zaboravi" Command="{Binding Forget}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
       <!-- zaključavanje -->
       <Border Classes="card">
         <StackPanel Spacing="12">
@@ -755,6 +780,68 @@
             <Button x:Name="VaultLock" Content="Zaključaj sef" Command="{Binding VaultLockCommand}" />
           </StackPanel>
           <TextBlock x:Name="VaultMessage" Classes="caption" TextWrapping="Wrap" Text="{Binding VaultMessage}" />
+        </StackPanel>
+      </Border>
+
+      <!-- udaljeni desktop: naš VNC server; podrazumevano samo kroz SSH tunel -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="caption muted" Text="Udaljeni desktop" />
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="Drugi računar vidi ovaj ekran i upravlja mišem i tastaturom (VNC). Dok je neko povezan, na ekranu stoji oznaka sa dugmetom Prekini." />
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Dozvoli udaljeni desktop" VerticalAlignment="Center" />
+            <ToggleSwitch x:Name="RemoteSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding RemoteDesktop}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel>
+              <TextBlock Text="Dozvoli sa cele mreže" />
+              <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Isključeno: samo kroz SSH tunel (preporučeno). Uključeno: svako na mreži ko zna lozinku." />
+            </StackPanel>
+            <ToggleSwitch x:Name="RemoteLanSwitch" Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding RemoteDesktopLan}" />
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBox x:Name="RemotePasswordBox" PasswordChar="•" PlaceholderText="Nova lozinka (6–8 znakova)" MinWidth="260" MaxLength="8"
+                     Text="{Binding RemotePasswordText}" />
+            <Button x:Name="RemotePasswordSave" Content="Sačuvaj lozinku" Command="{Binding SaveRemotePassword}" />
+          </StackPanel>
+          <TextBlock x:Name="RemoteStatus" Classes="caption muted" TextWrapping="Wrap" Text="{Binding RemoteStatus}" />
+          <TextBlock x:Name="RemoteMessage" Classes="caption" TextWrapping="Wrap" Text="{Binding RemoteMessage}" />
+        </StackPanel>
+      </Border>
+
+      <!-- telefon: KDE Connect (uparivanje, ping, zvono, slanje fajla) -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="caption muted" Text="Telefon" />
+          <TextBlock x:Name="PhoneStatus" Classes="muted" TextWrapping="Wrap" Text="{Binding PhoneStatus}" />
+          <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding HasPhoneService}">
+            <Button x:Name="PhoneRefresh" Classes="tool" Tag="{x:Static vm:Icons.Refresh}" Content="Osveži" Command="{Binding RefreshPhones}" />
+          </StackPanel>
+          <views:EmptyState x:Name="NoPhones" Icon="{x:Static vm:Icons.Network}" Title="Nijedan telefon nije nađen"
+                            Text="Otvori KDE Connect na telefonu, pa pritisni Osveži." IsVisible="{Binding NoPhones}" />
+          <ItemsControl x:Name="PhoneList" ItemsSource="{Binding Phones}" IsVisible="{Binding HasPhones}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PhoneRow">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,4">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" />
+                    <TextBlock Classes="caption muted" Text="{Binding StateText}" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                    <Button Classes="tool phonepair" Content="Upari" Command="{Binding Pair}" IsVisible="{Binding CanPair}" />
+                    <Button Classes="tool phoneping" Content="Ping" Command="{Binding Ping}" IsVisible="{Binding CanUse}" />
+                    <Button Classes="tool phonering" Content="Pozvoni" Command="{Binding Ring}" IsVisible="{Binding CanUse}" />
+                    <Button Classes="tool phonesend" Content="Pošalji fajl" Command="{Binding Send}" IsVisible="{Binding CanUse}" />
+                    <Button Classes="tool phoneunpair" Content="Raskini" Command="{Binding Unpair}" IsVisible="{Binding IsPaired}" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBox x:Name="PhoneFile" PlaceholderText="Putanja fajla za slanje (npr. /home/ja/Slike/slika.png)" Text="{Binding PhoneFile}"
+                   IsVisible="{Binding HasPhones}" />
+          <TextBlock x:Name="PhoneMessage" Classes="caption" TextWrapping="Wrap" Text="{Binding PhoneMessage}" />
         </StackPanel>
       </Border>
 

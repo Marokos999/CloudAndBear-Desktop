@@ -101,12 +101,16 @@ internal static class Program
             // monitor na drugoj grafičkoj kartici proširuje radnu površinu ili prikazuje istu sliku (Podešavanja)
             var output = new ScreenOutput(panel);
             var input = new KeyboardInputBackend(layouts, preferences, locks);
+            App.Services!.RemoteInput.Target = new DeviceRemoteInput(input.Pointer, input);   // udaljeni desktop koristi isti ulaz
             var settings = App.Services!.Settings;
             var monitor = new ExternalMonitor(card, panel.PixelSize,
                 () => (settings.Current.ExtendDesktop, settings.Current.MonitorOnLeft, settings.Current.DisplayOrDefault().MonitorMode, settings.Current.MonitorOff, settings.Current.MonitorVertical),
                 arrangement => Arrange(output, input.Pointer, screens, arrangement), Redraw, Console.Error.WriteLine,
                 mode => display.MonitorCurrent = mode, device.Fd, panelConnector);
             output.Monitor = monitor;
+            // "Samo drugi ekran": ista slika ide na monitor, a ekran računara je crn (izlazi kartice se ne diraju)
+            output.PanelBlack = () => settings.Current is { PanelOff: true, ExtendDesktop: false, MonitorOff: false };
+            settings.Changed += Redraw;
             output.Cast = cast;
             output.Grabber = grabber;
             caster.Size = () => panel.PixelSize;

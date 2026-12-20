@@ -30,6 +30,7 @@ public sealed partial class SettingsViewModel : ViewModelBase, IDisposable
         {
             Raise(nameof(MonitorUse));
             Raise(nameof(ScreenReader));   // menja ga i prečica Super+Alt+S
+            RefreshPermissions();          // program je upravo tražio deljenje ili snimak
         });
         _profiles = profiles ?? _profiles;
         _ = RefreshProfileAsync();

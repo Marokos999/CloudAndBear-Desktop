@@ -32,7 +32,10 @@ public sealed partial class DesktopViewModel
         ("Štampači", "štampači štampa skener skeniranje"),
         ("Nalozi i SSH", "nalozi korisnik lozinka ssh ključ"),
         ("Bezbednost", "bezbednost zaštitni zid firewall sef šifrovanje"),
+        ("Dozvole programa", "dozvole programa deljenje ekrana snimak zabrana"),
         ("Zaključavanje ekrana", "zaključavanje ekrana lozinka automatski"),
+        ("Telefon", "telefon kde connect mobilni uparivanje slanje fajla"),
+        ("Udaljeni desktop", "udaljeni desktop vnc daljinski pristup"),
         ("Datum i vreme", "datum vreme sat vremenska zona prognoza"),
     ];
 

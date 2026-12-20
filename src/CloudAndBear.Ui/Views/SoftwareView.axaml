@@ -6,6 +6,12 @@
 
   <UserControl.Styles>
     <!-- kartice na vrhu: izabrana je podvučena bojom isticanja -->
+    <Style Selector="Ellipse.dot">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
+    <Style Selector="Ellipse.dot.on">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
     <Style Selector="Button.softtab">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0,0,0,2" />
@@ -51,11 +57,33 @@
 
         <!-- naslovna strana: baner i tri preporučena programa, dok ništa nije traženo -->
         <StackPanel x:Name="FeaturedPanel" Grid.Row="2" Spacing="12" IsVisible="{Binding ShowFeatured}">
-          <Border x:Name="StoreBanner" CornerRadius="{DynamicResource RadiusS}" Padding="24,28" Background="{DynamicResource AccentBrush}">
-            <StackPanel Spacing="4">
-              <TextBlock Text="Programi za tvoj računar" FontSize="22" FontWeight="SemiBold" Foreground="White" />
-              <TextBlock Text="Upiši ime ili opis programa, ili kreni od preporuka ispod." Foreground="White" Opacity="0.9" TextWrapping="Wrap" />
-            </StackPanel>
+          <!-- baner se sam smenjuje; strelice ga pomeraju rukom, klik traži preporučeno -->
+          <Border x:Name="StoreBanner" CornerRadius="{DynamicResource RadiusS}" Background="{DynamicResource AccentBrush}">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Button x:Name="BannerPrevious" Classes="tool" Tag="{x:Static vm:Icons.ChevronLeft}" Command="{Binding PreviousBannerCommand}" Foreground="White"
+                      VerticalAlignment="Center" Margin="4,0" Focusable="False" />
+              <Button x:Name="BannerOpen" Grid.Column="1" Classes="flat" Command="{Binding OpenBannerCommand}" Padding="12,24" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left" Focusable="False">
+                <StackPanel Spacing="4">
+                  <TextBlock x:Name="BannerTitle" Text="{Binding Banner.Title}" FontSize="22" FontWeight="SemiBold" Foreground="White" />
+                  <TextBlock Text="{Binding Banner.Text}" Foreground="White" Opacity="0.9" TextWrapping="Wrap" />
+                  <ItemsControl x:Name="BannerDots" ItemsSource="{Binding BannerDots}" Margin="0,8,0,0">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="6" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:Boolean">
+                        <Ellipse Width="8" Height="8" Fill="White" Classes="dot" Classes.on="{Binding}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Button>
+              <Button x:Name="BannerNext" Grid.Column="2" Classes="tool" Tag="{x:Static vm:Icons.ChevronRight}" Command="{Binding NextBannerCommand}" Foreground="White"
+                      VerticalAlignment="Center" Margin="4,0" Focusable="False" />
+            </Grid>
           </Border>
           <ItemsControl x:Name="FeaturedList" ItemsSource="{Binding Featured}">
             <ItemsControl.ItemsPanel>
@@ -74,6 +102,28 @@
                     </Viewbox>
                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
                     <TextBlock Classes="caption muted" Text="{Binding Description}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="caption muted" Text="Kategorije" Margin="4,4,0,0" />
+          <ItemsControl x:Name="CategoryList" ItemsSource="{Binding Categories}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <UniformGrid Columns="3" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:StoreCategory">
+                <Button Classes="tool category" Command="{Binding ShowCommand}" Margin="4" Padding="12,10" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Viewbox Width="18" Height="18">
+                      <Panel Width="16" Height="16">
+                        <Path Classes="icon" Data="{Binding IconData}" />
+                      </Panel>
+                    </Viewbox>
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
               </DataTemplate>

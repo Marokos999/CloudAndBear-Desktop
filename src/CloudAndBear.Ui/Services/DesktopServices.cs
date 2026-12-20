@@ -55,6 +55,13 @@ public sealed record DesktopServices(
 
     public IFlatpakService Flatpak { get; init; } = new FakeFlatpakService();
 
+    public IPhoneService Phone { get; init; } = new FakePhoneService();
+
+    /// <summary>Unos sa udaljenog desktopa; uređaj mu kasnije zadaje gde ide.</summary>
+    public Remote.RemoteInputRelay RemoteInput { get; init; } = new();
+
+    public Remote.RemotePassword RemotePassword { get; init; } = new(null);
+
     /// <summary>Obaveštenja spoljnih programa; na Linuxu D-Bus servis, drugde ništa.</summary>
     public IAppNotifications AppNotifications { get; init; } = new NoAppNotifications();
 
@@ -106,7 +113,7 @@ public sealed record DesktopServices(
                 new LinuxAccountService(), new PipeWireAudioService(new AlsaAudioService()), new LinuxBrightnessService(), new LinuxUsbService(),
                 new LinuxBluetoothService(), new LinuxSoftwareService(),
                 new FileService(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "/media/" + Environment.UserName),
-                new LinuxUnitService(), new LinuxTimeService(), external) { Users = new LinuxUserAdminService(), Wallpapers = WallpaperCatalog.ForLinux(), Security = new LinuxSecurityService(), Profiles = new LinuxPowerProfileService(), UsbLock = new LinuxUsbLockService(), OfflineUpdate = new LinuxOfflineUpdateService(), Recorder = new FfmpegScreenRecorder(), Printers = new LinuxPrinterService(), Camera = new LinuxCameraService(), Firmware = new LinuxFirmwareService(), ScreenshotPortal = new DBusScreenshotPortal(), AppNotifications = new DBusNotificationServer(), Media = new MprisMediaPlayers(), Weather = new OpenMeteoWeatherService(), Speech = new LinuxSpeechService(), Vault = new LinuxVaultService(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)), Pdf = new PopplerPdfService(), Flatpak = new LinuxFlatpakService() };
+                new LinuxUnitService(), new LinuxTimeService(), external) { Users = new LinuxUserAdminService(), Wallpapers = WallpaperCatalog.ForLinux(), Security = new LinuxSecurityService(), Profiles = new LinuxPowerProfileService(), UsbLock = new LinuxUsbLockService(), OfflineUpdate = new LinuxOfflineUpdateService(), Recorder = new FfmpegScreenRecorder(), Printers = new LinuxPrinterService(), Camera = new LinuxCameraService(), Firmware = new LinuxFirmwareService(), ScreenshotPortal = new DBusScreenshotPortal(), AppNotifications = new DBusNotificationServer(), Media = new MprisMediaPlayers(), Weather = new OpenMeteoWeatherService(), Speech = new LinuxSpeechService(), Vault = new LinuxVaultService(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)), Pdf = new PopplerPdfService(), Flatpak = new LinuxFlatpakService(), Phone = new KdeConnectPhoneService(), RemotePassword = new Remote.RemotePassword(Path.Combine(UserState.Folder(), "vnc-password")) };
 
         // pregled na PC-u: isti izmišljeni nalog proverava lozinku i postavlja je; pri prvom pokretanju je nalog bez lozinke
         var account = new FakeAuthService { HasPassword = !settings.IsFirstRun };

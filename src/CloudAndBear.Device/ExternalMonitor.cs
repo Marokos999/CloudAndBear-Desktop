@@ -26,6 +26,10 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Fu
     private bool _fresh;
 
     private volatile bool _wanted;                // monitor je uključen i čeka slike
+    private volatile bool _presented;             // monitor je od uključenja prikazao bar jednu sliku
+
+    /// <summary>Monitor zaista prikazuje sliku (tek tada ekran računara sme da bude crn u načinu "Samo drugi ekran").</summary>
+    public bool IsPresenting => _wanted && _presented && _problem is null;
     private volatile string? _problem;            // greška pri čitanju slike, javlja se iz niti koja crta
     private volatile string? _extensionProblem;   // grafika ne može da crta veću površinu
     private GlReader? _reader;
@@ -117,6 +121,8 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Fu
         void TurnOff()
         {
             _wanted = false;
+            _presented = false;
+            redraw();   // ekran računara se vraća ako je bio crn ("Samo drugi ekran")
             if (screen is not null && applied.Extend) arranged(null);
             screen?.Dispose();
             screen = null;
@@ -142,6 +148,7 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Fu
             if (how.Extend) Arrange(screen.Size, how.OnLeft, how.Vertical);
 
             lock (_frames) _fresh = false;
+            _presented = false;
             _wanted = true;
             redraw();   // da slika stigne i kad se na desktopu ništa ne menja
         }
@@ -206,6 +213,11 @@ internal sealed class ExternalMonitor(string? primaryDevice, PixelSize panel, Fu
                     screen.Show(frame, frameSize);
                     _showMs += clock.Elapsed.TotalMilliseconds;
                     _shown++;
+                    if (!_presented)
+                    {
+                        _presented = true;
+                        redraw();   // prva slika je na monitoru: sada ekran računara sme da se zacrni
+                    }
                 }
 
                 if (Timing && _shown > 0 && sinceReport.Elapsed >= TimeSpan.FromSeconds(5))

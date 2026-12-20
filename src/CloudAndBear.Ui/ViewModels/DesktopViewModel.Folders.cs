@@ -15,6 +15,15 @@ public sealed class LauncherFolderViewModel : ViewModelBase
 
     public string Title { get; }
 
+    private bool _isDropTarget;
+
+    /// <summary>Program se upravo prevlači preko ove grupe.</summary>
+    public bool IsDropTarget
+    {
+        get => _isDropTarget;
+        set => Set(ref _isDropTarget, value);
+    }
+
     /// <summary>Ikona grupe u levoj koloni menija.</summary>
     public string Icon => Title switch
     {
@@ -86,6 +95,9 @@ public sealed partial class DesktopViewModel
             foreach (var folder in _launcherFolders) folder.IsSelected = folder.Title == value;
             Raise(nameof(FilteredApps));
             Raise(nameof(IsLauncherGrid));
+            Raise(nameof(IsFolderPanel));
+            Raise(nameof(FolderPanelTitle));
+            Raise(nameof(CanRenameFolder));
             SelectFirst();
         }
     }
@@ -113,7 +125,7 @@ public sealed partial class DesktopViewModel
         return OtherFolder;
     }
 
-    private string FolderOf(AppEntryViewModel entry) =>
+    public string FolderOf(AppEntryViewModel entry) =>
         Services.Settings.Current.LauncherGroups?.GetValueOrDefault(entry.App.Group) ?? DefaultFolderOf(entry);
 
     private string DefaultFolderOf(AppEntryViewModel entry) =>
@@ -242,6 +254,21 @@ public sealed partial class DesktopViewModel
 
         MoveToFolder(entry, name);
         LauncherFolder = name;
+    }
+
+    /// <summary>Program prevučen mišem na grupu u levoj koloni: ide u nju; na "Sve" se vraća u grupu koju mu daje sistem.</summary>
+    public void DropOnFolder(AppEntryViewModel entry, string folder)
+    {
+        foreach (var other in LauncherFolders) other.IsDropTarget = false;
+        if (folder != AllFolder && folder == FolderOf(entry)) return;
+
+        MoveToFolder(entry, folder == AllFolder ? null : folder);
+    }
+
+    /// <summary>Tokom prevlačenja: grupa pod mišem se ističe (null = nijedna).</summary>
+    public void MarkDropFolder(string? folder)
+    {
+        foreach (var other in LauncherFolders) other.IsDropTarget = other.Title == folder;
     }
 
     /// <summary>Program je premešten rukom (ne stoji u grupi koju mu daje sistem).</summary>

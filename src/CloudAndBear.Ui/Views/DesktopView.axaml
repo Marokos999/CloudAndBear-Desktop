@@ -256,14 +256,22 @@
             <ItemsControl x:Name="FolderList" ItemsSource="{Binding LauncherFolders}" IsVisible="{Binding ShowLauncherFolders}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:LauncherFolderViewModel">
-                  <Button Classes="tool folder" Classes.selected="{Binding IsSelected}" Tag="{Binding Icon}" Content="{Binding Title}"
+                  <Button Classes="tool folder" Classes.selected="{Binding IsSelected}" Classes.drop="{Binding IsDropTarget}" Tag="{Binding Icon}" Content="{Binding Title}"
                           Command="{Binding SelectCommand}" Focusable="False" PointerReleased="OnFolderReleased" />
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             </Border>
 
-            <ScrollViewer Grid.Column="1" MaxHeight="{Binding LauncherListHeight}" MinHeight="{Binding LauncherListMinHeight}" VerticalAlignment="Top" HorizontalScrollBarVisibility="Disabled">
+            <!-- izabrana grupa je zaobljena ploča: naziv, olovka (sopstvena grupa) i ikone -->
+            <Border x:Name="FolderPanel" Grid.Column="1" Classes.folderpanel="{Binding IsFolderPanel}" VerticalAlignment="Top">
+            <DockPanel>
+            <Grid x:Name="FolderPanelHeader" DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="8,4,4,8" IsVisible="{Binding IsFolderPanel}">
+              <TextBlock x:Name="FolderPanelTitle" Text="{Binding FolderPanelTitle}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <Button x:Name="FolderPanelRename" Grid.Column="1" Classes="tool" Tag="{x:Static vm:Icons.Edit}" Command="{Binding RenameFolderCommand}"
+                      IsVisible="{Binding CanRenameFolder}" Focusable="False" ToolTip.Tip="Promeni naziv grupe" />
+            </Grid>
+            <ScrollViewer MaxHeight="{Binding LauncherListHeight}" MinHeight="{Binding LauncherListMinHeight}" VerticalAlignment="Top" HorizontalScrollBarVisibility="Disabled">
               <ItemsControl x:Name="LauncherList" Classes.grid="{Binding IsLauncherGrid}" ItemsSource="{Binding FilteredApps}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:AppEntryViewModel">
@@ -296,6 +304,8 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </ScrollViewer>
+            </DockPanel>
+            </Border>
             </Grid>
 
             <!-- pretraga nalazi i strane Podešavanja i fajlove iz ličnog foldera -->
@@ -637,6 +647,16 @@
           <Ellipse Width="10" Height="10" Fill="{DynamicResource DangerBrush}" VerticalAlignment="Center" />
           <TextBlock x:Name="RecordText" Text="{Binding RecordingText}" VerticalAlignment="Center" />
           <Button x:Name="RecordStop" Content="Zaustavi" Command="{Binding ToggleRecordingCommand}" />
+        </StackPanel>
+      </Border>
+
+      <!-- neko je povezan na udaljeni desktop: oznaka stoji dok veza traje, sa dugmetom za prekid -->
+      <Border x:Name="RemoteBadge" Grid.Row="1" Classes="toast" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,0,12,12"
+              IsVisible="{Binding IsRemoteConnected}">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Ellipse Width="10" Height="10" Fill="{DynamicResource DangerBrush}" VerticalAlignment="Center" />
+          <TextBlock x:Name="RemoteText" Text="{Binding RemoteClientText}" VerticalAlignment="Center" />
+          <Button x:Name="RemoteDisconnect" Content="Prekini" Command="{Binding DisconnectRemoteCommand}" Focusable="False" />
         </StackPanel>
       </Border>
 

@@ -75,6 +75,7 @@ public partial class DesktopView : UserControl
     {
         _desktop = new DesktopViewModel(services);
         InitializeComponent();
+        InitEntryDrag();
         DataContext = _desktop;
         _desktop.CaptureScreen = CaptureScreen;
         _desktop.BeginRegionCapture = BeginSnip;
@@ -340,6 +341,48 @@ public partial class DesktopView : UserControl
         e.Handled = true;
         return true;
     }
+
+    // ---- prevlačenje programa iz spiska na grupu u levoj koloni ----
+    private AppEntryViewModel? _dragEntry;
+    private Point _dragFrom;
+    private bool _dragging;
+
+    private void InitEntryDrag()
+    {
+        // dugme samo troši pritisak i puštanje, pa se sluša pre njega
+        LauncherList.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            _dragging = false;
+            _dragEntry = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
+                ? (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<Button>().FirstOrDefault()?.DataContext as AppEntryViewModel : null;
+            _dragFrom = e.GetPosition(this);
+        }, RoutingStrategies.Tunnel);
+        AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            if (_dragEntry is null) return;
+
+            var at = e.GetPosition(this);
+            if (!_dragging && Math.Abs(at.X - _dragFrom.X) + Math.Abs(at.Y - _dragFrom.Y) < 10) return;
+
+            _dragging = true;
+            _desktop.MarkDropFolder(FolderAt(at)?.Title);
+        }, RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, (_, e) =>
+        {
+            var entry = _dragEntry;
+            _dragEntry = null;
+            if (entry is null || !_dragging) return;
+
+            _dragging = false;
+            _desktop.MarkDropFolder(null);
+            if (FolderAt(e.GetPosition(this)) is { } folder) _desktop.DropOnFolder(entry, folder.Title);
+        }, RoutingStrategies.Tunnel);
+    }
+
+    private LauncherFolderViewModel? FolderAt(Point at) => FolderList.IsEffectivelyVisible
+        ? FolderList.GetVisualDescendants().OfType<Button>().FirstOrDefault(b =>
+            b.DataContext is LauncherFolderViewModel && b.TranslatePoint(default, this) is { } origin && new Rect(origin, b.Bounds.Size).Contains(at))?.DataContext as LauncherFolderViewModel
+        : null;
 
     // desni klik na grupu u meniju: preimenovanje i brisanje sopstvene grupe
     private void OnFolderReleased(object? sender, PointerReleasedEventArgs e)

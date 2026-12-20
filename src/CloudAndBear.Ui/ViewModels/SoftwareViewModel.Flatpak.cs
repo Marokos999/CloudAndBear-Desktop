@@ -120,3 +120,75 @@ public sealed partial class SoftwareViewModel
             Ready = SearchAsync();
         }));
 }
+
+/// <summary>Baner na naslovnoj strani: klik traži ono što preporučuje.</summary>
+public sealed record StoreBanner(string Title, string Text, string Query);
+
+/// <summary>Kategorija na naslovnoj strani: klik traži programe te vrste.</summary>
+public sealed record StoreCategory(string Title, string Query, string Icon, System.Windows.Input.ICommand ShowCommand)
+{
+    public Avalonia.Media.Geometry IconData { get; } = Avalonia.Media.Geometry.Parse(Icon);
+}
+
+// Baner koji se smenjuje (pogled ga pomera na nekoliko sekundi) i kategorije ispod preporuka.
+public sealed partial class SoftwareViewModel
+{
+    private int _bannerIndex;
+    private IReadOnlyList<StoreCategory>? _categories;
+
+    public IReadOnlyList<StoreBanner> Banners { get; } =
+    [
+        new("Programi za tvoj računar", "Upiši ime ili opis programa, ili kreni od preporuka ispod.", ""),
+        new("Kancelarija bez pretplate", "LibreOffice: tekst, tabele i prezentacije.", "libreoffice"),
+        new("Slike i fotografije", "GIMP za obradu, Inkscape za crtanje.", "gimp"),
+        new("Filmovi i muzika", "VLC pušta skoro svaki zapis.", "vlc"),
+    ];
+
+    public int BannerIndex
+    {
+        get => _bannerIndex;
+        private set
+        {
+            if (!Set(ref _bannerIndex, value)) return;
+
+            Raise(nameof(Banner));
+            Raise(nameof(BannerDots));
+        }
+    }
+
+    public StoreBanner Banner => Banners[_bannerIndex];
+
+    /// <summary>Tačkice ispod banera: koja je strana na redu.</summary>
+    public IReadOnlyList<bool> BannerDots => [.. Banners.Select((_, i) => i == _bannerIndex)];
+
+    public System.Windows.Input.ICommand NextBannerCommand => new RelayCommand(() => MoveBanner(1));
+
+    public System.Windows.Input.ICommand PreviousBannerCommand => new RelayCommand(() => MoveBanner(-1));
+
+    /// <summary>Klik na baner: traži ono što preporučuje (prvi baner nema šta da traži).</summary>
+    public System.Windows.Input.ICommand OpenBannerCommand => new RelayCommand(() =>
+    {
+        if (Banner.Query.Length > 0) ShowQuery(Banner.Query);
+    });
+
+    public IReadOnlyList<StoreCategory> Categories => _categories ??=
+    [
+        Category("Internet", "web browser", Icons.Globe),
+        Category("Kancelarija", "office suite", Icons.File),
+        Category("Slike", "image editor", Icons.Image),
+        Category("Zvuk i video", "media player", Icons.Play),
+        Category("Razvoj", "integrated development environment", Icons.Terminal),
+        Category("Igre", "arcade game", Icons.Star),
+    ];
+
+    /// <summary>Sledeći (ili prethodni) baner, ukrug.</summary>
+    public void MoveBanner(int step) => BannerIndex = ((_bannerIndex + step) % Banners.Count + Banners.Count) % Banners.Count;
+
+    private StoreCategory Category(string title, string query, string icon) => new(title, query, icon, new RelayCommand(() => ShowQuery(query)));
+
+    private void ShowQuery(string query)
+    {
+        Query = query;
+        Ready = SearchAsync();
+    }
+}

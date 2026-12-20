@@ -130,3 +130,69 @@ public sealed partial class SettingsViewModel
         RequestedPage = title;
     }
 }
+
+/// <summary>Red na strani Dozvole programa: program, šta je tražio i da li mu je zabranjeno.</summary>
+public sealed class PermissionRow(string app, string kind, bool denied, Action<PermissionRow, bool> setDenied, Action<PermissionRow> forget) : ViewModelBase
+{
+    private bool _denied = denied;
+
+    public string App { get; } = app;
+
+    public string Kind { get; } = kind;
+
+    public string Name => DesktopViewModel.ShareAppName(App);
+
+    public string KindText => AppPermissions.KindText(Kind);
+
+    /// <summary>Zabranjeno: program se odbija bez pitanja.</summary>
+    public bool IsDenied
+    {
+        get => _denied;
+        set
+        {
+            if (Set(ref _denied, value)) setDenied(this, value);
+        }
+    }
+
+    public RelayCommand Forget => new(() => forget(this));
+}
+
+// Dozvole programa: ko je tražio deljenje ili snimak ekrana, sa zabranom po programu.
+public sealed partial class SettingsViewModel
+{
+    private IReadOnlyList<PermissionRow>? _permissions;
+
+    public IReadOnlyList<PermissionRow> Permissions => _permissions ??= BuildPermissions();
+
+    public bool HasPermissions => Permissions.Count > 0;
+
+    private IReadOnlyList<PermissionRow> BuildPermissions() =>
+    [
+        .. (_settings.Current.AppPermissions ?? new Dictionary<string, string>())
+            .Select(p => (Parts: p.Key.Split('|'), p.Value)).Where(p => p.Parts.Length == 2)
+            .OrderBy(p => p.Parts[0], StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Parts[1], StringComparer.Ordinal)
+            .Select(p => new PermissionRow(p.Parts[0], p.Parts[1], p.Value == AppPermissions.Deny, SetDenied, ForgetPermission)),
+    ];
+
+    private void SetDenied(PermissionRow row, bool denied) => _settings.Update(s => s with
+    {
+        AppPermissions = AppPermissions.With(s.AppPermissions, row.App, row.Kind, denied ? AppPermissions.Deny : AppPermissions.Ask),
+    });
+
+    private void ForgetPermission(PermissionRow row)
+    {
+        _settings.Update(s => s with { AppPermissions = AppPermissions.With(s.AppPermissions, row.App, row.Kind, null) });
+        RefreshPermissions();
+    }
+
+    /// <summary>Spisak iznova (novi program je pitao, ili je stavka obrisana).</summary>
+    public void RefreshPermissions()
+    {
+        var current = _settings.Current.AppPermissions?.Count ?? 0;
+        if (_permissions is not null && _permissions.Count == current) return;
+
+        _permissions = null;
+        Raise(nameof(Permissions));
+        Raise(nameof(HasPermissions));
+    }
+}
