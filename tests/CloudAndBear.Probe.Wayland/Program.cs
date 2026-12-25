@@ -14,6 +14,33 @@ if (args.Contains("--camera")) return CameraProbe.Run();
 if (args.Length == 4 && args[0] == "--camera-photo") return CameraProbe.Photo(args[1], int.Parse(args[2]), int.Parse(args[3]));
 if (args.Length >= 2 && args[0] == "--camera-shot") return CameraProbe.Shot(args[1], args.Length > 2 ? int.Parse(args[2]) : null);
 
+// Proba sa pravim programima na desktopu koji radi: prozor koji ispisuje koje vrste podataka program nudi kad se preko
+// njega nešto prevlači (npr. veza iz Firefoxa). Pokretanje: --drag-types /run/user/1000/wayland-cab [sekundi]
+if (args.Length >= 2 && args[0] == "--drag-types")
+{
+    using var catcher = new TestClient(args[1]);
+    catcher.UseInput();
+    catcher.MakeWindow("vrste prevlačenja");
+    var (shown, _) = catcher.Buffer(400, 300, 0xFF2266AA);
+    catcher.Surface.Attach(shown, 0, 0);
+    catcher.Surface.Commit();
+    var limit = TimeSpan.FromSeconds(args.Length > 2 ? int.Parse(args[2]) : 60);
+    var running = Stopwatch.StartNew();
+    string? printed = null;
+    while (running.Elapsed < limit && catcher.Display.Roundtrip() >= 0)
+    {
+        if (catcher.DragTypes is { } offered && string.Join(", ", offered) is var line && line != printed)
+        {
+            printed = line;
+            Console.WriteLine($"VRSTE ({catcher.OfferedActions}): {line}");
+        }
+
+        Thread.Sleep(10);
+    }
+
+    return 0;
+}
+
 const string Tiled = "5,6,7,8";
 var failures = 0;
 
@@ -973,6 +1000,21 @@ using (var fast = new TestClient(socket))
     sender.Events.Clear();
     senderWindow.PointerMove(14, 15);
     Check(Until(sender, () => sender.Events.Contains("enter 14 15")), $"prevlačenje u desktop: posle njega se pokazivač vraća programima ({string.Join("; ", sender.Events)})");
+
+    // veza iz Firefoxa: adresa pa naslov kao _NETSCAPE_URL, bez text/uri-list (tako nudi vezu ka fajlu iz spiska foldera)
+    sender.Events.Clear();
+    senderWindow.PointerButton(0x110, true);
+    Until(sender, () => sender.Events.Any(e => e.StartsWith("button")));
+    var linkDrag = sender.StartDrag("file:///home/marko/Preuzimanja/a%20b.txt\nNaslov veze", "text/x-moz-url", "_NETSCAPE_URL", "text/plain");
+    Check(Wait(() => host.IsDragging && host.DragHasFiles), "prevlačenje u desktop: veza iz pregledača (_NETSCAPE_URL) se prepoznaje kao fajl");
+    host.DragOverDesktop(true);
+    Check(Until(sender, () => linkDrag.Targets.LastOrDefault() == "_NETSCAPE_URL"), $"prevlačenje u desktop: izvoru se javlja vrsta koju nudi ({string.Join(",", linkDrag.Targets)})");
+    IReadOnlyList<string>? linked = null;
+    host.DropOnDesktop((paths, _) => linked = paths);
+    Check(Until(sender, () => linked is not null) && linked!.SequenceEqual(["/home/marko/Preuzimanja/a b.txt"]) && linkDrag.Sent.Contains("_NETSCAPE_URL"),
+        $"prevlačenje u desktop: iz veze se čita putanja fajla, naslov se preskače ({(linked is null ? "nije stiglo" : string.Join(" | ", linked))})");
+    Until(sender, () => linkDrag.Finished);
+    senderWindow.PointerButton(0x110, false);
     sender.Dispose();
     other.Dispose();
 }

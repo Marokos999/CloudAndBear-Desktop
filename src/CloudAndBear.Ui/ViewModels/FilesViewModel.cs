@@ -548,7 +548,8 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
         var incoming = paths.Where(p => !string.Equals(System.IO.Path.GetDirectoryName(p), into, StringComparison.Ordinal)).ToList();
         if (incoming.Count == 0)
         {
-            Status = paths.Count == 0 ? "Program nije poslao fajlove." : "To je već u ovoj fascikli.";
+            // veza ka strani na mreži (prevučena iz pregledača) nije fajl: ovde se spuštaju samo fajlovi sa ovog računara
+            Status = paths.Count == 0 ? "Ovde se spuštaju samo fajlovi sa ovog računara." : "To je već u ovoj fascikli.";
             return;
         }
 

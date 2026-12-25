@@ -255,14 +255,19 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
     `touch` i `rm` iz SSH-a: i nov i obrisan fajl se vide posle nekoliko sekundi (čitanje na 3 sekunde radi i na
     Linuxu; snimci `snapshots/vm/files-*.png`). U (30) je snimak verovatno napravljen pre isteka te 3 sekunde.
     Praćenje foldera to kašnjenje uklanja. VM `cab-secureboot-test` pri pokretanju traži lozinku diska (kuca je Marko),
-    a `sudo` u njemu traži lozinku, pa nov paket instalira on. Samo praćenje (inotify) na Linuxu **još nije probano**:
-    provere desktopa (`CloudAndBear.Checks.Desktop`) su za PC, na Linuxu uzimaju prave servise sistema i prekidaju se
-    na početku, pa ih u VM ne treba pokretati.
+    a `sudo` u njemu traži lozinku, pa nov paket instalira on (lozinku kuca u prozoru "Programi: nadogradnja").
+    **Praćenje provereno u VM** (paket `+202612252000`): fajl napravljen iz SSH-a pojavio se u spisku za manje od
+    0,6 s, tri puta zaredom (`snapshots/vm/brzo-*.png`). Provere desktopa (`CloudAndBear.Checks.Desktop`) su za PC:
+    na Linuxu uzimaju prave servise sistema i prekidaju se na početku, pa ih u VM ne treba pokretati.
 - (32) Urađeno 2026-12-25: fajl koji program prevlači (npr. iz pregledača ili drugog upravnika fajlova) spušta se na
   naš prozor Fajlovi i kopira u folder koji on pokazuje. Provere prolaze na PC-u; kompozitor je proveren u VM
   probnim programom protiv prave `libwayland-client` (`tests/CloudAndBear.Probe.Wayland`, 204 provere, 8 novih:
   odredište i radnja izvoru, leave prozoru programa, čitanje spiska, `dnd_finished`, prekid bez fajlova).
-  **Sa pravim programom (Firefox, Chrome) i mišem na uređaju još nije probano.**
+  Proba sa Firefoxom u VM (paket `+202612252000`): veza ka fajlu prevučena iz Firefoxovog spiska foldera **nije
+  primljena**, jer Firefox vezu ne nudi kao `text/uri-list` nego kao `_NETSCAPE_URL` i `text/x-moz-url` (vrste
+  pročitane probnim prozorom: `CloudAndBear.Probe.Wayland --drag-types /run/user/1000/wayland-cab`). Popravljeno:
+  desktop čita adresu i iz `_NETSCAPE_URL` (`Seat.FileType`), probni program u VM 207 provera. **Sa novim paketom i
+  mišem još nije ponovljeno**; Chrome i upravnici fajlova (Nautilus, Dolphin) nisu probani.
   - Kompozitor (`CloudAndBear.Wayland/Drag.cs`): desktop je odredište (`DragOverDesktop`, `DropOnDesktop`). Izvor
     dobija `target(text/uri-list)` i radnju (kopiranje; premeštanje samo kad izvor kopiranje ne dozvoljava), pri
     puštanju `dnd_drop_performed`, desktop čita spisak adresa kroz cev (najviše 1 MB, 5 s), pa `dnd_finished`.
@@ -285,6 +290,15 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   - Korpa u bočnoj traci nije odredište (u korpu ide taster Delete ili meni).
   - Pažnja pri probi: puštanje reda nad susednim folderom ga premešta bez pitanja (kao u GNOME Fajlovima); poruka u
     dnu prozora kaže gde je otišao, a povratak je prevlačenjem nazad. Ako Marku zasmeta, dodati pitanje ili poništavanje.
+- (35) Nađeno probom u VM 2026-12-25 i popravljeno: **klik miša na uređaju nije nosio Ctrl, Shift, Alt ni Super**
+  (miš čita libinput, tastaturu čitamo sami, pa događaj miša nije znao šta je pritisnuto). Zato Ctrl+klik u Fajlovima
+  nije dodavao red u izbor, iako provere na PC-u prolaze (tamo modifikatore daje sistem). Sada `PointerInput` uzima
+  pritisnute modifikatore od tastature (`KeyTranslator.Modifiers`) za klik, pomeranje i točkić. Važi za ceo desktop
+  (Shift+klik u spiskovima, Ctrl pri prevlačenju, Ctrl+točkić). Provere uređaja 152; **mišem u VM još nije ponovljeno**.
+- (36) Usput potvrđeno u VM 2026-12-25: dnevna tiha provera ažuriranja i obaveštenje ("Nadogradnji koje čekaju: 4"),
+  kartica Ažuriranja u Programima i "Nadogradi sve" sa pomoćnikom (`apt-run`, traži lozinku administratora, paket
+  nadograđen sa `+202612201151` na `+202612252000`, desktop se sam ponovo podigao), Super+E, Super+B (Firefox),
+  slaganje prozora na Super+T, prevlačenje veze unutar Firefoxa (na traku kartica).
 - **I dalje ostaje:**
   - Orca i AT-SPI;
     vremenska prognoza u traci (spoljni servis); particionisanje diskova; SELinux i prelazak na `firewalld` (traže

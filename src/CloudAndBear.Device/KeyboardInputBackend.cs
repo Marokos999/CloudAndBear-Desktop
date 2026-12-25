@@ -34,6 +34,11 @@ public sealed class KeyboardInputBackend : IInputBackend
         _keys = settings.Current.KeysOrDefault();
         // promena rasporeda ide na UI nit (menja traku)
         _translator = new KeyTranslator(layouts, () => Dispatcher.UIThread.Post(layouts.Next)) { NumLock = _keys.NumLock };
+        // miš i tastaturu čitaju različite niti: događaj miša uzima modifikatore u trenutku kad nastane
+        _pointer.KeyModifiers = () =>
+        {
+            lock (_translator) return _translator.Modifiers;
+        };
         locks.Set(_keys.NumLock, false);
         locks.Changed += ShowLocks;
     }

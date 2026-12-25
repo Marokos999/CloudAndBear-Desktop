@@ -56,8 +56,16 @@ KeyResult K(KeyTranslator t, int code, int value = 1) => t.OnKey(code, value)!.V
 
     K(t, LShift);
     Check(K(t, A).Text == "A" && K(t, One).Text == "!" && K(t, A).Modifiers == RawInputModifiers.Shift, "US: Shift daje velika slova i znakove");
+    Check(t.Modifiers == RawInputModifiers.Shift, "Modifikatori: pritisnut Shift se vidi i bez novog tastera (čita ga miš za klik uz Shift)");
     K(t, LShift, 0);
     Check(K(t, A).Text == "a", "US: posle Shift-a opet mala slova");
+    t.OnKey(29, 1);
+    Check(t.Modifiers == RawInputModifiers.Control, "Modifikatori: pritisnut Ctrl (klik uz Ctrl bira još jednu stavku)");
+    t.OnKey(29, 0);
+    Check(t.Modifiers == RawInputModifiers.None, "Modifikatori: posle otpuštanja nema nijednog");
+    t.OnKey(29, 1);
+    t.ReleaseAll();
+    Check(t.Modifiers == RawInputModifiers.None, "Modifikatori: isključena tastatura ih skida");
 
     K(t, Caps);
     K(t, Caps, 0);

@@ -158,12 +158,22 @@ internal sealed partial class Seat
 
         LeavePointer();   // po protokolu: tokom prevlačenja programi nemaju pokazivač
         _drag = new Drag(new ClientDragSource(source));
-        _dragHasFiles = source.Types.Contains(FileListType);
+        _dragHasFiles = FileType(source.Types) is not null;
         _dragActive = true;
     }
 
     /// <summary>Vrsta kojom programi prenose fajlove: spisak adresa (RFC 2483).</summary>
     public const string FileListType = "text/uri-list";
+
+    /// <summary>
+    /// Vrsta kojom Firefox prenosi vezu (adresa, pa naslov u sledećem redu, UTF-8). Vezu ka fajlu na ovom računaru
+    /// (npr. iz spiska foldera u pregledaču) nudi samo tako, bez <c>text/uri-list</c>: provereno u VM 2026-12-25.
+    /// </summary>
+    public const string LinkType = "_NETSCAPE_URL";
+
+    /// <summary>Vrsta iz koje desktop čita adrese fajlova, prva koju izvor nudi; null kad ne nudi nijednu.</summary>
+    public static string? FileType(IReadOnlyList<string> offered) =>
+        offered.Contains(FileListType) ? FileListType : offered.Contains(LinkType) ? LinkType : null;
 
     /// <summary>Najduži spisak adresa koji desktop prima od programa.</summary>
     private const int FileListLimit = 1_000_000;
@@ -196,11 +206,11 @@ internal sealed partial class Seat
         }
 
         var action = DesktopAction(source.Actions);
-        if (action == DndAction.None || !source.Types.Contains(FileListType)) return;
+        if (action == DndAction.None || FileType(source.Types) is not { } type) return;
 
         DragLeave(drag);   // prozor programa nad kojim je prevlačenje bilo dobija leave
         drag.OverDesktop = true;
-        source.Target(FileListType);
+        source.Target(type);
         source.Action(action);
     }
 
@@ -223,7 +233,7 @@ internal sealed partial class Seat
         drag.Dropped = true;
         _dragActive = false;
         source.DropPerformed();
-        source.Send(FileListType, write);   // server zatvara svoj kraj cevi posle slanja
+        source.Send(FileType(source.Types) ?? FileListType, write);   // server zatvara svoj kraj cevi posle slanja
         new Thread(() =>
         {
             var bytes = Pipe.ReadAll(read, FileListLimit, TimeSpan.FromSeconds(5));

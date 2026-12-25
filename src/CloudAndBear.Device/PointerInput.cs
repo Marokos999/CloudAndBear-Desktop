@@ -84,6 +84,16 @@ public sealed class PointerInput
     private IInputRoot? _root;
     private Point _pos;
     private RawInputModifiers _buttons;
+
+    /// <summary>
+    /// Modifikatori tastature koji su sada pritisnuti (daje ih tastatura, koju čita druga nit). Bez njih klik uz Ctrl ili
+    /// Shift stiže kao običan klik.
+    /// </summary>
+    public Func<RawInputModifiers>? KeyModifiers { get; set; }
+
+    private const RawInputModifiers KeyMask = RawInputModifiers.Shift | RawInputModifiers.Control | RawInputModifiers.Alt | RawInputModifiers.Meta;
+
+    private RawInputModifiers Keys() => (KeyModifiers?.Invoke() ?? RawInputModifiers.None) & KeyMask;
     private volatile Rect[]? _screens;
 
     /// <summary>Ekrani proširene radne površine: miš ostaje na njima. Null = jedan ekran.</summary>
@@ -295,7 +305,7 @@ public sealed class PointerInput
 
         var time = (ulong)Environment.TickCount64;
         var pos = _pos;
-        var buttons = _buttons;
+        var buttons = _buttons | Keys();
         Dispatcher.UIThread.Post(() => onInput(new RawMouseWheelEventArgs(_mouse, time, root, pos, new Vector(0, steps), buttons)));
     }
 
@@ -314,7 +324,7 @@ public sealed class PointerInput
         var delta = new Vector(-Value(1), -Value(0)) * factor;
         var time = (ulong)Environment.TickCount64;
         var pos = _pos;
-        var buttons = _buttons;
+        var buttons = _buttons | Keys();
         Dispatcher.UIThread.Post(() => onInput(new RawMouseWheelEventArgs(_mouse, time, root, pos, delta, buttons)));
     }
 
@@ -326,7 +336,7 @@ public sealed class PointerInput
 
         var time = (ulong)Environment.TickCount64;
         var pos = _pos;
-        var buttons = _buttons;
+        var buttons = _buttons | Keys();
         Dispatcher.UIThread.Post(() => onInput(new RawPointerEventArgs(_mouse, time, root, type, pos, buttons)));
     }
 }

@@ -27,6 +27,12 @@ public sealed class KeyTranslator
 
     public bool CapsLock => _caps;
 
+    /// <summary>
+    /// Modifikatori koji su sada pritisnuti (Shift, Ctrl, Alt, Super). Čita ih i miš: klik uz Ctrl ili Shift mora da ih
+    /// nosi, inače izbor više stavki, kopiranje pri prevlačenju i slično ne rade.
+    /// </summary>
+    public RawInputModifiers Modifiers => _mods;
+
     public KeyTranslator(IKeyboardLayoutService layouts, Action? toggleLayout = null)
     {
         _layouts = layouts;
