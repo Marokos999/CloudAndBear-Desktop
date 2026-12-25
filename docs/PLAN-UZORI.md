@@ -304,6 +304,13 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   (pola ekrana pri slaganju) tekst na kartici Ažuriranja se lomio slovo po slovo, jer su ga dugmad "Proveri" i
   "Nadogradi sve" stiskala. Tekst sada ima ceo red, dugmad i vreme poslednje provere su ispod i prelamaju se; kolone
   spiska paketa su srazmerne širini (ranije 260 tačaka za ime).
+  Potvrđeno u VM (paket `+202612252101`): u prozoru od četvrtine ekrana tekst i dugmad su čitljivi.
+- (38) Markova primedba 2026-12-25 ("pogledaj na šta liči terminal") i popravka: pozdravna tabla u Terminalu
+  (fastfetch) je široka oko 95 kolona, a Terminal u pola ekrana ima oko 70, pa su se redovi prelamali i kvarili crtež.
+  Sada se tabla prilagođava širini (`PtyTerminalService.FetchThenShell`): od 86 kolona crtež i tabla, od 58 samo tabla,
+  ispod toga ništa. Red procesora je samo ime (bez takta i zauzeća), a red "sistem" piše ime i verziju iz
+  `/etc/os-release` (ranije "CloudAndBear (Debian 0.1 (trixie))", gde je 0.1 naša verzija, ne Debianova).
+  Naredba je probana u VM preko SSH-a na 120, 70 i 50 kolona; **u samom Terminalu sa novim paketom još nije**.
 - **I dalje ostaje:**
   - Orca i AT-SPI;
     vremenska prognoza u traci (spoljni servis); particionisanje diskova; SELinux i prelazak na `firewalld` (traže

@@ -12,9 +12,18 @@ namespace CloudAndBear.Ui.Terminal;
 /// </summary>
 public sealed class PtyTerminalService : ITerminalService
 {
-    // ispis sistema (uzor ML4W): fastfetch pa prijavna ljuska; SHELL je već razrešen za nalog bez prijave
-    private const string FetchThenShell = "[ -f /usr/share/cloudandbear/fastfetch.jsonc ] && command -v fastfetch > /dev/null 2>&1 "
-        + "&& fastfetch -c /usr/share/cloudandbear/fastfetch.jsonc; exec \"$SHELL\" -l";
+    /// <summary>Od koliko kolona staje cela tabla sa crtežom (crtež 28 + tabla do 54), a od koliko tabla bez crteža.</summary>
+    public const int FetchWithLogoColumns = 86, FetchColumns = 58;
+
+    // Ispis sistema (uzor ML4W): fastfetch pa prijavna ljuska; SHELL je već razrešen za nalog bez prijave. Tabla se
+    // prilagođava širini prozora, jer se redovi duži od prozora prelamaju i kvare crtež (nađeno u VM 2026-12-25, terminal
+    // u pola ekrana ima oko 70 kolona): širok prozor dobija crtež i tablu, uži samo tablu, a vrlo uzak ništa. Kratko
+    // čekanje pre čitanja širine: ljuska kreće sa početnom veličinom, a prava stiže kad se prozor rasporedi.
+    internal const string FetchThenShell = "if [ -f /usr/share/cloudandbear/fastfetch.jsonc ] && command -v fastfetch > /dev/null 2>&1; then "
+        + "sleep 0.2; c=$(stty size 2> /dev/null); c=${c#* }; "
+        + "if [ \"${c:-0}\" -ge 86 ]; then fastfetch -c /usr/share/cloudandbear/fastfetch.jsonc; "
+        + "elif [ \"${c:-0}\" -ge 58 ]; then fastfetch -c /usr/share/cloudandbear/fastfetch.jsonc --logo none; fi; "
+        + "fi; exec \"$SHELL\" -l";
 
     private readonly Func<bool> _showFetch;
 
