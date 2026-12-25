@@ -270,17 +270,19 @@
     <!-- Ažuriranja: šta čeka, kad je poslednji put provereno -->
     <Border Grid.Row="1" Classes="card" IsVisible="{Binding IsUpdates}">
       <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-          <TextBlock Classes="updates-text" Text="{Binding UpdatesText}" TextWrapping="Wrap" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Classes="tool check" Tag="{x:Static vm:Icons.Refresh}" Content="Proveri" Command="{Binding CheckUpdates}" />
-          <Button Grid.Column="2" Classes="accent upgrade" Content="Nadogradi sve" Command="{Binding UpgradeAll}" />
-        </Grid>
-        <TextBlock Grid.Row="1" Classes="caption muted last-check" Text="{Binding LastCheckText}" />
+        <!-- tekst ima ceo red, a dugmad su ispod i prelamaju se: u uskom prozoru (pola ekrana pri slaganju) dugmad pored
+             teksta su ga stiskala na jedno slovo po redu (nađeno u VM 2026-12-25) -->
+        <TextBlock Classes="updates-text" Text="{Binding UpdatesText}" TextWrapping="Wrap" />
+        <WrapPanel Grid.Row="1" ItemSpacing="8" LineSpacing="6">
+          <Button Classes="tool check" Tag="{x:Static vm:Icons.Refresh}" Content="Proveri" Command="{Binding CheckUpdates}" />
+          <Button Classes="accent upgrade" Content="Nadogradi sve" Command="{Binding UpgradeAll}" />
+          <TextBlock Classes="caption muted last-check" Text="{Binding LastCheckText}" VerticalAlignment="Center" />
+        </WrapPanel>
         <ScrollViewer Grid.Row="2" IsVisible="{Binding HasUpdates}">
           <ItemsControl ItemsSource="{Binding Updates}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:UpdateRow">
-                <Grid ColumnDefinitions="260,*" Margin="0,2">
+                <Grid ColumnDefinitions="2*,3*" ColumnSpacing="12" Margin="0,2">
                   <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Versions}" TextTrimming="CharacterEllipsis" />
                 </Grid>
@@ -297,7 +299,7 @@
           <ItemsControl ItemsSource="{Binding Firmware}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:UpdateRow">
-                <Grid ColumnDefinitions="260,*" Margin="0,2">
+                <Grid ColumnDefinitions="2*,3*" ColumnSpacing="12" Margin="0,2">
                   <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Versions}" TextTrimming="CharacterEllipsis" />
                 </Grid>

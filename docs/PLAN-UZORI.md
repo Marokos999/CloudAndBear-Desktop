@@ -266,8 +266,9 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   Proba sa Firefoxom u VM (paket `+202612252000`): veza ka fajlu prevučena iz Firefoxovog spiska foldera **nije
   primljena**, jer Firefox vezu ne nudi kao `text/uri-list` nego kao `_NETSCAPE_URL` i `text/x-moz-url` (vrste
   pročitane probnim prozorom: `CloudAndBear.Probe.Wayland --drag-types /run/user/1000/wayland-cab`). Popravljeno:
-  desktop čita adresu i iz `_NETSCAPE_URL` (`Seat.FileType`), probni program u VM 207 provera. **Sa novim paketom i
-  mišem još nije ponovljeno**; Chrome i upravnici fajlova (Nautilus, Dolphin) nisu probani.
+  desktop čita adresu i iz `_NETSCAPE_URL` (`Seat.FileType`), probni program u VM 207 provera. **Provereno mišem u VM** (paket `+202612252044`):
+  veza ka fajlu iz Firefoxa spuštena u Fajlove se kopira, i na prazno ("Spusti u: marokos") i na red foldera ("Kopirano u
+  Arhiva: iz-firefoxa.txt."). Chrome i upravnici fajlova (Nautilus, Dolphin) nisu probani.
   - Kompozitor (`CloudAndBear.Wayland/Drag.cs`): desktop je odredište (`DragOverDesktop`, `DropOnDesktop`). Izvor
     dobija `target(text/uri-list)` i radnju (kopiranje; premeštanje samo kad izvor kopiranje ne dozvoljava), pri
     puštanju `dnd_drop_performed`, desktop čita spisak adresa kroz cev (najviše 1 MB, 5 s), pa `dnd_finished`.
@@ -276,12 +277,12 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
     primaju; fajl spušten u folder u kom već jeste ostaje gde je; adrese sa mreže se preskaču (`FileUriList`).
   - Nije urađeno: ikone na radnoj površini kao odredište, sadržaj koji nije fajl (slika ili tekst prevučen iz
     pregledača).
-- (33) Urađeno 2026-12-25 (provere prolaze na PC-u; **na uređaju još nije probano**): više izabranih redova u
+- (33) Urađeno 2026-12-25 (provere prolaze na PC-u; u VM mišem: Ctrl+klik bira dva reda, paket `+202612252044`; na uređaju ne): više izabranih redova u
   Fajlovima. Ctrl ili Shift uz klik i Ctrl+A; kopiraj, iseci, u korpu, obriši trajno i vrati iz korpe važe za sve
   izabrane (brisanje pita jednom, "2 stavke"); preimenovanje i otvaranje su za jedan red; meni na desni klik se
   prilagođava; izbor ostaje i kad se spisak iscrta iznova. Prevlačenje reda iz izbora nosi sve izabrane fajlove
   programu (oznaka "ime i još N").
-- (34) Urađeno 2026-12-25 (provere prolaze na PC-u; **na uređaju još nije probano**): prevlačenje unutar Fajlova i
+- (34) Urađeno 2026-12-25 (provere prolaze na PC-u; u VM mišem: dva izabrana reda prevučena na folder, "Premešteno u Arhiva: 2 stavke."; na uređaju ne): prevlačenje unutar Fajlova i
   folder kao odredište.
   - Red (ili više izabranih) prevučen na red foldera u spisku, na mesto u bočnoj traci ili u drugi prozor Fajlova se
     tu **premešta**; uz Ctrl se kopira. Oznaka uz pokazivač kaže šta će biti ("Premesti u Documents: ime").
@@ -294,11 +295,15 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   (miš čita libinput, tastaturu čitamo sami, pa događaj miša nije znao šta je pritisnuto). Zato Ctrl+klik u Fajlovima
   nije dodavao red u izbor, iako provere na PC-u prolaze (tamo modifikatore daje sistem). Sada `PointerInput` uzima
   pritisnute modifikatore od tastature (`KeyTranslator.Modifiers`) za klik, pomeranje i točkić. Važi za ceo desktop
-  (Shift+klik u spiskovima, Ctrl pri prevlačenju, Ctrl+točkić). Provere uređaja 152; **mišem u VM još nije ponovljeno**.
+  (Shift+klik u spiskovima, Ctrl pri prevlačenju, Ctrl+točkić). Provere uređaja 152; potvrđeno mišem u VM (`+202612252044`, Ctrl+klik); Shift+klik i Ctrl pri prevlačenju nisu probani.
 - (36) Usput potvrđeno u VM 2026-12-25: dnevna tiha provera ažuriranja i obaveštenje ("Nadogradnji koje čekaju: 4"),
   kartica Ažuriranja u Programima i "Nadogradi sve" sa pomoćnikom (`apt-run`, traži lozinku administratora, paket
   nadograđen sa `+202612201151` na `+202612252000`, desktop se sam ponovo podigao), Super+E, Super+B (Firefox),
   slaganje prozora na Super+T, prevlačenje veze unutar Firefoxa (na traku kartica).
+- (37) Nađeno u VM 2026-12-25 i popravljeno (provere na PC-u; u VM još nije ponovljeno): u uskom prozoru Programa
+  (pola ekrana pri slaganju) tekst na kartici Ažuriranja se lomio slovo po slovo, jer su ga dugmad "Proveri" i
+  "Nadogradi sve" stiskala. Tekst sada ima ceo red, dugmad i vreme poslednje provere su ispod i prelamaju se; kolone
+  spiska paketa su srazmerne širini (ranije 260 tačaka za ime).
 - **I dalje ostaje:**
   - Orca i AT-SPI;
     vremenska prognoza u traci (spoljni servis); particionisanje diskova; SELinux i prelazak na `firewalld` (traže
