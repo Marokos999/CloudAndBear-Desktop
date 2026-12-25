@@ -79,6 +79,34 @@ public sealed class FileService : IFileService
         }
     });
 
+    public IDisposable? Watch(string path, Action changed)
+    {
+        FileSystemWatcher? watcher = null;
+        try
+        {
+            if (!Directory.Exists(path)) return null;
+
+            // na Linuxu ide preko inotify-a; podfolderi se ne prate (spisak pokazuje samo ovaj folder)
+            watcher = new FileSystemWatcher(path)
+            {
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
+            };
+            watcher.Created += (_, _) => changed();
+            watcher.Deleted += (_, _) => changed();
+            watcher.Changed += (_, _) => changed();
+            watcher.Renamed += (_, _) => changed();
+            watcher.Error += (_, _) => changed();   // događaji su izgubljeni (previše izmena odjednom): folder se čita iznova
+            watcher.EnableRaisingEvents = true;
+            return watcher;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or PlatformNotSupportedException)
+        {
+            // nema više mesta za praćenje (fs.inotify.max_user_watches) ili folder upravo nestao: ostaje čitanje na 3 sekunde
+            watcher?.Dispose();
+            return null;
+        }
+    }
+
     private static FileEntry Entry(FileSystemInfo info)
     {
         var isLink = info.LinkTarget is not null;

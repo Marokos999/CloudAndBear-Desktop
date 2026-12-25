@@ -247,8 +247,15 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
     ponovljenoj probi sa pauzama nije: uzrok nije nađen.
   - Nije probano: "Izvuci tekst" (nema `tesseract-ocr`), dok po okruženju i Super+Shift+N (jedan ekran, dok je u
     ovom izgledu sakriven), prevlačenje između dva različita programa.
+- (31) Urađeno 2026-12-25 (provere prolaze na PC-u; **na uređaju i u VM još nije probano**): Fajlovi prate izmene
+  foldera koji pokazuju (`IFileService.Watch`, `FileSystemWatcher`, na Linuxu inotify): fajl koji drugi program napravi,
+  obriše ili preimenuje vidi se za oko 150 ms, bez ponovnog ulaska u folder. Čitanje na 3 sekunde ostaje kao rezerva
+  (folder koji ne može da se prati, mrežni disk).
+  - Uzrok nalaza iz (30) **nije dokazan**: čitanje na 3 sekunde je postojalo i na PC-u radi (izmena se vidi i bez
+    praćenja), pa nije jasno zašto u VM obrisani fajlovi nisu nestali. VM `cab-secureboot-test` za ponovnu probu traži
+    lozinku diska pri pokretanju (kuca je Marko). Probati: otvoriti Fajlove, pa iz SSH-a `touch ~/proba.txt` i
+    `rm ~/proba.txt`; ako se ni tada ne vidi, uzrok je drugde (časovnik ili crtanje spiska), ne u čitanju.
 - **I dalje ostaje:**
-  - Fajlovi: praćenje izmena foldera spolja.
   - Prevlačenje iz tuđih programa u naše Fajlove (obrnut smer), i više izabranih fajlova odjednom i slika iz programa u naš međuspremnik; Orca i AT-SPI;
     vremenska prognoza u traci (spoljni servis); particionisanje diskova; SELinux i prelazak na `firewalld` (traže
     Marka uz uređaj i `sudo`); dok na drugom monitoru.
@@ -258,7 +265,7 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   - Dozvole za kameru i mikrofon: obični programi čitaju `/dev/video*` i zvuk direktno, pa desktop zabranu ne može da
     sprovede; ima smisla tek za Flatpak programe.
   - Centar programa: ocene (spoljni servis), snimci ekrana programa (preuzimanje sa mreže), Flatpak u istom spisku.
-- Sledeće: proba stavki (19) i (20) na uređaju (pomoćnik za ažuriranja, `lpadmin`, `scanimage`, `ffmpeg`, `espeak-ng`,
+- Sledeće: proba stavke (31) (Fajlovi i izmena foldera spolja), pa proba stavki (19) i (20) na uređaju (pomoćnik za ažuriranja, `lpadmin`, `scanimage`, `ffmpeg`, `espeak-ng`,
   `gocryptfs`, monitor iznad/ispod, `pdftoppm`, `flatpak`, umanjene slike prozora spoljnih programa u pregledu,
   "Samo drugi ekran", `kdeconnect-cli`) i (22): VNC klijent kroz SSH tunel (slika, miš, tastatura, brzina).
 

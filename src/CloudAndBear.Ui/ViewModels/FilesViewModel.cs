@@ -336,6 +336,42 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
         await (_reading = ReadAsync());
     }
 
+    // ---- praćenje izmena foldera (i onih koje napravi drugi program) ----
+
+    /// <summary>Koliko se čeka posle prve izmene pre čitanja: kopiranje javlja mnogo izmena zaredom, a čita se jednom.</summary>
+    private static readonly TimeSpan WatchDelay = TimeSpan.FromMilliseconds(150);
+
+    private IDisposable? _watch;
+    private string? _watched;
+    private int _watchPending;
+    private bool _disposed;
+
+    /// <summary>
+    /// Prati folder koji se prikazuje. Poziva se pre čitanja, da izmena tokom čitanja ne promakne. Kad praćenje ne uspe
+    /// (folder još ne postoji), pokušava ponovo pri sledećem čitanju; do tada važi čitanje na 3 sekunde.
+    /// </summary>
+    private void WatchFolder(string path)
+    {
+        if (_watch is not null && _watched == path) return;
+
+        _watch?.Dispose();
+        _watched = path;
+        _watch = _files.Watch(path, OnFolderChanged);
+    }
+
+    // stiže sa pozadinske niti, često više puta zaredom: prva izmena zakazuje jedno čitanje, ostale ga samo čekaju
+    private void OnFolderChanged()
+    {
+        if (Interlocked.Exchange(ref _watchPending, 1) == 1) return;
+
+        Dispatcher.UIThread.Post(async () =>
+        {
+            await Task.Delay(WatchDelay);
+            Interlocked.Exchange(ref _watchPending, 0);
+            if (!_disposed) await RefreshAsync();
+        });
+    }
+
     private async Task ReadAsync()
     {
         try
@@ -348,10 +384,17 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
             }
 
             var path = Path;
+            WatchFolder(path);
             var listing = await _files.ListAsync(path);
             if (path != Path) return;   // u međuvremenu se prešlo u drugi folder
 
             Problem = listing.Error ?? "";
+            if (listing.Error is not null)
+            {
+                // folder je nestao: staro praćenje ne važi, a novo se pravi kad se folder ponovo pojavi
+                _watch?.Dispose();
+                _watch = null;
+            }
             var changed = _entries is null || !listing.Entries.SequenceEqual(_entries);
             _entries = listing.Entries;
             if (changed) ShowEntries();
@@ -432,7 +475,10 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
         _timer.Stop();
+        _watch?.Dispose();
+        _watch = null;
         _clipboard.Changed -= OnClipboardChanged;
     }
 }

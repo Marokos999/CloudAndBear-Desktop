@@ -22,6 +22,13 @@ public interface IFileService
 
     Task<FileListing> ListAsync(string path);
 
+    /// <summary>
+    /// Javlja kad se u folderu nešto promeni (novi, obrisan, preimenovan ili izmenjen fajl), i kad to uradi drugi program.
+    /// Poziv stiže sa pozadinske niti i može da se ponovi više puta za jednu izmenu. Vraća null kad folder ne može da se
+    /// prati (ne postoji, sistem nema više mesta za praćenje); praćenje prestaje kad se vraćeni objekat oslobodi.
+    /// </summary>
+    IDisposable? Watch(string path, Action changed);
+
     Task<string?> CreateFolderAsync(string parent, string name);
 
     Task<string?> RenameAsync(string path, string name);

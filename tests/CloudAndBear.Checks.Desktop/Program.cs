@@ -2001,6 +2001,35 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     Wait(vm.Open.ExecuteAsync());
     Pump();
     Check(fdv.IsNoticeVisible && fdv.Notice.Contains("još ne otvara") && fdv.Windows.Count == 1, $"Fajlovi: vrsta koju desktop ne otvara ('{fdv.Notice}')");
+
+    // izmena foldera spolja (drugi program briše i pravi fajl): spisak je prati sam, bez ponovnog ulaska u folder.
+    // Dve izmene zaredom, obe brzo: čitanje na 3 sekunde može slučajno da pogodi prvu, drugu ne može.
+    long SeenAfter(Func<bool> done)
+    {
+        var seen = System.Diagnostics.Stopwatch.StartNew();
+        using var loop = new CancellationTokenSource();
+        // časovnici dispečera idu samo u njegovoj petlji; ona staje čim se izmena vidi, a najkasnije posle 6 s
+        var poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
+        poll.Tick += (_, _) =>
+        {
+            if (done() || seen.Elapsed > TimeSpan.FromSeconds(6)) loop.Cancel();
+        };
+        poll.Start();
+        Dispatcher.UIThread.MainLoop(loop.Token);
+        poll.Stop();
+        return seen.ElapsedMilliseconds;
+    }
+    File.Delete(Path.Combine(service.Home, "arhiva.rar"));
+    File.WriteAllText(Path.Combine(service.Home, "spolja.txt"), "x");
+    var seenFirst = SeenAfter(() => !Rows().Contains("arhiva.rar") && Rows().Contains("spolja.txt"));
+    Settle();
+    Check(!Rows().Contains("arhiva.rar") && Rows().Contains("spolja.txt") && !Texts().Contains("arhiva.rar") && Texts().Contains("spolja.txt"),
+        $"Fajlovi: izmena spolja se vidi sama ({Rows()}, {seenFirst} ms)");
+    File.Delete(Path.Combine(service.Home, "spolja.txt"));
+    var seenSecond = SeenAfter(() => !Rows().Contains("spolja.txt"));
+    Settle();
+    Check(!Rows().Contains("spolja.txt") && !Texts().Contains("spolja.txt") && seenFirst < 1500 && seenSecond < 1500,
+        $"Fajlovi: izmena spolja se vidi odmah, bez čekanja na čitanje ({seenFirst} ms, {seenSecond} ms)");
     Wait(vm.GoAsync(Path.Combine(service.Home, "nema-me")));
     Settle();
     Check(vm.HasProblem && vm.Problem.Contains("ne postoji"), $"Fajlovi: nestao folder ('{vm.Problem}')");
@@ -4000,6 +4029,9 @@ if (wall is not null)
     Check(!pd.IsScreenDimmed, "Napajanje: posle 4 minuta ekran nije potamneo");
     pd.CheckIdle(idleStart.AddMinutes(5).AddSeconds(-5));
     Pump();
+    // časovnik desktopa (jednom u sekundi) ume da okine baš u ovom Pump-u i proveri mirovanje po pravom satu, što
+    // skida zatamnjenje; provera se zato ponavlja, a pogled prati svojstvo odmah (vezivanje ne čeka dispečera)
+    pd.CheckIdle(idleStart.AddMinutes(5).AddSeconds(-5));
     Check(pd.IsScreenDimmed && !pd.IsScreenOff && One<Border>("ScreenDimCover").IsVisible, "Napajanje: pet sekundi pre gašenja ekran potamni");
     pd.NotifyActivity();
     Pump();
