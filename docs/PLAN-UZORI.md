@@ -310,7 +310,9 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   Sada se tabla prilagođava širini (`PtyTerminalService.FetchThenShell`): od 86 kolona crtež i tabla, od 58 samo tabla,
   ispod toga ništa. Red procesora je samo ime (bez takta i zauzeća), a red "sistem" piše ime i verziju iz
   `/etc/os-release` (ranije "CloudAndBear (Debian 0.1 (trixie))", gde je 0.1 naša verzija, ne Debianova).
-  Naredba je probana u VM preko SSH-a na 120, 70 i 50 kolona; **u samom Terminalu sa novim paketom još nije**.
+  Potvrđeno u VM (paket `+202612252135`): Terminal preko celog ekrana ima crtež i tablu, nov Terminal u četvrtini ekrana
+  samo tablu, bez prelamanja. Terminal otvoren širok pa sužen slaganjem i dalje seče redove zdesna (nema ponovnog
+  prelamanja pri promeni širine, staro ograničenje).
 - (39) Urađeno 2026-12-25 po Markovoj odluci ("hoću"): dok okruženja i na drugom monitoru (vidi `docs/DESKTOP.md`,
   "Dok i okruženja"). Provere na PC-u prolaze; **na uređaju sa dva monitora nije probano** (VM ima jedan ekran).
   Usput je učvršćena provera čitača ekrana, koja je povremeno padala zbog časovnika desktopa (izgovarao je i prozor).
