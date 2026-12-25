@@ -177,7 +177,10 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
 
     private string? Parent => System.IO.Path.GetDirectoryName(Path);
 
-    public bool IsTrash => string.Equals(Path, _files.Trash, StringComparison.Ordinal);
+    public bool IsTrash => IsTrashPath(Path);
+
+    /// <summary>Putanja je folder korpe.</summary>
+    public bool IsTrashPath(string path) => string.Equals(path, _files.Trash, StringComparison.Ordinal);
 
     public bool IsNotTrash => !IsTrash;
 
@@ -506,15 +509,15 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
         if (move) _clipboard.Set([], move: false);
     }
 
-    // kopira ili premešta u folder koji se prikazuje; dok traje, "Otkaži" ga prekida
-    private async Task TransferAsync(IReadOnlyList<string> paths, bool move, string done)
+    // kopira ili premešta u folder koji se prikazuje (ili u zadati); dok traje, "Otkaži" ga prekida
+    private async Task TransferAsync(IReadOnlyList<string> paths, bool move, string done, string? folder = null)
     {
         _transfer = new CancellationTokenSource();
         Raise(nameof(IsTransferring));
         Status = move ? "Premeštam..." : "Kopiram...";
         try
         {
-            await ActAsync(() => _files.TransferAsync(paths, Path, move, _transfer.Token), done);
+            await ActAsync(() => _files.TransferAsync(paths, folder ?? Path, move, _transfer.Token), done);
         }
         finally
         {
@@ -533,14 +536,16 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
     public bool AcceptsDrop => !IsTrash && !Busy && !HasProblem;
 
     /// <summary>
-    /// Program je spustio fajlove na ovaj prozor: kopiraju se (ili premeštaju, kad program tako traži) u folder koji se
-    /// prikazuje. Fajl koji je već u tom folderu ostaje gde je, bez kopije "ime (2)".
+    /// Fajlovi su spušteni na ovaj prozor (iz programa, ili prevučeni iz Fajlova): kopiraju se ili premeštaju u folder
+    /// koji se prikazuje, ili u <paramref name="folder"/> kad su spušteni na red foldera u spisku. Fajl koji je već u
+    /// tom folderu ostaje gde je, bez kopije "ime (2)".
     /// </summary>
-    public async Task ReceiveAsync(IReadOnlyList<string> paths, bool move)
+    public async Task ReceiveAsync(IReadOnlyList<string> paths, bool move, string? folder = null)
     {
         if (!AcceptsDrop) return;
 
-        var incoming = paths.Where(p => !string.Equals(System.IO.Path.GetDirectoryName(p), Path, StringComparison.Ordinal)).ToList();
+        var into = folder ?? Path;
+        var incoming = paths.Where(p => !string.Equals(System.IO.Path.GetDirectoryName(p), into, StringComparison.Ordinal)).ToList();
         if (incoming.Count == 0)
         {
             Status = paths.Count == 0 ? "Program nije poslao fajlove." : "To je već u ovoj fascikli.";
@@ -548,9 +553,23 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
         }
 
         var first = System.IO.Path.GetFileName(incoming[0]);
-        await TransferAsync(incoming, move, incoming.Count == 1 ? $"Primljeno: {first}." : $"Primljeno stavki: {incoming.Count}.");
-        if (Rows.FirstOrDefault(r => r.Name == first) is { } row) Selected = row;
+        var what = incoming.Count == 1 ? first : Items(incoming.Count);
+        var done = into == Path
+            ? $"{(move ? "Premešteno" : "Primljeno")}: {what}."
+            : $"{(move ? "Premešteno" : "Kopirano")} u {System.IO.Path.GetFileName(into)}: {what}.";
+        await TransferAsync(incoming, move, done, into);
+        if (into == Path && Rows.FirstOrDefault(r => r.Name == first) is { } row) Selected = row;
     }
+
+    /// <summary>
+    /// Može li se ovo prevući u <paramref name="folder"/>: ne u folder u kom već jeste, ne folder u samog sebe (ni u
+    /// svoj podfolder).
+    /// </summary>
+    public static bool CanDropInto(IReadOnlyList<string> paths, string folder) =>
+        paths.Count > 0 && paths.All(p =>
+            !string.Equals(System.IO.Path.GetDirectoryName(p), folder, StringComparison.Ordinal)
+            && !string.Equals(p, folder, StringComparison.Ordinal)
+            && !folder.StartsWith(p + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal));
 
     public bool IsTransferring => _transfer is not null;
 

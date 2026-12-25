@@ -251,28 +251,42 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   foldera koji pokazuju (`IFileService.Watch`, `FileSystemWatcher`, na Linuxu inotify): fajl koji drugi program napravi,
   obriše ili preimenuje vidi se za oko 150 ms, bez ponovnog ulaska u folder. Čitanje na 3 sekunde ostaje kao rezerva
   (folder koji ne može da se prati, mrežni disk).
-  - Uzrok nalaza iz (30) **nije dokazan**: čitanje na 3 sekunde je postojalo i na PC-u radi (izmena se vidi i bez
-    praćenja), pa nije jasno zašto u VM obrisani fajlovi nisu nestali. VM `cab-secureboot-test` za ponovnu probu traži
-    lozinku diska pri pokretanju (kuca je Marko). Probati: otvoriti Fajlove, pa iz SSH-a `touch ~/proba.txt` i
-    `rm ~/proba.txt`; ako se ni tada ne vidi, uzrok je drugde (časovnik ili crtanje spiska), ne u čitanju.
-- (32) Urađeno 2026-12-25 (provere prolaze na PC-u; **na uređaju i u VM još nije probano**, ni probni program
-  `tests/CloudAndBear.Probe.Wayland`, koji radi samo na Linuxu): fajl koji program prevlači (npr. iz pregledača ili
-  drugog upravnika fajlova) spušta se na naš prozor Fajlovi i kopira u folder koji on pokazuje.
+  - Nalaz iz (30) **nije bio greška**: proba u VM 2026-12-25 sa starim paketom (`+202612201151`), Fajlovi otvoreni,
+    `touch` i `rm` iz SSH-a: i nov i obrisan fajl se vide posle nekoliko sekundi (čitanje na 3 sekunde radi i na
+    Linuxu; snimci `snapshots/vm/files-*.png`). U (30) je snimak verovatno napravljen pre isteka te 3 sekunde.
+    Praćenje foldera to kašnjenje uklanja. VM `cab-secureboot-test` pri pokretanju traži lozinku diska (kuca je Marko),
+    a `sudo` u njemu traži lozinku, pa nov paket instalira on. Samo praćenje (inotify) na Linuxu **još nije probano**:
+    provere desktopa (`CloudAndBear.Checks.Desktop`) su za PC, na Linuxu uzimaju prave servise sistema i prekidaju se
+    na početku, pa ih u VM ne treba pokretati.
+- (32) Urađeno 2026-12-25: fajl koji program prevlači (npr. iz pregledača ili drugog upravnika fajlova) spušta se na
+  naš prozor Fajlovi i kopira u folder koji on pokazuje. Provere prolaze na PC-u; kompozitor je proveren u VM
+  probnim programom protiv prave `libwayland-client` (`tests/CloudAndBear.Probe.Wayland`, 204 provere, 8 novih:
+  odredište i radnja izvoru, leave prozoru programa, čitanje spiska, `dnd_finished`, prekid bez fajlova).
+  **Sa pravim programom (Firefox, Chrome) i mišem na uređaju još nije probano.**
   - Kompozitor (`CloudAndBear.Wayland/Drag.cs`): desktop je odredište (`DragOverDesktop`, `DropOnDesktop`). Izvor
     dobija `target(text/uri-list)` i radnju (kopiranje; premeštanje samo kad izvor kopiranje ne dozvoljava), pri
     puštanju `dnd_drop_performed`, desktop čita spisak adresa kroz cev (najviše 1 MB, 5 s), pa `dnd_finished`.
   - UI: dok je pokazivač nad Fajlovima, nijedan prozor programa nije odredište, a oznaka uz pokazivač kaže
     "Spusti u: folder" (`DesktopView.FileDrag.cs`, `FilesViewModel.ReceiveAsync`). Korpa i folder koji se ne čita ne
     primaju; fajl spušten u folder u kom već jeste ostaje gde je; adrese sa mreže se preskaču (`FileUriList`).
-  - Nije urađeno: spuštanje na red foldera unutar spiska (ide uvek u prikazani folder), ikone na radnoj površini kao
-    odredište, sadržaj koji nije fajl (slika ili tekst prevučen iz pregledača).
+  - Nije urađeno: ikone na radnoj površini kao odredište, sadržaj koji nije fajl (slika ili tekst prevučen iz
+    pregledača).
 - (33) Urađeno 2026-12-25 (provere prolaze na PC-u; **na uređaju još nije probano**): više izabranih redova u
   Fajlovima. Ctrl ili Shift uz klik i Ctrl+A; kopiraj, iseci, u korpu, obriši trajno i vrati iz korpe važe za sve
   izabrane (brisanje pita jednom, "2 stavke"); preimenovanje i otvaranje su za jedan red; meni na desni klik se
   prilagođava; izbor ostaje i kad se spisak iscrta iznova. Prevlačenje reda iz izbora nosi sve izabrane fajlove
   programu (oznaka "ime i još N").
+- (34) Urađeno 2026-12-25 (provere prolaze na PC-u; **na uređaju još nije probano**): prevlačenje unutar Fajlova i
+  folder kao odredište.
+  - Red (ili više izabranih) prevučen na red foldera u spisku, na mesto u bočnoj traci ili u drugi prozor Fajlova se
+    tu **premešta**; uz Ctrl se kopira. Oznaka uz pokazivač kaže šta će biti ("Premesti u Documents: ime").
+    U folder u kom već jeste, u samog sebe i u svoj podfolder se ne prevlači (`FilesViewModel.CanDropInto`).
+  - Isto odredište važi i za fajlove iz programa: spušteni na red foldera idu u taj folder ("Spusti u: Downloads").
+  - Korpa u bočnoj traci nije odredište (u korpu ide taster Delete ili meni).
+  - Pažnja pri probi: puštanje reda nad susednim folderom ga premešta bez pitanja (kao u GNOME Fajlovima); poruka u
+    dnu prozora kaže gde je otišao, a povratak je prevlačenjem nazad. Ako Marku zasmeta, dodati pitanje ili poništavanje.
 - **I dalje ostaje:**
-  - Slika iz programa u naš međuspremnik pri prevlačenju; Orca i AT-SPI;
+  - Orca i AT-SPI;
     vremenska prognoza u traci (spoljni servis); particionisanje diskova; SELinux i prelazak na `firewalld` (traže
     Marka uz uređaj i `sudo`); dok na drugom monitoru.
   - RDP server (VNC je urađen, stavka 22): ceo protokol sa TLS-om i NLA proverom je veliki zaseban posao.

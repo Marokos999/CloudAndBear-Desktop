@@ -1,16 +1,33 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CloudAndBear.Ui.Services;
 using CloudAndBear.Ui.ViewModels;
 
 namespace CloudAndBear.Ui.Views;
 
-// Prevlačenje fajla iz naših Fajlova na prozor tuđeg programa (npr. u pregledač): desktop je izvor, a program ispod
-// pokazivača dobija spisak adresa fajlova. Oznaka sa imenom prati pokazivač dok prevlačenje traje.
+/// <summary>
+/// Mesto u našim Fajlovima na koje se fajlovi spuštaju: prozor i folder. Folder je red foldera (ili mesto u bočnoj traci)
+/// pod pokazivačem, inače folder koji prozor pokazuje.
+/// </summary>
+internal sealed record FileDropTarget(FilesView View, FilesViewModel Files, string Folder)
+{
+    /// <summary>Ime foldera za oznaku uz pokazivač.</summary>
+    public string Name => Path.GetFileName(Folder) is { Length: > 0 } name ? name : Folder;
+}
+
+// Prevlačenje fajlova. Tri smera: iz naših Fajlova na prozor tuđeg programa (desktop je izvor, program dobija spisak
+// adresa), iz programa u naše Fajlove (desktop je odredište) i unutar Fajlova (na folder u spisku ili u drugi prozor
+// Fajlova; tu program ne učestvuje). Oznaka uz pokazivač kaže šta se prevlači i gde će završiti.
 public partial class DesktopView
 {
     private ClientSurfaceControl? _fileDragOver;
+    private FileDropTarget? _fileDropOver;
+    private IReadOnlyList<string> _fileDragPaths = [];
+    private string _fileDragLabel = "";
+    private bool _fileDragCopy;
 
     /// <summary>Fajl iz Fajlova se upravo prevlači.</summary>
     internal bool IsFileDragging { get; private set; }
@@ -21,6 +38,10 @@ public partial class DesktopView
 
         IsFileDragging = true;
         _fileDragOver = null;
+        _fileDropOver = null;
+        _fileDragPaths = paths;
+        _fileDragLabel = label;
+        _fileDragCopy = false;
         _desktop.Services.External.BeginFileDrag(paths, dropped => Dispatcher.UIThread.Post(() =>
         {
             if (dropped) _desktop.Notify($"Program je preuzeo: {label}");
@@ -30,13 +51,26 @@ public partial class DesktopView
         MoveFileDrag(onDesktop);
     }
 
-    /// <summary>Pokazivač se pomerio: prozor programa ispod njega dobija prevlačenje (ostali ga gube).</summary>
-    internal void MoveFileDrag(Point onDesktop)
+    /// <summary>
+    /// Pokazivač se pomerio. Nad folderom u Fajlovima (red foldera, mesto u bočnoj traci, drugi prozor Fajlova) fajlovi
+    /// će se tu premestiti, a uz Ctrl kopirati; inače prozor programa ispod pokazivača dobija prevlačenje.
+    /// </summary>
+    internal void MoveFileDrag(Point onDesktop, bool copy = false)
     {
         if (!IsFileDragging) return;
 
         FileDragChip.Margin = new Thickness(onDesktop.X + 14, onDesktop.Y + 14, 0, 0);
-        var target = Popups.SurfaceAt(onDesktop, this, surface => _desktop.Windows.FirstOrDefault(w => ReferenceEquals(w.Content, surface.Model))?.ZIndex ?? -1);
+        var drop = FilesTargetAt(onDesktop) is { } folder && FilesViewModel.CanDropInto(_fileDragPaths, folder.Folder) ? folder : null;
+        if (drop != _fileDropOver || copy != _fileDragCopy)
+        {
+            _fileDropOver = drop;
+            _fileDragCopy = copy;
+            FileDragText.Text = drop is null ? _fileDragLabel : $"{(copy ? "Kopiraj" : "Premesti")} u {drop.Name}: {_fileDragLabel}";
+        }
+
+        var target = drop is not null
+            ? null
+            : Popups.SurfaceAt(onDesktop, this, surface => _desktop.Windows.FirstOrDefault(w => ReferenceEquals(w.Content, surface.Model))?.ZIndex ?? -1);
         if (target != _fileDragOver)
         {
             _fileDragOver?.Model?.Window.PointerLeave();
@@ -46,50 +80,66 @@ public partial class DesktopView
         if (target?.Model is { } over && this.TranslatePoint(onDesktop, target) is { } at) over.Window.PointerMove(at.X, at.Y);
     }
 
-    /// <summary>Dugme je pušteno (ili je prevlačenje prekinuto): nad prozorom programa fajl se spušta, inače ništa.</summary>
+    /// <summary>
+    /// Dugme je pušteno (ili je prevlačenje prekinuto): nad folderom u Fajlovima fajlovi se premeštaju ili kopiraju tu,
+    /// nad prozorom programa se spuštaju njemu, inače ništa.
+    /// </summary>
     internal void EndFileDrag(bool cancel = false)
     {
         if (!IsFileDragging) return;
 
         IsFileDragging = false;
         FileDragChip.IsVisible = false;
-        _desktop.Services.External.EndDrag(drop: !cancel && _fileDragOver is not null);
+        var drop = cancel ? null : _fileDropOver;
+        _desktop.Services.External.EndDrag(drop: !cancel && drop is null && _fileDragOver is not null);
+        if (drop is not null) _ = drop.Files.ReceiveAsync(_fileDragPaths, move: !_fileDragCopy, drop.Folder);
         _fileDragOver = null;
+        _fileDropOver = null;
+        _fileDragPaths = [];
     }
 
-    // ---- obrnut smer: program prevlači fajlove, a prima ih naš prozor Fajlovi (kopija u folder koji pokazuje) ----
-
-    private FilesView? _dropOver;
-
     /// <summary>
-    /// Naš prozor Fajlovi ispod pokazivača koji može da primi fajlove koje program upravo prevlači; null kad ga nema,
-    /// kad je preko njega nešto drugo, ili kad program ne prevlači fajlove.
+    /// Folder u našim Fajlovima ispod pokazivača; null kad tu nije prozor Fajlova (ili je preko njega nešto drugo), kad
+    /// prozor ne prima (korpa, folder koji se ne čita) i nad korpom u bočnoj traci.
     /// </summary>
-    internal FilesView? DropTargetAt(Point onDesktop) =>
-        _desktop.Services.External.DragHasFiles
-        && (this.InputHitTest(onDesktop) as Visual)?.FindAncestorOfType<FilesView>(includeSelf: true)
-            is { DataContext: FilesViewModel { AcceptsDrop: true } } view
-            ? view
-            : null;
+    private FileDropTarget? FilesTargetAt(Point onDesktop)
+    {
+        if (this.InputHitTest(onDesktop) is not Visual hit
+            || hit.FindAncestorOfType<FilesView>(includeSelf: true) is not { DataContext: FilesViewModel { AcceptsDrop: true } files } view) return null;
+
+        return hit.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext switch
+        {
+            FileRow { IsDirectory: true } row => new FileDropTarget(view, files, row.Entry.FullPath),
+            Place place => files.IsTrashPath(place.Path) ? null : new FileDropTarget(view, files, place.Path),
+            _ => new FileDropTarget(view, files, files.Path),
+        };
+    }
+
+    // ---- program prevlači fajlove, a prima ih naš prozor Fajlovi (kopija u folder pod pokazivačem) ----
+
+    private FileDropTarget? _dropOver;
+
+    /// <summary>Folder u našim Fajlovima koji može da primi fajlove koje program upravo prevlači; null kad program ne prevlači fajlove.</summary>
+    internal FileDropTarget? DropTargetAt(Point onDesktop) => _desktop.Services.External.DragHasFiles ? FilesTargetAt(onDesktop) : null;
 
     /// <summary>Pokazivač sa fajlovima programa je nad Fajlovima (ili ih je napustio): program to saznaje, a oznaka kaže gde će fajlovi završiti.</summary>
-    internal void ClientDragOver(FilesView? files, Point onDesktop)
+    internal void ClientDragOver(FileDropTarget? target, Point onDesktop)
     {
-        if (files != _dropOver)
+        if (target != _dropOver)
         {
-            _dropOver = files;
-            _desktop.Services.External.DragOverDesktop(files is not null);
-            FileDragChip.IsVisible = files is not null;
-            if (files?.DataContext is FilesViewModel folder) FileDragText.Text = $"Spusti u: {folder.FolderName}";
+            if ((target is null) != (_dropOver is null)) _desktop.Services.External.DragOverDesktop(target is not null);
+            _dropOver = target;
+            FileDragChip.IsVisible = target is not null;
+            if (target is not null) FileDragText.Text = $"Spusti u: {target.Name}";
         }
 
-        if (files is not null) FileDragChip.Margin = new Thickness(onDesktop.X + 14, onDesktop.Y + 14, 0, 0);
+        if (target is not null) FileDragChip.Margin = new Thickness(onDesktop.X + 14, onDesktop.Y + 14, 0, 0);
     }
 
     /// <summary>Dugme je pušteno: nad Fajlovima desktop preuzima fajlove od programa i kopira ih u taj folder.</summary>
     internal void ClientDragDrop()
     {
-        if (_dropOver?.DataContext is not FilesViewModel files)
+        if (_dropOver is not { } target)
         {
             ClientDragCancel();
             return;
@@ -97,7 +147,7 @@ public partial class DesktopView
 
         _dropOver = null;
         FileDragChip.IsVisible = false;
-        _desktop.Services.External.DropOnDesktop((paths, move) => Dispatcher.UIThread.Post(() => _ = files.ReceiveAsync(paths, move)));
+        _desktop.Services.External.DropOnDesktop((paths, move) => Dispatcher.UIThread.Post(() => _ = target.Files.ReceiveAsync(paths, move, target.Folder)));
     }
 
     /// <summary>Prevlačenje programa je prekinuto dok je bilo nad Fajlovima.</summary>

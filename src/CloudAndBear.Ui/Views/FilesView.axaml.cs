@@ -152,7 +152,7 @@ public partial class FilesView : UserControl
             return;
         }
 
-        desktop.MoveFileDrag(e.GetPosition(desktop));
+        desktop.MoveFileDrag(e.GetPosition(desktop), copy: e.KeyModifiers.HasFlag(KeyModifiers.Control));
     }
 
     private void OnDragReleased(object? sender, PointerReleasedEventArgs e)
@@ -163,7 +163,8 @@ public partial class FilesView : UserControl
             return;
         }
 
-        this.FindAncestorOfType<DesktopView>()?.MoveFileDrag(e.GetPosition(this.FindAncestorOfType<DesktopView>()!));
+        if (this.FindAncestorOfType<DesktopView>() is { } desktop)
+            desktop.MoveFileDrag(e.GetPosition(desktop), copy: e.KeyModifiers.HasFlag(KeyModifiers.Control));
         EndDrag(cancel: false);
         e.Pointer.Capture(null);
         e.Handled = true;

@@ -8786,8 +8786,8 @@ if (wall is not null)
     fdWindow.MouseMove(fdFrom);
     fdWindow.MouseDown(fdFrom, MouseButton.Left);
     fdWindow.MouseMove(new Point(fdFrom.X + 40, fdFrom.Y), RawInputModifiers.LeftMouseButton);
-    fdWindow.MouseMove(new Point(700, 300), RawInputModifiers.LeftMouseButton);
-    fdWindow.MouseUp(new Point(700, 300), MouseButton.Left);
+    fdWindow.MouseMove(new Point(1255, 300), RawInputModifiers.LeftMouseButton);
+    fdWindow.MouseUp(new Point(1255, 300), MouseButton.Left);
     FPump2();
     Check(fdApps.FileDrags.Count == 2 && fdApps.DragEnds.SequenceEqual([true, false]) && !fdChip.IsVisible, $"Fajlovi: puštanje van programa prekida prevlačenje ({string.Join(",", fdApps.DragEnds)}; počelo {fdApps.FileDrags.Count}; aktivan {fd.ActiveWindow?.Title}; izabran {fdFiles.Selected?.Name}; oznaka {fdChip.IsVisible})");
 
@@ -8871,7 +8871,7 @@ if (wall is not null)
     File.WriteAllText(fdGiven, "sadržaj iz programa");
     var fdOnBrowser = fdSurface.TranslatePoint(new Point(40, 40), fdWindow)!.Value;
     var fdList = ((Visual)fdWindow).GetVisualDescendants().OfType<FileListBox>().Single();
-    var fdOnFiles = fdList.TranslatePoint(new Point(fdList.Bounds.Width / 2, 20), fdWindow)!.Value;
+    var fdOnFiles = FdRowAt(fdRow);   // red fajla (ne foldera): spušteno ide u folder koji prozor pokazuje
     var fdChipText = ((Visual)fdWindow).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "FileDragText");
     // prozor programa ide u prvi plan (Fajlovi ga delom prekrivaju), a tačka u Fajlovima ostaje nepokrivena
     fd.Activate(fd.Windows.First(w => w.Content is ClientWindowViewModel));
@@ -8933,6 +8933,65 @@ if (wall is not null)
     WaitFor(() => fdSame);
     FPump2();
     Check(fdFiles.Rows.Count == fdBefore && fdFiles.Status == "To je već u ovoj fascikli.", $"Prijem fajlova: fajl iz istog foldera ostaje gde je ('{fdFiles.Status}')");
+
+    // program spušta fajl na red foldera u spisku: ide u taj folder, ne u prikazani
+    FileRow FdNamed(string name) => fdFiles.Rows.Single(r => r.Name == name);
+    void FdUntil(Func<bool> done)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (watch.Elapsed < TimeSpan.FromSeconds(10) && (!done() || fdFiles.IsTransferring || fdFiles.Busy))
+        {
+            Pump();
+            Thread.Sleep(5);
+        }
+        FPump2();
+    }
+    var fdInDownloads = Path.Combine(fdFiles.Path, "Downloads", "iz-programa.txt");
+    var fdInDocuments = Path.Combine(fdFiles.Path, "Documents", "iz-programa.txt");
+    fdWindow.MouseMove(fdOnBrowser);
+    fdWindow.MouseDown(fdOnBrowser, MouseButton.Left);
+    FPump2();
+    fdApps.IsDragging = true;
+    fdApps.DragHasFiles = true;
+    fdApps.DropPaths = [fdGiven];
+    fdWindow.MouseMove(FdRowAt(FdNamed("Downloads")), RawInputModifiers.LeftMouseButton);
+    FPump2();
+    Check(fdChip.IsVisible && fdChipText.Text == "Spusti u: Downloads", $"Prijem fajlova: nad redom foldera oznaka kaže taj folder ('{fdChipText.Text}')");
+    fdWindow.MouseUp(FdRowAt(FdNamed("Downloads")), MouseButton.Left);
+    FPump2();
+    FdUntil(() => File.Exists(fdInDownloads));
+    Check(fdApps.Drops == 2 && File.Exists(fdInDownloads) && fdFiles.Status == "Kopirano u Downloads: iz-programa.txt.",
+        $"Prijem fajlova: spušteno na red foldera ide u taj folder ({fdApps.Drops}; '{fdFiles.Status}')");
+
+    // prevlačenje unutar Fajlova: red na folder u spisku premešta fajl (uz Ctrl ga kopira)
+    Thread.Sleep(800);   // da pritisak ne bude dvoklik
+    var fdMoveFrom = FdRowAt(FdNamed("iz-programa.txt"));
+    var fdDrags = fdApps.FileDrags.Count;
+    fdWindow.MouseMove(fdMoveFrom);
+    fdWindow.MouseDown(fdMoveFrom, MouseButton.Left);
+    fdWindow.MouseMove(new Point(fdMoveFrom.X + 40, fdMoveFrom.Y), RawInputModifiers.LeftMouseButton);
+    FPump2();
+    Check(fdApps.FileDrags.Count == fdDrags + 1 && fdChipText.Text == "iz-programa.txt", $"Fajlovi: u svom folderu red se samo prevlači, nema odredišta ('{fdChipText.Text}')");
+    fdWindow.MouseMove(FdRowAt(FdNamed("Documents")), RawInputModifiers.LeftMouseButton | RawInputModifiers.Control);
+    FPump2();
+    Check(fdChipText.Text == "Kopiraj u Documents: iz-programa.txt", $"Fajlovi: uz Ctrl se nad folderom nudi kopiranje ('{fdChipText.Text}')");
+    fdWindow.MouseMove(FdRowAt(FdNamed("Documents")), RawInputModifiers.LeftMouseButton);
+    FPump2();
+    Check(fdChipText.Text == "Premesti u Documents: iz-programa.txt", $"Fajlovi: nad folderom u spisku nudi se premeštanje ('{fdChipText.Text}')");
+    var fdEnds = fdApps.DragEnds.Count;
+    fdWindow.MouseUp(FdRowAt(FdNamed("Documents")), MouseButton.Left);
+    FPump2();
+    FdUntil(() => File.Exists(fdInDocuments) && !fdFiles.Rows.Any(r => r.Name == "iz-programa.txt"));
+    Check(File.Exists(fdInDocuments) && !File.Exists(fdArrived) && !fdChip.IsVisible && fdApps.DragEnds.Count == fdEnds + 1 && !fdApps.DragEnds[^1]
+          && fdFiles.Status == "Premešteno u Documents: iz-programa.txt." && !fdFiles.Rows.Any(r => r.Name == "iz-programa.txt"),
+        $"Fajlovi: red spušten na folder se premešta u njega, program ne dobija ništa ('{fdFiles.Status}'; {string.Join(",", fdApps.DragEnds)})");
+    Check(!FilesViewModel.CanDropInto([Path.Combine("/a", "b")], Path.GetDirectoryName(Path.Combine("/a", "b"))!)
+          && !FilesViewModel.CanDropInto([Path.Combine("/a", "b")], Path.Combine("/a", "b"))
+          && !FilesViewModel.CanDropInto([Path.Combine("/a", "b")], Path.Combine("/a", "b", "c"))
+          && FilesViewModel.CanDropInto([Path.Combine("/a", "b")], Path.Combine("/a", "bc")),
+        "Fajlovi: ne prevlači se u isti folder, ni folder u sebe ili svoj podfolder");
+    File.Delete(fdInDownloads);
+    File.Delete(fdInDocuments);
 
     // korpa ne prima fajlove
     var fdToTrash = fdFiles.GoAsync(fdFiles.Places.Single(p => p.Name == "Korpa").Path);

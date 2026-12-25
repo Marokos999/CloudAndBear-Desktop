@@ -962,7 +962,8 @@ using (var fast = new TestClient(socket))
     IReadOnlyList<string>? received = null;
     var receivedMove = true;
     host.DropOnDesktop((paths, move) => (received, receivedMove) = (paths, move));
-    Check(Wait(() => received is not null) && received!.SequenceEqual(["/home/marko/Slike/more 1.png", "/tmp/b.txt"]) && !receivedMove,
+    // izvor piše spisak tek kad obradi "send", pa se čeka uz obradu njegovih poruka
+    Check(Until(sender, () => received is not null) && received!.SequenceEqual(["/home/marko/Slike/more 1.png", "/tmp/b.txt"]) && !receivedMove,
         $"prevlačenje u desktop: desktop dobija putanje fajlova ({(received is null ? "nije stiglo" : string.Join(" | ", received))})");
     Check(Until(sender, () => fileDrag.Dropped && fileDrag.Finished) && !fileDrag.Cancelled && fileDrag.Sent.Contains("text/uri-list") && Wait(() => !host.IsDragging),
         "prevlačenje u desktop: izvor saznaje da je spušteno i da je desktop završio");
