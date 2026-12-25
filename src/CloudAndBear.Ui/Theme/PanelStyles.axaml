@@ -110,7 +110,7 @@
     <Setter Property="IsHitTestVisible" Value="False" />
   </Style>
   <!-- pojavljuju se i nestaju blago: providnost i pomak od ivice (gornja traka od gore, dok okruženja sa leve strane) -->
-  <Style Selector="Panel#StatusHost, Panel#EnvHost">
+  <Style Selector="Panel#StatusHost, Panel#EnvHost, Panel#SecondEnvHost">
     <Setter Property="RenderTransform" Value="none" />
     <Setter Property="Transitions">
       <Transitions>
@@ -121,6 +121,13 @@
   </Style>
   <Style Selector="Panel#StatusHost.concealed">
     <Setter Property="RenderTransform" Value="translateY(-18px)" />
+  </Style>
+  <!-- dok na drugom ekranu: sa leve strane, a kad je taj ekran desno od glavnog, sa desne (spoljne) -->
+  <Style Selector="Panel#SecondEnvHost.concealed">
+    <Setter Property="RenderTransform" Value="translateX(-18px)" />
+  </Style>
+  <Style Selector="Panel#SecondEnvHost.right.concealed">
+    <Setter Property="RenderTransform" Value="translateX(18px)" />
   </Style>
   <Style Selector="Panel#EnvHost.concealed">
     <Setter Property="RenderTransform" Value="translateX(-18px)" />

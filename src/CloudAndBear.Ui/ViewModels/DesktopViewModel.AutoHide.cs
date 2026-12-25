@@ -113,8 +113,46 @@ public sealed partial class DesktopViewModel
             if (top) _topHover = false;
             if (left) _leftHover = false;
             if (top || left) RaiseBars();
+            if (_secondDockHover && !_secondDockWant)
+            {
+                _secondDockHover = false;
+                RaiseSecondDock();
+            }
         };
         return timer;
+    }
+
+    // ---- dok okruženja na drugom ekranu ----
+
+    private bool _secondDockHover;
+    private bool _secondDockWant;
+
+    /// <summary>Miš je na spoljnoj ivici drugog ekrana ili na njegovom doku.</summary>
+    public bool IsSecondDockHover => _secondDockHover;
+
+    /// <summary>
+    /// Dok okruženja na drugom ekranu je sakriven. Tamo je uvek iznad prozora i ne zauzima radnu površinu (kao na glavnom
+    /// uz sakrivanje): pojavljuje se kad miš dođe do spoljne bočne ivice tog ekrana i ostaje dok je miš na njemu.
+    /// </summary>
+    public bool IsSecondDockConcealed => !_secondDockHover;
+
+    /// <summary>Pogled javlja da li je miš u zoni doka drugog ekrana; pojavljuje se odmah, nestaje posle <see cref="ConcealDelay"/>.</summary>
+    public void HoverSecondDock(bool over)
+    {
+        _secondDockWant = over;
+        if (over && !_secondDockHover)
+        {
+            _secondDockHover = true;
+            RaiseSecondDock();
+        }
+
+        if (_secondDockHover && !over) StartConceal();
+    }
+
+    private void RaiseSecondDock()
+    {
+        Raise(nameof(IsSecondDockConcealed));
+        Raise(nameof(IsSecondDockHover));
     }
 
     private void RaiseBars()

@@ -182,6 +182,12 @@
 
     <!-- traka drugog ekrana (pravi je kod dok je radna površina proširena) -->
     <Grid x:Name="SecondScreen" RowDefinitions="*,Auto" IsVisible="False">
+      <!-- dok okruženja i na drugom ekranu: uz spoljnu bočnu ivicu (stranu bira kod), iznad prozora; pojavljuje se kad
+           miš dođe do te ivice -->
+      <Panel x:Name="SecondEnvHost" Classes="taskbarhost" Classes.concealed="{Binding IsSecondDockConcealed}"
+             Classes.covered="{Binding IsSecondTaskbarCovered}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="16,0">
+        <views:DockView x:Name="SecondDockBar" Opacity="{Binding ShellOpacity}" />
+      </Panel>
       <Panel Grid.Row="1" Classes="taskbarhost" Classes.covered="{Binding IsSecondTaskbarCovered}">
         <Panel x:Name="SecondTaskbarHost" Opacity="{Binding ShellOpacity}" />
       </Panel>

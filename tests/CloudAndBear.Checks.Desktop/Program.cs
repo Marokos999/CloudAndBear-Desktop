@@ -3184,6 +3184,40 @@ if (wall is not null)
         $"Dva ekrana: svaki ima traku ({Bounds(panel)} | {Bounds(other)})");
     Check(xd.WorkAreas.SequenceEqual([new Rect(96, 68, 1168, 602), new Rect(1280, 0, 1600, 852)]),
         $"Dva ekrana: radne površine ({string.Join(" | ", xd.WorkAreas)})");
+
+    // dok okruženja je i na drugom ekranu: sakriven dok miš ne dođe do spoljne (ovde desne) ivice, iznad prozora, bez
+    // uticaja na radnu površinu
+    var docks = ((Visual)xWindow).GetVisualDescendants().OfType<DockView>().ToList();
+    var secondDock = docks.Single(d => d.Name == "SecondDockBar");
+    var secondHost = (Panel)secondDock.Parent!;
+    Check(docks.Count == 2 && xd.IsSecondDockConcealed && secondHost.Classes.Contains("concealed") && secondHost.Classes.Contains("right"),
+        $"Dva ekrana: dok okruženja na drugom ekranu postoji i sakriven je ({docks.Count}; {string.Join(" ", secondHost.Classes)})");
+    xWindow.MouseMove(new Point(1283, 400));   // ivica koju drugi ekran deli sa glavnim: tu dok ne iskače
+    Pump();
+    Check(xd.IsSecondDockConcealed, "Dva ekrana: prelazak miša sa ekrana na ekran ne otvara dok");
+    xWindow.MouseMove(new Point(2879, 400));
+    Pump();
+    Check(!xd.IsSecondDockConcealed && !secondHost.Classes.Contains("concealed") && Bounds(secondDock).Right <= 2880 && Bounds(secondDock).Left > 2880 - 150
+          && Math.Abs(Bounds(secondDock).Center.Y - 426) < 30 && xd.WorkAreas[1] == new Rect(1280, 0, 1600, 852),
+        $"Dva ekrana: uz spoljnu ivicu drugog ekrana dok se pojavljuje, radna površina ostaje ({Bounds(secondDock)})");
+    xWindow.MouseMove(Bounds(secondDock).Center);
+    Pump();
+    Check(!xd.IsSecondDockConcealed, "Dva ekrana: dok ostaje dok je miš na njemu");
+    Thread.Sleep(300);   // pojavljivanje traje 0,2 s
+    Pump();
+    ShotOf(xWindow, "dva-ekrana-dok");
+    var concealDelay = xd.ConcealDelay;
+    xd.ConcealDelay = TimeSpan.FromMilliseconds(1);
+    xWindow.MouseMove(new Point(2000, 400));
+    using (var hidden = new CancellationTokenSource())
+    {
+        DispatcherTimer.RunOnce(() => hidden.Cancel(), TimeSpan.FromMilliseconds(200));
+        Dispatcher.UIThread.MainLoop(hidden.Token);
+    }
+    xd.ConcealDelay = concealDelay;
+    Check(xd.IsSecondDockConcealed && secondHost.Classes.Contains("concealed"), "Dva ekrana: dok nestaje kad miš ode sa njega");
+    xWindow.MouseMove(new Point(640, 360));
+    Pump();
     var walls = ((Visual)xWindow).GetVisualDescendants().OfType<WallpaperView>().ToList();
     Check(walls.Count == 2 && Bounds(walls[0]) == right.Primary && Bounds(walls[1]) == right.Secondary,
         $"Dva ekrana: pozadina na svakom, na drugom statična ({string.Join(" | ", walls.Select(Bounds))})");
@@ -7126,7 +7160,9 @@ if (wall is not null)
     srSpeech.Spoken.Clear();
     srSearch.Focus();
     SPump();
-    Check(srSpeech.Spoken.Count == 1 && srSpeech.Spoken[0].StartsWith("Veličina teksta, izbor"), $"Čitač: polje koje dobije tastaturu se izgovara ({string.Join(" | ", srSpeech.Spoken)}; fokus {srSearch.IsFocused}, {srSearch.IsEffectivelyVisible}, {srSearch.IsEffectivelyEnabled})");
+    // časovnik desktopa (jednom u sekundi) ume baš tada da izgovori i aktivan prozor ("Prozor Podešavanja"): to se ne broji
+    var srFields = srSpeech.Spoken.Where(s => !s.StartsWith("Prozor ")).ToList();
+    Check(srFields.Count == 1 && srFields[0].StartsWith("Veličina teksta, izbor"), $"Čitač: polje koje dobije tastaturu se izgovara ({string.Join(" | ", srSpeech.Spoken)}; fokus {srSearch.IsFocused}, {srSearch.IsEffectivelyVisible}, {srSearch.IsEffectivelyEnabled})");
     srSwitch.Focus();
     SPump();
     Check(srSpeech.Spoken.LastOrDefault() == "Čitač ekrana, prekidač, uključeno", $"Čitač: prelazak na prekidač ({srSpeech.Spoken.LastOrDefault()}; fokus {srSwitch.IsFocused})");

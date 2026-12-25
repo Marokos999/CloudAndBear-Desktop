@@ -176,6 +176,7 @@ public partial class DesktopView : UserControl
     // sakrivena traka i dok: pojavljuju se uz samu ivicu, a ostaju dok je miš na njima (ili u pojasu između ivice i njih)
     private void UpdateEdgeHover(Point point)
     {
+        UpdateSecondDockHover(point);
         if (!_desktop.AutoHide) return;
 
         var screen = PrimaryScreen.Bounds;
@@ -194,6 +195,34 @@ public partial class DesktopView : UserControl
             left = new Rect(0, dock.Y - 8, dock.X + DockBar.Bounds.Width + 8, DockBar.Bounds.Height + 16).Contains(local);
 
         _desktop.HoverEdges(top, left);
+    }
+
+    /// <summary>Dok okruženja na drugom ekranu je uz njegovu desnu ivicu (taj ekran je desno od glavnog, pa mu je desna ivica spoljna).</summary>
+    internal bool IsSecondDockOnRight => _desktop.Services.Screens.Layout is { } screens && screens.Secondary.X >= screens.Primary.Right;
+
+    // dok okruženja na drugom ekranu: pojavljuje se uz spoljnu bočnu ivicu tog ekrana (ne uz ivicu koju deli sa glavnim,
+    // gde bi iskakao pri svakom prelasku miša sa ekrana na ekran) i ostaje dok je miš na njemu
+    private void UpdateSecondDockHover(Point point)
+    {
+        if (_desktop.Services.Screens.Layout is not { } screens || !screens.Secondary.Contains(point))
+        {
+            _desktop.HoverSecondDock(false);
+            return;
+        }
+
+        var screen = screens.Secondary;
+        var local = new Point(point.X - screen.X, point.Y - screen.Y);
+        var right = IsSecondDockOnRight;
+        var over = right ? local.X >= screen.Width - 1 - EdgeReveal : local.X <= EdgeReveal;
+        if (!over && _desktop.IsSecondDockHover && SecondDockBar.TranslatePoint(default, SecondScreen) is { } dock)
+        {
+            var (width, height) = (SecondDockBar.Bounds.Width, SecondDockBar.Bounds.Height);
+            over = (right
+                ? new Rect(dock.X - 8, dock.Y - 8, screen.Width - dock.X + 8, height + 16)
+                : new Rect(0, dock.Y - 8, dock.X + width + 8, height + 16)).Contains(local);
+        }
+
+        _desktop.HoverSecondDock(over);
     }
 
     // pokretač, meniji i obaveštenja stoje između pilula: na drugom ekranu je samo traka dole
@@ -421,6 +450,8 @@ public partial class DesktopView : UserControl
         Place(Overlay, screens is null ? null : CurrentScreen);
         Place(SecondScreen, screens?.Secondary);
         SecondScreen.IsVisible = screens is not null;
+        SecondEnvHost.HorizontalAlignment = IsSecondDockOnRight ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        SecondEnvHost.Classes.Set("right", IsSecondDockOnRight);
         if (screens is null) SecondTaskbarHost.Children.Clear();
         else if (SecondTaskbar is null)
         {

@@ -311,10 +311,13 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   ispod toga ništa. Red procesora je samo ime (bez takta i zauzeća), a red "sistem" piše ime i verziju iz
   `/etc/os-release` (ranije "CloudAndBear (Debian 0.1 (trixie))", gde je 0.1 naša verzija, ne Debianova).
   Naredba je probana u VM preko SSH-a na 120, 70 i 50 kolona; **u samom Terminalu sa novim paketom još nije**.
+- (39) Urađeno 2026-12-25 po Markovoj odluci ("hoću"): dok okruženja i na drugom monitoru (vidi `docs/DESKTOP.md`,
+  "Dok i okruženja"). Provere na PC-u prolaze; **na uređaju sa dva monitora nije probano** (VM ima jedan ekran).
+  Usput je učvršćena provera čitača ekrana, koja je povremeno padala zbog časovnika desktopa (izgovarao je i prozor).
 - **I dalje ostaje:**
   - Orca i AT-SPI;
     vremenska prognoza u traci (spoljni servis); particionisanje diskova; SELinux i prelazak na `firewalld` (traže
-    Marka uz uređaj i `sudo`); dok na drugom monitoru.
+    Marka uz uređaj i `sudo`).
   - RDP server (VNC je urađen, stavka 22): ceo protokol sa TLS-om i NLA proverom je veliki zaseban posao.
   - Pravo gašenje ekrana računara u načinu "Samo drugi ekran" (sada je crna slika): traži izmenu KMS-a na uređaju uz
     Marka pored ekrana (rizik crnog ekrana bez povratka).
