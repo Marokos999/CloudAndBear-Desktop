@@ -134,7 +134,17 @@ public partial class FilesView : UserControl
             ? chosen
             : _dragRow is null ? [] : [_dragRow];
         _dragFrom = e.GetPosition(this);
+
+        // običan pritisak na red iz izbora više redova još ne menja izbor: ako sledi prevlačenje, svi ostaju označeni
+        // (da se vidi šta se nosi), a ako je to bio samo klik, izbor se svodi na taj red tek kad se dugme pusti
+        _keepsSelection = _dragRows.Count > 1 && e.KeyModifiers == KeyModifiers.None;
+        if (!_keepsSelection) return;
+
+        e.Handled = true;
+        FileList.Focus();
     }
+
+    private bool _keepsSelection;
 
     private void OnDragMoved(object? sender, PointerEventArgs e)
     {
@@ -159,10 +169,14 @@ public partial class FilesView : UserControl
     {
         if (!_dragging)
         {
+            // klik bez prevlačenja na red iz izbora više redova: tek sada taj red postaje jedini izabran
+            if (_keepsSelection && _dragRow is { } clicked && e.InitialPressMouseButton == MouseButton.Left) FileList.SelectedItem = clicked;
+            _keepsSelection = false;
             _dragRow = null;
             return;
         }
 
+        _keepsSelection = false;
         if (this.FindAncestorOfType<DesktopView>() is { } desktop)
             desktop.MoveFileDrag(e.GetPosition(desktop), copy: e.KeyModifiers.HasFlag(KeyModifiers.Control));
         EndDrag(cancel: false);

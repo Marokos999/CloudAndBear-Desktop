@@ -282,27 +282,29 @@
           <ItemsControl ItemsSource="{Binding Updates}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:UpdateRow">
-                <Grid ColumnDefinitions="2*,3*" ColumnSpacing="12" Margin="0,2">
+                <!-- ime pa verzije ispod: u uskom prozoru se u jednom redu seklo i jedno i drugo -->
+                <StackPanel Margin="0,3">
                   <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Versions}" TextTrimming="CharacterEllipsis" />
-                </Grid>
+                  <TextBlock Classes="caption muted" Text="{Binding Versions}" TextWrapping="Wrap" />
+                </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </ScrollViewer>
         <!-- firmver (fwupd): laptop, diskovi, dok stanice -->
         <StackPanel x:Name="FirmwarePanel" Grid.Row="3" Spacing="6" IsVisible="{Binding HasFirmware}">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <TextBlock Classes="caption muted firmware-text" Text="{Binding FirmwareText}" TextWrapping="Wrap" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Classes="tool firmware" Tag="{x:Static vm:Icons.Download}" Content="Nadogradi firmver" Command="{Binding UpgradeFirmware}" />
-          </Grid>
+          <!-- tekst pa dugme ispod, iz istog razloga kao gore (dugme pored teksta ga u uskom prozoru stisne) -->
+          <TextBlock Classes="caption muted firmware-text" Text="{Binding FirmwareText}" TextWrapping="Wrap" />
+          <Button Classes="tool firmware" Tag="{x:Static vm:Icons.Download}" Content="Nadogradi firmver" Command="{Binding UpgradeFirmware}"
+                  HorizontalAlignment="Left" />
           <ItemsControl ItemsSource="{Binding Firmware}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:UpdateRow">
-                <Grid ColumnDefinitions="2*,3*" ColumnSpacing="12" Margin="0,2">
+                <!-- ime pa verzije ispod: u uskom prozoru se u jednom redu seklo i jedno i drugo -->
+                <StackPanel Margin="0,3">
                   <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Versions}" TextTrimming="CharacterEllipsis" />
-                </Grid>
+                  <TextBlock Classes="caption muted" Text="{Binding Versions}" TextWrapping="Wrap" />
+                </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>

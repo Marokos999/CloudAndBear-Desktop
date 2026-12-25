@@ -12,7 +12,7 @@ namespace CloudAndBear.Ui.Views;
 /// Mesto u našim Fajlovima na koje se fajlovi spuštaju: prozor i folder. Folder je red foldera (ili mesto u bočnoj traci)
 /// pod pokazivačem, inače folder koji prozor pokazuje.
 /// </summary>
-internal sealed record FileDropTarget(FilesView View, FilesViewModel Files, string Folder)
+internal sealed record FileDropTarget(FilesView View, FilesViewModel Files, string Folder, bool IsTrash = false)
 {
     /// <summary>Ime foldera za oznaku uz pokazivač.</summary>
     public string Name => Path.GetFileName(Folder) is { Length: > 0 } name ? name : Folder;
@@ -65,7 +65,9 @@ public partial class DesktopView
         {
             _fileDropOver = drop;
             _fileDragCopy = copy;
-            FileDragText.Text = drop is null ? _fileDragLabel : $"{(copy ? "Kopiraj" : "Premesti")} u {drop.Name}: {_fileDragLabel}";
+            FileDragText.Text = drop is null ? _fileDragLabel
+                : drop.IsTrash ? $"U korpu: {_fileDragLabel}"
+                : $"{(copy ? "Kopiraj" : "Premesti")} u {drop.Name}: {_fileDragLabel}";
         }
 
         var target = drop is not null
@@ -92,7 +94,8 @@ public partial class DesktopView
         FileDragChip.IsVisible = false;
         var drop = cancel ? null : _fileDropOver;
         _desktop.Services.External.EndDrag(drop: !cancel && drop is null && _fileDragOver is not null);
-        if (drop is not null) _ = drop.Files.ReceiveAsync(_fileDragPaths, move: !_fileDragCopy, drop.Folder);
+        if (drop is { IsTrash: true }) _ = drop.Files.TrashPathsAsync(_fileDragPaths);
+        else if (drop is not null) _ = drop.Files.ReceiveAsync(_fileDragPaths, move: !_fileDragCopy, drop.Folder);
         _fileDragOver = null;
         _fileDropOver = null;
         _fileDragPaths = [];
@@ -100,7 +103,7 @@ public partial class DesktopView
 
     /// <summary>
     /// Folder u našim Fajlovima ispod pokazivača; null kad tu nije prozor Fajlova (ili je preko njega nešto drugo), kad
-    /// prozor ne prima (korpa, folder koji se ne čita) i nad korpom u bočnoj traci.
+    /// prozor ne prima (prikazana korpa, folder koji se ne čita). Korpa u bočnoj traci je odredište sa oznakom IsTrash.
     /// </summary>
     private FileDropTarget? FilesTargetAt(Point onDesktop)
     {
@@ -110,7 +113,8 @@ public partial class DesktopView
         return hit.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext switch
         {
             FileRow { IsDirectory: true } row => new FileDropTarget(view, files, row.Entry.FullPath),
-            Place place => files.IsTrashPath(place.Path) ? null : new FileDropTarget(view, files, place.Path),
+            // korpa u bočnoj traci: red prevučen na nju ide u korpu (fajlovi iz programa ne, vidi DropTargetAt)
+            Place place => new FileDropTarget(view, files, place.Path, files.IsTrashPath(place.Path)),
             _ => new FileDropTarget(view, files, files.Path),
         };
     }
@@ -120,7 +124,8 @@ public partial class DesktopView
     private FileDropTarget? _dropOver;
 
     /// <summary>Folder u našim Fajlovima koji može da primi fajlove koje program upravo prevlači; null kad program ne prevlači fajlove.</summary>
-    internal FileDropTarget? DropTargetAt(Point onDesktop) => _desktop.Services.External.DragHasFiles ? FilesTargetAt(onDesktop) : null;
+    internal FileDropTarget? DropTargetAt(Point onDesktop) =>
+        _desktop.Services.External.DragHasFiles && FilesTargetAt(onDesktop) is { IsTrash: false } target ? target : null;
 
     /// <summary>Pokazivač sa fajlovima programa je nad Fajlovima (ili ih je napustio): program to saznaje, a oznaka kaže gde će fajlovi završiti.</summary>
     internal void ClientDragOver(FileDropTarget? target, Point onDesktop)

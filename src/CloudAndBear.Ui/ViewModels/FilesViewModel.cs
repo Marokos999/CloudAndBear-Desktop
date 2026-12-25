@@ -562,6 +562,21 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
         if (into == Path && Rows.FirstOrDefault(r => r.Name == first) is { } row) Selected = row;
     }
 
+    /// <summary>Redovi prevučeni na korpu u bočnoj traci idu u korpu (isto što i "U korpu" za izabrane).</summary>
+    public Task TrashPathsAsync(IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0 || Busy) return Task.CompletedTask;
+
+        return ActAsync(async () =>
+        {
+            foreach (var path in paths)
+                if (await _files.TrashAsync(path) is { } error)
+                    return error;
+
+            return null;
+        }, paths.Count == 1 ? $"U korpi: {System.IO.Path.GetFileName(paths[0])}." : $"U korpi: {Items(paths.Count)}.");
+    }
+
     /// <summary>
     /// Može li se ovo prevući u <paramref name="folder"/>: ne u folder u kom već jeste, ne folder u samog sebe (ni u
     /// svoj podfolder).

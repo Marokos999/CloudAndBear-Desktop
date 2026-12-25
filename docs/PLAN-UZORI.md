@@ -316,6 +316,16 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
 - (39) Urađeno 2026-12-25 po Markovoj odluci ("hoću"): dok okruženja i na drugom monitoru (vidi `docs/DESKTOP.md`,
   "Dok i okruženja"). Provere na PC-u prolaze; **na uređaju sa dva monitora nije probano** (VM ima jedan ekran).
   Usput je učvršćena provera čitača ekrana, koja je povremeno padala zbog časovnika desktopa (izgovarao je i prozor).
+- (40) 2026-12-25, dopune posle probe u VM (paket `+202612252135`): tamo su mišem potvrđeni i **Shift+klik** (opseg od
+  tri reda) i **Ctrl pri prevlačenju** ("Kopiraj u Arhiva: fajl-2.txt i još 2", originali ostaju). Urađeno posle toga
+  (provere na PC-u; u VM još nije ponovljeno):
+  - dok se prevlači više izabranih redova svi ostaju označeni (ranije je označen ostajao samo red pod mišem); običan klik
+    na red iz izbora ga svodi na taj red tek kad se dugme pusti;
+  - korpa u bočnoj traci je odredište: red prevučen na nju ide u korpu ("U korpu: ime"); fajlovi iz programa ne;
+  - Programi, kartica Ažuriranja: ime paketa i verzije su u dva reda (u uskom prozoru se seklo "cloudandb…"), a tekst
+    i dugme za firmver su jedno ispod drugog.
+  - Terminal otvoren širok pa sužen i dalje seče redove zdesna. Ostavljeno: ponovno prelamanje starog ispisa nema ni
+    xterm, a nov ispis ljuska sama prilagođava novoj širini.
 - **I dalje ostaje:**
   - Orca i AT-SPI;
     vremenska prognoza u traci (spoljni servis); particionisanje diskova; SELinux i prelazak na `firewalld` (traže

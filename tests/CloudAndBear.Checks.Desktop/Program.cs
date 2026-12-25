@@ -8861,6 +8861,45 @@ if (wall is not null)
     fdWindow.MouseUp(new Point(1255, 300), MouseButton.Left);
     FPump2();
     Check(!fdChip.IsVisible && fdApps.DragEnds.Count == 3 && !fdApps.DragEnds[2], "Fajlovi: prevlačenje više redova van programa se prekida");
+    Check(fdFiles.SelectedRows.Count == 2, $"Fajlovi: dok se prevlači više redova svi ostaju izabrani ({string.Join(",", fdFiles.SelectedRows.Select(r => r.Name))})");
+    Thread.Sleep(800);
+    fdWindow.MouseMove(FdRowAt(fdOther));
+    fdWindow.MouseDown(FdRowAt(fdOther), MouseButton.Left);
+    fdWindow.MouseUp(FdRowAt(fdOther), MouseButton.Left);
+    FPump2();
+    Check(fdFiles.SelectedRows.Select(r => r.Name).SequenceEqual([fdOther.Name]), $"Fajlovi: klik bez prevlačenja na red iz izbora ostavlja samo njega ({string.Join(",", fdFiles.SelectedRows.Select(r => r.Name))})");
+
+    // red prevučen na korpu u bočnoj traci ide u korpu
+    var fdTrashed = Path.Combine(fdFiles.Path, "zz-u-korpu.txt");
+    File.WriteAllText(fdTrashed, "x");
+    var fdTrashRefresh = fdFiles.RefreshAsync();
+    WaitFor(() => fdTrashRefresh);
+    FPump2();
+    var fdTrashPlace = ((Visual)fdWindow).GetVisualDescendants().OfType<ListBoxItem>().First(i => i.DataContext is Place { Name: "Korpa" });
+    var fdOnTrash = fdTrashPlace.TranslatePoint(new Point(40, fdTrashPlace.Bounds.Height / 2), fdWindow)!.Value;
+    var fdTrashFrom = FdRowAt(fdFiles.Rows.Single(r => r.Name == "zz-u-korpu.txt"));
+    Thread.Sleep(800);
+    fdWindow.MouseMove(fdTrashFrom);
+    fdWindow.MouseDown(fdTrashFrom, MouseButton.Left);
+    fdWindow.MouseMove(new Point(fdTrashFrom.X + 40, fdTrashFrom.Y), RawInputModifiers.LeftMouseButton);
+    fdWindow.MouseMove(fdOnTrash, RawInputModifiers.LeftMouseButton);
+    FPump2();
+    var fdTrashText = ((Visual)fdWindow).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "FileDragText").Text;
+    Check(fdTrashText == "U korpu: zz-u-korpu.txt", $"Fajlovi: nad korpom u bočnoj traci oznaka kaže da ide u korpu ('{fdTrashText}')");
+    fdWindow.MouseUp(fdOnTrash, MouseButton.Left);
+    FPump2();
+    var fdGone = System.Diagnostics.Stopwatch.StartNew();
+    while (fdGone.Elapsed < TimeSpan.FromSeconds(10) && (File.Exists(fdTrashed) || fdFiles.Busy || fdFiles.Rows.Any(r => r.Name == "zz-u-korpu.txt")))
+    {
+        Pump();
+        Thread.Sleep(5);
+    }
+    FPump2();
+    var fdTrashFolder = fdFiles.Places.Single(p => p.Name == "Korpa").Path;
+    Check(!File.Exists(fdTrashed) && File.Exists(Path.Combine(fdTrashFolder, "zz-u-korpu.txt")) && fdFiles.Status == "U korpi: zz-u-korpu.txt.",
+        $"Fajlovi: red spušten na korpu ide u korpu ('{fdFiles.Status}')");
+    File.Delete(Path.Combine(fdTrashFolder, "zz-u-korpu.txt"));
+    File.Delete(Path.Combine(Path.GetDirectoryName(fdTrashFolder)!, "info", "zz-u-korpu.txt.trashinfo"));
 
     // izbor više redova preživi novo iscrtavanje spiska (izmena foldera spolja), a brisanje važi za sve izabrane
     var fdTmp = new[] { "zz-proba-a.txt", "zz-proba-b.txt", "zz-proba-c.txt" }.Select(n => Path.Combine(fdFiles.Path, n)).ToArray();
