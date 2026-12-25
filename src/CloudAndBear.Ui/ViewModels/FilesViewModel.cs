@@ -73,21 +73,29 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
         NewFolder = new RelayCommand(() => AskName("Nova fascikla", "", n => _files.CreateFolderAsync(Path, n)));
         Rename = new RelayCommand(() =>
         {
-            if (Selected is { } row) AskName("Novo ime", row.Name, n => _files.RenameAsync(row.Entry.FullPath, n));
+            if (_selectedRows is [var row]) AskName("Novo ime", row.Name, n => _files.RenameAsync(row.Entry.FullPath, n));
         });
         AcceptName = new AsyncRelayCommand(AcceptNameAsync);
         Copy = new RelayCommand(() => Remember(move: false));
         Cut = new RelayCommand(() => Remember(move: true));
         Paste = new AsyncRelayCommand(PasteAsync, () => !Busy && !IsTrash && _clipboard.Paths.Count > 0);
-        Trash = new AsyncRelayCommand(() => OnSelected(row => ActAsync(() => _files.TrashAsync(row.Entry.FullPath), $"U korpi: {row.Name}.")),
-            () => !Busy && !IsTrash && Selected is not null);
+        Trash = new AsyncRelayCommand(() => OnSelected(rows => ActAsync(() => EachAsync(rows, _files.TrashAsync),
+                rows is [var row] ? $"U korpi: {row.Name}." : $"U korpi: {Items(rows.Count)}.")),
+            () => !Busy && !IsTrash && HasSelection);
         Delete = new RelayCommand(() =>
         {
-            if (Selected is { } row && !Busy)
+            if (Busy || _selectedRows.Count == 0) return;
+
+            var rows = _selectedRows;
+            if (rows is [var row])
                 Ask($"Trajno obrisati \"{row.Name}\"? Ne može se vratiti.", () => ActAsync(() => _files.DeleteAsync(row.Entry.FullPath), $"Obrisano: {row.Name}."));
+            else
+                Ask($"Trajno obrisati izabrano ({Items(rows.Count)})? Ne može se vratiti.",
+                    () => ActAsync(() => EachAsync(rows, _files.DeleteAsync), $"Obrisano: {Items(rows.Count)}."));
         });
-        Restore = new AsyncRelayCommand(() => OnSelected(row => ActAsync(() => _files.RestoreAsync(row.Entry.FullPath), $"Vraćeno: {row.Name}.")),
-            () => !Busy && IsTrash && Selected is not null);
+        Restore = new AsyncRelayCommand(() => OnSelected(rows => ActAsync(() => EachAsync(rows, _files.RestoreAsync),
+                rows is [var row] ? $"Vraćeno: {row.Name}." : $"Vraćeno: {Items(rows.Count)}.")),
+            () => !Busy && IsTrash && HasSelection);
         EmptyTrash = new RelayCommand(() =>
             Ask("Isprazniti korpu? Fajlovi iz nje ne mogu da se vrate.", () => ActAsync(_files.EmptyTrashAsync, "Korpa je prazna.")));
         Confirm = new AsyncRelayCommand(async () =>
@@ -195,12 +203,64 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
         set
         {
             if (!Set(ref _selected, value)) return;
-            Raise(nameof(HasSelection));
-            RaiseCommands();
+
+            // red van dosadašnjeg izbora (ili nijedan) postaje ceo izbor; red iz izbora više redova ga ne menja
+            if (value is null) _selectedRows = [];
+            else if (!_selectedRows.Contains(value)) _selectedRows = [value];
+            RaiseSelection();
         }
     }
 
-    public bool HasSelection => Selected is not null;
+    private IReadOnlyList<FileRow> _selectedRows = [];
+
+    /// <summary>
+    /// Svi izabrani redovi (Ctrl ili Shift uz klik, Ctrl+A). Radnje (kopiraj, iseci, u korpu, obriši, prevlačenje) važe
+    /// za sve njih, a <see cref="Selected"/> je red na kom je tastatura (njega otvara Enter).
+    /// </summary>
+    public IReadOnlyList<FileRow> SelectedRows => _selectedRows;
+
+    /// <summary>Pogled javlja šta je izabrano u spisku.</summary>
+    public void SelectRows(IReadOnlyList<FileRow> rows)
+    {
+        if (rows.SequenceEqual(_selectedRows)) return;
+
+        _selectedRows = rows;
+        RaiseSelection();
+    }
+
+    /// <summary>Spisak je ponovo iscrtan, a izabrano je bilo više redova: pogled ih ponovo bira (<see cref="SelectedRows"/>).</summary>
+    public event Action? SelectionRestored;
+
+    private void RaiseSelection()
+    {
+        Raise(nameof(SelectedRows));
+        Raise(nameof(HasSelection));
+        Raise(nameof(HasOneSelected));
+        RaiseCommands();
+    }
+
+    public bool HasSelection => _selectedRows.Count > 0;
+
+    /// <summary>Izabran je tačno jedan red (preimenovanje radi samo tada).</summary>
+    public bool HasOneSelected => _selectedRows.Count == 1;
+
+    // "3 stavke" u porukama o više izabranih redova
+    private static string Items(int count) => (count % 10, count % 100) switch
+    {
+        (1, not 11) => $"{count} stavka",
+        ( >= 2 and <= 4, < 12 or > 14) => $"{count} stavke",
+        _ => $"{count} stavki",
+    };
+
+    // radnja nad svakim izabranim redom, redom; staje na prvoj grešci i vraća je
+    private static async Task<string?> EachAsync(IReadOnlyList<FileRow> rows, Func<string, Task<string?>> action)
+    {
+        foreach (var row in rows)
+            if (await action(row.Entry.FullPath) is { } error)
+                return error;
+
+        return null;
+    }
 
     /// <summary>Meni na desni klik: za izabrani red, ili za prazan prostor spiska.</summary>
     public IReadOnlyList<TaskMenuEntry> ContextMenu(bool onItem)
@@ -209,6 +269,10 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
             return onItem
                 ? [new("Vrati", Restore), new("Obriši trajno", Delete), new("Isprazni korpu", EmptyTrash, StartsGroup: true)]
                 : [new("Isprazni korpu", EmptyTrash)];
+
+        // više izabranih redova: radnje koje važe za sve (otvaranje i preimenovanje su za jedan)
+        if (onItem && _selectedRows.Count > 1)
+            return [new("Iseci", Cut), new("Kopiraj", Copy), new("U korpu", Trash, StartsGroup: true), new("Obriši trajno", Delete)];
 
         return onItem
             ?
@@ -411,31 +475,46 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
     private void ShowEntries()
     {
         var selected = Selected?.Entry.FullPath;
+        var chosen = _selectedRows.Count > 1 ? _selectedRows.Select(r => r.Entry.FullPath).ToHashSet() : null;
         Rows = (_entries ?? []).Where(e => ShowHidden || !e.IsHidden || IsTrash).Select(e => new FileRow(e)).ToList();
         Selected = Rows.FirstOrDefault(r => r.Entry.FullPath == selected);
+        if (chosen is null) return;
+
+        // izabrano je bilo više redova: oni koji i dalje postoje ostaju izabrani i posle novog iscrtavanja
+        var still = Rows.Where(r => chosen.Contains(r.Entry.FullPath)).ToList();
+        if (still.Count < 2) return;
+
+        SelectRows(still);
+        SelectionRestored?.Invoke();
     }
 
     // ---- radnje ----
 
     private void Remember(bool move)
     {
-        if (Selected is not { } row || IsTrash) return;
+        if (_selectedRows.Count == 0 || IsTrash) return;
 
-        _clipboard.Set([row.Entry.FullPath], move);
-        Status = $"{(move ? "Isečeno" : "Kopirano")}: {row.Name}. Otvori fasciklu i pritisni \"Nalepi\".";
+        var rows = _selectedRows;
+        _clipboard.Set([.. rows.Select(r => r.Entry.FullPath)], move);
+        Status = $"{(move ? "Isečeno" : "Kopirano")}: {(rows is [var row] ? row.Name : Items(rows.Count))}. Otvori fasciklu i pritisni \"Nalepi\".";
     }
 
     private async Task PasteAsync()
     {
-        var paths = _clipboard.Paths;
         var move = _clipboard.Move;
+        await TransferAsync(_clipboard.Paths, move, move ? "Premešteno." : "Kopirano.");
+        if (move) _clipboard.Set([], move: false);
+    }
+
+    // kopira ili premešta u folder koji se prikazuje; dok traje, "Otkaži" ga prekida
+    private async Task TransferAsync(IReadOnlyList<string> paths, bool move, string done)
+    {
         _transfer = new CancellationTokenSource();
         Raise(nameof(IsTransferring));
         Status = move ? "Premeštam..." : "Kopiram...";
         try
         {
-            await ActAsync(() => _files.TransferAsync(paths, Path, move, _transfer.Token), move ? "Premešteno." : "Kopirano.");
-            if (move) _clipboard.Set([], move: false);
+            await ActAsync(() => _files.TransferAsync(paths, Path, move, _transfer.Token), done);
         }
         finally
         {
@@ -445,9 +524,37 @@ public sealed class FilesViewModel : ViewModelBase, IDisposable
         }
     }
 
+    // ---- fajlovi koje drugi program prevuče na ovaj prozor ----
+
+    /// <summary>Ime foldera za natpise: poslednji deo putanje (koren ostaje ceo).</summary>
+    public string FolderName => System.IO.Path.GetFileName(Path) is { Length: > 0 } name ? name : Path;
+
+    /// <summary>Folder može da primi fajlove koje program prevlači (korpa i folder koji se ne čita ne primaju).</summary>
+    public bool AcceptsDrop => !IsTrash && !Busy && !HasProblem;
+
+    /// <summary>
+    /// Program je spustio fajlove na ovaj prozor: kopiraju se (ili premeštaju, kad program tako traži) u folder koji se
+    /// prikazuje. Fajl koji je već u tom folderu ostaje gde je, bez kopije "ime (2)".
+    /// </summary>
+    public async Task ReceiveAsync(IReadOnlyList<string> paths, bool move)
+    {
+        if (!AcceptsDrop) return;
+
+        var incoming = paths.Where(p => !string.Equals(System.IO.Path.GetDirectoryName(p), Path, StringComparison.Ordinal)).ToList();
+        if (incoming.Count == 0)
+        {
+            Status = paths.Count == 0 ? "Program nije poslao fajlove." : "To je već u ovoj fascikli.";
+            return;
+        }
+
+        var first = System.IO.Path.GetFileName(incoming[0]);
+        await TransferAsync(incoming, move, incoming.Count == 1 ? $"Primljeno: {first}." : $"Primljeno stavki: {incoming.Count}.");
+        if (Rows.FirstOrDefault(r => r.Name == first) is { } row) Selected = row;
+    }
+
     public bool IsTransferring => _transfer is not null;
 
-    private Task OnSelected(Func<FileRow, Task> action) => Selected is { } row ? action(row) : Task.CompletedTask;
+    private Task OnSelected(Func<IReadOnlyList<FileRow>, Task> action) => _selectedRows.Count > 0 ? action(_selectedRows) : Task.CompletedTask;
 
     private async Task ActAsync(Func<Task<string?>> action, string done, string? select = null)
     {

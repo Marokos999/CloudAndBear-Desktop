@@ -170,6 +170,14 @@ public sealed class WaylandHost : IExternalApps, IDisposable
 
     public void EndDrag(bool drop) => _compositor.Post(() => _compositor.Seat.EndDesktopDrag(drop));
 
+    public bool DragHasFiles => _compositor.Seat.DragHasFiles;
+
+    public void DragOverDesktop(bool over) => _compositor.Post(() => _compositor.Seat.DragOverDesktop(over));
+
+    public void DropOnDesktop(Action<IReadOnlyList<string>, bool> done) =>
+        _compositor.Post(() => _compositor.Seat.DropOnDesktop((bytes, move) =>
+            done(bytes is null ? [] : FileUriList.Paths(System.Text.Encoding.UTF8.GetString(bytes)), move)));
+
     public void SetClipboard(string text) => _compositor.Post(() => _compositor.Clipboard.SetDesktopText(text));
 
     public void SetClipboardImage(byte[] png) => _compositor.Post(() => _compositor.Clipboard.SetDesktopImage(png));

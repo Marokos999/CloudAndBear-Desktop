@@ -23,8 +23,52 @@ public partial class FilesView : UserControl
         FileList.AddHandler(PointerCaptureLostEvent, (_, _) => EndDrag(cancel: true), RoutingStrategies.Bubble | RoutingStrategies.Tunnel);
         DataContextChanged += (_, _) =>
         {
-            if (DataContext is FilesViewModel files) files.PropertyChanged += OnChanged;
+            if (DataContext is not FilesViewModel files) return;
+
+            files.PropertyChanged += OnChanged;
+            files.SelectionRestored += RestoreSelection;
         };
+    }
+
+    private bool _restoring;
+
+    // izbor u spisku (jedan ili više redova) ide modelu: radnje važe za sve izabrane
+    private void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_restoring || DataContext is not FilesViewModel files) return;
+
+        files.SelectRows([.. FileList.Selection.SelectedItems.OfType<FileRow>()]);
+    }
+
+    // spisak je iscrtan iznova (izmena foldera), a izabrano je bilo više redova: biraju se ponovo
+    private void RestoreSelection()
+    {
+        if (DataContext is not FilesViewModel files) return;
+
+        var wanted = files.SelectedRows;
+        _restoring = true;
+        try
+        {
+            var selection = FileList.Selection;
+            selection.BeginBatchUpdate();
+            try
+            {
+                selection.Clear();
+                for (var i = 0; i < files.Rows.Count; i++)
+                    if (wanted.Contains(files.Rows[i]))
+                        selection.Select(i);
+            }
+            finally
+            {
+                selection.EndBatchUpdate();
+            }
+        }
+        finally
+        {
+            _restoring = false;
+        }
+
+        files.SelectRows([.. FileList.Selection.SelectedItems.OfType<FileRow>()]);
     }
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
@@ -50,7 +94,8 @@ public partial class FilesView : UserControl
             || this.FindAncestorOfType<DesktopView>() is not { } desktop) return;
 
         var row = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext as FileRow;
-        files.Selected = row;
+        // desni klik na red iz izbora više redova ostavlja izbor (meni važi za sve), inače bira red pod mišem
+        if (row is null || !files.SelectedRows.Contains(row)) files.Selected = row;
         desktop.ShowContextMenu(files.ContextMenu(row is not null), e.GetPosition(desktop));
         e.Handled = true;
     }
@@ -75,6 +120,7 @@ public partial class FilesView : UserControl
     public const double DragStart = 12;
 
     private FileRow? _dragRow;
+    private IReadOnlyList<FileRow> _dragRows = [];
     private Point _dragFrom;
     private bool _dragging;
 
@@ -83,6 +129,10 @@ public partial class FilesView : UserControl
         _dragging = false;
         _dragRow = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
             ? (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext as FileRow : null;
+        // pritisak na red iz izbora više redova prevlači sve izabrane; zapamćeno sada, jer sam pritisak izbor svodi na taj red
+        _dragRows = _dragRow is { } pressed && DataContext is FilesViewModel { SelectedRows: { Count: > 1 } chosen } && chosen.Contains(pressed)
+            ? chosen
+            : _dragRow is null ? [] : [_dragRow];
         _dragFrom = e.GetPosition(this);
     }
 
@@ -97,7 +147,8 @@ public partial class FilesView : UserControl
 
             _dragging = true;
             e.Pointer.Capture(FileList);   // pokazivač izlazi iz prozora Fajlova, a pomeraji i dalje stižu ovde
-            desktop.BeginFileDrag([row.Entry.FullPath], row.Name, e.GetPosition(desktop));
+            desktop.BeginFileDrag([.. _dragRows.Select(r => r.Entry.FullPath)], _dragRows.Count == 1 ? row.Name : $"{row.Name} i još {_dragRows.Count - 1}",
+                e.GetPosition(desktop));
             return;
         }
 

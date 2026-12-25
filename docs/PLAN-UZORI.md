@@ -255,8 +255,24 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
     praćenja), pa nije jasno zašto u VM obrisani fajlovi nisu nestali. VM `cab-secureboot-test` za ponovnu probu traži
     lozinku diska pri pokretanju (kuca je Marko). Probati: otvoriti Fajlove, pa iz SSH-a `touch ~/proba.txt` i
     `rm ~/proba.txt`; ako se ni tada ne vidi, uzrok je drugde (časovnik ili crtanje spiska), ne u čitanju.
+- (32) Urađeno 2026-12-25 (provere prolaze na PC-u; **na uređaju i u VM još nije probano**, ni probni program
+  `tests/CloudAndBear.Probe.Wayland`, koji radi samo na Linuxu): fajl koji program prevlači (npr. iz pregledača ili
+  drugog upravnika fajlova) spušta se na naš prozor Fajlovi i kopira u folder koji on pokazuje.
+  - Kompozitor (`CloudAndBear.Wayland/Drag.cs`): desktop je odredište (`DragOverDesktop`, `DropOnDesktop`). Izvor
+    dobija `target(text/uri-list)` i radnju (kopiranje; premeštanje samo kad izvor kopiranje ne dozvoljava), pri
+    puštanju `dnd_drop_performed`, desktop čita spisak adresa kroz cev (najviše 1 MB, 5 s), pa `dnd_finished`.
+  - UI: dok je pokazivač nad Fajlovima, nijedan prozor programa nije odredište, a oznaka uz pokazivač kaže
+    "Spusti u: folder" (`DesktopView.FileDrag.cs`, `FilesViewModel.ReceiveAsync`). Korpa i folder koji se ne čita ne
+    primaju; fajl spušten u folder u kom već jeste ostaje gde je; adrese sa mreže se preskaču (`FileUriList`).
+  - Nije urađeno: spuštanje na red foldera unutar spiska (ide uvek u prikazani folder), ikone na radnoj površini kao
+    odredište, sadržaj koji nije fajl (slika ili tekst prevučen iz pregledača).
+- (33) Urađeno 2026-12-25 (provere prolaze na PC-u; **na uređaju još nije probano**): više izabranih redova u
+  Fajlovima. Ctrl ili Shift uz klik i Ctrl+A; kopiraj, iseci, u korpu, obriši trajno i vrati iz korpe važe za sve
+  izabrane (brisanje pita jednom, "2 stavke"); preimenovanje i otvaranje su za jedan red; meni na desni klik se
+  prilagođava; izbor ostaje i kad se spisak iscrta iznova. Prevlačenje reda iz izbora nosi sve izabrane fajlove
+  programu (oznaka "ime i još N").
 - **I dalje ostaje:**
-  - Prevlačenje iz tuđih programa u naše Fajlove (obrnut smer), i više izabranih fajlova odjednom i slika iz programa u naš međuspremnik; Orca i AT-SPI;
+  - Slika iz programa u naš međuspremnik pri prevlačenju; Orca i AT-SPI;
     vremenska prognoza u traci (spoljni servis); particionisanje diskova; SELinux i prelazak na `firewalld` (traže
     Marka uz uređaj i `sudo`); dok na drugom monitoru.
   - RDP server (VNC je urađen, stavka 22): ceo protokol sa TLS-om i NLA proverom je veliki zaseban posao.

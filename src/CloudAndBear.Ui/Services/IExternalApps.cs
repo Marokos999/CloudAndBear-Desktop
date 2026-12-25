@@ -203,6 +203,23 @@ public interface IExternalApps
     {
     }
 
+    /// <summary>Program upravo prevlači fajlove (spisak adresa): naš prozor Fajlovi tada nudi da ih primi.</summary>
+    bool DragHasFiles => false;
+
+    /// <summary>
+    /// Pokazivač sa fajlovima koje program prevlači došao je nad naš prozor koji ih prima (ili ga je napustio): program
+    /// tako saznaje da li će fajlovi biti primljeni.
+    /// </summary>
+    void DragOverDesktop(bool over)
+    {
+    }
+
+    /// <summary>
+    /// Dugme je pušteno nad našim prozorom: desktop preuzima fajlove od programa. <paramref name="done"/> dobija putanje
+    /// (prazno kad ništa nije stiglo) i da li program traži premeštanje umesto kopiranja; stiže sa niti kompozitora.
+    /// </summary>
+    void DropOnDesktop(Action<IReadOnlyList<string>, bool> done) => done([], false);
+
     /// <summary>Desktop je kopirao tekst: programi ga mogu nalepiti.</summary>
     void SetClipboard(string text);
 

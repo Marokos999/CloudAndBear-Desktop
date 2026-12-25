@@ -8790,6 +8790,156 @@ if (wall is not null)
     fdWindow.MouseUp(new Point(700, 300), MouseButton.Left);
     FPump2();
     Check(fdApps.FileDrags.Count == 2 && fdApps.DragEnds.SequenceEqual([true, false]) && !fdChip.IsVisible, $"Fajlovi: puštanje van programa prekida prevlačenje ({string.Join(",", fdApps.DragEnds)}; počelo {fdApps.FileDrags.Count}; aktivan {fd.ActiveWindow?.Title}; izabran {fdFiles.Selected?.Name}; oznaka {fdChip.IsVisible})");
+
+    // ---- više izabranih redova: Ctrl uz klik bira još jedan, a prevlačenje nosi sve izabrane ----
+    Point FdRowAt(FileRow row)
+    {
+        var item = ((Visual)fdWindow).GetVisualDescendants().OfType<ListBoxItem>().First(i => Equals(i.DataContext, row));
+        return item.TranslatePoint(new Point(30, item.Bounds.Height / 2), fdWindow)!.Value;
+    }
+    Thread.Sleep(800);   // da klikovi ne budu dvoklik
+    fdWindow.MouseMove(FdRowAt(fdRow));
+    fdWindow.MouseDown(FdRowAt(fdRow), MouseButton.Left);
+    fdWindow.MouseUp(FdRowAt(fdRow), MouseButton.Left);
+    FPump2();
+    fdWindow.MouseMove(FdRowAt(fdOther), RawInputModifiers.Control);
+    fdWindow.MouseDown(FdRowAt(fdOther), MouseButton.Left, RawInputModifiers.Control);
+    fdWindow.MouseUp(FdRowAt(fdOther), MouseButton.Left, RawInputModifiers.Control);
+    FPump2();
+    Check(fdFiles.SelectedRows.Select(r => r.Name).Order().SequenceEqual(new[] { fdRow.Name, fdOther.Name }.Order()) && fdFiles.HasSelection && !fdFiles.HasOneSelected,
+        $"Fajlovi: Ctrl uz klik bira još jedan red ({string.Join(",", fdFiles.SelectedRows.Select(r => r.Name))})");
+    Check(fdFiles.ContextMenu(onItem: true).Select(m => m.Text).SequenceEqual(["Iseci", "Kopiraj", "U korpu", "Obriši trajno"]),
+        "Fajlovi: meni za više izabranih redova nema otvaranje ni preimenovanje");
+    fdFiles.Copy.Execute(null);
+    Check(fdFiles.Status.StartsWith("Kopirano: 2 stavke."), $"Fajlovi: kopiranje više izabranih ('{fdFiles.Status}')");
+    Thread.Sleep(800);
+    var fdManyFrom = FdRowAt(fdOther);
+    fdWindow.MouseMove(fdManyFrom);
+    fdWindow.MouseDown(fdManyFrom, MouseButton.Left);
+    fdWindow.MouseMove(new Point(fdManyFrom.X + 40, fdManyFrom.Y), RawInputModifiers.LeftMouseButton);
+    FPump2();
+    Check(fdApps.FileDrags.Count == 3 && fdApps.FileDrags[2].Order().SequenceEqual(new[] { fdRow.Entry.FullPath, fdOther.Entry.FullPath }.Order())
+          && fdChip.IsVisible && ((Visual)fdWindow).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "FileDragText").Text == $"{fdOther.Name} i još 1",
+        $"Fajlovi: prevlačenje reda iz izbora nosi sve izabrane ({fdApps.FileDrags.Count}; {string.Join(",", fdApps.FileDrags[^1].Select(Path.GetFileName))})");
+    fdWindow.MouseMove(new Point(1255, 300), RawInputModifiers.LeftMouseButton);
+    fdWindow.MouseUp(new Point(1255, 300), MouseButton.Left);
+    FPump2();
+    Check(!fdChip.IsVisible && fdApps.DragEnds.Count == 3 && !fdApps.DragEnds[2], "Fajlovi: prevlačenje više redova van programa se prekida");
+
+    // izbor više redova preživi novo iscrtavanje spiska (izmena foldera spolja), a brisanje važi za sve izabrane
+    var fdTmp = new[] { "zz-proba-a.txt", "zz-proba-b.txt", "zz-proba-c.txt" }.Select(n => Path.Combine(fdFiles.Path, n)).ToArray();
+    File.WriteAllText(fdTmp[0], "a");
+    File.WriteAllText(fdTmp[1], "b");
+    var fdRefresh = fdFiles.RefreshAsync();
+    WaitFor(() => fdRefresh);
+    FPump2();
+    var fdBox = ((Visual)fdWindow).GetVisualDescendants().OfType<FileListBox>().Single();
+    fdBox.Selection.Clear();
+    foreach (var name in new[] { "zz-proba-a.txt", "zz-proba-b.txt" })
+        fdBox.Selection.Select(fdFiles.Rows.ToList().FindIndex(r => r.Name == name));
+    FPump2();
+    Check(fdFiles.SelectedRows.Select(r => r.Name).SequenceEqual(["zz-proba-a.txt", "zz-proba-b.txt"]), $"Fajlovi: izbor iz spiska stiže modelu ({string.Join(",", fdFiles.SelectedRows.Select(r => r.Name))})");
+    File.WriteAllText(fdTmp[2], "c");
+    var fdSeen = System.Diagnostics.Stopwatch.StartNew();
+    while (fdSeen.Elapsed < TimeSpan.FromSeconds(5) && !fdFiles.Rows.Any(r => r.Name == "zz-proba-c.txt"))
+    {
+        Pump();
+        Thread.Sleep(5);
+    }
+    FPump2();
+    Check(fdFiles.Rows.Any(r => r.Name == "zz-proba-c.txt") && fdFiles.SelectedRows.Select(r => r.Name).SequenceEqual(["zz-proba-a.txt", "zz-proba-b.txt"])
+          && fdBox.Selection.SelectedItems.OfType<FileRow>().Select(r => r.Name).SequenceEqual(["zz-proba-a.txt", "zz-proba-b.txt"]),
+        $"Fajlovi: izbor više redova ostaje posle osvežavanja spiska ({string.Join(",", fdFiles.SelectedRows.Select(r => r.Name))} | {string.Join(",", fdBox.Selection.SelectedItems.OfType<FileRow>().Select(r => r.Name))})");
+    fdFiles.Delete.Execute(null);
+    Check(fdFiles.HasQuestion && fdFiles.Question.Contains("2 stavke"), $"Fajlovi: brisanje više izabranih pita za sve ('{fdFiles.Question}')");
+    var fdConfirm = fdFiles.Confirm.ExecuteAsync();
+    WaitFor(() => fdConfirm);
+    FPump2();
+    Check(!File.Exists(fdTmp[0]) && !File.Exists(fdTmp[1]) && File.Exists(fdTmp[2]) && fdFiles.Status == "Obrisano: 2 stavke.", $"Fajlovi: brisanje važi za sve izabrane ('{fdFiles.Status}')");
+    File.Delete(fdTmp[2]);
+    var fdClean = fdFiles.RefreshAsync();
+    WaitFor(() => fdClean);
+    FPump2();
+
+    // ---- obrnut smer: program prevlači fajl, a prima ga naš prozor Fajlovi ----
+    Check(FileUriList.Paths("# napomena\r\nfile:///home/marko/slika%201.png\r\nhttps://primer.rs/a.png\r\n\r\nfile:///tmp/b.txt\nfile:///tmp/b.txt\r\nnije adresa\r\n")
+            .Select(p => p.Replace('\\', '/')).SequenceEqual(["/home/marko/slika 1.png", "/tmp/b.txt"]),
+        "Spisak adresa: samo fajlovi sa ovog računara, bez napomena, mreže i ponavljanja");
+    var fdOutside = Path.Combine(Path.GetTempPath(), "cab-drop-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(fdOutside);
+    var fdGiven = Path.Combine(fdOutside, "iz-programa.txt");
+    File.WriteAllText(fdGiven, "sadržaj iz programa");
+    var fdOnBrowser = fdSurface.TranslatePoint(new Point(40, 40), fdWindow)!.Value;
+    var fdList = ((Visual)fdWindow).GetVisualDescendants().OfType<FileListBox>().Single();
+    var fdOnFiles = fdList.TranslatePoint(new Point(fdList.Bounds.Width / 2, 20), fdWindow)!.Value;
+    var fdChipText = ((Visual)fdWindow).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "FileDragText");
+    // prozor programa ide u prvi plan (Fajlovi ga delom prekrivaju), a tačka u Fajlovima ostaje nepokrivena
+    fd.Activate(fd.Windows.First(w => w.Content is ClientWindowViewModel));
+    FPump2();
+    Check((fdWindow.InputHitTest(fdOnBrowser) as Visual)?.FindAncestorOfType<ClientSurfaceControl>(includeSelf: true) == fdSurface
+          && (fdWindow.InputHitTest(fdOnFiles) as Visual)?.FindAncestorOfType<FilesView>(includeSelf: true) is not null,
+        "Prijem fajlova: priprema (tačka na programu i tačka na Fajlovima su vidljive)");
+
+    // program koji ne prevlači fajlove (tekst, kartica pregledača): Fajlovi ga ne primaju
+    fdWindow.MouseMove(fdOnBrowser);
+    fdWindow.MouseDown(fdOnBrowser, MouseButton.Left);
+    FPump2();
+    fdApps.IsDragging = true;
+    fdWindow.MouseMove(fdOnFiles, RawInputModifiers.LeftMouseButton);
+    FPump2();
+    Check(fdApps.OverDesktop.Count == 0 && !fdChip.IsVisible, "Prijem fajlova: prevlačenje bez fajlova Fajlovi ne primaju");
+    fdWindow.MouseUp(fdOnFiles, MouseButton.Left);
+    fdApps.IsDragging = false;
+    FPump2();
+    Check(fdApps.Drops == 0, "Prijem fajlova: puštanje bez fajlova ništa ne preuzima");
+
+    // program prevlači fajl: nad Fajlovima program saznaje da ima odredište, a oznaka kaže u koji folder ide
+    fdWindow.MouseMove(fdOnBrowser);
+    fdWindow.MouseDown(fdOnBrowser, MouseButton.Left);
+    FPump2();
+    fdApps.IsDragging = true;
+    fdApps.DragHasFiles = true;
+    fdApps.DropPaths = [fdGiven];
+    fdBrowser.Log.Clear();
+    fdWindow.MouseMove(fdOnFiles, RawInputModifiers.LeftMouseButton);
+    FPump2();
+    Check(fdApps.OverDesktop.SequenceEqual([true]) && fdChip.IsVisible && fdChipText.Text == $"Spusti u: {fdFiles.FolderName}"
+          && !fdBrowser.Log.Any(l => l.StartsWith("move")),
+        $"Prijem fajlova: nad Fajlovima program saznaje da ima odredište ({string.Join(",", fdApps.OverDesktop)}; '{fdChipText.Text}'; {string.Join("; ", fdBrowser.Log)})");
+    var fdEmpty = new Point(1255, 300);   // prazan desktop, desno od oba prozora
+    fdWindow.MouseMove(fdEmpty, RawInputModifiers.LeftMouseButton);
+    FPump2();
+    Check(fdApps.OverDesktop.SequenceEqual([true, false]) && !fdChip.IsVisible,
+        $"Prijem fajlova: izlazak sa Fajlova javlja da odredišta više nema ({string.Join(",", fdApps.OverDesktop)}; pod pokazivačem {fdWindow.InputHitTest(fdEmpty)?.GetType().Name})");
+    fdWindow.MouseMove(fdOnFiles, RawInputModifiers.LeftMouseButton);
+    FPump2();
+    fdWindow.MouseUp(fdOnFiles, MouseButton.Left);
+    FPump2();
+    var fdArrived = Path.Combine(fdFiles.Path, "iz-programa.txt");
+    var fdWatch = System.Diagnostics.Stopwatch.StartNew();
+    while (fdWatch.Elapsed < TimeSpan.FromSeconds(10) && (!File.Exists(fdArrived) || fdFiles.IsTransferring || !fdFiles.Rows.Any(r => r.Name == "iz-programa.txt")))
+    {
+        Pump();
+        Thread.Sleep(5);
+    }
+    FPump2();
+    Check(fdApps.Drops == 1 && File.Exists(fdArrived) && File.ReadAllText(fdArrived) == "sadržaj iz programa" && File.Exists(fdGiven) && !fdChip.IsVisible
+          && fdFiles.Status == "Primljeno: iz-programa.txt." && fdFiles.Selected?.Name == "iz-programa.txt",
+        $"Prijem fajlova: spušten fajl se kopira u folder koji Fajlovi pokazuju ({fdApps.Drops}; '{fdFiles.Status}'; izabran {fdFiles.Selected?.Name})");
+
+    // isti fajl spušten u folder u kom već jeste ne pravi kopiju
+    var fdBefore = fdFiles.Rows.Count;
+    var fdSame = fdFiles.ReceiveAsync([fdArrived], move: false);
+    WaitFor(() => fdSame);
+    FPump2();
+    Check(fdFiles.Rows.Count == fdBefore && fdFiles.Status == "To je već u ovoj fascikli.", $"Prijem fajlova: fajl iz istog foldera ostaje gde je ('{fdFiles.Status}')");
+
+    // korpa ne prima fajlove
+    var fdToTrash = fdFiles.GoAsync(fdFiles.Places.Single(p => p.Name == "Korpa").Path);
+    WaitFor(() => fdToTrash);
+    Check(fdFiles.IsTrash && !fdFiles.AcceptsDrop, $"Prijem fajlova: korpa ne prima ({fdFiles.Path})");
+    File.Delete(fdArrived);
+    Directory.Delete(fdOutside, recursive: true);
     fdWindow.Close();
 }
 

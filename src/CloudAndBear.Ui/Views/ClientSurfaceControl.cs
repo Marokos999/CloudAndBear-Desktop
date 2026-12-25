@@ -243,13 +243,19 @@ public sealed class ClientSurfaceControl : Control, IWindowFocusTarget
     {
         if (_desktop is null || DesktopModel is not { } desktop) return;
 
-        var target = _desktop.Popups.SurfaceAt(_lastOnDesktop, _desktop,
-            surface => desktop.Windows.FirstOrDefault(w => ReferenceEquals(w.Content, surface.Model))?.ZIndex ?? -1);
+        // naš prozor Fajlovi prima fajlove koje program prevlači: dok je pokazivač nad njim, nijedan prozor programa nije odredište
+        var files = _desktop.DropTargetAt(_lastOnDesktop);
+        var target = files is not null
+            ? null
+            : _desktop.Popups.SurfaceAt(_lastOnDesktop, _desktop,
+                surface => desktop.Windows.FirstOrDefault(w => ReferenceEquals(w.Content, surface.Model))?.ZIndex ?? -1);
         if (target != _dragOver)
         {
             _dragOver?._attached?.Window.PointerLeave();
             _dragOver = target;
         }
+
+        _desktop.ClientDragOver(files, _lastOnDesktop);
 
         if (target?._attached is { } over && _desktop.TranslatePoint(_lastOnDesktop, target) is { } at) over.Window.PointerMove(at.X, at.Y);
     }
@@ -260,6 +266,7 @@ public sealed class ClientSurfaceControl : Control, IWindowFocusTarget
         if (!IsClientDrag && _dragOver is null) return false;
 
         _dragOver = null;
+        _desktop?.ClientDragDrop();   // nad našim Fajlovima desktop preuzima fajlove, pre puštanja dugmeta koje bi prevlačenje prekinulo
         _pointer.ReleaseAll(_attached?.Window);
         return true;
     }
@@ -339,6 +346,7 @@ public sealed class ClientSurfaceControl : Control, IWindowFocusTarget
         base.OnPointerCaptureLost(e);
         _moving = null;
         _dragOver = null;
+        _desktop?.ClientDragCancel();
         _pointer.ReleaseAll(_attached?.Window);
     }
 

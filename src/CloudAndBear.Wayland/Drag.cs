@@ -130,6 +130,9 @@ internal sealed class Drag(IDragSource source)
 
     /// <summary>Dugme je pušteno nad odredištem: izvor ostaje živ dok odredište ne pročita podatke.</summary>
     public bool Dropped { get; set; }
+
+    /// <summary>Pokazivač je nad delom desktopa koji prima fajlove (naš prozor Fajlovi): odredište je desktop, ne program.</summary>
+    public bool OverDesktop { get; set; }
 }
 
 // Prevlačenje između programa (i unutar jednog, npr. kartice u pregledaču) i iz naših Fajlova u program. Dok traje,
@@ -155,7 +158,88 @@ internal sealed partial class Seat
 
         LeavePointer();   // po protokolu: tokom prevlačenja programi nemaju pokazivač
         _drag = new Drag(new ClientDragSource(source));
+        _dragHasFiles = source.Types.Contains(FileListType);
         _dragActive = true;
+    }
+
+    /// <summary>Vrsta kojom programi prenose fajlove: spisak adresa (RFC 2483).</summary>
+    public const string FileListType = "text/uri-list";
+
+    /// <summary>Najduži spisak adresa koji desktop prima od programa.</summary>
+    private const int FileListLimit = 1_000_000;
+
+    private volatile bool _dragHasFiles;
+
+    /// <summary>Program upravo prevlači fajlove (čita ga i UI nit, da naš prozor Fajlovi ponudi da ih primi).</summary>
+    public bool DragHasFiles => _dragActive && _dragHasFiles;
+
+    // desktop fajlove kopira; premešta ih samo kad izvor kopiranje ne dozvoljava (stari izvori ne navode radnje: kopiranje)
+    private static DndAction DesktopAction(DndAction offered) =>
+        offered == DndAction.None || (offered & DndAction.Copy) != 0 ? DndAction.Copy
+        : (offered & DndAction.Move) != 0 ? DndAction.Move
+        : DndAction.None;
+
+    /// <summary>
+    /// Pokazivač sa fajlovima koje program prevlači došao je nad deo desktopa koji ih prima (naš prozor Fajlovi), ili ga
+    /// je napustio. Izvor saznaje da ima odredište i koja je radnja, kao da ih je prihvatio drugi program.
+    /// </summary>
+    public void DragOverDesktop(bool over)
+    {
+        if (_drag is not { Dropped: false, Source: ClientDragSource source } drag || drag.OverDesktop == over) return;
+
+        if (!over)
+        {
+            drag.OverDesktop = false;
+            source.Target(null);
+            source.Action(DndAction.None);
+            return;
+        }
+
+        var action = DesktopAction(source.Actions);
+        if (action == DndAction.None || !source.Types.Contains(FileListType)) return;
+
+        DragLeave(drag);   // prozor programa nad kojim je prevlačenje bilo dobija leave
+        drag.OverDesktop = true;
+        source.Target(FileListType);
+        source.Action(action);
+    }
+
+    /// <summary>
+    /// Dugme je pušteno nad delom desktopa koji prima fajlove: desktop čita spisak adresa od izvora i javlja mu kraj.
+    /// <paramref name="done"/> dobija spisak (null kad nije bilo šta da se primi ili ga izvor nije poslao na vreme) i
+    /// da li izvor traži premeštanje umesto kopiranja; poziva se na niti kompozitora.
+    /// </summary>
+    public void DropOnDesktop(Action<byte[]?, bool> done)
+    {
+        if (_drag is not { Dropped: false, OverDesktop: true, Source: ClientDragSource source } drag
+            || !Pipe.TryCreate(out var read, out var write))
+        {
+            DragDrop();   // nema odredišta: običan kraj prevlačenja (prekid)
+            done(null, false);
+            return;
+        }
+
+        var move = DesktopAction(source.Actions) == DndAction.Move;
+        drag.Dropped = true;
+        _dragActive = false;
+        source.DropPerformed();
+        source.Send(FileListType, write);   // server zatvara svoj kraj cevi posle slanja
+        new Thread(() =>
+        {
+            var bytes = Pipe.ReadAll(read, FileListLimit, TimeSpan.FromSeconds(5));
+            compositor.Post(() =>
+            {
+                // izvor je možda u međuvremenu nestao (tada je prevlačenje već zaključeno)
+                if (_drag == drag)
+                {
+                    if (bytes is null) source.Cancelled();
+                    else source.Finished();
+                    _drag = null;
+                }
+
+                done(bytes, move);
+            });
+        }) { IsBackground = true, Name = "drag-read" }.Start();
     }
 
     /// <summary>Desktop počinje prevlačenje (red iz Fajlova): podaci po vrsti; <paramref name="done"/> javlja da li je spušteno.</summary>
@@ -208,6 +292,7 @@ internal sealed partial class Seat
             return;
         }
 
+        if (drag.OverDesktop) DragOverDesktop(false);   // sa našeg prozora na prozor programa: desktop više nije odredište
         DragLeave(drag);
         drag.Target = surface;
         drag.TargetWindow = window;

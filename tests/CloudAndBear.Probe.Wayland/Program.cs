@@ -917,6 +917,65 @@ using (var fast = new TestClient(socket))
     catcher.Dispose();
 }
 
+// ---- prevlačenje fajla iz programa u desktop (naši Fajlovi primaju) ----
+{
+    var (sender, senderWindow) = Show("šalje fajl");
+    var (other, otherWindow) = Show("drugi prozor");
+    const string List = "# iz programa\r\nfile:///home/marko/Slike/more%201.png\r\nfile:///tmp/b.txt\r\n";
+
+    // tekst (bez spiska fajlova): desktop ga ne prima
+    senderWindow.PointerMove(10, 10);
+    Until(sender, () => sender.Entered == sender.Surface);
+    senderWindow.PointerButton(0x110, true);
+    Until(sender, () => sender.Events.Any(e => e.StartsWith("button")));
+    var textDrag = sender.StartDrag("samo tekst", "text/plain");
+    Wait(() => host.IsDragging);
+    Check(!host.DragHasFiles, "prevlačenje u desktop: prevlačenje bez fajlova se ne nudi Fajlovima");
+    host.DragOverDesktop(true);
+    IReadOnlyList<string>? nothing = null;
+    host.DropOnDesktop((paths, _) => nothing = paths);
+    Check(Wait(() => nothing is { Count: 0 }) && Until(sender, () => textDrag.Cancelled) && !textDrag.Dropped && Wait(() => !host.IsDragging),
+        "prevlačenje u desktop: bez fajlova puštanje prekida i desktop ne dobija ništa");
+    senderWindow.PointerButton(0x110, false);
+
+    // fajlovi: nad našim prozorom izvor saznaje da ima odredište i da se kopira
+    senderWindow.PointerMove(12, 12);
+    Until(sender, () => sender.Entered == sender.Surface);
+    senderWindow.PointerButton(0x110, true);
+    Until(sender, () => sender.Events.Count(e => e.StartsWith("button")) >= 2);
+    var fileDrag = sender.StartDrag(List, "text/uri-list", "text/plain");
+    Check(Wait(() => host.IsDragging && host.DragHasFiles), "prevlačenje u desktop: program koji prevlači fajlove se prepoznaje");
+    other.Events.Clear();
+    otherWindow.PointerMove(7, 7);
+    Until(other, () => other.Events.Any(e => e.StartsWith("drag enter")));
+    host.DragOverDesktop(true);
+    Check(Until(sender, () => fileDrag.Targets.LastOrDefault() == "text/uri-list" && fileDrag.Action == WlDataDeviceManager.DndActionEnum.Copy)
+          && Until(other, () => other.Events.Contains("drag leave")),
+        $"prevlačenje u desktop: nad Fajlovima izvor dobija odredište i radnju, a prozor programa leave ({string.Join(",", fileDrag.Targets)}, {fileDrag.Action})");
+
+    // napuštanje Fajlova: odredišta više nema
+    host.DragOverDesktop(false);
+    Check(Until(sender, () => fileDrag.Action == WlDataDeviceManager.DndActionEnum.None) && host.IsDragging, "prevlačenje u desktop: napuštanje Fajlova skida odredište, prevlačenje traje");
+
+    // spuštanje: desktop čita spisak adresa, izvor saznaje kraj
+    host.DragOverDesktop(true);
+    IReadOnlyList<string>? received = null;
+    var receivedMove = true;
+    host.DropOnDesktop((paths, move) => (received, receivedMove) = (paths, move));
+    Check(Wait(() => received is not null) && received!.SequenceEqual(["/home/marko/Slike/more 1.png", "/tmp/b.txt"]) && !receivedMove,
+        $"prevlačenje u desktop: desktop dobija putanje fajlova ({(received is null ? "nije stiglo" : string.Join(" | ", received))})");
+    Check(Until(sender, () => fileDrag.Dropped && fileDrag.Finished) && !fileDrag.Cancelled && fileDrag.Sent.Contains("text/uri-list") && Wait(() => !host.IsDragging),
+        "prevlačenje u desktop: izvor saznaje da je spušteno i da je desktop završio");
+    senderWindow.PointerButton(0x110, false);
+
+    // posle toga miš opet radi obično
+    sender.Events.Clear();
+    senderWindow.PointerMove(14, 15);
+    Check(Until(sender, () => sender.Events.Contains("enter 14 15")), $"prevlačenje u desktop: posle njega se pokazivač vraća programima ({string.Join("; ", sender.Events)})");
+    sender.Dispose();
+    other.Dispose();
+}
+
 // ---- greška u viewporteru ----
 using (var wrong = new TestClient(socket))
 {

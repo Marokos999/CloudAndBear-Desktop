@@ -45,7 +45,7 @@
       <Border Grid.Row="1" Classes="toolbar">
       <WrapPanel ItemSpacing="2" LineSpacing="2">
         <Button Classes="tool newfolder" Tag="{x:Static vm:Icons.FolderPlus}" Content="Nova fascikla" Command="{Binding NewFolder}" IsVisible="{Binding IsNotTrash}" />
-        <Button Classes="tool" Tag="{x:Static vm:Icons.Edit}" Content="Preimenuj" Command="{Binding Rename}" IsVisible="{Binding IsNotTrash}" IsEnabled="{Binding HasSelection}" />
+        <Button Classes="tool" Tag="{x:Static vm:Icons.Edit}" Content="Preimenuj" Command="{Binding Rename}" IsVisible="{Binding IsNotTrash}" IsEnabled="{Binding HasOneSelected}" />
         <Button Classes="tool" Tag="{x:Static vm:Icons.Copy}" Content="Kopiraj" Command="{Binding Copy}" IsVisible="{Binding IsNotTrash}" IsEnabled="{Binding HasSelection}" />
         <Button Classes="tool" Tag="{x:Static vm:Icons.Cut}" Content="Iseci" Command="{Binding Cut}" IsVisible="{Binding IsNotTrash}" IsEnabled="{Binding HasSelection}" />
         <Button Classes="tool paste" Tag="{x:Static vm:Icons.Paste}" Content="Nalepi" Command="{Binding Paste}" IsVisible="{Binding IsNotTrash}" />
@@ -58,8 +58,9 @@
 
       <Border Grid.Row="2" Padding="6">
         <Panel>
+          <!-- više redova se bira uz Ctrl ili Shift (i Ctrl+A); običan klik bira jedan -->
           <views:FileListBox x:Name="FileList" Classes.grid="{Binding IconView}" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Background="Transparent"
-                             DoubleTapped="OnDoubleTapped">
+                             SelectionMode="Multiple" SelectionChanged="OnSelectionChanged" DoubleTapped="OnDoubleTapped">
             <ListBox.KeyBindings>
               <KeyBinding Gesture="Enter" Command="{Binding Open}" />
               <KeyBinding Gesture="Back" Command="{Binding Up}" />

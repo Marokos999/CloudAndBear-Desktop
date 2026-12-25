@@ -1,5 +1,7 @@
 using Avalonia;
+using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using CloudAndBear.Ui.ViewModels;
 
 namespace CloudAndBear.Ui.Views;
@@ -53,5 +55,58 @@ public partial class DesktopView
         FileDragChip.IsVisible = false;
         _desktop.Services.External.EndDrag(drop: !cancel && _fileDragOver is not null);
         _fileDragOver = null;
+    }
+
+    // ---- obrnut smer: program prevlači fajlove, a prima ih naš prozor Fajlovi (kopija u folder koji pokazuje) ----
+
+    private FilesView? _dropOver;
+
+    /// <summary>
+    /// Naš prozor Fajlovi ispod pokazivača koji može da primi fajlove koje program upravo prevlači; null kad ga nema,
+    /// kad je preko njega nešto drugo, ili kad program ne prevlači fajlove.
+    /// </summary>
+    internal FilesView? DropTargetAt(Point onDesktop) =>
+        _desktop.Services.External.DragHasFiles
+        && (this.InputHitTest(onDesktop) as Visual)?.FindAncestorOfType<FilesView>(includeSelf: true)
+            is { DataContext: FilesViewModel { AcceptsDrop: true } } view
+            ? view
+            : null;
+
+    /// <summary>Pokazivač sa fajlovima programa je nad Fajlovima (ili ih je napustio): program to saznaje, a oznaka kaže gde će fajlovi završiti.</summary>
+    internal void ClientDragOver(FilesView? files, Point onDesktop)
+    {
+        if (files != _dropOver)
+        {
+            _dropOver = files;
+            _desktop.Services.External.DragOverDesktop(files is not null);
+            FileDragChip.IsVisible = files is not null;
+            if (files?.DataContext is FilesViewModel folder) FileDragText.Text = $"Spusti u: {folder.FolderName}";
+        }
+
+        if (files is not null) FileDragChip.Margin = new Thickness(onDesktop.X + 14, onDesktop.Y + 14, 0, 0);
+    }
+
+    /// <summary>Dugme je pušteno: nad Fajlovima desktop preuzima fajlove od programa i kopira ih u taj folder.</summary>
+    internal void ClientDragDrop()
+    {
+        if (_dropOver?.DataContext is not FilesViewModel files)
+        {
+            ClientDragCancel();
+            return;
+        }
+
+        _dropOver = null;
+        FileDragChip.IsVisible = false;
+        _desktop.Services.External.DropOnDesktop((paths, move) => Dispatcher.UIThread.Post(() => _ = files.ReceiveAsync(paths, move)));
+    }
+
+    /// <summary>Prevlačenje programa je prekinuto dok je bilo nad Fajlovima.</summary>
+    internal void ClientDragCancel()
+    {
+        if (_dropOver is null) return;
+
+        _dropOver = null;
+        FileDragChip.IsVisible = false;
+        _desktop.Services.External.DragOverDesktop(false);
     }
 }

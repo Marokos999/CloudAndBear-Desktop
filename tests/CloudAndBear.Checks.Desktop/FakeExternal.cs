@@ -159,6 +159,30 @@ public sealed class FakeApps : IExternalApps
         IsDragging = false;
     }
 
+    /// <summary>Program koji prevlači nudi fajlove (spisak adresa).</summary>
+    public bool DragHasFiles { get; set; }
+
+    /// <summary>Kada je desktop javio da je pokazivač nad našim prozorom koji prima fajlove (true) ili da ga je napustio.</summary>
+    public List<bool> OverDesktop { get; } = [];
+
+    public void DragOverDesktop(bool over) => OverDesktop.Add(over);
+
+    /// <summary>Fajlovi koje program šalje kad ih desktop preuzme, i da li traži premeštanje.</summary>
+    public IReadOnlyList<string> DropPaths { get; set; } = [];
+
+    public bool DropMoves { get; set; }
+
+    /// <summary>Koliko puta je desktop preuzeo fajlove.</summary>
+    public int Drops { get; private set; }
+
+    public void DropOnDesktop(Action<IReadOnlyList<string>, bool> done)
+    {
+        Drops++;
+        IsDragging = false;
+        DragHasFiles = false;
+        done(DropPaths, DropMoves);
+    }
+
     public void SetClipboard(string text) => Clipboard.Add(text);
 
     public List<byte[]> ClipboardImages { get; } = [];

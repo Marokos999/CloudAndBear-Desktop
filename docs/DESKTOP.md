@@ -73,6 +73,7 @@ Kao u Windows-u (2026-11-29): meni se otvara od miša nadole i udesno, a uz ivic
 
 - **Prazan desktop:** Otvori Terminal, Fajlovi, zaustavljanje ili pokretanje animacije pozadine, Podešavanja i Zaključaj.
 - **Fajlovi, na stavci** (ona postaje izabrana): Otvori, Iseci, Kopiraj, Preimenuj, U korpu, Obriši trajno. U korpi: Vrati, Obriši trajno, Isprazni korpu.
+- **Fajlovi, više izabranih redova** (Ctrl ili Shift uz klik, Ctrl+A; od 2026-12-25): Iseci, Kopiraj, U korpu, Obriši trajno, i važe za sve izabrane. Desni klik na red iz izbora ostavlja izbor.
 - **Fajlovi, prazan prostor:** Nova fascikla, Nalepi, skriveni fajlovi. Stavka koja sada ne može je siva.
 - Spoljni programi (Chrome, Firefox) crtaju svoje menije.
 - **Nije urađeno:** meni u uređivaču teksta i Terminalu, ikone na desktopu (pa ni "novo" i "sortiraj"). Isti meni otvaraju i taster "meni" i Shift+F10 (u Fajlovima za izabrani red, bez prozora meni desktopa).
