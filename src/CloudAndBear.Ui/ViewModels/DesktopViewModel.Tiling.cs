@@ -94,6 +94,12 @@ public sealed partial class DesktopViewModel
         return places;
     }
 
+    /// <summary>
+    /// Najmanje polje pri slaganju. Manje od ovoga programi nisu upotrebljivi (nađeno u VM 2026-12-25: sa pet prozora
+    /// polja su bila 315 × 180, pa su Podešavanja i Sistem bili isečeni).
+    /// </summary>
+    public const double MinTileWidth = 420, MinTileHeight = 240;
+
     /// <summary>Slaže prozore po ekranima; kad slaganje nije uključeno ne radi ništa.</summary>
     public void Tile()
     {
@@ -114,9 +120,13 @@ public sealed partial class DesktopViewModel
             for (var i = 0; i < windows.Count; i++)
             {
                 var place = rest;
-                if (i < windows.Count - 1)
+                // ostatak se deli samo dok obe polovine ostaju upotrebljive; kad više ne može, preostali prozori dele
+                // poslednje polje (jedan preko drugog, do njih se stiže iz trake ili sa Alt+Tab)
+                var byWidth = (rest.Width - TileGap) / 2 >= MinTileWidth;
+                var byHeight = (rest.Height - TileGap) / 2 >= MinTileHeight;
+                if (i < windows.Count - 1 && (byWidth || byHeight))
                 {
-                    if (rest.Width >= rest.Height)
+                    if (byWidth && (rest.Width >= rest.Height || !byHeight))
                     {
                         var width = Math.Floor((rest.Width - TileGap) / 2);
                         place = new Rect(rest.X, rest.Y, width, rest.Height);

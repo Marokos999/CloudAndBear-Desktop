@@ -332,6 +332,11 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   "dj" i kao "d") i koristi se u pokretaču, pretrazi fajlova i strana Podešavanja u meniju, pretrazi strana u
   Podešavanjima, spisku rasporeda tastature i katalogu Programa. Slova se svode sopstvenom tabelom, jer je u projektu
   isključena kulturna podrška (`InvariantGlobalization`), pa sistemsko rastavljanje slova ne radi.
+- (42) Nađeno probom u VM 2026-12-25 i popravljeno (provere na PC-u; u VM još nije ponovljeno): slaganje prozora
+  (Super+T) je sa pet prozora pravilo polja od 315 × 180, u kojima su Podešavanja i Sistem isečeni. Sada se ostatak
+  deli samo dok obe polovine imaju bar 420 × 240 (`MinTileWidth`, `MinTileHeight`); preostali prozori dele poslednje
+  polje, jedan preko drugog. **Ostaje:** Podešavanja u prozoru užem od oko 700 tačaka (spisak strana je uvek 230, a
+  redovi "natpis + kontrola" se ne prelamaju) i Sistem (kartice u dve kolone stalne širine).
 - **I dalje ostaje:**
   - Orca i AT-SPI;
     vremenska prognoza u traci (spoljni servis); particionisanje diskova; SELinux i prelazak na `firewalld` (traže

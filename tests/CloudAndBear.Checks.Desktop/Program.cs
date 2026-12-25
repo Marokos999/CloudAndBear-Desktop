@@ -6139,6 +6139,16 @@ if (wall is not null)
     Pump();
     Check(TileBox(tileDesktop.Windows[0]) == tileArea && TileBox(tileDesktop.Windows[^1]).Width < tileArea.Width,
         "Slaganje: kad se isključi, novi prozor se otvara kao ranije");
+
+    // najmanje polje: sa pet prozora nijedno nije manje od najmanjeg, a višak prozora deli poslednje polje
+    tileDesktop.ToggleTilingCommand.Execute(null);
+    foreach (var app in new[] { "Mreža", "Fajlovi", "Podešavanja" }) tileDesktop.OpenApp(app);
+    Pump();
+    var many = tileDesktop.Windows.Select(TileBox).ToList();
+    Check(many.Count == 5 && many.All(b => b.Width >= DesktopViewModel.MinTileWidth && b.Height >= DesktopViewModel.MinTileHeight)
+          && many[^1] == many[^2] && !many[0].Intersects(many[1]) && !many[0].Intersects(many[^1]) && !many[1].Intersects(many[^1]),
+        $"Slaganje: nijedno polje nije manje od {DesktopViewModel.MinTileWidth} × {DesktopViewModel.MinTileHeight}, višak deli poslednje ({string.Join(" | ", many)})");
+    tileDesktop.ToggleTilingCommand.Execute(null);
     tileWindow.Close();
 }
 
