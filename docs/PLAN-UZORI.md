@@ -326,6 +326,12 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
     i dugme za firmver su jedno ispod drugog.
   - Terminal otvoren širok pa sužen i dalje seče redove zdesna. Ostavljeno: ponovno prelamanje starog ispisa nema ni
     xterm, a nov ispis ljuska sama prilagođava novoj širini.
+- (41) Nađeno probom u VM 2026-12-25 i popravljeno (provere na PC-u; u VM još nije ponovljeno): **pretraga nije
+  nalazila ništa bez kvačica**: "Mreza" i "Podesavanja" u pokretaču nisu davali ništa, a na američkom rasporedu
+  (podrazumevanom) se drugačije ne može kucati. `Services/TextSearch` poredi bez velikih slova i kvačica ("đ" i kao
+  "dj" i kao "d") i koristi se u pokretaču, pretrazi fajlova i strana Podešavanja u meniju, pretrazi strana u
+  Podešavanjima, spisku rasporeda tastature i katalogu Programa. Slova se svode sopstvenom tabelom, jer je u projektu
+  isključena kulturna podrška (`InvariantGlobalization`), pa sistemsko rastavljanje slova ne radi.
 - **I dalje ostaje:**
   - Orca i AT-SPI;
     vremenska prognoza u traci (spoljni servis); particionisanje diskova; SELinux i prelazak na `firewalld` (traže

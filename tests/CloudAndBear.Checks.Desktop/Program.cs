@@ -2191,6 +2191,20 @@ for (var i = 0; i < 4 && desktop.Windows.Count > 0; i++) Press(Key.W, RawInputMo
     TextEditorControl Surface() => Shown<TextEditorControl>().Single(c => c.DataContext == Editor());
 
     Check(ed.FilteredApps.Select(a => a.Title).Take(5).SequenceEqual(["Terminal", "Mreža", "Fajlovi", "Uređivač teksta", "Slike"]), "pokretač: uređivač i slike");
+
+    // pretraga ne zavisi od kvačica: na američkom rasporedu se "mreza" i "uredjivac" kucaju bez njih
+    ed.LauncherQuery = "mreza";
+    Check(ed.FilteredApps.Select(a => a.Title).SequenceEqual(["Mreža"]), $"pokretač: 'mreza' nalazi Mrežu ({string.Join(",", ed.FilteredApps.Select(a => a.Title))})");
+    ed.LauncherQuery = "uredjivac";
+    Check(ed.FilteredApps.Any(a => a.Title == "Uređivač teksta"), $"pokretač: 'uredjivac' nalazi Uređivač teksta ({string.Join(",", ed.FilteredApps.Select(a => a.Title))})");
+    ed.LauncherQuery = "UREDIVAC";
+    Check(ed.FilteredApps.Any(a => a.Title == "Uređivač teksta"), "pokretač: 'đ' se nalazi i kao 'd', velika slova ne smetaju");
+    ed.LauncherQuery = "";
+    Check(TextSearch.Matches("Podešavanja", "podesavanja") && TextSearch.Matches("Čitač ekrana", "citac") && TextSearch.Matches("Mreža", "Mreža")
+          && !TextSearch.Matches("Mreža", "mrezza") && TextSearch.Matches("bilo šta", "  ") && TextSearch.Fold("Đorđe Čačak Šžć") == "djordje cacak szc",
+        "Pretraga: bez kvačica i velikih slova, prazan upit odgovara svemu");
+    Check(DesktopViewModel.FindSettingsPages("pristupacnost").Count > 0 && DesktopViewModel.FindSettingsPages("xyzq").Count == 0,
+        $"Pretraga: strane Podešavanja se nalaze i bez kvačica ({string.Join(",", DesktopViewModel.FindSettingsPages("pristupacnost"))})");
     ed.IsLauncherOpen = true;
     Settle();
     // spisak programa se pomera kad ih ima više nego što staje: na ekran mora da stane ceo pokretač

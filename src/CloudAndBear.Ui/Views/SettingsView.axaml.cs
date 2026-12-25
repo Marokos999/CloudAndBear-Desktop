@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using CloudAndBear.Ui.Services;
 using CloudAndBear.Ui.ViewModels;
 
 namespace CloudAndBear.Ui.Views;
@@ -125,7 +126,7 @@ public partial class SettingsView : UserControl
     private void FilterPages()
     {
         var query = (PageSearch.Text ?? "").Trim().ToLowerInvariant();
-        var shown = query.Length == 0 ? _pages : _pages.Where(p => p.Text.Contains(query)).ToList();
+        var shown = query.Length == 0 ? _pages : _pages.Where(p => TextSearch.Matches(p.Text, query)).ToList();
         var current = PageList.SelectedItem as SettingsPage;
         PageList.ItemsSource = shown;
         NoPages.IsVisible = shown.Count == 0;

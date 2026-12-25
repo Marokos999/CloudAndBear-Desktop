@@ -1,3 +1,4 @@
+using CloudAndBear.Ui.Services;
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 using CloudAndBear.Ui.Editing;
@@ -52,7 +53,7 @@ public sealed partial class DesktopViewModel
     public static IReadOnlyList<string> FindSettingsPages(string query)
     {
         var text = query.Trim().ToLowerInvariant();
-        return text.Length < 2 ? [] : [.. SettingsPages.Where(p => p.Page.ToLowerInvariant().Contains(text) || p.Words.Contains(text)).Select(p => p.Page)];
+        return text.Length < 2 ? [] : [.. SettingsPages.Where(p => TextSearch.Matches(p.Page, text) || TextSearch.Matches(p.Words, text)).Select(p => p.Page)];
     }
 
     /// <summary>Fajlovi i folderi čije ime sadrži upit: do tri nivoa ispod <paramref name="home"/>, bez skrivenih.</summary>
@@ -84,7 +85,7 @@ public sealed partial class DesktopViewModel
                     var name = Path.GetFileName(entry);
                     if (name.StartsWith('.') || ++visited > MaxVisited) continue;
 
-                    if (name.Contains(text, StringComparison.CurrentCultureIgnoreCase)) found.Add(entry);
+                    if (TextSearch.Matches(name, text)) found.Add(entry);
                     if (found.Count >= limit) return found;
                     if (Directory.Exists(entry)) next.Add(entry);
                 }

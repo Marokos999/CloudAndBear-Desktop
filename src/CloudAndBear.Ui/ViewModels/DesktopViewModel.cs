@@ -956,7 +956,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
     public IEnumerable<AppEntryViewModel> FilteredApps =>
         string.IsNullOrWhiteSpace(_launcherQuery)
             ? _launcherFolder == AllFolder ? _entries : _entries.Where(e => FolderOf(e) == _launcherFolder)
-            : _entries.Where(e => e.Title.Contains(_launcherQuery.Trim(), StringComparison.CurrentCultureIgnoreCase));
+            : _entries.Where(e => TextSearch.Matches(e.Title, _launcherQuery));
 
     /// <summary>Omiljeni programi se u meniju vide kao mreža velikih ikona (kao u KDE meniju); ostalo je spisak.</summary>
     public bool IsLauncherGrid => string.IsNullOrWhiteSpace(_launcherQuery) && _launcherFolder != AllFolder;

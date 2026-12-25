@@ -261,7 +261,7 @@ public sealed partial class SoftwareViewModel
         var filter = _query.Trim();
         var apps = _catalogApps.Where(_category.Contains);
         if (filter.Length > 0)
-            apps = apps.Where(a => a.Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase) || a.Summary.Contains(filter, StringComparison.CurrentCultureIgnoreCase)
+            apps = apps.Where(a => TextSearch.Matches(a.Name, filter) || TextSearch.Matches(a.Summary, filter)
                                    || a.Package.Contains(filter, StringComparison.OrdinalIgnoreCase));
         var rows = apps.Select(a => new CatalogRow(a, _catalogInstalled.Contains(a.Package), ActOnCatalog));
         return _catalogSort == 1 ? [.. rows.OrderBy(r => r.Installed ? 0 : 1)] : [.. rows];   // katalog je već po imenu; sortiranje je stabilno

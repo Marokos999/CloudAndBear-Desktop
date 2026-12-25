@@ -46,7 +46,7 @@ public sealed partial class SettingsViewModel
             var query = _layoutSearch.Trim();
             return [.. _catalog
                 .Where(e => !enabled.Contains(e.Id) && e.Id != "us"
-                            && (query.Length == 0 || e.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+                            && (query.Length == 0 || TextSearch.Matches(e.Title, query)
                                 || e.Id.Contains(query, StringComparison.OrdinalIgnoreCase)))
                 .Take(MaxResults)];
         }
