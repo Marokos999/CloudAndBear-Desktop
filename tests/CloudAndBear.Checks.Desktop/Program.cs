@@ -8312,6 +8312,79 @@ if (wall is not null)
           && ctRow.HasIcon && ctRow.IconImage!.PixelSize.Width == 8 && ctState.Result.SetEquals(["supertuxkart"]), "Katalog: čita se sa diska (sažet fajl, ikone, stanje paketa)");
     Directory.Delete(ctDir, true);
 
+    // snimak ekrana programa: adresa iz kataloga (osnova iz zaglavlja + putanja slike prvog snimka), srednja slika ima prednost
+    const string shYaml = """
+        ---
+        File: DEP-11
+        Version: '1.0'
+        Origin: debian-trixie-main
+        MediaBaseUrl: https://appstream.debian.org/media/trixie
+        ---
+        Type: desktop-application
+        ID: org.gnome.Calculator.desktop
+        Package: gnome-calculator
+        Name:
+          C: Calculator
+        Summary:
+          C: Perform calculations
+        Screenshots:
+        - default: true
+          caption:
+            C: Basic Mode
+          thumbnails:
+          - url: org/gnome/Calculator.desktop/abc/screenshots/image-1_752x661@1.png
+            width: 752
+          - url: org/gnome/Calculator.desktop/abc/screenshots/image-1_624x548@1.png
+            width: 624
+          source-image:
+            url: org/gnome/Calculator.desktop/abc/screenshots/image-1_orig.png
+            width: 802
+        - thumbnails:
+          - url: org/gnome/Calculator.desktop/abc/screenshots/image-2_624x548@1.png
+            width: 624
+        ---
+        Type: desktop-application
+        ID: org.example.Plain.desktop
+        Package: plain-app
+        Name:
+          C: Plain
+        """;
+    var shParsed = AppCatalogParser.Parse(new StringReader(shYaml), (_, _) => null).ToList();
+    Check(shParsed.Count == 2 && shParsed[0].ScreenshotUrl == "https://appstream.debian.org/media/trixie/org/gnome/Calculator.desktop/abc/screenshots/image-1_624x548@1.png"
+          && shParsed[1].ScreenshotUrl is null,
+        $"Katalog: adresa snimka ekrana je srednja slika prvog snimka ({shParsed.FirstOrDefault()?.ScreenshotUrl})");
+    Check(AppCatalogParser.ScreenshotUrl("http://primer.rs/media", ["a/b_624x1.png"]) is null
+          && AppCatalogParser.ScreenshotUrl("https://primer.rs/media/", ["../tajna_624x.png", "https://drugi.rs/x_624x.png", "/etc/x_624x.png"]) is null
+          && AppCatalogParser.ScreenshotUrl("https://primer.rs/media/", ["a/slika_orig.png"]) == "https://primer.rs/media/a/slika_orig.png",
+        "Katalog: snimak samo preko https-a i samo iz foldera kataloga");
+
+    // izabran program iz kataloga dobija snimak; drugi paket ga sklanja
+    var shPng = Path.Combine(Path.GetTempPath(), "cab-snimak-" + Guid.NewGuid().ToString("N") + ".png");
+    using (var shPicture = new RenderTargetBitmap(new PixelSize(40, 30)))
+        shPicture.Save(shPng);
+    var shShots = new FakeScreenshots { Path = shPng };
+    var shCatalog = new FakeAppCatalog();
+    shCatalog.Apps.Clear();
+    shCatalog.Apps.Add(shParsed[0]);
+    shCatalog.Apps.Add(shParsed[1]);
+    var shVm = new SoftwareViewModel(new FakeSoftwareService(), (_, _) => { }) { Catalog = shCatalog, Screenshots = shShots };
+    WaitFor(() => shVm.Ready);
+    WaitFor(() => shVm.CatalogReady);
+    shVm.SelectedCatalogCategory = shVm.CatalogCategories.First(c => c.Title == "Sve aplikacije");
+    Pump();
+    shVm.SelectedCatalogRow = shVm.CatalogRows.First(r => r.Package == "gnome-calculator");
+    WaitFor(() => shVm.ScreenshotReady);
+    Check(shVm.HasScreenshot && shVm.Screenshot is { PixelSize.Width: 40 } && shShots.Asked.SequenceEqual([shParsed[0].ScreenshotUrl!]),
+        $"Programi: izabran program dobija snimak ekrana iz kataloga ({string.Join(",", shShots.Asked)})");
+    shVm.SelectedCatalogRow = shVm.CatalogRows.First(r => r.Package == "plain-app");
+    WaitFor(() => shVm.ScreenshotReady);
+    Check(!shVm.HasScreenshot && shShots.Asked.Count == 1, "Programi: program bez snimka u katalogu ga nema, i ništa se ne preuzima");
+    shVm.SelectedCatalogRow = shVm.CatalogRows.First(r => r.Package == "gnome-calculator");
+    WaitFor(() => shVm.ScreenshotReady);
+    shVm.Selected = new PackageRow(new PackageInfo("vim", "uređivač", false));
+    Check(!shVm.HasScreenshot, "Programi: kad se izabere drugi paket, snimak se sklanja");
+    File.Delete(shPng);
+
     // u prozoru Programi
     var ctFake = new FakeAppCatalog();
     var ctSoftware = new FakeSoftwareService();

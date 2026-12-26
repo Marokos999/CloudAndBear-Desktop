@@ -136,7 +136,7 @@ public sealed partial class DesktopViewModel : ViewModelBase
                 bluetooth.Changed += () => _ = RefreshBluetoothAsync();
                 return bluetooth;
             }, Width: 720, Height: 620),
-            new("Programi", Icons.Software, () => new SoftwareViewModel(services.Software, RunPackageCommand, services.Firmware) { Flatpak = services.Flatpak, Catalog = services.AppCatalog }, Width: 960, Height: 680),
+            new("Programi", Icons.Software, () => new SoftwareViewModel(services.Software, RunPackageCommand, services.Firmware) { Flatpak = services.Flatpak, Catalog = services.AppCatalog, Screenshots = services.AppScreenshots }, Width: 960, Height: 680),
             InstallerApp(),
             .. asAdmin,
             new("Kontejneri", Icons.Containers, () => new ContainersViewModel(services.Containers), Width: 860, Height: 540),

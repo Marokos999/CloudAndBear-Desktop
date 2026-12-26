@@ -7,7 +7,9 @@ namespace CloudAndBear.Ui.Services;
 /// <param name="Package">Paket koji ga donosi.</param>
 /// <param name="Categories">Kategorije po freedesktop spisku (<c>Utility</c>, <c>Game</c>…).</param>
 /// <param name="IconPath">Slika ikone na disku; null kad je nema.</param>
-public sealed record CatalogApp(string Id, string Package, string Name, string Summary, IReadOnlyList<string> Categories, string? IconPath);
+/// <param name="ScreenshotUrl">Adresa snimka ekrana programa (umanjena slika sa servera kataloga); null kad ga katalog nema.</param>
+public sealed record CatalogApp(string Id, string Package, string Name, string Summary, IReadOnlyList<string> Categories, string? IconPath,
+    string? ScreenshotUrl = null);
 
 /// <summary>Katalog programa koje sistem može da instalira.</summary>
 public interface IAppCatalog
@@ -271,11 +273,19 @@ public static class AppCatalogParser
         var fields = new Dictionary<string, string>();
         var categories = new List<string>();
         var icons = new List<string>();
+        var shots = new List<string>();   // adrese slika prvog snimka ekrana
+        var shotIndex = 0;
+        var media = "";
         string top = "", inner = "";
 
         CatalogApp? Finish()
         {
-            if (fields.GetValueOrDefault("File") == "DEP-11") origin = fields.GetValueOrDefault("Origin", "");
+            if (fields.GetValueOrDefault("File") == "DEP-11")
+            {
+                origin = fields.GetValueOrDefault("Origin", "");
+                media = fields.GetValueOrDefault("MediaBaseUrl", "");
+            }
+
             CatalogApp? app = null;
             // fontovi nisu programi, ali se instaliraju isto: dobijaju svoju kategoriju
             var font = fields.GetValueOrDefault("Type") == "font";
@@ -284,12 +294,14 @@ public static class AppCatalogParser
                 && fields.TryGetValue("Name", out var name) && id.Length > 0 && IsPackageName(package) && name.Length > 0)
             {
                 var path = icons.Select(i => icon(origin, i)).FirstOrDefault(p => p is not null);
-                app = new CatalogApp(id, package, name, fields.GetValueOrDefault("Summary", ""), [.. categories], path);
+                app = new CatalogApp(id, package, name, fields.GetValueOrDefault("Summary", ""), [.. categories], path, ScreenshotUrl(media, shots));
             }
 
             fields.Clear();
             categories.Clear();
             icons.Clear();
+            shots.Clear();
+            shotIndex = 0;
             top = inner = "";
             return app;
         }
@@ -331,6 +343,16 @@ public static class AppCatalogParser
                 continue;
             }
 
+            // snimci ekrana: stavke spiska počinju u prvoj koloni; uzimaju se slike samo prvog snimka (onog koji je
+            // u katalogu označen kao glavni)
+            if (top == "Screenshots")
+            {
+                if (indent == 0 && text.StartsWith("- ", StringComparison.Ordinal)) shotIndex++;
+                var entry = text.TrimStart('-', ' ');
+                if (shotIndex == 1 && entry.StartsWith("url:", StringComparison.Ordinal)) shots.Add(Unquote(entry["url:".Length..]));
+                continue;
+            }
+
             if (top == "Icon")
             {
                 if (indent == 2 && text.EndsWith(':')) inner = text[..^1];
@@ -340,6 +362,23 @@ public static class AppCatalogParser
         }
 
         if (Finish() is { } last) yield return last;
+    }
+
+    /// <summary>
+    /// Adresa slike za prikaz uz opis programa: srednja umanjena slika (624 tačke), inače veća, inače izvorna. Samo sa
+    /// servera kataloga preko https-a; putanja iz kataloga ne sme da izađe iz njegovog foldera.
+    /// </summary>
+    public static string? ScreenshotUrl(string mediaBase, IReadOnlyList<string> paths)
+    {
+        if (!mediaBase.StartsWith("https://", StringComparison.Ordinal)) return null;
+
+        var usable = paths.Where(p => p.Length > 0 && !p.Contains("..", StringComparison.Ordinal) && !p.Contains("://", StringComparison.Ordinal)
+                                      && !p.StartsWith('/')).ToList();
+        var chosen = usable.FirstOrDefault(p => p.Contains("_624x", StringComparison.Ordinal))
+                     ?? usable.FirstOrDefault(p => p.Contains("_752x", StringComparison.Ordinal))
+                     ?? usable.FirstOrDefault(p => p.Contains("_orig", StringComparison.Ordinal))
+                     ?? usable.FirstOrDefault();
+        return chosen is null ? null : mediaBase.TrimEnd('/') + "/" + chosen;
     }
 
     /// <summary>Imena paketa koji su instalirani, iz <c>/var/lib/dpkg/status</c>.</summary>

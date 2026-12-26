@@ -319,6 +319,9 @@
         <ScrollViewer MaxHeight="72">
           <TextBlock Classes="caption muted" Text="{Binding DetailsText}" TextWrapping="Wrap" />
         </ScrollViewer>
+        <!-- snimak ekrana programa iz kataloga: preuzima se sa servera kataloga kad se program izabere -->
+        <Image x:Name="AppScreenshot" Source="{Binding Screenshot}" IsVisible="{Binding HasScreenshot}" MaxHeight="170"
+               HorizontalAlignment="Left" Stretch="Uniform" />
         <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding !HasPlan}">
           <Button Classes="accent install" Content="Instaliraj" Command="{Binding Install}" />
           <Button Classes="tool uninstall" Tag="{x:Static vm:Icons.Trash}" Content="Ukloni" Command="{Binding Remove}" />

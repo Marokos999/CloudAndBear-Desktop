@@ -225,3 +225,17 @@ public sealed class FakeApps : IExternalApps
             : (null, "Nema instaliranog programa za ovu vrstu fajla (application/pdf)."));
     }
 }
+
+/// <summary>Snimci ekrana programa za provere: vraća zadatu sliku i beleži šta je traženo.</summary>
+public sealed class FakeScreenshots : IAppScreenshots
+{
+    public string? Path { get; set; }
+
+    public List<string> Asked { get; } = [];
+
+    public Task<string?> GetAsync(string url)
+    {
+        Asked.Add(url);
+        return Task.FromResult(Path);
+    }
+}

@@ -182,7 +182,63 @@ public sealed partial class SoftwareViewModel
 
             // isti opis, ista proba i ista dugmad kao za paket iz pretrage
             if (value is not null) Selected = new PackageRow(new PackageInfo(value.Package, value.Summary, value.Installed));
+            _ = ShowScreenshotAsync(value);
         }
+    }
+
+    // ---- snimak ekrana izabranog programa ----
+
+    public IAppScreenshots Screenshots { get; init; } = new NoAppScreenshots();
+
+    private Bitmap? _screenshot;
+    private CatalogRow? _screenshotFor;
+
+    /// <summary>Snimak ekrana izabranog programa iz kataloga; null dok se preuzima i kad ga nema.</summary>
+    public Bitmap? Screenshot => _screenshot;
+
+    public bool HasScreenshot => _screenshot is not null;
+
+    /// <summary>Preuzimanje snimka koje je u toku; služi testu.</summary>
+    public Task ScreenshotReady { get; private set; } = Task.CompletedTask;
+
+    private Task ShowScreenshotAsync(CatalogRow? row) => ScreenshotReady = LoadScreenshotAsync(row);
+
+    private async Task LoadScreenshotAsync(CatalogRow? row)
+    {
+        _screenshotFor = row;
+        SetScreenshot(null);
+        if (row?.App.ScreenshotUrl is not { } url) return;
+
+        var path = await Screenshots.GetAsync(url);
+        // u međuvremenu je izabran drugi program
+        if (path is null || !ReferenceEquals(_screenshotFor, row)) return;
+
+        try
+        {
+            SetScreenshot(new Bitmap(path));
+        }
+        catch (Exception)
+        {
+            // oštećena slika: ostaje bez snimka
+        }
+    }
+
+    // izabran je paket koji nije taj program iz kataloga (iz pretrage ili spiska instaliranog): snimak se sklanja
+    private void ForgetScreenshot(PackageRow? selected)
+    {
+        if (_screenshotFor is not { } row || selected?.Name == row.Package) return;
+
+        _screenshotFor = null;
+        SetScreenshot(null);
+    }
+
+    private void SetScreenshot(Bitmap? image)
+    {
+        var old = _screenshot;
+        _screenshot = image;
+        Raise(nameof(Screenshot));
+        Raise(nameof(HasScreenshot));
+        old?.Dispose();
     }
 
     /// <summary>Uputstvo bez kataloga: traži paket koji ga preuzima.</summary>

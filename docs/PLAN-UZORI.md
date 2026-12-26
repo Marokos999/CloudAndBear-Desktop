@@ -344,6 +344,11 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
 - (44) Urađeno 2026-12-26 (provere na PC-u; u VM nije probano): temperatura u donjoj traci (`WeatherChip`, levo od
   rasporeda tastature), kad je u Podešavanjima upisano mesto. Ceo opis je u oblačiću i u kalendaru, koji klik otvara.
   Prognoza sama je postojala od ranije (Open-Meteo, kalendar).
+- (45) Urađeno 2026-12-26 (provere na PC-u; u VM nije probano): snimak ekrana programa u centru programa. Katalog
+  (DEP-11) već nosi adrese slika; parser uzima srednju sliku prvog snimka (`AppCatalogParser.ScreenshotUrl`, samo https i
+  samo iz foldera kataloga), a `HttpAppScreenshots` je preuzima sa `appstream.debian.org` kad se program izabere i čuva u
+  `~/.cache/cloudandbear/screenshots` (najviše 4 MB). Server pri tome saznaje koja je slika tražena; ništa se ne
+  preuzima dok se program ne izabere. Slika stoji uz opis izabranog programa.
 - **I dalje ostaje:**
   - Orca i AT-SPI;
     particionisanje diskova; SELinux i prelazak na `firewalld` (traže
@@ -353,7 +358,7 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
     Marka pored ekrana (rizik crnog ekrana bez povratka).
   - Dozvole za kameru i mikrofon: obični programi čitaju `/dev/video*` i zvuk direktno, pa desktop zabranu ne može da
     sprovede; ima smisla tek za Flatpak programe.
-  - Centar programa: ocene (spoljni servis), snimci ekrana programa (preuzimanje sa mreže), Flatpak u istom spisku.
+  - Centar programa: ocene (spoljni servis), Flatpak u istom spisku.
 - Sledeće: proba stavke (31) (Fajlovi i izmena foldera spolja), pa proba stavki (19) i (20) na uređaju (pomoćnik za ažuriranja, `lpadmin`, `scanimage`, `ffmpeg`, `espeak-ng`,
   `gocryptfs`, monitor iznad/ispod, `pdftoppm`, `flatpak`, umanjene slike prozora spoljnih programa u pregledu,
   "Samo drugi ekran", `kdeconnect-cli`) i (22): VNC klijent kroz SSH tunel (slika, miš, tastatura, brzina).

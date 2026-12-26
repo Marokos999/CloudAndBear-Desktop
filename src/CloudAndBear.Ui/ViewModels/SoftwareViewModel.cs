@@ -117,6 +117,7 @@ public sealed partial class SoftwareViewModel : ViewModelBase
             Raise(nameof(ShowSelection));
             Raise(nameof(IsProtected));
             RaiseCommands();
+            ForgetScreenshot(value);
             if (value is not null) _ = LoadDetailsAsync(value.Name);
         }
     }
