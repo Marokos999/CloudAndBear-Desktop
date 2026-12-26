@@ -8,11 +8,12 @@
     <StackPanel Margin="24" Spacing="16">
 
       <!-- opterećenje -->
-      <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="16">
+      <!-- dve kolone; u uskom prozoru jedna (raspored menja kod), da se brojevi ne seku -->
+      <Grid x:Name="LoadGrid" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="16">
         <Border Classes="card">
           <StackPanel Spacing="8">
             <TextBlock Classes="caption muted" Text="Procesor" />
-            <TextBlock Classes="title" Text="{Binding CpuText}" />
+            <TextBlock Classes="title" Text="{Binding CpuText}" TextWrapping="Wrap" />
             <ProgressBar Value="{Binding CpuPercent}" />
           </StackPanel>
         </Border>
@@ -20,7 +21,7 @@
         <Border Grid.Column="1" Classes="card">
           <StackPanel Spacing="8">
             <TextBlock Classes="caption muted" Text="Memorija" />
-            <TextBlock Classes="title" Text="{Binding MemoryText}" />
+            <TextBlock Classes="title" Text="{Binding MemoryText}" TextWrapping="Wrap" />
             <ProgressBar Value="{Binding MemoryPercent}" />
           </StackPanel>
         </Border>
@@ -28,7 +29,7 @@
         <Border Grid.Row="1" Classes="card">
           <StackPanel Spacing="8">
             <TextBlock Classes="caption muted" Text="Disk /" />
-            <TextBlock Classes="title" Text="{Binding DiskText}" />
+            <TextBlock Classes="title" Text="{Binding DiskText}" TextWrapping="Wrap" />
             <ProgressBar Value="{Binding DiskPercent}" />
           </StackPanel>
         </Border>
@@ -87,11 +88,11 @@
         <StackPanel Spacing="12">
           <TextBlock Classes="caption muted" Text="Napajanje" />
 
-          <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding !IsPending}">
+          <WrapPanel ItemSpacing="12" LineSpacing="8" IsVisible="{Binding !IsPending}">
             <Button Classes="tool" Tag="{x:Static vm:Icons.Restart}" Content="Restartuj" Command="{Binding Restart}" />
             <Button Classes="tool" Tag="{x:Static vm:Icons.Power}" Content="Isključi" Command="{Binding Shutdown}" />
             <Button Classes="tool" Tag="{x:Static vm:Icons.Terminal}" Content="Izađi u konzolu" Command="{Binding ExitToConsole}" />
-          </StackPanel>
+          </WrapPanel>
 
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16" IsVisible="{Binding IsPending}">
             <TextBlock Classes="title" Text="{Binding Question}" TextWrapping="Wrap" VerticalAlignment="Center" />

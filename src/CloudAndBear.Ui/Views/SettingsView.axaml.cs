@@ -23,6 +23,7 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
         InitPages();
+        InitNarrow();
 
         // strana tražena spolja (pretraga u meniju): odmah, ili čim je pogled dobio model
         void ShowRequested()
@@ -69,6 +70,80 @@ public partial class SettingsView : UserControl
             // Tab i dalje vodi na sledeću kontrolu
             if (e.Key != Key.Tab) e.Handled = true;
         };
+    }
+
+    // ---- uzak prozor (pola ili četvrtina ekrana pri slaganju) ----
+
+    /// <summary>Ispod ove širine pogleda bočna traka pokazuje samo ikone strana.</summary>
+    public const double CompactBelow = 760;
+
+    /// <summary>Ispod ove širine strane kontrola ide ispod svog natpisa (red "natpis + kontrola" se ne može suziti).</summary>
+    public const double StackBelow = 520;
+
+    private const double SidebarWidth = 230, CompactSidebarWidth = 56;
+
+    // redovi "natpis levo, kontrola desno" i kontrole iz njihove desne kolone
+    private readonly List<(Grid Row, (Control Control, Avalonia.Layout.HorizontalAlignment Alignment)[] Right)> _rows = [];
+    private bool? _compact, _stacked;
+
+    // ovaj pogled ima bočnu traku (OnePage u trenutku kad je napravljen; kasnija promena tog izbora ga ne menja)
+    private readonly bool _hasSidebar = OnePage;
+
+    /// <summary>Bočna traka je svedena na ikone.</summary>
+    public bool IsCompact => _compact == true;
+
+    /// <summary>Kontrole stoje ispod natpisa.</summary>
+    public bool IsStacked => _stacked == true;
+
+    private void InitNarrow()
+    {
+        foreach (var row in Pages.GetLogicalDescendants().OfType<Grid>())
+        {
+            if (row.ColumnDefinitions is not [{ Width.IsStar: true }, { Width.IsAuto: true }] || row.RowDefinitions.Count > 0) continue;
+
+            var right = row.Children.Where(c => Grid.GetColumn(c) == 1).Select(c => (c, c.HorizontalAlignment)).ToArray();
+            if (right.Length > 0) _rows.Add((row, right));
+        }
+
+        SizeChanged += (_, e) => ApplyWidth(e.NewSize.Width);
+    }
+
+    /// <summary>
+    /// Prilagođava raspored širini prozora: u uskom prozoru bočna traka ostaje samo sa ikonama (naslov strane je u
+    /// oblačiću i iznad strane), a u vrlo uskom kontrole silaze ispod svojih natpisa. Bez toga spisak strana zauzme
+    /// skoro svu širinu, a kontrole stisnu natpis na jedno slovo po redu (nađeno u VM 2026-12-25).
+    /// </summary>
+    public void ApplyWidth(double width)
+    {
+        if (width <= 0) return;
+
+        var compact = _hasSidebar && width < CompactBelow;
+        if (compact != _compact)
+        {
+            _compact = compact;
+            Sidebar.Width = compact ? CompactSidebarWidth : SidebarWidth;
+            PageSearch.IsVisible = !compact;
+            PageList.Classes.Set("compact", compact);
+            Pages.Margin = new Avalonia.Thickness(compact ? 12 : 24);
+            PageHeader.Padding = new Avalonia.Thickness(compact ? 12 : 24, 12);
+        }
+
+        var page = width - (_hasSidebar ? compact ? CompactSidebarWidth : SidebarWidth : 0);
+        var stacked = page < StackBelow;
+        if (stacked == _stacked) return;
+
+        _stacked = stacked;
+        foreach (var (row, right) in _rows)
+        {
+            if (row.RowDefinitions.Count == 0) row.RowDefinitions = new RowDefinitions("Auto,Auto");
+            row.RowSpacing = stacked ? 6 : 0;
+            foreach (var (control, alignment) in right)
+            {
+                Grid.SetColumn(control, stacked ? 0 : 1);
+                Grid.SetRow(control, stacked ? 1 : 0);
+                control.HorizontalAlignment = stacked ? Avalonia.Layout.HorizontalAlignment.Left : alignment;
+            }
+        }
     }
 
     private static string IconFor(string title) => title switch

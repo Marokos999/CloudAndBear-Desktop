@@ -335,8 +335,12 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
 - (42) Nađeno probom u VM 2026-12-25 i popravljeno (provere na PC-u; u VM još nije ponovljeno): slaganje prozora
   (Super+T) je sa pet prozora pravilo polja od 315 × 180, u kojima su Podešavanja i Sistem isečeni. Sada se ostatak
   deli samo dok obe polovine imaju bar 420 × 240 (`MinTileWidth`, `MinTileHeight`); preostali prozori dele poslednje
-  polje, jedan preko drugog. **Ostaje:** Podešavanja u prozoru užem od oko 700 tačaka (spisak strana je uvek 230, a
-  redovi "natpis + kontrola" se ne prelamaju) i Sistem (kartice u dve kolone stalne širine).
+  polje, jedan preko drugog. Podešavanja i Sistem u uskom prozoru: vidi (43).
+- (43) Urađeno 2026-12-26 (provere na PC-u; **u VM još nije probano**): uzak prozor u Podešavanjima i Sistemu.
+  Podešavanja (`SettingsView.ApplyWidth`): ispod 760 tačaka bočna traka pokazuje samo ikone strana (56 umesto 230, bez
+  pretrage, naslov u oblačiću), a kad strani ostane manje od 520, kontrola silazi ispod svog natpisa (60 redova
+  "natpis + kontrola"). Sistem (`SystemView.ApplyWidth`): ispod 520 kartice opterećenja idu u jednu kolonu, brojevi se
+  prelamaju, dugmad napajanja se prelamaju u nov red.
 - **I dalje ostaje:**
   - Orca i AT-SPI;
     vremenska prognoza u traci (spoljni servis); particionisanje diskova; SELinux i prelazak na `firewalld` (traže

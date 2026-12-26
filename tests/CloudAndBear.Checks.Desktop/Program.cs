@@ -7570,6 +7570,27 @@ if (wall is not null)
     Check(!fn.IsLauncherOpen && fn.ActiveWindow?.Content is SettingsViewModel { RequestedPage: "Zvuk" }
           && ((Visual)fnWindow).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PageTitle").Text == "Zvuk",
         "Pretraga: Enter bez programa otvara Podešavanja na nađenoj strani");
+
+    // uzak prozor Podešavanja: bočna traka ostaje samo sa ikonama, a u još užem kontrole silaze ispod natpisa
+    var fnSettingsWindow = fn.ActiveWindow!;
+    var fnSettings = ((Visual)fnWindow).GetVisualDescendants().OfType<SettingsView>().Single();
+    var fnSidebar = ((Visual)fnSettings).GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Sidebar");
+    var fnScale = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(fnSettings).OfType<ComboBox>().Single(c => c.Name == "ScaleBox");
+    fnSettingsWindow.ResizeBy(1000 - fnSettingsWindow.Width, 0);
+    FPump();
+    Check(!fnSettings.IsCompact && !fnSettings.IsStacked && fnSidebar.Bounds.Width == 230 && Grid.GetColumn(fnScale) == 1,
+        $"Podešavanja: u širokom prozoru spisak strana sa naslovima, kontrola desno od natpisa ({fnSettings.Bounds.Width})");
+    fnSettingsWindow.ResizeBy(700 - fnSettingsWindow.Width, 0);
+    FPump();
+    Check(fnSettings.IsCompact && !fnSettings.IsStacked && fnSidebar.Bounds.Width == 56 && Grid.GetColumn(fnScale) == 1,
+        $"Podešavanja: u užem prozoru bočna traka ostaje samo sa ikonama ({fnSettings.Bounds.Width}; {fnSidebar.Bounds.Width})");
+    fnSettingsWindow.ResizeBy(440 - fnSettingsWindow.Width, 0);
+    FPump();
+    Check(fnSettings.IsCompact && fnSettings.IsStacked && Grid.GetColumn(fnScale) == 0 && Grid.GetRow(fnScale) == 1,
+        $"Podešavanja: u vrlo uskom prozoru kontrola je ispod natpisa ({fnSettings.Bounds.Width}; kolona {Grid.GetColumn(fnScale)}, red {Grid.GetRow(fnScale)})");
+    fnSettingsWindow.ResizeBy(1000 - fnSettingsWindow.Width, 0);
+    FPump();
+    Check(!fnSettings.IsCompact && !fnSettings.IsStacked && Grid.GetColumn(fnScale) == 1 && Grid.GetRow(fnScale) == 0, "Podešavanja: kad se prozor proširi, raspored se vraća");
     fn.IsLauncherOpen = true;
     fn.LauncherQuery = "12*3";
     FPump();
@@ -8716,6 +8737,18 @@ if (wall is not null)
     Check(!nbVm.HasBattery && NbOne<TextBlock>("SideTitle").Text == "Radi bez prekida" && NbOne<TextBlock>("SideUptime").IsEffectivelyVisible && NbOne<TextBlock>("SideUptime").Text == nbVm.UptimeText
           && !((Visual)nbWindow).GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == "nema baterije"),
         $"Sistem: bez baterije četvrta kartica pokazuje koliko računar radi ({NbOne<TextBlock>("SideTitle").Text}: {nbVm.UptimeText})");
+    // uzak prozor (četvrtina ekrana pri slaganju): kartice opterećenja idu u jednu kolonu, da se brojevi ne seku
+    var nbView = (SystemView)nbWindow.Content!;
+    var nbCards = NbOne<Grid>("LoadGrid").Children;
+    Check(!nbView.IsOneColumn && Grid.GetColumn(nbCards[1]) == 1 && Grid.GetRow(nbCards[1]) == 0, "Sistem: u širokom prozoru kartice su u dve kolone");
+    nbWindow.Width = 400;
+    for (var i = 0; i < 4; i++) Pump();
+    Check(nbView.IsOneColumn && nbCards.Select(c => Grid.GetColumn(c)).All(c => c == 0) && nbCards.Select(c => Grid.GetRow(c)).SequenceEqual([0, 1, 2, 3])
+          && nbCards.All(c => c.Bounds.Width > 300),
+        $"Sistem: u uskom prozoru kartice su jedna ispod druge ({string.Join(",", nbCards.Select(c => Math.Round(c.Bounds.Width)))})");
+    nbWindow.Width = 720;
+    for (var i = 0; i < 4; i++) Pump();
+    Check(!nbView.IsOneColumn && Grid.GetColumn(nbCards[3]) == 1 && Grid.GetRow(nbCards[3]) == 1, "Sistem: kad se prozor proširi, kartice su opet u dve kolone");
     nbWindow.Close();
     var hbVm = new SystemViewModel(new FakeSystemService(), () => "");
     Check(hbVm.HasBattery && hbVm.SideTitle == "Baterija" && hbVm.BatteryText.StartsWith("78 %"), "Sistem: sa baterijom kartica ostaje Baterija");

@@ -7,6 +7,13 @@
              x:Class="CloudAndBear.Ui.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
 
+  <UserControl.Styles>
+    <!-- uzak prozor: bočna traka pokazuje samo ikone strana (naslov je u oblačiću i iznad strane) -->
+    <Style Selector="ListBox.compact TextBlock">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </UserControl.Styles>
+
   <!-- po uzoru na Podešavanja sistema u KDE-u: levo pretraga i spisak strana, desno jedna strana sa naslovom -->
   <Grid ColumnDefinitions="Auto,*">
     <Border x:Name="Sidebar" Classes="sidebar" Width="230">
@@ -16,7 +23,7 @@
         <ListBox x:Name="PageList" Classes="side">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="views:SettingsPage">
-              <StackPanel Orientation="Horizontal" Spacing="10">
+              <StackPanel Orientation="Horizontal" Spacing="10" ToolTip.Tip="{Binding Title}" Background="Transparent">
                 <Path Classes="icon" Data="{Binding Icon}" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
               </StackPanel>
