@@ -7117,6 +7117,10 @@ if (wall is not null)
     var weLine = ((Visual)weWindow).GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "WeatherLine");
     Check(we.HasWeather && we.WeatherText == "Novi Sad: 12 °C, vedro" && weLine.IsEffectivelyVisible && weLine.Text == we.WeatherText && weService.Asked.SequenceEqual(["Novi Sad"]),
         $"Vreme: kalendar pokazuje vreme za upisano mesto ({we.WeatherText})");
+    // u traci stoji samo temperatura (ceo opis je u oblačiću); bez prognoze je nema
+    var weChips = ((Visual)weWindow).GetVisualDescendants().OfType<Button>().Where(b => b.Name == "WeatherChip").ToList();
+    Check(we.WeatherShort == "12 °C" && weChips.Count > 0 && weChips.Any(c => c.IsEffectivelyVisible) && ToolTip.GetTip(weChips[0]) as string == we.WeatherText,
+        $"Vreme: traka pokazuje temperaturu ({we.WeatherShort}; {weChips.Count})");
     we.CheckWeather(weNow.AddMinutes(10));
     Check(weService.Asked.Count == 1, "Vreme: ne traži se češće nego na pola sata");
     we.CheckWeather(weNow.AddMinutes(31));
@@ -7124,7 +7128,7 @@ if (wall is not null)
     weService.Answer = null;
     we.CheckWeather(weNow.AddMinutes(62));
     for (var i = 0; i < 4; i++) Pump();
-    Check(!we.HasWeather && !weLine.IsVisible, "Vreme: bez odgovora (nema mreže ili mesta) red se ne vidi");
+    Check(!we.HasWeather && !weLine.IsVisible && weChips.All(c => !c.IsVisible) && we.WeatherShort.Length == 0, "Vreme: bez odgovora (nema mreže ili mesta) red se ne vidi");
     weWindow.Close();
 }
 

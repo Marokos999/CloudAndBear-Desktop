@@ -341,9 +341,12 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   pretrage, naslov u oblačiću), a kad strani ostane manje od 520, kontrola silazi ispod svog natpisa (60 redova
   "natpis + kontrola"). Sistem (`SystemView.ApplyWidth`): ispod 520 kartice opterećenja idu u jednu kolonu, brojevi se
   prelamaju, dugmad napajanja se prelamaju u nov red.
+- (44) Urađeno 2026-12-26 (provere na PC-u; u VM nije probano): temperatura u donjoj traci (`WeatherChip`, levo od
+  rasporeda tastature), kad je u Podešavanjima upisano mesto. Ceo opis je u oblačiću i u kalendaru, koji klik otvara.
+  Prognoza sama je postojala od ranije (Open-Meteo, kalendar).
 - **I dalje ostaje:**
   - Orca i AT-SPI;
-    vremenska prognoza u traci (spoljni servis); particionisanje diskova; SELinux i prelazak na `firewalld` (traže
+    particionisanje diskova; SELinux i prelazak na `firewalld` (traže
     Marka uz uređaj i `sudo`).
   - RDP server (VNC je urađen, stavka 22): ceo protokol sa TLS-om i NLA proverom je veliki zaseban posao.
   - Pravo gašenje ekrana računara u načinu "Samo drugi ekran" (sada je crna slika): traži izmenu KMS-a na uređaju uz

@@ -19,6 +19,9 @@ public sealed partial class DesktopViewModel
 
     public string WeatherText => _weather?.Summary ?? "";
 
+    /// <summary>Samo temperatura, za traku ("12 °C"); ceo opis je u oblačiću i u kalendaru.</summary>
+    public string WeatherShort => _weather is { } now ? $"{Math.Round(now.Temperature).ToString(System.Globalization.CultureInfo.InvariantCulture)} °C" : "";
+
     /// <summary>Otkucaj sata: čita vreme kad je mesto novo ili je prošlo pola sata.</summary>
     public void CheckWeather(DateTime nowUtc)
     {
@@ -40,6 +43,7 @@ public sealed partial class DesktopViewModel
             _weather = _weatherPlace.Length == 0 ? null : await Services.Weather.GetAsync(_weatherPlace);
             Raise(nameof(HasWeather));
             Raise(nameof(WeatherText));
+            Raise(nameof(WeatherShort));
         }
         finally
         {

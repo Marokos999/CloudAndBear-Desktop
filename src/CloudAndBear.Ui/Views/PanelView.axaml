@@ -91,6 +91,12 @@
             <Path Classes="icon" Data="{x:Static vm:Icons.ChevronUp}" />
           </Button>
 
+          <!-- vreme: samo temperatura, kad je u Podešavanjima upisano mesto; klik otvara kalendar, gde je ceo opis -->
+          <Button x:Name="WeatherChip" Classes="flat tray weather" IsVisible="{Binding HasWeather}" Command="{Binding ToggleCalendarCommand}"
+                  ToolTip.Tip="{Binding WeatherText}">
+            <TextBlock Classes="muted" Text="{Binding WeatherShort}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Button>
+
           <Button Classes="flat tray layout" Command="{Binding NextLayoutCommand}" ToolTip.Tip="Raspored tastature (Alt+Shift)">
             <TextBlock Classes="muted" Text="{Binding LayoutName}" HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Button>
