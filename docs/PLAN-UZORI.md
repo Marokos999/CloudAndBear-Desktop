@@ -349,6 +349,9 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   samo iz foldera kataloga), a `HttpAppScreenshots` je preuzima sa `appstream.debian.org` kad se program izabere i čuva u
   `~/.cache/cloudandbear/screenshots` (najviše 4 MB). Server pri tome saznaje koja je slika tražena; ništa se ne
   preuzima dok se program ne izabere. Slika stoji uz opis izabranog programa.
+  Proba u VM (paket `+202612260950`): **nije radilo**, adresa iz kataloga stabilnog Debiana daje 404, jer server slike
+  drži pod novijom oznakom verzije nego što katalog pominje. Dodato: kad adrese nema, sa istog servera se čita spisak
+  foldera programa, uzima oznaka koja postoji i iz nje ista slika (`HttpAppScreenshots.NewerAsync`). U VM još nije ponovljeno.
 - **I dalje ostaje:**
   - Orca i AT-SPI;
     particionisanje diskova; SELinux i prelazak na `firewalld` (traže

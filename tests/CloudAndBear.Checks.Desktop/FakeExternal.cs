@@ -239,3 +239,23 @@ public sealed class FakeScreenshots : IAppScreenshots
         return Task.FromResult(Path);
     }
 }
+
+/// <summary>Lažna mreža za provere: zadate strane i fajlovi po adresi, sve ostalo je 404; beleži šta je traženo.</summary>
+public sealed class FakeWeb : System.Net.Http.HttpMessageHandler
+{
+    public Dictionary<string, string> Pages { get; } = [];
+
+    public Dictionary<string, byte[]> Files { get; } = [];
+
+    public List<string> Asked { get; } = [];
+
+    protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, CancellationToken cancel)
+    {
+        var url = request.RequestUri!.AbsoluteUri;
+        Asked.Add(url);
+        var response = Pages.TryGetValue(url, out var page) ? new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.StringContent(page) }
+            : Files.TryGetValue(url, out var bytes) ? new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.ByteArrayContent(bytes) }
+            : new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+        return Task.FromResult(response);
+    }
+}

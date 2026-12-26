@@ -7191,9 +7191,11 @@ if (wall is not null)
     // časovnik desktopa (jednom u sekundi) ume baš tada da izgovori i aktivan prozor ("Prozor Podešavanja"): to se ne broji
     var srFields = srSpeech.Spoken.Where(s => !s.StartsWith("Prozor ")).ToList();
     Check(srFields.Count == 1 && srFields[0].StartsWith("Veličina teksta, izbor"), $"Čitač: polje koje dobije tastaturu se izgovara ({string.Join(" | ", srSpeech.Spoken)}; fokus {srSearch.IsFocused}, {srSearch.IsEffectivelyVisible}, {srSearch.IsEffectivelyEnabled})");
+    // poslednje izgovoreno, ne računajući ime prozora koje časovnik desktopa ume da ubaci između
+    string? SrLast() => srSpeech.Spoken.LastOrDefault(s => !s.StartsWith("Prozor "));
     srSwitch.Focus();
     SPump();
-    Check(srSpeech.Spoken.LastOrDefault() == "Čitač ekrana, prekidač, uključeno", $"Čitač: prelazak na prekidač ({srSpeech.Spoken.LastOrDefault()}; fokus {srSwitch.IsFocused})");
+    Check(SrLast() == "Čitač ekrana, prekidač, uključeno", $"Čitač: prelazak na prekidač ({SrLast()}; fokus {srSwitch.IsFocused})");
     var srButton = new Button { Content = "Sačuvaj" };
     var srIcon = new Button { Content = new Avalonia.Controls.Shapes.Path() };
     ToolTip.SetTip(srIcon, "Zatvori");
@@ -7201,7 +7203,7 @@ if (wall is not null)
     Check(ScreenReaderText.Describe(srButton) == "Sačuvaj, dugme" && ScreenReaderText.Describe(srIcon) == "Zatvori, dugme"
           && ScreenReaderText.Describe(srPass) == "Lozinka, polje za unos", $"Čitač: dugme, dugme sa ikonom i lozinka bez sadržaja ({ScreenReaderText.Describe(srPass)})");
     sr.Notify("Baterija je pri kraju.");
-    Check(srSpeech.Spoken.LastOrDefault() == "Baterija je pri kraju.", "Čitač: obaveštenja se izgovaraju");
+    Check(SrLast() == "Baterija je pri kraju.", "Čitač: obaveštenja se izgovaraju");
     sr.LockCommand.Execute(null);
     var srCount = srSpeech.Spoken.Count;
     sr.Say("ne sme da se čuje");
@@ -8357,6 +8359,38 @@ if (wall is not null)
           && AppCatalogParser.ScreenshotUrl("https://primer.rs/media/", ["../tajna_624x.png", "https://drugi.rs/x_624x.png", "/etc/x_624x.png"]) is null
           && AppCatalogParser.ScreenshotUrl("https://primer.rs/media/", ["a/slika_orig.png"]) == "https://primer.rs/media/a/slika_orig.png",
         "Katalog: snimak samo preko https-a i samo iz foldera kataloga");
+
+    // preuzimanje: adresa iz kataloga više ne postoji (stara oznaka verzije), ista slika se nalazi pod novom oznakom
+    const string shBase = "https://katalog.test/media/trixie/org/gnome/Calculator.desktop";
+    var shOld = $"{shBase}/{new string('a', 32)}/screenshots/image-1_624x548@1.png";
+    var shNewStamp = new string('b', 32);
+    var shWeb = new FakeWeb();
+    shWeb.Pages[$"{shBase}/"] = $"<a href=\"?C=N;O=D\">Name</a><a href=\"/media/trixie/org/gnome/\">Parent</a><a href=\"{shNewStamp}/\">{shNewStamp}/</a>";
+    shWeb.Pages[$"{shBase}/{shNewStamp}/screenshots/"] = "<a href=\"image-1_224x196@1.png\">a</a><a href=\"image-1_624x548@1.png\">b</a><a href=\"image-1_orig.png\">c</a>";
+    shWeb.Files[$"{shBase}/{shNewStamp}/screenshots/image-1_624x548@1.png"] = [1, 2, 3, 4];
+    var shCache = Path.Combine(Path.GetTempPath(), "cab-snimci-" + Guid.NewGuid().ToString("N"));
+    var shHttp = new HttpAppScreenshots(shCache, new HttpClient(shWeb));
+    var shGot = shHttp.GetAsync(shOld);
+    WaitFor(() => shGot);
+    Check(shGot.Result is { } shFile && File.ReadAllBytes(shFile).SequenceEqual(new byte[] { 1, 2, 3, 4 })
+          && shWeb.Asked.SequenceEqual([shOld, $"{shBase}/", $"{shBase}/{shNewStamp}/screenshots/", $"{shBase}/{shNewStamp}/screenshots/image-1_624x548@1.png"]),
+        $"Snimci: kad adrese iz kataloga nema, ista slika se nalazi pod novom oznakom ({string.Join(" | ", shWeb.Asked.Select(a => a.Replace(shBase, "")))})");
+    var shAgain = shHttp.GetAsync(shOld);
+    WaitFor(() => shAgain);
+    Check(shAgain.Result == shGot.Result && shWeb.Asked.Count == 4, "Snimci: jednom preuzeta slika se čita iz keša");
+    var shBad = new[] { "http://katalog.test/a.png", "https://katalog.test/a.exe", "nije adresa" }.Select(u => shHttp.GetAsync(u)).ToList();
+    foreach (var bad in shBad) WaitFor(() => bad);
+    Check(shBad.All(b => b.Result is null) && shWeb.Asked.Count == 4, "Snimci: samo https i samo slike, ostalo se ne traži");
+    var shOther = shHttp.GetAsync($"{shBase}/{new string('c', 32)}/screenshots/image-9_orig.png");
+    WaitFor(() => shOther);
+    Check(shOther.Result is { } shFirst && File.ReadAllBytes(shFirst).SequenceEqual(new byte[] { 1, 2, 3, 4 }),
+        "Snimci: kad tačne slike nema ni pod novom oznakom, uzima se prvi snimak tog programa");
+    var shMissing = shHttp.GetAsync($"https://katalog.test/media/trixie/org/nema/Programa/{new string('a', 32)}/screenshots/image-1_624x1@1.png");
+    WaitFor(() => shMissing);
+    Check(shMissing.Result is null, "Snimci: program kog na serveru nema ne daje ništa");
+    Check(HttpAppScreenshots.Links("<a href=\"../gore/\">x</a><a href=\"https://drugi.test/x.png\">y</a><a href=\"/apsolutno\">z</a><a href=\"dobro.png\">d</a>").SequenceEqual(["dobro.png"]),
+        "Snimci: iz spiska foldera se uzimaju samo veze unutar njega");
+    Directory.Delete(shCache, recursive: true);
 
     // izabran program iz kataloga dobija snimak; drugi paket ga sklanja
     var shPng = Path.Combine(Path.GetTempPath(), "cab-snimak-" + Guid.NewGuid().ToString("N") + ".png");
