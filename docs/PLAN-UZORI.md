@@ -356,7 +356,8 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   drži pod novijom oznakom verzije nego što katalog pominje. Dodato: kad adrese nema, sa istog servera se čita spisak
   foldera programa, uzima oznaka koja postoji i iz nje ista slika (`HttpAppScreenshots.NewerAsync`). **Potvrđeno u VM**
   (paket `+202612261022`): za 0 A.D. se uz opis vidi snimak, slika je u kešu. Posle toga je slika premeštena desno od
-  opisa (ispod opisa je karticu toliko povisila da je spisku ostajao jedan red); taj raspored u VM nije ponovljen.
+  opisa (ispod opisa je karticu toliko povisila da je spisku ostajao jedan red); potvrđeno u VM (paket `+202612261040`):
+  slika je desno, spisak pokazuje četiri reda.
 - **I dalje ostaje:**
   - Orca i AT-SPI;
     particionisanje diskova; SELinux i prelazak na `firewalld` (traže
