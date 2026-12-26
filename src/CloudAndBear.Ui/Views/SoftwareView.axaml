@@ -315,13 +315,18 @@
     <!-- izabrani paket (iz pretrage ili iz spiska instaliranog): opis, pa proba radnje pre lozinke -->
     <Border x:Name="SelectionCard" Grid.Row="2" Classes="card" IsVisible="{Binding ShowSelection}">
       <StackPanel Spacing="8">
-        <TextBlock Classes="details-header" Text="{Binding DetailsHeader}" FontWeight="SemiBold" TextWrapping="Wrap" />
-        <ScrollViewer MaxHeight="72">
-          <TextBlock Classes="caption muted" Text="{Binding DetailsText}" TextWrapping="Wrap" />
-        </ScrollViewer>
-        <!-- snimak ekrana programa iz kataloga: preuzima se sa servera kataloga kad se program izabere -->
-        <Image x:Name="AppScreenshot" Source="{Binding Screenshot}" IsVisible="{Binding HasScreenshot}" MaxHeight="170"
-               HorizontalAlignment="Left" Stretch="Uniform" />
+        <!-- opis levo, snimak ekrana desno: slika ispod opisa je karticu toliko povisila da je spisku programa ostajao
+             jedan red (viđeno u VM 2026-12-26). Snimak se preuzima sa servera kataloga kad se program izabere. -->
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="details-header" Text="{Binding DetailsHeader}" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <ScrollViewer MaxHeight="72">
+              <TextBlock Classes="caption muted" Text="{Binding DetailsText}" TextWrapping="Wrap" />
+            </ScrollViewer>
+          </StackPanel>
+          <Image x:Name="AppScreenshot" Grid.Column="1" Source="{Binding Screenshot}" IsVisible="{Binding HasScreenshot}" MaxHeight="104" MaxWidth="220"
+                 VerticalAlignment="Top" Stretch="Uniform" />
+        </Grid>
         <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding !HasPlan}">
           <Button Classes="accent install" Content="Instaliraj" Command="{Binding Install}" />
           <Button Classes="tool uninstall" Tag="{x:Static vm:Icons.Trash}" Content="Ukloni" Command="{Binding Remove}" />

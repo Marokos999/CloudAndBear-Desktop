@@ -326,22 +326,25 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
     i dugme za firmver su jedno ispod drugog.
   - Terminal otvoren širok pa sužen i dalje seče redove zdesna. Ostavljeno: ponovno prelamanje starog ispisa nema ni
     xterm, a nov ispis ljuska sama prilagođava novoj širini.
-- (41) Nađeno probom u VM 2026-12-25 i popravljeno (provere na PC-u; u VM još nije ponovljeno): **pretraga nije
+- (41) Nađeno probom u VM 2026-12-25 i popravljeno (provere na PC-u; potvrđeno u VM 2026-12-26: "mreza",
+  "podesavanja", "sistem" otvaraju programe): **pretraga nije
   nalazila ništa bez kvačica**: "Mreza" i "Podesavanja" u pokretaču nisu davali ništa, a na američkom rasporedu
   (podrazumevanom) se drugačije ne može kucati. `Services/TextSearch` poredi bez velikih slova i kvačica ("đ" i kao
   "dj" i kao "d") i koristi se u pokretaču, pretrazi fajlova i strana Podešavanja u meniju, pretrazi strana u
   Podešavanjima, spisku rasporeda tastature i katalogu Programa. Slova se svode sopstvenom tabelom, jer je u projektu
   isključena kulturna podrška (`InvariantGlobalization`), pa sistemsko rastavljanje slova ne radi.
-- (42) Nađeno probom u VM 2026-12-25 i popravljeno (provere na PC-u; u VM još nije ponovljeno): slaganje prozora
+- (42) Nađeno probom u VM 2026-12-25 i popravljeno (provere na PC-u; potvrđeno u VM 2026-12-26 sa pet prozora): slaganje prozora
   (Super+T) je sa pet prozora pravilo polja od 315 × 180, u kojima su Podešavanja i Sistem isečeni. Sada se ostatak
   deli samo dok obe polovine imaju bar 420 × 240 (`MinTileWidth`, `MinTileHeight`); preostali prozori dele poslednje
   polje, jedan preko drugog. Podešavanja i Sistem u uskom prozoru: vidi (43).
-- (43) Urađeno 2026-12-26 (provere na PC-u; **u VM još nije probano**): uzak prozor u Podešavanjima i Sistemu.
+- (43) Urađeno 2026-12-26 (provere na PC-u; u VM, paket `+202612260950`: Podešavanja u prozoru od 634 tačke imaju traku
+  od ikona i čitljivu stranu; kontrole ispod natpisa i Sistem u jednoj koloni nisu viđeni, jer slaganje više ne pravi
+  tako uska polja): uzak prozor u Podešavanjima i Sistemu.
   Podešavanja (`SettingsView.ApplyWidth`): ispod 760 tačaka bočna traka pokazuje samo ikone strana (56 umesto 230, bez
   pretrage, naslov u oblačiću), a kad strani ostane manje od 520, kontrola silazi ispod svog natpisa (60 redova
   "natpis + kontrola"). Sistem (`SystemView.ApplyWidth`): ispod 520 kartice opterećenja idu u jednu kolonu, brojevi se
   prelamaju, dugmad napajanja se prelamaju u nov red.
-- (44) Urađeno 2026-12-26 (provere na PC-u; u VM nije probano): temperatura u donjoj traci (`WeatherChip`, levo od
+- (44) Urađeno 2026-12-26 (provere na PC-u; potvrđeno u VM: "4 °C" za Beograd): temperatura u donjoj traci (`WeatherChip`, levo od
   rasporeda tastature), kad je u Podešavanjima upisano mesto. Ceo opis je u oblačiću i u kalendaru, koji klik otvara.
   Prognoza sama je postojala od ranije (Open-Meteo, kalendar).
 - (45) Urađeno 2026-12-26 (provere na PC-u; u VM nije probano): snimak ekrana programa u centru programa. Katalog
@@ -351,7 +354,9 @@ Uzori se koriste za raspored i ponašanje, u izgledu C&B-a, ne kao kopija tuđeg
   preuzima dok se program ne izabere. Slika stoji uz opis izabranog programa.
   Proba u VM (paket `+202612260950`): **nije radilo**, adresa iz kataloga stabilnog Debiana daje 404, jer server slike
   drži pod novijom oznakom verzije nego što katalog pominje. Dodato: kad adrese nema, sa istog servera se čita spisak
-  foldera programa, uzima oznaka koja postoji i iz nje ista slika (`HttpAppScreenshots.NewerAsync`). U VM još nije ponovljeno.
+  foldera programa, uzima oznaka koja postoji i iz nje ista slika (`HttpAppScreenshots.NewerAsync`). **Potvrđeno u VM**
+  (paket `+202612261022`): za 0 A.D. se uz opis vidi snimak, slika je u kešu. Posle toga je slika premeštena desno od
+  opisa (ispod opisa je karticu toliko povisila da je spisku ostajao jedan red); taj raspored u VM nije ponovljen.
 - **I dalje ostaje:**
   - Orca i AT-SPI;
     particionisanje diskova; SELinux i prelazak na `firewalld` (traže
